@@ -89,12 +89,33 @@ body[data-env="testnet"]{--accent:var(--blue)}
 #autoRead{accent-color:var(--accent)}
 #monitor button:disabled{opacity:.55;cursor:default}
 @media(max-width:1100px){.links{order:3;width:100%;justify-content:space-between}}
-@media(max-width:690px){#environments{order:2;width:100%}#environments button{flex:1;padding:9px 4px}#theme{padding:8px}}
+@media(max-width:690px){#environments{order:2;width:100%}#environments button{flex:1;padding:9px 4px}}
+#theme{display:flex;position:relative;padding:3px;border:1px solid var(--line);background:var(--bg);border-radius:24px;--size:36px}
+#theme label{display:grid;place-items:center;position:relative;width:var(--size);height:var(--size);cursor:pointer;color:var(--dim)}
+#theme input{position:absolute;inset:0;margin:0;height:100%;opacity:0;border-radius:50%}
+#theme svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;pointer-events:none}
+#theme::before{content:'';position:absolute;width:var(--size);height:var(--size);background:var(--soft);box-shadow:inset 0 0 0 1px var(--accent);border-radius:50%;transform:translateX(var(--shift,0%))}
+#theme:has([value=Light]:checked){--shift:100%}
+#theme:has([value=System]:checked){--shift:200%}
+#theme label:hover{color:var(--ink)}
+#theme input:checked+svg{color:var(--accent);stroke-width:2.2}
+#theme label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){#theme::before{transition:transform .2s ease}#theme svg{transition:color .15s ease}}
+@media(pointer:coarse){#theme{--size:42px}}
+@media(max-width:445px){
+ header>.row:first-child{display:grid;grid-template-columns:auto auto;gap:2px 8px;text-align:left}
+ header>.row:first-child svg{grid-row:span 2}
+ #mode{padding:0;background:none;font-size:10px;letter-spacing:.6px}
+}
 </style></head><body>
 <header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><div id="environments" role="group" aria-label="Environment">
 <button data-env="simulation" aria-pressed="true">Simulation</button>
 <button data-env="testnet" aria-pressed="false" id="monitorBtn">Testnet</button>
-<button data-env="mainnet" aria-pressed="false">Mainnet</button></div><div class="row"><select id="theme" aria-label="Color theme"><option>Dark</option><option>Light</option><option>System</option></select></div></header>
+<button data-env="mainnet" aria-pressed="false">Mainnet</button></div><div id="theme" role="radiogroup" aria-label="Color theme">
+<label title="Dark"><input type="radio" name="theme" value="Dark" aria-label="Dark" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1a9 9 0 1 0 10.3 10.3Z"/></svg></label>
+<label title="Light"><input type="radio" name="theme" value="Light" aria-label="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></label>
+<label title="System"><input type="radio" name="theme" value="System" aria-label="System"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></label>
+</div></header>
 <main id="overview"><div class="bar"><div><h1>Market overview</h1><select id="pair" aria-label="Simulation pair"></select> <small>PropAMM &nbsp; · &nbsp; <span id="clock"></span></small></div>
 <nav><select id="scenario" aria-label="Market scenario"><option>Normal</option><option>Bull market</option><option>Bear market</option><option>High volatility</option><option>Liquidity crisis</option><option>Flash crash</option><option>Thin liquidity</option><option>Oracle outage</option><option>Hedge outage</option></select>
 <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
@@ -165,13 +186,20 @@ const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const usd=n=>currency.format(n),fmt=n=>n.toFixed(m.spec.base==='BTC'?4:2)
 let m,playing=false,hedging=true,stopped=false,historyLog=[],replaying=false,until=0,cursor=0,initial
 const scheme=matchMedia('(prefers-color-scheme:light)')
-try{el('theme').value=localStorage.getItem('balanca-theme')||'Dark'}catch{}
-function theme(){
- const v=el('theme').value
- document.body.classList.toggle('light',v==='Light'||v==='System'&&scheme.matches)
- try{localStorage.setItem('balanca-theme',v)}catch{}
+const themes=[...el('theme').querySelectorAll('input')]
+let savedTheme
+try{savedTheme=localStorage.getItem('balanca-theme')}catch{}
+;(themes.find(input=>input.value===savedTheme)||themes[0]).checked=true
+function applyTheme(){
+ const choice=themes.find(input=>input.checked).value
+ document.body.classList.toggle('light',choice==='Light'||choice==='System'&&scheme.matches)
 }
-scheme.onchange=theme;el('theme').onchange=theme;theme()
+scheme.onchange=applyTheme
+el('theme').onchange=event=>{
+ applyTheme()
+ try{localStorage.setItem('balanca-theme',event.target.value)}catch{}
+}
+applyTheme()
 function plot(){
  const svg=el('chart'),w=svg.clientWidth,h=svg.clientHeight
  const data=m.series,low=Math.min(0,...data.flat()),span=Math.max(1,Math.max(0,...data.flat())-low)

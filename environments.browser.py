@@ -51,7 +51,8 @@ def check(browser, width, theme):
     page.add_init_script(fixture)
     path = Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).with_name('index.html')
     page.goto(path.resolve().as_uri())
-    page.select_option('#theme',theme)
+    page.get_by_role("radio",name=theme).check()
+    assert page.evaluate("document.body.classList.contains('light')") == (theme=='Light')
     assert page.evaluate('reads.length===0')
     def enter(env):
         page.click(f'button[data-env="{env}"]')
@@ -85,6 +86,13 @@ def check(browser, width, theme):
     enter('mainnet')
     page.reload()
     assert page.inner_text('#mode')=='SIMULATION' and page.evaluate('reads.length===0')
+    assert page.get_by_role("radio",name=theme).is_checked()
+    page.get_by_role("radio",name="Light").check()
+    page.get_by_role("radio",name="Light").press("ArrowRight")
+    assert page.get_by_role("radio",name="System").is_checked()
+    for preference in ("light","dark"):
+        page.emulate_media(color_scheme=preference)
+        page.wait_for_function("light=>document.body.classList.contains('light')===light",arg=preference=="light")
     assert not errors, errors
     page.close()
     print(width,theme,'passed')
