@@ -49,8 +49,10 @@ const Testnet = (() => {
     check(fresh(time),'Block expired')
     return {height,time,version,balance}
   }
-  function normalize(data,now=Date.now()){
-    check(data?.coin==='ETH'&&fresh(data.time,now),'Stale or unexpected ETH feed')
+  function normalize(data,now=Date.now(),base='ETH'){
+    const pricing=typeof require==='function'?require('./pricing.js'):Pricing
+    pricing.asset(base)
+    check(data?.coin===base&&fresh(data.time,now),'Stale or unexpected '+base+' feed')
     check(Array.isArray(data.levels)&&data.levels.length===2,'Missing book')
     const [bids,asks]=data.levels.map((side,i)=>{
       check(Array.isArray(side)&&side.length>0&&side.length<=100,'Invalid depth')
@@ -65,9 +67,9 @@ const Testnet = (() => {
       })
     })
     check(bids[0].price<asks[0].price,'Crossed book')
-    return {bids,asks,time:data.time,mid:(bids[0].price+asks[0].price)/2}
+    return {coin:base,bids,asks,time:data.time,mid:(bids[0].price+asks[0].price)/2}
   }
-  async function book(){return normalize(await post(infoURL,{type:'l2Book',coin:'ETH'}))}
+  async function book(base='ETH'){return normalize(await post(infoURL,{type:'l2Book',coin:base}),Date.now(),base)}
   // The user explicitly requests account access. No signatures, chain changes or writes.
   function wallet(publish){
     let provider=null,seq=0

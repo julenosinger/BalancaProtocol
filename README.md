@@ -1,6 +1,6 @@
 # Balança Protocol
 
-Standalone ETH/USDC market-making simulator. The dashboard compares inventory hedging against holding the same initial inventory and executing identical customer fills without a hedge.
+Standalone multi-pair market-making simulator. The dashboard compares inventory hedging against holding the same initial inventory and executing identical customer fills without a hedge.
 
 ## Local preview
 
@@ -10,7 +10,7 @@ Open index.html with pricing.js and engine.js in the same directory. Run `node -
 
 This pre-event design baseline adapts an existing Balança HTML simulation. Document any future hackathon changes separately. All prices, orders and positions are synthetic. No transactions are sent. This repository has no runtime dependency on Elligentt.
 
-The pool starts with 50 ETH and 150,000 USDC at $3,000 per ETH. An additional $40,000 is reserved for simulated hedge margin. Hedging offsets changes relative to 50 ETH. The initial inventory remains exposed. Net results include this inventory, simulated execution costs and funding. The model uses floating point approximations for illustration only. No liquidation engine, real exchange execution, external prices, contracts or custody are included.
+The default ETH pool starts with 50 ETH and 150,000 USDC at $3,000 per ETH. An additional $40,000 is reserved for simulated hedge margin. Hedging offsets changes relative to 50 ETH. The initial inventory remains exposed. Net results include this inventory, simulated execution costs and funding. The model uses floating point approximations for illustration only. No liquidation engine, real exchange execution, external prices, contracts or custody are included.
 
 Keep future exchange adapters behind the model boundary. A future Elligentt integration should consume read-only snapshots first, keeping simulated balances out of spendable totals.
 
@@ -30,7 +30,7 @@ Customer buys reduce pool inventory. A positive offset buys perpetual asks and a
 
 ## Market data boundary
 
-Market accepts a third constructor argument, a synchronous reader of already normalized snapshots. The default is Pricing.synthetic. A snapshot has market ETH/USDC, integer height, timestampMs, bids descending and asks ascending. Rows contain price (USDC/ETH) and size (ETH). Each simulation tick represents 1,000 model milliseconds. Missing data, crossed or unsorted levels, nonpositive values, timestamps in the future or older than 1,500 model milliseconds and levels beyond 10% of reference fail closed. These are prototype policy choices.
+Market accepts a third constructor argument, a synchronous reader of already normalized snapshots. The default is Pricing.synthetic. A snapshot must match the selected market (default ETH/USDC), integer height, timestampMs, bids descending and asks ascending. Rows contain price (USDC per base unit) and size (base units). Each simulation tick represents 1,000 model milliseconds. Missing data, crossed or unsorted levels, nonpositive values, timestamps in the future or older than 1,500 model milliseconds and levels beyond 10% of reference fail closed. These are prototype policy choices.
 
 For a future Elysium adapter, fetch and validate the network, market, units, block continuity and freshness externally, normalize the clock and reference price, then supply coherent immutable snapshots. Archive inputs for replay. This demo contains no RPC calls, contract ABI or live order submission. Its floating-point model is unsuitable for settlement.
 
@@ -40,7 +40,15 @@ Open **Elysium Testnet** for a separate read-only view. The default simulator is
 
 - Elysium Testnet RPC checks chain 99801, fetches a block, then reads ArbSys at 0x64 at that exact block. The three selectors correspond to arbBlockNumber(), arbChainID() and arbOSVersion(). These cross-checks use one RPC, not independent consensus proofs.
 - Connect wallet uses an injected EIP-1193 provider and requests account visibility only. Select the correct chain in the wallet. The account is used for eth_getBalance via public RPC. No account is sent to Hyperliquid. The display truncates to six HYPE decimals. Disconnect clears local access in this page, without revoking wallet permissions.
-- The ETH perpetual depth table walks a separate Hyperliquid testnet l2Book snapshot. Its REST data has no Elysium or HyperCore block attestation. It never feeds simulated fills. Book and block expire independently after 15 seconds. Refresh is manual by default.
+- The selected perpetual depth table walks a separate Hyperliquid testnet l2Book snapshot. Its REST data has no Elysium or HyperCore block attestation. It never feeds simulated fills. Book and block expire independently after 15 seconds. Refresh is manual by default.
 - EL1Read is pending a confirmed testnet deployment address, ABI, market IDs, unit scales and freshness semantics. ArbSys and REST do not demonstrate a HyperCore precompile integration. No transaction, order or smart contract is deployed.
 
 References: [Elysium network](https://elysium.kinetiq.xyz/docs/connecting-to-elysium), [addresses](https://elysium.kinetiq.xyz/docs/contract-addresses), [market data](https://elysium.kinetiq.xyz/docs/hypercore-market-data), [Hyperliquid info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint).
+
+## Market selection
+
+Select ETH, BTC, HYPE or SOL against USDC. Switching pairs pauses playback and preserves each run in memory until reload. Risk settings, inventory, orders and replay stay with that pair. Downloaded CSV files include the pair in the filename. Run all checks with `node --test *.cjs`.
+
+Each synthetic market starts with $150,000 of the base asset and 150,000 USDC. Prices at tick zero are illustrative ($3,000 ETH, $60,000 BTC, $50 HYPE and $100 SOL). Depth, default order quantities and hedge targets scale to the same initial dollar exposure. Pass the asset symbol as the fourth Market argument.
+
+The monitor opens on the selected asset and supports independent perpetual selection. These books are Hyperliquid testnet data. They do not establish token addresses or spot pools on Elysium. No mainnet transactions or token approvals are supported.

@@ -2,6 +2,7 @@
  const $=id=>document.getElementById(id)
  const put=(id,value)=>$(id).textContent=value
  let address=null,net=null,depth=null,active=false,epoch=0,busy=false,due=0
+ let spec=Pricing.asset('ETH')
  const wallet=Testnet.wallet(info=>{
    put('walletState',info.status)
    put('address',info.address||'')
@@ -38,7 +39,7 @@
    await Promise.all([update('netError',()=>Testnet.network(undefined,address),v=>{
      if(v&&net&&v.height<net.height)throw Error('Block height moved backwards')
      net=v
-   }),update('bookError',Testnet.book,v=>{
+   }),update('bookError',()=>Testnet.book(spec.base),v=>{
      if(v&&depth&&v.time<depth.time)throw Error('Older snapshot rejected')
      depth=v
    })])
@@ -48,7 +49,7 @@
  const age=time=>Math.max(0,Math.floor((Date.now()-time)/1000))+'s ago'
  const dollars=v=>v==null?'—':usd(v)
  function paint(){
-   const ok=Testnet.fresh(net?.time),valid=Testnet.fresh(depth?.time)
+   const ok=Testnet.fresh(net?.time),valid=depth?.coin===spec.base&&Testnet.fresh(depth?.time)
    put('block',ok?net.height.toLocaleString('en-US'):'—')
    put('arb',ok?'Chain 99801 · ArbOS '+net.version+' · '+age(net.time):net?'Block expired':'Awaiting verified block')
    put('badge',ok?'ArbSys verified':'Unverified')
@@ -58,8 +59,8 @@
    put('midpoint',valid?dollars(depth.mid):'—')
    put('top',valid?'Bid '+usd(depth.bids[0].price)+' · Ask '+usd(depth.asks[0].price):'Depth unavailable')
    const size=$('liveQty').valueAsNumber
-   if(!valid||!(size>=.01&&size<=1000)){
-     put('liveRows','');put('walkStatus',valid?'Enter 0.01 to 1,000 ETH.':'Estimate suspended.')
+   if(!valid||!(size>=spec.min&&size<=1000*spec.unit)){
+     put('liveRows','');put('walkStatus',valid?'Enter '+spec.min+' to '+1000*spec.unit+' '+spec.base+'.':'Estimate suspended.')
      return
    }
    const rows=[1,-1].map(sign=>{
@@ -70,6 +71,18 @@
    $('liveRows').innerHTML=rows.join('')
    put('walkStatus',depth.bids.length+' bids · '+depth.asks.length+' asks · Impact vs. midpoint, excluding fees. Unfilled size stays open.')
  }
+ function selectFeed(base){
+   spec=Pricing.asset(base)
+   $('feedPair').value=base
+   document.querySelectorAll('#testnet [data-base]').forEach(node=>node.textContent=base)
+   $('liveQty').min=$('liveQty').step=spec.min
+   $('liveQty').max=1000*spec.unit
+   $('liveQty').value=2*spec.unit
+   epoch++;busy=false;depth=null
+   put('bookError','')
+   paint()
+ }
+ $('feedPair').onchange=()=>{selectFeed($('feedPair').value);refresh()}
  $('liveQty').oninput=paint
  $('refresh').onclick=refresh
  $('monitorBtn').onclick=()=>{
@@ -80,7 +93,7 @@
    put('mode',active?'TESTNET':'SIMULATION')
    put('monitorBtn',active?'Back to simulator':'Elysium Testnet')
    window.scrollTo(0,0)
-   if(active){pause();paint();refresh()}
+   if(active){pause();if(spec.base!==m.spec.base)selectFeed(m.spec.base);paint();refresh()}
    else{epoch++;busy=false;ready();plot()}
  }
  setInterval(()=>{

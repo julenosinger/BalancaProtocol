@@ -1,15 +1,17 @@
 const BookPricing=typeof require==='function'?require('./pricing.js'):Pricing
 class Market {
-  constructor(scenario='Normal',hedging=true,readBook=BookPricing.synthetic){
+  constructor(scenario='Normal',hedging=true,readBook=BookPricing.synthetic,base='ETH'){
     this.readBook=readBook
-    Object.assign(this,{scenario,hedging,price:3000,eth:50,cash:150000,perp:0,
+    this.spec=BookPricing.asset(base)
+    this.target=50*this.spec.unit
+    Object.assign(this,{scenario,hedging,price:this.spec.price,inventory:this.target,cash:150000,perp:0,
       gross:0,cost:0,funding:0,volume:0,time:0,spread:0,peak:0,drawdown:0,halted:false,blocked:0,fees:0,impact:0,seed:147,events:[],series:[[0,0]]})
-    this.limits={trigger:8000,exposure:60000,loss:15000,maxSize:5}
+    this.limits={trigger:8000,exposure:60000,loss:15000,maxSize:5*this.spec.unit}
   }
   configure({trigger,exposure,loss,maxSize}){
     if(![trigger,exposure,loss,maxSize].every(Number.isFinite)||
        trigger<100||trigger>exposure||exposure>150000||loss<100||loss>100000||
-       maxSize<.01||maxSize>10)throw new RangeError('Check limits. Hedge threshold must not exceed maximum exposure.')
+       maxSize<this.spec.min||maxSize>10*this.spec.unit)throw new RangeError('Check limits. Hedge threshold must not exceed maximum exposure.')
     this.limits={trigger,exposure,loss,maxSize}
     this.checkLoss()
   }
@@ -33,8 +35,11 @@ class Market {
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
     return this.seed/4294967296
   }
-  get delta(){return this.eth-50+this.perp}
-  get bare(){return this.cash+this.eth*this.price-300000}
+  // Compatibility for the original ETH simulator API.
+  get eth(){return this.inventory}
+  set eth(value){this.inventory=value}
+  get delta(){return this.inventory-this.target+this.perp}
+  get bare(){return this.cash+this.inventory*this.price-300000}
   get pnl(){return this.bare+this.gross-this.cost+this.funding}
   get margin(){return 40000+this.gross-this.cost+this.funding}
   get stale(){return this.scenario==='Oracle outage' && this.time>=20}
@@ -43,15 +48,15 @@ class Market {
   snapshot(){
     if(this.stale)return null
     try{
-      const book=this.readBook({price:this.price,time:this.time,depth:this.depth,scenario:this.scenario})
-      return BookPricing.valid(book,this.time*1000,this.price)?book:null
+      const book=this.readBook({price:this.price,time:this.time,depth:this.depth,scenario:this.scenario,base:this.spec.base})
+      return BookPricing.valid(book,this.time*1000,this.price,this.spec.base)?book:null
     }catch{return null}
   }
   quote(size,book=this.snapshot()){
     if(!book)return {error:'Quotes paused — stale or invalid market data.'}
     if(this.halted)return {error:'Loss stop active. Reset to restart.'}
-    if(!Number.isFinite(size)||size<.01||size>this.limits.maxSize)
-      return {error:'Enter 0.01 up to '+this.limits.maxSize+' ETH.'}
+    if(!Number.isFinite(size)||size<this.spec.min||size>this.limits.maxSize)
+      return {error:'Enter '+this.spec.min+' up to '+this.limits.maxSize+' '+this.spec.base+'.'}
     const buy=BookPricing.quote(this,book,size,'buy')
     const sell=BookPricing.quote(this,book,size,'sell')
     return {buy,sell,ask:buy.price,bid:sell.price}
@@ -67,7 +72,7 @@ class Market {
     const change=side==='buy'?-size:size
     const price=q[side].price
     this.spread+=change*(this.price-price)
-    this.eth+=change
+    this.inventory+=change
     this.cash-=change*price
     this.volume+=size*price
     this.log(side==='buy'?'Pool sold':'Pool bought',change,price)
@@ -79,7 +84,7 @@ class Market {
     this.time++
     const move=this.random()-.49
     const side=this.random()>.51?'buy':'sell'
-    const size=Math.round((.2+this.random()*2.6)*100)/100
+    const size=Math.round((.2+this.random()*2.6)*100)*this.spec.unit/100
     const old=this.price
     const drift=this.scenario==='Bull market' ? .00065:this.scenario==='Bear market'?-.00065:0
     const volatility=this.scenario==='High volatility' ? .016:.002
@@ -90,7 +95,7 @@ class Market {
     const book=this.snapshot()
     if(book&&!this.halted&&!this.offline&&!this.stale&&this.hedging&&this.exposure>=this.limits.trigger){
       const cap=Math.max(0,this.margin)*4.75/this.price
-      const target=Math.min(cap,Math.max(-cap,50-this.eth))
+      const target=Math.min(cap,Math.max(-cap,this.target-this.inventory))
       const fill=BookPricing.walk(book,target-this.perp,this.price)
       const qty=fill.qty
       if(qty){

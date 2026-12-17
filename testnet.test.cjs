@@ -76,3 +76,11 @@ test('missing wallet or rejected permission stays disconnected',async()=>{
  await w.connect(p);assert.equal(state.status,'Request declined')
  assert.equal(p.listenerCount('disconnect'),0)
 })
+
+test('rejects snapshots from a previous market even if they are fresh',()=>{
+ for(const base of ['BTC','SOL','HYPE','ETH']){
+  const snapshot={coin:base,time:1000,levels:[[{px:'10',sz:'1'}],[{px:'11',sz:'1'}]]}
+  assert.equal(T.normalize(snapshot,1001,base).coin,base)
+  assert.throws(()=>T.normalize(snapshot,1001,base==='ETH'?'HYPE':'ETH'))
+ }
+})

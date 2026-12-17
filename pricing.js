@@ -1,17 +1,27 @@
-// Snapshot prices in USDC per ETH, quantities in ETH. Pure, read-only model.
+// Snapshot prices in USDC per base unit, quantities in the selected asset. Pure, read-only model.
 const Pricing = (() => {
+  // Illustrative prices only. One simulation unit represents $3,000 at tick zero.
+  const markets=Object.freeze(Object.entries({ETH:3000,BTC:60000,HYPE:50,SOL:100}).map(([base,price])=>{
+    return Object.freeze({base,market:base+'/USDC',price,unit:3000/price,min:base==='BTC'?0.0001:0.01})
+  }))
+  function asset(base){
+    const spec=markets.find(x=>x.base===base)
+    if(!spec)throw new RangeError('Unsupported market')
+    return spec
+  }
   const feeRate = 0.00035
-  function synthetic({price,depth,time,scenario}) {
+  function synthetic({price,depth,time,scenario,base='ETH'}) {
+    const {market,unit}=asset(base)
     const gap = (scenario==='High volatility'?2:1)*Math.sqrt(10/depth)
     const levels = sign => [0.8,1.5,2.6,4.2,7].map((bps,i)=>({
       price:price*(1+sign*bps*gap/10000),
-      size:depth*[.10,.15,.20,.25,.30][i]
+      size:unit*depth*[.10,.15,.20,.25,.30][i]
     }))
-    return {market:'ETH/USDC',height:time,timestampMs:time*1000,
+    return {market,height:time,timestampMs:time*1000,
       bids:levels(-1),asks:levels(1)}
   }
-  function valid(book,now,reference){
-    if(!book||book.market!=='ETH/USDC'||!Number.isSafeInteger(book.height)||book.height<0||
+  function valid(book,now,reference,base='ETH'){
+    if(!book||book.market!==asset(base).market||!Number.isSafeInteger(book.height)||book.height<0||
       !Number.isSafeInteger(book.timestampMs)||book.timestampMs<0||!Number.isFinite(now)||
       book.timestampMs>now||now-book.timestampMs>1500||!Number.isFinite(reference)||reference<=0)return false
     for(const side of ['bids','asks']){
@@ -27,7 +37,7 @@ const Pricing = (() => {
     }
     return book.bids[0].price<book.asks[0].price
   }
-  // Signed ETH: positive buys lift asks, negative sells hit bids.
+  // Signed base amount: positive buys lift asks, negative sells hit bids.
   function walk(book,qty,reference){
     if(!Number.isFinite(qty))throw new RangeError('Invalid hedge size')
     const direction=Math.sign(qty),requested=Math.abs(qty)
@@ -63,16 +73,16 @@ const Pricing = (() => {
     const cost=on?Math.max(0,hedge.cost-before.cost):0
     const reserve=on?addedResidual*m.price*.003:0
     const base=5+(m.offline?20:0)+(m.scenario==='High volatility'?8:0)
-    const skew=-(m.eth-50)*2.4
+    const skew=-(m.inventory-m.target)/m.spec.unit*2.4
     const rawPrice=m.price*(1+(skew+sign*base)/10000)+sign*(cost+reserve)/size
     const price=Math.round(rawPrice*1e6)/1e6
     let error=''
-    if(m.eth-sign*size<0||m.cash+sign*size*price<0)error='Insufficient pool inventory.'
+    if(m.inventory-sign*size<0||m.cash+sign*size*price<0)error='Insufficient pool inventory.'
     else if(projected>=m.exposure&&(m.restricted||projected>m.limits.exposure))
       error='Exposure limit reached. Only risk-reducing orders are allowed.'
     return {price,error,base,skew,cost,reserve,projected,hedge:on?hedge:null,
       residual:on?residual:Math.abs(deltaAfter),triggered:on&&projected>=m.limits.trigger}
   }
-  return {synthetic,valid,walk,quote}
+  return {asset,markets,synthetic,valid,walk,quote}
 })()
 if(typeof module!=='undefined')module.exports=Pricing

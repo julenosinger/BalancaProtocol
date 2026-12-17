@@ -142,3 +142,24 @@ test('deterministic quotes are read-only across a price ladder',()=>{
  }
  assert.equal(state,JSON.stringify(m))
 })
+
+test('all pairs have equivalent initial risk, independent inventory and scaled hedges',()=>{
+ const pricing=require('./pricing.js')
+ for(const base of ['ETH','BTC','HYPE','SOL']){
+  const m=new Market('Normal',true,undefined,base)
+  const {unit}=m.spec
+  assert.equal(m.pnl,0)
+  assert.equal(m.snapshot().market,base+'/USDC')
+  assert.equal(m.target*m.price,150000)
+  assert.equal(m.trade('buy',4*unit),'')
+  assert.ok(Math.abs(m.exposure-12000)<1e-6)
+  m.step()
+  assert.ok(Math.abs(m.perp-4*unit)<1e-8)
+  assert.ok(m.quote(11*unit).error)
+  const wrong=new Market('Normal',true,x=>pricing.synthetic({...x,base:base==='ETH'?'BTC':'ETH'}),base)
+  assert.equal(wrong.snapshot(),null)
+  assert.ok(wrong.trade('sell',unit))
+  assert.equal(wrong.inventory,wrong.target)
+ }
+ assert.throws(()=>new Market('Normal',true,undefined,'UNKNOWN'))
+})
