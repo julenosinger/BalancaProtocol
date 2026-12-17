@@ -71,3 +71,74 @@ test('P&L attribution reconciles independently from ETH mark changes',()=>{
   }
  }
 })
+const bookPricing=require('./pricing.js')
+test('VWAP uses the correct side and the last level only as needed',()=>{
+ const book={asks:[{price:101,size:1},{price:104,size:2}],bids:[{price:99,size:1},{price:96,size:2}]}
+ const long=bookPricing.walk(book,1.5,100),short=bookPricing.walk(book,-1.5,100)
+ assert.equal(long.vwap,102)
+ assert.equal(short.vwap,98)
+ assert.equal(long.impact,3)
+ assert.equal(short.impact,3)
+ assert.equal(long.count,2)
+ assert.equal(long.fee,153*.00035)
+ assert.equal(bookPricing.walk(book,-5,100).unfilled,2)
+ assert.equal(bookPricing.walk(book,0,100).vwap,null)
+})
+test('thin book raises price of new exposure and discloses unfilled amount',()=>{
+ const m=new Market('Thin liquidity'),a=m.quote(5),b=new Market().quote(5)
+ assert.ok(a.ask>b.ask&&a.bid<b.bid)
+ assert.equal(a.buy.hedge.qty,1)
+ assert.equal(a.sell.hedge.qty,-1)
+ assert.equal(a.buy.residual,4)
+ assert.equal(a.buy.reserve,36)
+ assert.equal(b.buy.reserve,0)
+ assert.equal(b.buy.residual,0)
+ assert.equal(m.trade('buy',5),'')
+ assert.equal(m.events[0][3],a.ask)
+ assert.equal(m.quote(2).sell.cost,0)
+ assert.equal(m.quote(2).sell.reserve,0)
+})
+test('hedge off does not charge simulated hedge costs',()=>{
+ const q=new Market('Thin liquidity',false).quote(5)
+ assert.equal(q.sell.hedge,null)
+ assert.equal(q.sell.cost+q.sell.reserve,0)
+})
+test('quotes fail closed on invalid, unavailable and stale snapshots',()=>{
+ const b=new Market().snapshot()
+ for(const invalid of [null,{...b,bids:[]},{...b,height:-1},{...b,market:'BTC/USDC'},
+  {...b,timestampMs:3000},{...b,timestampMs:0},{...b,timestampMs:2000,asks:b.bids},
+  {...b,timestampMs:2000,bids:b.bids.slice().reverse()},
+  {...b,timestampMs:2000,asks:[{price:3100,size:NaN}]}]){
+   const m=new Market('Normal',true,()=>invalid);m.time=2
+   assert.ok(m.quote(1).error)
+   assert.ok(m.trade('buy',1))
+   assert.equal(m.events.length,0)
+ }
+ const unavailable=new Market('Normal',true,()=>{throw Error('Offline')})
+ unavailable.eth+=3;unavailable.step()
+ assert.equal(unavailable.perp,0)
+ assert.equal(unavailable.events.length,0)
+})
+test('injected asymmetric book drives actual hedge and P&L',()=>{
+ const m=new Market('Normal',true,({price,time})=>({
+  height:time,timestampMs:time*1000,market:'ETH/USDC',
+  asks:[{price:price+1,size:5}],bids:[{price:price-3,size:2}]
+ }))
+ const q=m.quote(4)
+ assert.equal(q.buy.hedge.qty,4)
+ assert.equal(q.sell.hedge.qty,-2)
+ m.trade('sell',4);m.step()
+ assert.equal(m.perp,-2)
+ assert.equal(m.impact,6)
+ assert.equal(m.events.find(x=>x[1]==='Perp hedge')[3],m.price-3)
+})
+test('deterministic quotes are read-only across a price ladder',()=>{
+ const m=new Market(),state=JSON.stringify(m)
+ let previous=0
+ for(const size of [.1,1,2,3,4,5]){
+  const q=m.quote(size)
+  assert.ok(q.ask>=previous&&q.ask>q.bid)
+  previous=q.ask
+ }
+ assert.equal(state,JSON.stringify(m))
+})

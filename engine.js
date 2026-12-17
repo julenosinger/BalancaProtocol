@@ -1,5 +1,7 @@
+const BookPricing=typeof require==='function'?require('./pricing.js'):Pricing
 class Market {
-  constructor(scenario='Normal',hedging=true){
+  constructor(scenario='Normal',hedging=true,readBook=BookPricing.synthetic){
+    this.readBook=readBook
     Object.assign(this,{scenario,hedging,price:3000,eth:50,cash:150000,perp:0,
       gross:0,cost:0,funding:0,volume:0,time:0,spread:0,peak:0,drawdown:0,halted:false,blocked:0,fees:0,impact:0,seed:147,events:[],series:[[0,0]]})
     this.limits={trigger:8000,exposure:60000,loss:15000,maxSize:5}
@@ -25,7 +27,7 @@ class Market {
     if(this.offline)return 'Hedge offline'
     if(this.restricted)return 'Reduce only'
     if(!this.hedging)return 'Hedge off'
-    return this.depth===1?'Thin book':'Normal'
+    return this.depth<=1?'Thin book':'Normal'
   }
   random(){
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
@@ -38,26 +40,32 @@ class Market {
   get stale(){return this.scenario==='Oracle outage' && this.time>=20}
   get depth(){return this.scenario==='Thin liquidity'?1:this.scenario==='Liquidity crisis'&&this.time>=20 ? .25 : 10}
   get offline(){return this.scenario==='Hedge outage' && this.time>=20}
-  quote(size){
-    // Estimate marginal hedge impact for the quoted order against synthetic depth.
-    const edge=(5+2*size/this.depth+(this.offline?20:0)+(this.scenario==='High volatility'?8:0))/10000
-    const mid=this.price*(1-(this.eth-50)*0.00024)
-    return {bid:mid-this.price*edge,ask:mid+this.price*edge}
+  snapshot(){
+    if(this.stale)return null
+    try{
+      const book=this.readBook({price:this.price,time:this.time,depth:this.depth,scenario:this.scenario})
+      return BookPricing.valid(book,this.time*1000,this.price)?book:null
+    }catch{return null}
+  }
+  quote(size,book=this.snapshot()){
+    if(!book)return {error:'Quotes paused — stale or invalid market data.'}
+    if(this.halted)return {error:'Loss stop active. Reset to restart.'}
+    if(!Number.isFinite(size)||size<.01||size>this.limits.maxSize)
+      return {error:'Enter 0.01 up to '+this.limits.maxSize+' ETH.'}
+    const buy=BookPricing.quote(this,book,size,'buy')
+    const sell=BookPricing.quote(this,book,size,'sell')
+    return {buy,sell,ask:buy.price,bid:sell.price}
   }
   log(action,qty,price){
     this.events.unshift([this.time,action,qty,price])
     this.events.length=Math.min(this.events.length,100)
   }
   trade(side,size){
-    if(!['buy','sell'].includes(side)||!Number.isFinite(size)||size<=0||size>this.limits.maxSize)return 'Enter more than 0 and up to '+this.limits.maxSize+' ETH.'
-    if(this.halted)return 'Loss stop active. Reset to restart.'
-    if(this.stale)return 'Quotes paused — stale oracle.'
+    if(!['buy','sell'].includes(side))return 'Invalid side.'
+    const q=this.quote(size)
+    if(q.error||q[side].error)return q.error||q[side].error
     const change=side==='buy'?-size:size
-    const price=this.quote(size)[side==='buy'?'ask':'bid']
-    if(this.eth+change<0||this.cash-change*price<0)return 'Insufficient pool inventory.'
-    const projected=Math.abs(this.delta+change)*this.price
-    if(projected>=this.exposure && (this.restricted||projected>this.limits.exposure))
-      return 'Exposure limit reached. Only risk-reducing orders are allowed.'
+    const price=q[side].price
     this.spread+=change*(this.price-price)
     this.eth+=change
     this.cash-=change*price
@@ -79,17 +87,18 @@ class Market {
     this.gross+=this.perp*(this.price-old)
     this.funding-=this.perp*this.price*move*.000001
     this.checkLoss()
-    if(!this.halted&&!this.offline&&!this.stale&&this.hedging&&this.exposure>=this.limits.trigger){
+    const book=this.snapshot()
+    if(book&&!this.halted&&!this.offline&&!this.stale&&this.hedging&&this.exposure>=this.limits.trigger){
       const cap=Math.max(0,this.margin)*4.75/this.price
       const target=Math.min(cap,Math.max(-cap,50-this.eth))
-      const qty=Math.sign(target-this.perp)*Math.min(Math.abs(target-this.perp),this.depth)
+      const fill=BookPricing.walk(book,target-this.perp,this.price)
+      const qty=fill.qty
       if(qty){
-        const notional=Math.abs(qty)*this.price
-        this.fees+=notional*.00035
-        this.impact+=notional*.0002*Math.abs(qty)/this.depth
+        this.fees+=fill.fee
+        this.impact+=fill.impact
         this.cost=this.fees+this.impact
         this.perp+=qty
-        this.log('Perp hedge',qty,this.price)
+        this.log('Perp hedge',qty,fill.vwap)
       }
     }
     this.checkLoss()

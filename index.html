@@ -43,8 +43,25 @@ a{color:var(--dim);text-decoration:none;font-weight:600}a:hover,a:focus{color:va
 #play{min-width:85px}
 @media(max-width:1060px){#risk{grid-template-columns:1fr 1fr}#risk section:last-child{grid-column:1/-1}}
 @media(max-width:720px){#risk{grid-template-columns:1fr}.links{order:3;width:100%;justify-content:space-between;padding-top:6px}.bar nav{width:100%}.bar button,.bar select{flex:auto}#risk{gap:9px}}
+
+#pricing{grid-template-columns:1.12fr 1fr}
+#pricing table{margin-top:12px;font-variant-numeric:tabular-nums}
+#pricing th,#pricing td{padding:9px 4px;text-align:right}
+#pricing th:first-child,#pricing td:first-child{text-align:left}
+#book td{position:relative;isolation:isolate}
+#book td:before{content:"";position:absolute;inset:2px 0;width:var(--fill,0%);background:currentColor;opacity:.12;z-index:-1}
+#book .up:before{left:auto}
+#book .mid{text-align:center;letter-spacing:.2px;font-size:12px;background:var(--soft)}
+#breakdown td{font-size:12px;padding:7px 4px}
+#breakdown td:first-child{color:var(--dim)}
+#pricing button{font-weight:bold}
+#pricing button:hover{background:var(--card)}
+#activity{display:block;margin-top:15px}
+#quote{line-height:1.55}
+@media(max-width:920px){#pricing{grid-template-columns:1fr}}
+@media(max-width:480px){.links{gap:5px;font-size:12px}#pricing td,#pricing th{font-size:11px;padding:8px 2px}#pricing button{font-size:12px;padding:10px 5px}}
 </style></head><body>
-<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><select id="theme" aria-label="Color theme"><option>Dark</option><option>Light</option><option>System</option></select></header>
+<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><select id="theme" aria-label="Color theme"><option>Dark</option><option>Light</option><option>System</option></select></header>
 <main id="overview"><div class="bar"><div><h1>Market overview</h1><small>ETH / USDC &nbsp; · &nbsp; PropAMM &nbsp; · &nbsp; <span id="clock"></span></small></div>
 <nav><select id="scenario" aria-label="Market scenario"><option>Normal</option><option>Bull market</option><option>Bear market</option><option>High volatility</option><option>Liquidity crisis</option><option>Flash crash</option><option>Thin liquidity</option><option>Oracle outage</option><option>Hedge outage</option></select>
 <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
@@ -58,6 +75,14 @@ a{color:var(--dim);text-decoration:none;font-weight:600}a:hover,a:focus{color:va
 <svg id="scale" viewBox="0 0 320 152" role="img" aria-label="Inventory deviation versus hedge"></svg>
 <div class="row"><small>Net delta vs. target</small><span id="delta"></span></div>
 <hr><div class="row"><small>Hedge threshold</small><span id="threshold"></span></div><p class="dim">Only deviations from the 50 ETH target are hedged. The base inventory stays exposed.</p></section></div>
+<div class="grid" id="pricing"><section>
+<div class="row"><h2>Hedge order book</h2><span class="tag">Synthetic · ETH</span></div>
+<p class="dim" id="bookMeta"></p>
+<table aria-label="Perpetual depth"><thead><tr><th>Side</th><th>Price (USDC)</th><th>Size (ETH)</th><th>Total (ETH)</th></tr></thead><tbody id="book"></tbody></table>
+<p class="dim">Bars show cumulative size from the best price. Bids absorb sales. Asks supply purchases.</p></section>
+<section><div class="row"><h2>Hedge-aware quote</h2><span class="tag" id="status"></span></div>
+<hr><label for="qty">Your order · ETH</label><input type="number" id="qty" value="2" min=".01" max="5" step=".01">
+<div class="row"><button class="trade up" id="buy">Buy ETH</button><button class="trade down" id="sell">Sell ETH</button></div><p id="quote" class="dim"></p><table id="breakdown" aria-label="Estimated hedge costs"></table><p class="dim">Potential hedge at current depth. Below the trigger, no hedge runs. Execution uses the next eligible tick. Only added hedge cost and a reserve for new uncovered ETH enter your price.</p><p id="note" role="status"></p></section></div>
 <div id="risk">
 <section><div class="row"><h2>Risk center</h2><span class="tag" id="state"></span></div><div id="meters"></div><hr><div id="balances"></div></section>
 <section><h2>P&amp;L breakdown</h2><div id="report"></div><hr><div id="net"></div><small>Spread includes inventory skew. The unhedged benchmark uses the same customer fills.</small></section>
@@ -72,10 +97,9 @@ a{color:var(--dim);text-decoration:none;font-weight:600}a:hover,a:focus{color:va
 </section></div>
 <div class="grid" id="activity"><section><div class="row"><h2>Execution log</h2><button id="export">Export CSV ↓</button></div>
 <div id="log"><table><thead><tr><th>Tick</th><th>Pool action</th><th>ETH</th><th>Price</th></tr></thead><tbody id="events"></tbody></table></div></section>
-<section><div class="row"><h2>Simulate trade</h2><span class="tag" id="status"></span></div>
-<hr><label for="qty">Your order · ETH</label><input type="number" id="qty" value="2" min=".01" max="5" step=".01">
-<div class="row"><button class="trade up" id="buy">Buy ETH</button><button class="trade down" id="sell">Sell ETH</button></div><p id="quote" class="dim"></p><p id="note" role="status"></p></section></div>
+</div>
 <footer>Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
+<script src="pricing.js"></script>
 <script src="engine.js"></script>
 <script>
 const el=id=>document.getElementById(id)
@@ -113,9 +137,49 @@ function scale(){
  }
  el('scale').innerHTML=s
 }
+function renderDepth(book){
+ if(!book){
+  el('bookMeta').textContent='Market data unavailable'
+  el('book').innerHTML='<tr><td colspan="4">Order book suspended</td></tr>'
+  return
+ }
+ const gap=book.asks[0].price-book.bids[0].price
+ const sum=levels=>levels.reduce((total,row)=>total+row.size,0)
+ const depth=Math.max(sum(book.bids),sum(book.asks))
+ el('bookMeta').textContent='Tick '+book.height+' · Best spread '+usd(gap)+' · '+(gap/m.price*10000).toFixed(2)+' bps'
+ const rows=(levels,label,color)=>{
+  let total=0
+  return levels.map(level=>{
+   total+=level.size
+   return '<tr><td class="'+color+'">'+label+'</td><td class="'+color+'">'+usd(level.price)+'</td><td>'+level.size.toFixed(4)+'</td><td class="'+color+'" style="--fill:'+100*total/depth+'%">'+total.toFixed(4)+'</td></tr>'
+  })
+ }
+ el('book').innerHTML=rows(book.asks,'Ask','down').reverse().join('')+
+  '<tr><td class="mid" colspan="4">Reference '+usd(m.price)+'</td></tr>'+rows(book.bids,'Bid','up').join('')
+}
 function quote(){
- const size=el('qty').valueAsNumber,q=m.quote(size)
- el('quote').textContent=m.stale||m.halted||stopped?'Quotes suspended':size>0&&size<=m.limits.maxSize?'Ask '+usd(q.ask)+' · Bid '+usd(q.bid):'Order limit '+m.limits.maxSize+' ETH'
+ const size=el('qty').valueAsNumber,book=m.snapshot(),q=m.quote(size,book)
+ renderDepth(book)
+ const msg=stopped?'Quotes suspended':q.error
+ for(const side of ['buy','sell']){
+  const label=side==='buy'?'Buy':'Sell'
+  el(side).textContent=label+' ETH'+(msg||q[side].error?'':' · '+usd(q[side].price))
+ }
+ if(msg){el('quote').textContent=msg;el('breakdown').innerHTML='';return}
+ const cols=[q.buy,q.sell]
+ const reasons=cols.map((c,i)=>c.error?(i?'Sell':'Buy')+' · '+c.error:'').filter(Boolean)
+ el('quote').textContent=reasons.join(' ')||'Pool spread '+((q.ask-q.bid)/m.price*10000).toFixed(2)+' bps · Inventory skew '+q.buy.skew.toFixed(2)+' bps'
+ const cells=(title,f)=>'<tr><td>'+title+'</td>'+cols.map(c=>'<td>'+(c.error?'Blocked':f(c))+'</td>').join('')+'</tr>'
+ const signed=n=>Math.abs(n)<1e-9?'0.00':(n>0?'+':'')+fmt(n)
+ el('breakdown').innerHTML='<thead><tr><th>Estimate</th><th>You buy</th><th>You sell</th></tr></thead><tbody>'+
+ cells('Order value',c=>usd(c.price*size))+
+ cells('Hedge status',c=>!c.hedge?'Off':!c.triggered?'Below trigger':Math.abs(c.hedge.qty)<1e-9?'No capacity':c.residual>1e-8?'Partial':'Full')+
+ cells('Potential hedge ETH',c=>c.hedge?signed(c.hedge.qty):'—')+
+ cells('Avg. hedge price',c=>c.hedge?.vwap?usd(c.hedge.vwap):'—')+
+ cells('Levels used',c=>c.hedge?c.hedge.count:'—')+
+ cells('Added hedge cost',c=>usd(c.cost))+
+ cells('Depth reserve',c=>usd(c.reserve))+
+ cells('Expected open ETH',c=>fmt(c.triggered?c.residual:c.projected/m.price))+'</tbody>'
 }
 function draw(){
  const card=(name,value,sub,color='')=>'<article><small>'+name+'</small><b class="'+color+'">'+value+'</b><small>'+sub+'</small></article>'
