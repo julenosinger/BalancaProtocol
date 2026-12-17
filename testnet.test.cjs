@@ -1,7 +1,7 @@
 const test=require('node:test')
 const assert=require('node:assert/strict')
 const {EventEmitter}=require('node:events')
-const T=require('./testnet.js')
+const {testnet:T,mainnet:M}=require('./networks.js')
 const addr='0x'+'a'.repeat(40)
 const word=n=>'0x'+n.toString(16).padStart(64,'0')
 const mock=async(method,params)=>{
@@ -83,4 +83,69 @@ test('rejects snapshots from a previous market even if they are fresh',()=>{
   assert.equal(T.normalize(snapshot,1001,base).coin,base)
   assert.throws(()=>T.normalize(snapshot,1001,base==='ETH'?'HYPE':'ETH'))
  }
+})
+
+const mainRPC=(method,params)=>{
+ if(method==='eth_chainId')return '0x1863d'
+ if(method==='eth_call'&&params[0].data==='0xd127f54a')return word(99901)
+ return mock(method,params)
+}
+test('mainnet checks the block, chain and ArbSys before reading HYPE',async()=>{
+ const block=await M.network(mainRPC,addr)
+ assert.equal(block.chain,99901)
+ assert.equal(block.height,291)
+ assert.equal(block.balance,'1.234567')
+ assert.equal((await T.network(mock)).chain,99801)
+})
+test('neither RPC can substitute for the other or return a different ArbSys chain',async()=>{
+ for(const [source,other] of [[M,mock],[T,mainRPC]]){
+  const calls=[]
+  const spy=(method,params)=>{calls.push(method);return other(method,params)}
+  await assert.rejects(source.network(spy,addr),/Unexpected RPC network/)
+  assert.deepEqual(calls,['eth_chainId'])
+  await assert.rejects(source.network((method,params)=>method==='eth_chainId'?'0x'+source.chain.toString(16):spy(method,params),addr),/ArbSys mismatch/)
+  assert.ok(!calls.includes('eth_getBalance'))
+ }
+})
+test('mainnet rejects a test wallet and clears the address on chain change',async()=>{
+ const p=provider();let state
+ const w=M.wallet(v=>state=v)
+ await w.connect(p)
+ assert.match(state.status,/Mainnet \(99901\)/)
+ assert.equal(state.address,undefined)
+ p.chain='0x1863d';p.emit('chainChanged');await tick()
+ assert.equal(state.address,addr)
+ p.chain='0x185d9';p.emit('chainChanged')
+ assert.equal(state.address,undefined)
+ await tick();assert.match(state.status,/Wrong network/)
+ w.disconnect()
+ assert.equal(p.listenerCount('accountsChanged'),0)
+ assert.deepEqual([...new Set(p.calls)],['eth_requestAccounts','eth_chainId','eth_accounts'])
+})
+test('books use distinct fixed hosts, carry chain context and omit the wallet',async t=>{
+ const hosts=[]
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  hosts.push(url)
+  assert.deepEqual(JSON.parse(options.body),{type:'l2Book',coin:'BTC'})
+  assert.equal(options.redirect,'error')
+  assert.equal(options.credentials,'omit')
+  return {ok:true,json:async()=>({coin:'BTC',time:Date.now(),levels:[[{px:'10',sz:'1'}],[{px:'11',sz:'1'}]]})}
+ })
+ for(const source of [M,T]){
+  assert.ok(Object.isFrozen(source))
+  assert.equal((await source.book('BTC')).chain,source.chain)
+ }
+ assert.deepEqual(hosts,['https://api.hyperliquid.xyz/info','https://api.hyperliquid-testnet.xyz/info'])
+})
+test('aborting a monitor session stops a pending fetch without a fallback',async t=>{
+ const stop=new AbortController()
+ const calls=[]
+ t.mock.method(globalThis,'fetch',(url,{signal})=>new Promise((resolve,reject)=>{
+  calls.push(url)
+  signal.addEventListener('abort',()=>reject(signal.reason))
+ }))
+ const pending=M.network(undefined,null,stop.signal)
+ stop.abort()
+ await assert.rejects(pending,{name:'AbortError'})
+ assert.deepEqual(calls,['https://rpc.elysium.kinetiq.xyz'])
 })

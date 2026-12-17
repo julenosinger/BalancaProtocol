@@ -1,35 +1,38 @@
-// Read-only Elysium diagnostics and a separate Hyperliquid testnet book.
-const Testnet = (() => {
-  const rpcURL='https://testnet-rpc.elysium.kinetiq.xyz'
-  const infoURL='https://api.hyperliquid-testnet.xyz/info'
+// Each adapter closes over a fixed RPC, wallet chain and matching Hyperliquid endpoint.
+const Networks=(()=>{
+ function adapter({name,chain,rpcURL,infoURL,explorer}){
   const arbSys='0x0000000000000000000000000000000000000064'
-  const chain=99801, ttl=15000
+  const ttl=15000
   function check(condition,message){ if(!condition)throw Error(message) }
   function hex(value,word=false){
     check(typeof value==='string' && (word?/^0x[\da-f]{64}$/i:/^0x[\da-f]+$/i).test(value)
       &&Number.isSafeInteger(Number(value)),'Invalid RPC response')
     return Number(value)
   }
-  async function post(url,body){
+  async function post(url,body,signal){
     const c=new AbortController(),timeout=setTimeout(()=>c.abort(),9000)
+    const abort=()=>c.abort()
+    if(signal?.aborted)abort()
+    signal?.addEventListener('abort',abort,{once:true})
     try{
       const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
         credentials:'omit',redirect:'error',cache:'no-store',body:JSON.stringify(body),signal:c.signal})
       check(r.ok,'Request failed · HTTP '+r.status)
       return await r.json()
-    }finally{clearTimeout(timeout)}
+    }finally{clearTimeout(timeout);signal?.removeEventListener('abort',abort)}
   }
   let id=0
-  async function rpc(method,params=[]){
+  async function rpc(method,params=[],signal){
     const request=++id
-    const data=await post(rpcURL,{jsonrpc:'2.0',method,params,id:request})
+    const data=await post(rpcURL,{jsonrpc:'2.0',method,params,id:request},signal)
     check(data?.id===request&&data.jsonrpc==='2.0'&&!data.error,'RPC rejected '+method)
     return data.result
   }
   function fresh(time,now=Date.now()){
     return Number.isSafeInteger(time)&&time>0&&now-time<=ttl&&time<=now+2000
   }
-  async function network(call=rpc,address=null){
+  async function network(call,address=null,signal){
+    if(call===undefined)call=(method,params)=>rpc(method,params,signal)
     check(hex(await call('eth_chainId',[]))===chain,'Unexpected RPC network')
     const block=await call('eth_getBlockByNumber',['latest',false])
     const height=hex(block?.number),time=hex(block?.timestamp)*1000
@@ -47,7 +50,7 @@ const Testnet = (() => {
       balance=digits.slice(0,-18)+'.'+digits.slice(-18,-12)
     }
     check(fresh(time),'Block expired')
-    return {height,time,version,balance}
+    return {chain,height,time,version,balance}
   }
   function normalize(data,now=Date.now(),base='ETH'){
     const pricing=typeof require==='function'?require('./pricing.js'):Pricing
@@ -67,9 +70,11 @@ const Testnet = (() => {
       })
     })
     check(bids[0].price<asks[0].price,'Crossed book')
-    return {coin:base,bids,asks,time:data.time,mid:(bids[0].price+asks[0].price)/2}
+    return {chain,coin:base,bids,asks,time:data.time,mid:(bids[0].price+asks[0].price)/2}
   }
-  async function book(base='ETH'){return normalize(await post(infoURL,{type:'l2Book',coin:base}),Date.now(),base)}
+  async function book(base='ETH',signal){
+    return normalize(await post(infoURL,{type:'l2Book',coin:base},signal),Date.now(),base)
+  }
   // The user explicitly requests account access. No signatures, chain changes or writes.
   function wallet(publish){
     let provider=null,seq=0
@@ -94,7 +99,7 @@ const Testnet = (() => {
         check(typeof address==='string'&&/^0x[\da-f]{40}$/i.test(address),'Invalid account')
         const current=hex(await active.request({method:'eth_chainId'}))
         if(n!==seq)return
-        if(current!==chain)return publish({status:'Wrong network · select Elysium Testnet (99801) in your wallet'})
+        if(current!==chain)return publish({status:'Wrong network · select Elysium '+name+' ('+chain+') in your wallet'})
         publish({address,status:'Connected'})
       }catch(e){
         if(n===seq){detach();publish({status:e.code===4001?'Request declined':'Wallet unavailable'})}
@@ -110,6 +115,13 @@ const Testnet = (() => {
       return sync(true)
     }}
   }
-  return {network,book,wallet,normalize,fresh,chain,rpcURL,infoURL}
+  return Object.freeze({name,chain,rpcURL,infoURL,explorer,network,book,wallet,normalize,fresh})
+ }
+ return Object.freeze({
+  testnet:adapter({name:'Testnet',chain:99801,rpcURL:'https://testnet-rpc.elysium.kinetiq.xyz',
+    infoURL:'https://api.hyperliquid-testnet.xyz/info',explorer:'https://elysium.kinetiq.xyz/testnet-explorer'}),
+  mainnet:adapter({name:'Mainnet',chain:99901,rpcURL:'https://rpc.elysium.kinetiq.xyz',
+    infoURL:'https://api.hyperliquid.xyz/info',explorer:'https://elysium.kinetiq.xyz/explorer'})
+ })
 })()
-if(typeof module!=='undefined')module.exports=Testnet
+if(typeof module!=='undefined')module.exports=Networks

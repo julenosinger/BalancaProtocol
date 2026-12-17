@@ -4,11 +4,11 @@ Standalone multi-pair market-making simulator. The dashboard compares inventory 
 
 ## Local preview
 
-Open index.html with pricing.js and engine.js in the same directory. Run `node --test engine.test.cjs` for the model checks. No dependencies, wallet, network or keys are needed.
+Open index.html with pricing.js, engine.js, networks.js and monitor.js in the same directory. Run `node --test engine.test.cjs` for the model checks. No dependencies, wallet, network or keys are needed.
 
 ## Scope
 
-This pre-event design baseline adapts an existing Balança HTML simulation. Document any future hackathon changes separately. All prices, orders and positions are synthetic. No transactions are sent. This repository has no runtime dependency on Elligentt.
+This pre-event design baseline adapts an existing Balança HTML simulation. Document any future hackathon changes separately. Simulator prices, orders and positions are synthetic. The two read-only monitors use external data. No transactions are sent. This repository has no runtime dependency on Elligentt.
 
 The default ETH pool starts with 50 ETH and 150,000 USDC at $3,000 per ETH. An additional $40,000 is reserved for simulated hedge margin. Hedging offsets changes relative to 50 ETH. The initial inventory remains exposed. Net results include this inventory, simulated execution costs and funding. The model uses floating point approximations for illustration only. No liquidation engine, real exchange execution, external prices, contracts or custody are included.
 
@@ -34,16 +34,25 @@ Market accepts a third constructor argument, a synchronous reader of already nor
 
 For a future Elysium adapter, fetch and validate the network, market, units, block continuity and freshness externally, normalize the clock and reference price, then supply coherent immutable snapshots. Archive inputs for replay. This demo contains no RPC calls, contract ABI or live order submission. Its floating-point model is unsuitable for settlement.
 
-## Testnet monitor
+## Read-only network monitors
 
-Open **Elysium Testnet** for a separate read-only view. The default simulator is offline. For wallet extensions serve the folder over HTTPS or run `python3 -m http.server 8080 --bind 127.0.0.1` and open http://127.0.0.1:8080. No wallet is required to inspect market depth. Run `node --test *.test.cjs` for offline regression tests.
+Choose **Testnet** or **Mainnet** in the header. Neither environment is selected automatically. The default simulator is offline. For wallet extensions serve the folder over HTTPS or run `python3 -m http.server 8080 --bind 127.0.0.1` and open http://127.0.0.1:8080. No wallet is required to inspect market depth. Run `node --test *.test.cjs` for offline regression tests.
 
-- Elysium Testnet RPC checks chain 99801, fetches a block, then reads ArbSys at 0x64 at that exact block. The three selectors correspond to arbBlockNumber(), arbChainID() and arbOSVersion(). These cross-checks use one RPC, not independent consensus proofs.
+- The selected RPC checks chain 99801 (testnet) or 99901 (mainnet), fetches a block, then reads ArbSys at 0x64 at that exact block. The three selectors correspond to arbBlockNumber(), arbChainID() and arbOSVersion(). These cross-checks use one RPC, not independent consensus proofs.
 - Connect wallet uses an injected EIP-1193 provider and requests account visibility only. Select the correct chain in the wallet. The account is used for eth_getBalance via public RPC. No account is sent to Hyperliquid. The display truncates to six HYPE decimals. Disconnect clears local access in this page, without revoking wallet permissions.
-- The selected perpetual depth table walks a separate Hyperliquid testnet l2Book snapshot. Its REST data has no Elysium or HyperCore block attestation. It never feeds simulated fills. Book and block expire independently after 15 seconds. Refresh is manual by default.
-- EL1Read is pending a confirmed testnet deployment address, ABI, market IDs, unit scales and freshness semantics. ArbSys and REST do not demonstrate a HyperCore precompile integration. No transaction, order or smart contract is deployed.
+- The selected perpetual depth table walks a separate Hyperliquid l2Book snapshot for the selected environment. Its REST data has no Elysium or HyperCore block attestation. It never feeds simulated fills. Book and block expire independently after 15 seconds. Refresh is manual by default.
+- EL1Read is pending a confirmed per-network deployment address, ABI, market IDs, unit scales and freshness semantics. ArbSys and REST do not demonstrate a HyperCore precompile integration. No transaction, order or smart contract is deployed.
 
-References: [Elysium network](https://elysium.kinetiq.xyz/docs/connecting-to-elysium), [addresses](https://elysium.kinetiq.xyz/docs/contract-addresses), [market data](https://elysium.kinetiq.xyz/docs/hypercore-market-data), [Hyperliquid info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint).
+Switching environments pauses playback, cancels requests, clears balances and snapshots, detaches wallet listeners and turns off auto-refresh. The simulator keeps its own in-memory runs. Late responses cannot overwrite a different environment. Each environment has fixed endpoints in networks.js and never falls back to another chain. A wrong wallet chain hides the account and blocks balance requests. Reload always starts in Simulation.
+
+| Environment | Chain | RPC | Order book |
+| --- | --- | --- | --- |
+| Mainnet | 99901 | https://rpc.elysium.kinetiq.xyz | https://api.hyperliquid.xyz/info |
+| Testnet | 99801 | https://testnet-rpc.elysium.kinetiq.xyz | https://api.hyperliquid-testnet.xyz/info |
+
+For optional browser checks, install Python Playwright and Chromium and run `python environments.browser.py`. Set `CHROME` to use a specific browser executable. The checks use a simulated wallet and stubbed endpoints.
+
+References [Elysium network](https://elysium.kinetiq.xyz/docs/connecting-to-elysium), [addresses](https://elysium.kinetiq.xyz/docs/contract-addresses), [market data](https://elysium.kinetiq.xyz/docs/hypercore-market-data), [Hyperliquid info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint).
 
 ## Market selection
 
@@ -51,4 +60,4 @@ Select ETH, BTC, HYPE or SOL against USDC. Switching pairs pauses playback and p
 
 Each synthetic market starts with $150,000 of the base asset and 150,000 USDC. Prices at tick zero are illustrative ($3,000 ETH, $60,000 BTC, $50 HYPE and $100 SOL). Depth, default order quantities and hedge targets scale to the same initial dollar exposure. Pass the asset symbol as the fourth Market argument.
 
-The monitor opens on the selected asset and supports independent perpetual selection. These books are Hyperliquid testnet data. They do not establish token addresses or spot pools on Elysium. No mainnet transactions or token approvals are supported.
+The monitor opens on the selected asset and supports independent perpetual selection. These books are Hyperliquid perpetual market data. They do not establish token addresses or spot pools on Elysium. No mainnet transactions or token approvals are supported.
