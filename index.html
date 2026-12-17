@@ -60,8 +60,22 @@ a{color:var(--dim);text-decoration:none;font-weight:600}a:hover,a:focus{color:va
 #quote{line-height:1.55}
 @media(max-width:920px){#pricing{grid-template-columns:1fr}}
 @media(max-width:480px){.links{gap:5px;font-size:12px}#pricing td,#pricing th{font-size:11px;padding:8px 2px}#pricing button{font-size:12px;padding:10px 5px}}
+
+[hidden]{display:none!important}
+#testnet .grid{grid-template-columns:1fr 1fr}
+#testnet section{overflow-wrap:anywhere}
+#testnet .tag.down{color:var(--red)}
+#testnet .dim{line-height:1.6}
+#testnet a{color:var(--green);text-decoration:underline}
+#testnet summary{cursor:pointer}
+#testnet .scroll{overflow:auto}
+#autoRead{width:auto;margin:0 6px 0 0;accent-color:var(--green)}
+#address{font:12px monospace}
+#testnet td,#testnet th{white-space:nowrap;padding:11px 6px}
+#testnet .notice{background:var(--soft);border-radius:8px;padding:12px 16px;font-size:13px}
+@media(max-width:820px){#testnet .grid{grid-template-columns:1fr}}
 </style></head><body>
-<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><select id="theme" aria-label="Color theme"><option>Dark</option><option>Light</option><option>System</option></select></header>
+<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><div class="row"><button id="monitorBtn" class="primary">Elysium Testnet</button><select id="theme" aria-label="Color theme"><option>Dark</option><option>Light</option><option>System</option></select></div></header>
 <main id="overview"><div class="bar"><div><h1>Market overview</h1><small>ETH / USDC &nbsp; · &nbsp; PropAMM &nbsp; · &nbsp; <span id="clock"></span></small></div>
 <nav><select id="scenario" aria-label="Market scenario"><option>Normal</option><option>Bull market</option><option>Bear market</option><option>High volatility</option><option>Liquidity crisis</option><option>Flash crash</option><option>Thin liquidity</option><option>Oracle outage</option><option>Hedge outage</option></select>
 <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
@@ -99,6 +113,30 @@ a{color:var(--dim);text-decoration:none;font-weight:600}a:hover,a:focus{color:va
 <div id="log"><table><thead><tr><th>Tick</th><th>Pool action</th><th>ETH</th><th>Price</th></tr></thead><tbody id="events"></tbody></table></div></section>
 </div>
 <footer>Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
+<main id="testnet" hidden>
+<div class="bar"><div><h1>Elysium Testnet</h1><small>Read-only diagnostics · Independent of the simulator</small></div>
+<div class="row"><label><input id="autoRead" type="checkbox">Auto-refresh</label><button id="refresh" class="primary">Refresh</button></div></div>
+<div class="grid">
+<section><div class="row"><h2>Elysium block</h2><span class="tag" id="badge"></span></div>
+<b id="block">—</b><small id="arb"></small><p class="down" role="status" id="netError"></p>
+<hr><div class="row"><h2>ArbSys</h2><a href="https://elysium.kinetiq.xyz/testnet-explorer" target="_blank" rel="noopener">Explorer ↗</a></div>
+<p class="dim">Three calls at 0x64 check the block height, chain ID and ArbOS version against the same RPC block.</p>
+<p class="notice">EL1Read · Pending verified testnet address and ABI. No HyperCore precompile data is displayed.</p></section>
+<section><div class="row"><h2>Browser wallet</h2><span class="tag">Read only</span></div>
+<p id="walletState" role="status">Disconnected</p><p id="address"></p><b id="balance">—</b>
+<div class="row"><button id="connect">Connect wallet</button><button id="unlink" hidden>Disconnect</button></div>
+<p class="dim">Optional. Your public address is sent to the Elysium testnet RPC to read native HYPE. Disconnect clears the local session. No signatures or transactions.</p>
+<hr><details><summary>Wallet network settings</summary><p class="dim">Elysium Testnet · 99801 (0x185d9) · HYPE<br>https://testnet-rpc.elysium.kinetiq.xyz<br>Open on HTTPS or localhost if your extension cannot access local files.</p></details></section></div>
+<div class="grid"><section><div class="row"><h2>ETH perpetual</h2><span class="tag" id="feed"></span></div>
+<b id="midpoint">—</b><small id="top"></small><p id="bookError" class="down" role="status"></p>
+<hr><h2>Hyperliquid Testnet API</h2><p class="dim">Direct L2 book snapshot from api.hyperliquid-testnet.xyz. This separate data source can remain available during Elysium RPC outages.</p>
+<p class="dim">Snapshots expire after 15 seconds. Auto-refresh waits five seconds between reads and pauses in the background.</p></section>
+<section><h2>Depth estimate</h2><p><label for="liveQty">Order size · ETH</label></p>
+<input id="liveQty" type="number" min=".01" max="1000" step=".01" value="2">
+<div class="scroll"><table><thead><tr><th>Side</th><th>Avg. price</th><th>Filled ETH</th><th>Impact (bps)</th><th>Open ETH</th></tr></thead><tbody id="liveRows"></tbody></table></div>
+<p class="dim" id="walkStatus"></p></section></div>
+<footer>Read-only estimates from test networks. No orders are placed. Returning to the simulator keeps its previous state paused.</footer>
+</main>
 <script src="pricing.js"></script>
 <script src="engine.js"></script>
 <script>
@@ -276,4 +314,4 @@ el('export').onclick=()=>{
 }
 reset(120);window.onresize=plot
 setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i++){m.step();if(replaying)replayTick();if(m.halted)pause()}draw()}},650)
-</script></body></html>
+</script><script src="testnet.js"></script><script src="monitor.js"></script></body></html>

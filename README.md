@@ -33,3 +33,14 @@ Customer buys reduce pool inventory. A positive offset buys perpetual asks and a
 Market accepts a third constructor argument, a synchronous reader of already normalized snapshots. The default is Pricing.synthetic. A snapshot has market ETH/USDC, integer height, timestampMs, bids descending and asks ascending. Rows contain price (USDC/ETH) and size (ETH). Each simulation tick represents 1,000 model milliseconds. Missing data, crossed or unsorted levels, nonpositive values, timestamps in the future or older than 1,500 model milliseconds and levels beyond 10% of reference fail closed. These are prototype policy choices.
 
 For a future Elysium adapter, fetch and validate the network, market, units, block continuity and freshness externally, normalize the clock and reference price, then supply coherent immutable snapshots. Archive inputs for replay. This demo contains no RPC calls, contract ABI or live order submission. Its floating-point model is unsuitable for settlement.
+
+## Testnet monitor
+
+Open **Elysium Testnet** for a separate read-only view. The default simulator is offline. For wallet extensions serve the folder over HTTPS or run `python3 -m http.server 8080 --bind 127.0.0.1` and open http://127.0.0.1:8080. No wallet is required to inspect market depth. Run `node --test *.test.cjs` for offline regression tests.
+
+- Elysium Testnet RPC checks chain 99801, fetches a block, then reads ArbSys at 0x64 at that exact block. The three selectors correspond to arbBlockNumber(), arbChainID() and arbOSVersion(). These cross-checks use one RPC, not independent consensus proofs.
+- Connect wallet uses an injected EIP-1193 provider and requests account visibility only. Select the correct chain in the wallet. The account is used for eth_getBalance via public RPC. No account is sent to Hyperliquid. The display truncates to six HYPE decimals. Disconnect clears local access in this page, without revoking wallet permissions.
+- The ETH perpetual depth table walks a separate Hyperliquid testnet l2Book snapshot. Its REST data has no Elysium or HyperCore block attestation. It never feeds simulated fills. Book and block expire independently after 15 seconds. Refresh is manual by default.
+- EL1Read is pending a confirmed testnet deployment address, ABI, market IDs, unit scales and freshness semantics. ArbSys and REST do not demonstrate a HyperCore precompile integration. No transaction, order or smart contract is deployed.
+
+References: [Elysium network](https://elysium.kinetiq.xyz/docs/connecting-to-elysium), [addresses](https://elysium.kinetiq.xyz/docs/contract-addresses), [market data](https://elysium.kinetiq.xyz/docs/hypercore-market-data), [Hyperliquid info endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint).
