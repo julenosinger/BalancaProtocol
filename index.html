@@ -22,12 +22,33 @@ input{width:100%;margin:8px 0 13px}button.trade{flex:1;background:var(--soft)}fo
 #log{max-height:235px;overflow:auto;margin-top:8px}#log th{position:sticky;top:0;background:var(--card)}
 @media(max-width:940px){.metrics{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.bar{gap:18px}}
 @media(max-width:580px){header{padding:12px 4%}main{margin:22px auto}.metrics,.grid{gap:9px}article,section{padding:14px}small,.dim,label,td,th{font-size:12px}nav{gap:6px}button,select{padding:9px;font-size:13px}#chart{height:168px}.tag{font-size:11px}strong{font-size:21px}b{font-size:19px}h1{font-size:25px}}
+
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+a{color:var(--dim);text-decoration:none;font-weight:600}a:hover,a:focus{color:var(--green)}
+.links{display:flex;gap:22px;font-size:13px}
+#risk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:15px;margin-top:15px}
+#risk section{display:flex;flex-direction:column;gap:14px}
+#risk p{margin:0}#risk hr{margin:0}#risk .row{font-size:13px}
+#risk input{margin:6px 0 0;width:100%;color:var(--ink);font-size:15px}
+#settings{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#settings button,#settings p{grid-column:1/-1}
+.track{height:6px;background:var(--soft);border-radius:10px;margin-top:8px;overflow:hidden}
+.track span{height:100%;display:block;border-radius:10px;background:currentColor}
+#riskMsg,.down{color:var(--red)}
+#riskMsg:empty,#note:empty{display:none}
+#notice{margin:16px 0 0;padding:12px 16px;border-left:3px solid var(--green);background:var(--soft);line-height:1.5;font-size:13px;border-radius:4px}
+#notice.warning{border-color:var(--red)}
+#report,#limits{border-color:var(--line)}
+#halt{color:var(--red);font-weight:bold}
+#play{min-width:85px}
+@media(max-width:1060px){#risk{grid-template-columns:1fr 1fr}#risk section:last-child{grid-column:1/-1}}
+@media(max-width:720px){#risk{grid-template-columns:1fr}.links{order:3;width:100%;justify-content:space-between;padding-top:6px}.bar nav{width:100%}.bar button,.bar select{flex:auto}#risk{gap:9px}}
 </style></head><body>
-<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span class="tag">SIMULATION</span></div><select id="theme" aria-label="Color theme"><option>Dark</option><option>Light</option><option>System</option></select></header>
-<main><div class="bar"><div><h1>Market overview</h1><small>ETH / USDC &nbsp; · &nbsp; PropAMM &nbsp; · &nbsp; <span id="clock"></span></small></div>
-<nav><select id="scenario" aria-label="Market scenario"><option>Normal</option><option>Flash crash</option><option>Thin liquidity</option><option>Oracle outage</option><option>Hedge outage</option></select>
+<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><select id="theme" aria-label="Color theme"><option>Dark</option><option>Light</option><option>System</option></select></header>
+<main id="overview"><div class="bar"><div><h1>Market overview</h1><small>ETH / USDC &nbsp; · &nbsp; PropAMM &nbsp; · &nbsp; <span id="clock"></span></small></div>
+<nav><select id="scenario" aria-label="Market scenario"><option>Normal</option><option>Bull market</option><option>Bear market</option><option>High volatility</option><option>Liquidity crisis</option><option>Flash crash</option><option>Thin liquidity</option><option>Oracle outage</option><option>Hedge outage</option></select>
 <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
-<button id="reset">↺ Reset</button><button class="primary" id="play">▶︎ Play</button></nav></div>
+<button id="replay">Replay</button><button id="reset">↺ Reset</button><button class="primary" id="play">Play</button><button id="halt">Stop</button></nav></div><div id="notice"></div>
 <div class="metrics" id="stats"></div>
 <div class="grid"><section><div class="row"><h2>Net performance</h2><small>USD · Last 180 ticks</small></div>
 <p class="dim"><span class="up">● Strategy</span> &nbsp; <span class="alt">● Unhedged</span></p>
@@ -36,19 +57,31 @@ input{width:100%;margin:8px 0 13px}button.trade{flex:1;background:var(--soft)}fo
 <section><div class="row"><h2>Inventory balance</h2><button class="tag" id="hedge"></button></div>
 <svg id="scale" viewBox="0 0 320 152" role="img" aria-label="Inventory deviation versus hedge"></svg>
 <div class="row"><small>Net delta vs. target</small><span id="delta"></span></div>
-<hr><div class="row"><small>Hedge threshold</small><span>$8,000</span></div><p class="dim">Only deviations from the 50 ETH target are hedged. The base inventory stays exposed.</p></section></div>
-<div class="grid"><section><div class="row"><h2>Execution log</h2><button id="export">Export CSV ↓</button></div>
+<hr><div class="row"><small>Hedge threshold</small><span id="threshold"></span></div><p class="dim">Only deviations from the 50 ETH target are hedged. The base inventory stays exposed.</p></section></div>
+<div id="risk">
+<section><div class="row"><h2>Risk center</h2><span class="tag" id="state"></span></div><div id="meters"></div><hr><div id="balances"></div></section>
+<section><h2>P&amp;L breakdown</h2><div id="report"></div><hr><div id="net"></div><small>Spread includes inventory skew. The unhedged benchmark uses the same customer fills.</small></section>
+<section id="limits"><h2>Risk limits</h2>
+<form id="settings">
+<label>Hedge trigger ($)<input id="trigger" type="number" min="100" max="150000" value="8000" required></label>
+<label>Max exposure ($)<input id="exposure" type="number" min="100" max="150000" value="60000" required></label>
+<label>Loss stop ($)<input id="loss" type="number" min="100" max="100000" value="15000" required></label>
+<label>Max order (ETH)<input id="maxSize" type="number" min=".01" max="10" step=".01" value="5" required></label>
+<button class="primary">Apply limits</button><p id="riskMsg" role="status"></p></form>
+<small>Loss stop freezes execution until Reset. Open positions remain exposed. Reset keeps your limits.</small>
+</section></div>
+<div class="grid" id="activity"><section><div class="row"><h2>Execution log</h2><button id="export">Export CSV ↓</button></div>
 <div id="log"><table><thead><tr><th>Tick</th><th>Pool action</th><th>ETH</th><th>Price</th></tr></thead><tbody id="events"></tbody></table></div></section>
 <section><div class="row"><h2>Simulate trade</h2><span class="tag" id="status"></span></div>
 <hr><label for="qty">Your order · ETH</label><input type="number" id="qty" value="2" min=".01" max="5" step=".01">
 <div class="row"><button class="trade up" id="buy">Buy ETH</button><button class="trade down" id="sell">Sell ETH</button></div><p id="quote" class="dim"></p><p id="note" role="status"></p></section></div>
-<footer>Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. CSV includes the latest 100 fills.</footer></main>
+<footer>Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
 <script src="engine.js"></script>
 <script>
 const el=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const usd=n=>currency.format(n),fmt=n=>n.toFixed(2)
-let m,playing=false,hedging=true
+let m,playing=false,hedging=true,stopped=false,historyLog=[],replaying=false,until=0,cursor=0,initial
 const scheme=matchMedia('(prefers-color-scheme:light)')
 try{el('theme').value=localStorage.getItem('balanca-theme')||'Dark'}catch{}
 function theme(){
@@ -82,35 +115,101 @@ function scale(){
 }
 function quote(){
  const size=el('qty').valueAsNumber,q=m.quote(size)
- el('quote').textContent=m.stale?'Quotes suspended':size>0&&size<=5?'Ask '+usd(q.ask)+' · Bid '+usd(q.bid):'Order limit 5 ETH'
+ el('quote').textContent=m.stale||m.halted||stopped?'Quotes suspended':size>0&&size<=m.limits.maxSize?'Ask '+usd(q.ask)+' · Bid '+usd(q.bid):'Order limit '+m.limits.maxSize+' ETH'
 }
 function draw(){
  const card=(name,value,sub,color='')=>'<article><small>'+name+'</small><b class="'+color+'">'+value+'</b><small>'+sub+'</small></article>'
  el('clock').textContent='Tick '+m.time
  el('stats').innerHTML=card('Pool value',usd(m.eth*m.price+m.cash),fmt(m.eth)+' ETH in pool')+card('Strategy P&L',usd(m.pnl),'After costs and funding',m.pnl>=0?'up':'down')+card('ETH price',usd(m.price),'Simulated market')+card('Hedge equity',usd(m.margin),'Initial margin $40,000')
  el('hedge').textContent=hedging?'Hedge on':'Hedge off'
- el('status').textContent=m.stale?'Oracle stale':m.offline?'Hedge offline':m.depth===1?'Thin book':'Simulation'
+ const state=stopped?'Stopped':m.state
+ el('status').textContent=el('state').textContent=state
+ el('threshold').textContent=usd(m.limits.trigger)
+ const line=(name,value,c='')=>'<div class="row" style="padding:5px 0"><small>'+name+'</small><span class="'+c+'">'+value+'</span></div>'
+ const meter=(name,x,max)=>'<div style="margin-bottom:12px">'+line(name,usd(x)+' / '+usd(max))+'<div class="track"><span class="'+(x>=max*.8?'down':'up')+'" style="width:'+Math.min(100,100*x/Math.max(max,.01))+'%"></span></div></div>'
+ el('meters').innerHTML=meter('Net exposure',m.exposure,m.limits.exposure)+meter('Loss from start',Math.max(0,-m.pnl),m.limits.loss)+meter('Margin used',m.floor,Math.max(0,m.margin))
+ el('balances').innerHTML=line('Pool cash',usd(m.cash))+line('Swap volume',usd(m.volume))+line('Max drawdown',usd(m.drawdown))+line('Blocked auto orders',m.blocked)
+ el('report').innerHTML=[['Spread captured',m.spread],['Inventory change',m.bare-m.spread],['Perpetual P&L',m.gross],['Funding',m.funding],['Hedge fees',-m.fees],['Market impact',-m.impact]].map(([label,v])=>line(label,usd(v),v<0?'down':'up')).join('')
+ el('net').innerHTML=line('Net P&L',usd(m.pnl),m.pnl<0?'down':'up')
+ const details={'Flash crash':'Price drops 6% at tick 30.','Oracle outage':'Quotes stop at tick 20.','Hedge outage':'Hedging stops at tick 20.','Liquidity crisis':'Hedge depth falls to 0.25 ETH at tick 20.','Thin liquidity':'Hedge fills capped at 1 ETH per tick.'}
+ const reason=stopped?'Simulation frozen. Resume to enable controls.':m.halted?'Loss stop triggered. Reset to restart.':m.stale?'Oracle stale. Quotes and hedges suspended.':m.restricted?'Only risk-reducing swaps allowed.':!hedging?'Automatic hedge disabled. Existing positions stay open.':details[m.scenario]||'Synthetic ETH / USDC market. No funds connected.'
+ el('notice').textContent=(replaying?'Replay · '+m.time+' / '+until+' · ':'')+reason
+ el('notice').className=stopped||m.halted||m.stale||m.restricted?'warning':''
+ for(const id of ['buy','sell','hedge','replay','qty','scenario'])el(id).disabled=stopped||replaying||m.halted
+ el('play').disabled=stopped||m.halted
+  el("replay").disabled=stopped||replaying
+ for(const field of el('settings').elements)field.disabled=stopped||replaying||m.halted
+ el('halt').textContent=stopped?'Resume':'Stop'
  el('delta').textContent=fmt(m.delta)+' ETH'
  el('bare').textContent='Unhedged '+usd(m.bare)
  el('cost').textContent='Hedge costs '+usd(m.cost)
  el('events').innerHTML=m.events.map(([t,a,n,p])=>'<tr><td>'+t+'</td><td>'+a+'</td><td class="'+(n>0?'up':'down')+'">'+(n>0?'+':'')+fmt(n)+'</td><td>'+usd(p)+'</td></tr>').join('')||'<tr><td colspan="4">Press Play or simulate a trade.</td></tr>'
  plot();scale();quote()
 }
-function pause(){playing=false;el('play').textContent='▶︎ Play'}
-function reset(n=0){pause();m=new Market(el('scenario').value,hedging);for(let i=0;i<n;i++)m.step();el('note').textContent='';draw()}
+function pause(){playing=false;el('play').textContent='Play'}
+const keys=['trigger','exposure','loss','maxSize']
+function reflect(){
+ for(const key of keys)el(key).value=m.limits[key]
+ el('qty').max=m.limits.maxSize
+}
+function reset(n=0){
+ pause();stopped=false;replaying=false;historyLog=[]
+ initial={hedging,limits:m?.limits}
+ m=new Market(el('scenario').value,hedging)
+ if(initial.limits)m.configure(initial.limits)
+ for(let i=0;i<n;i++)m.step()
+ el('note').textContent=el('riskMsg').textContent=''
+ reflect();draw()
+}
+function action(type,value){
+ let error=''
+ if(type==='limits'){m.configure(value);reflect()}
+ else if(type==='hedge')hedging=m.hedging=value
+ else {
+  error=m.trade(type,value)
+  m.series[m.series.length-1]=[m.pnl,m.bare]
+ }
+ if(!error&&!replaying)historyLog.push({tick:m.time,type,value})
+ return error
+}
+function play(){playing=true;el('play').textContent='Pause'}
+function replayTick(){
+ while(cursor<historyLog.length&&historyLog[cursor].tick===m.time){
+  const {type,value}=historyLog[cursor++];action(type,value)
+ }
+ if(m.time>=until){pause();replaying=false;el('note').textContent='Replay complete.'}
+}
+el('replay').onclick=()=>{
+ until=m.time;cursor=0;replaying=true
+ hedging=initial.hedging;m=new Market(m.scenario,hedging)
+ if(initial.limits)m.configure(initial.limits)
+ el('note').textContent=el('riskMsg').textContent=''
+ reflect();play();replayTick();draw()
+}
+el('settings').onsubmit=e=>{
+ e.preventDefault()
+ try{
+  action('limits',Object.fromEntries(keys.map(k=>[k,el(k).valueAsNumber])))
+  el('riskMsg').textContent='Limits applied.';el('riskMsg').style.color='var(--green)'
+  if(m.halted)pause()
+  draw()
+ }catch(error){el('riskMsg').style.color='var(--red)';el('riskMsg').textContent=error.message}
+}
 el('scenario').onchange=el('reset').onclick=()=>reset()
-el('play').onclick=()=>{if(playing)pause();else{playing=true;el('play').textContent='Ⅱ Pause'}}
-el('hedge').onclick=()=>{hedging=m.hedging=!hedging;el('note').textContent=hedging?'Hedge checks resume next tick.':'Existing positions remain open.';draw()}
+el('play').onclick=()=>playing?pause():play()
+el('halt').onclick=()=>{pause();stopped=!stopped;draw()}
+el('hedge').onclick=()=>{action('hedge',!hedging);el('note').textContent=hedging?'Hedge checks resume next tick.':'Existing positions remain open.';draw()}
 el('qty').oninput=quote
 for(const side of ['buy','sell'])el(side).onclick=()=>{
- const err=m.trade(side,el('qty').valueAsNumber)
- el('note').textContent=err||'Simulated fill recorded. Hedge check on next tick.'
- m.series[m.series.length-1]=[m.pnl,m.bare];draw()
+ const err=action(side,el('qty').valueAsNumber)
+ el('note').textContent=err||'Simulated fill recorded.'
+ if(m.halted)pause()
+ draw()
 }
 el('export').onclick=()=>{
  const csv=['tick,action,eth,price',...m.events.map(row=>row.join(','))].join('\n')
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='balanca-simulation.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 reset(120);window.onresize=plot
-setInterval(()=>{if(playing){for(let i=0;i<Number(el('speed').value);i++)m.step();draw()}},650)
+setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i++){m.step();if(replaying)replayTick();if(m.halted)pause()}draw()}},650)
 </script></body></html>
