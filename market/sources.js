@@ -1,6 +1,7 @@
+const MarketSources=(()=>{
 'use strict'
-const networks = require('../networks')
-const {decimal} = require('../balances/common')
+const networks = typeof module==='object'?require('../networks'):Networks
+const {decimal} = typeof module==='object'?require('../balances/common'):BalanceData
 const SCALE = 10n ** 18n
 const TTL = 15000
 const assets = new Set(['HYPE','BTC','ETH','SOL'])
@@ -94,4 +95,6 @@ async function anchor(post, network, now) {
     BigInt(height) === BigInt(block.number) && BigInt(chainId) === BigInt(chain) && BigInt(version)>0n, 'ArbSys mismatch')
   return {time, hash:block.hash, height:BigInt(height), version:BigInt(version), to}
 }
-module.exports = {SCALE, TTL, fresh, scope, check, el1Read, parseBook, parseContext, anchor}
+return {SCALE, TTL, fresh, scope, check, el1Read, parseBook, parseContext, anchor}
+})()
+if(typeof module==="object")module.exports=MarketSources

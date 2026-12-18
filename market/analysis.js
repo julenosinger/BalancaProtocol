@@ -1,5 +1,6 @@
+const MarketAnalysis=(()=>{
 'use strict'
-const {SCALE, check, fresh} = require('./sources')
+const {SCALE, check, fresh} = typeof module==='object'?require('./sources'):MarketSources
 const BPS = 10000n
 const abs = x => x<0n ? -x : x
 const ceil = (x,y) => (x+y-1n)/y
@@ -129,4 +130,6 @@ function scenario(input) {
   const net=inventory+position
   return {env,net,residual:net-target,insufficientMargin:margin<required,canExecute:false}
 }
-module.exports={analyze,reconcile,scenario}
+return {analyze,reconcile,scenario}
+})()
+if(typeof module==="object")module.exports=MarketAnalysis

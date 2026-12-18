@@ -1,6 +1,7 @@
+const MarketSession=(()=>{
 'use strict'
-const {TTL, fresh, scope, check, el1Read, parseBook, parseContext, anchor} = require('./sources')
-const {analyze} = require('./analysis')
+const {TTL, fresh, scope, check, el1Read, parseBook, parseContext, anchor} = typeof module==='object'?require('./sources'):MarketSources
+const {analyze} = typeof module==='object'?require('./analysis'):MarketAnalysis
 const providers = {book:'Hyperliquid.l2Book', context:'Hyperliquid.metaAndAssetCtxs', rpc:'Elysium.ArbSys'}
 
 async function request(url, body, signal) {
@@ -23,16 +24,21 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
     current = null
     previous?.abort()
   }
-  async function read(env, asset) {
+  async function read(env, asset, selected=null) {
     cancel()
     const network = scope(env,asset)
+    if(selected) check(selected.env===env, "Market environment mismatch")
     const run = current = new AbortController()
     const start = now()
     async function load(key) {
-      const id = env+'/'+key
-      const meta = {env,asset,chain:network.chain,source:providers[key],start}
+      const chain=selected?.chain??network.chain
+      const provider=key==='rpc'&&selected&&selected.family!=='Elysium'?selected.family+'.RPC':providers[key]
+      const group=[env,chain,provider,key].join('/')
+      const id=group+'/'+asset
+      const meta = {env,asset,chain,source:provider,start}
       const {failures=0,until=0} = breakers.get(id) || {}
-      if (start < until) return {...meta, error:'circuit open', retryAt:until, value:null}
+      const retryAt=Math.max(until,breakers.get(group)?.until??0)
+      if (start < retryAt) return {...meta, error:'circuit open', retryAt, value:null}
       const controller = new AbortController()
       const abort = () => controller.abort()
       run.signal.addEventListener('abort', abort)
@@ -43,12 +49,15 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
       }
       try {
         const stop = new Promise((_,reject) => controller.signal.addEventListener('abort',()=>reject(Error('cancelled or timed out')),{once:true}))
-        const pending = key==='rpc' ? anchor(send,network,now) :
+        const pending = key==='rpc' ? (selected&&selected.family!=='Elysium'
+          ?ChainRegistry.block(selected,ChainRegistry.rpc(selected,controller.signal,send))
+          :anchor(send,network,now)) :
           send(network.infoURL,key==='book'?{type:'l2Book',coin:asset}:{type:'metaAndAssetCtxs'})
         const raw = await Promise.race([pending,stop])
         const received = now()
         const value = key==='book'?parseBook(raw,asset,received):key==='context'?parseContext(raw,asset):raw
         check(current===run && fresh(start,received) && fresh(value.time??start,received), 'expired read')
+        if((breakers.get(group)?.until??0)<=received)breakers.delete(group)
         if (value.issues?.length) {
           breakers.set(id,{failures:failures+1,until:failures>=2?received+30000:0})
         } else breakers.delete(id)
@@ -56,7 +65,12 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
       } catch (error) {
         if (current===run) {
           const delay = error.cooldown || (failures>=2 ? 30000 : 0)
-          breakers.set(id,{failures:failures+1,until:now()+delay})
+          if(error.cooldown) breakers.set(group,{until:now()+delay})
+          else if(error instanceof TypeError && error.message==='Failed to fetch' || /^HTTP 5/.test(error.message)){
+            const n=(breakers.get(group)?.failures??0)+1
+            breakers.set(group,{failures:n,until:n>=3?now()+30000:0})
+          }
+          else breakers.set(id,{failures:failures+1,until:now()+delay})
         }
         return {...meta,value:null,error:error.message}
       } finally {
@@ -91,4 +105,6 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
   }
   return {read,cancel}
 }
-module.exports = {session,request}
+return {session,request}
+})()
+if(typeof module==="object")module.exports=MarketSession

@@ -1,6 +1,6 @@
 // Each adapter closes over a fixed RPC, wallet chain and matching Hyperliquid endpoint.
 const Networks=(()=>{
- function adapter({name,chain,rpcURL,infoURL,explorer}){
+ function adapter({name,chain,rpcURL,infoURL,explorer,family="Elysium",symbol="HYPE",key}){
   const arbSys='0x0000000000000000000000000000000000000064'
   const ttl=15000
   function check(condition,message){ if(!condition)throw Error(message) }
@@ -33,6 +33,7 @@ const Networks=(()=>{
     return Number.isSafeInteger(time)&&time>0&&now-time<=ttl&&time<=now+2000
   }
   async function network(call,address=null,signal){
+    if(family!=='Elysium')return ChainRegistry.network(ChainRegistry.get(key),address,signal)
     if(call===undefined)call=(method,params)=>rpc(method,params,signal)
     check(hex(await call('eth_chainId',[]))===chain,'Unexpected RPC network')
     const block=await call('eth_getBlockByNumber',['latest',false])
@@ -100,7 +101,7 @@ const Networks=(()=>{
         check(typeof address==='string'&&/^0x[\da-f]{40}$/i.test(address),'Invalid account')
         const current=hex(await active.request({method:'eth_chainId'}))
         if(n!==seq)return
-        if(current!==chain)return publish({status:'Wrong network · select Elysium '+name+' ('+chain+') in your wallet'})
+        if(current!==chain)return publish({status:'Wrong network · select '+family+' '+name+' ('+chain+') in your wallet'})
         publish({address,status:'Connected'})
       }catch(e){
         if(n===seq){detach();publish({status:e.code===4001?'Request declined':'Wallet unavailable'})}
@@ -116,13 +117,9 @@ const Networks=(()=>{
       return sync(prompt)
     }}
   }
-  return Object.freeze({name,chain,rpcURL,infoURL,explorer,network,book,wallet,normalize,fresh,rpc})
+  return Object.freeze({name,family,symbol,key,chain,rpcURL,infoURL,explorer,network,book,wallet,normalize,fresh,rpc})
  }
- return Object.freeze({
-  testnet:adapter({name:'Testnet',chain:99801,rpcURL:'https://testnet-rpc.elysium.kinetiq.xyz',
-    infoURL:'https://api.hyperliquid-testnet.xyz/info',explorer:'https://elysium.kinetiq.xyz/testnet-explorer'}),
-  mainnet:adapter({name:'Mainnet',chain:99901,rpcURL:'https://rpc.elysium.kinetiq.xyz',
-    infoURL:'https://api.hyperliquid.xyz/info',explorer:'https://elysium.kinetiq.xyz/explorer'})
- })
+ const registry=typeof module==='object'?require('./multi/registry'):ChainRegistry
+ return Object.freeze(Object.fromEntries(Object.entries(registry.chains).map(([key,c])=>[key,adapter(c)])))
 })()
 if(typeof module!=='undefined')module.exports=Networks
