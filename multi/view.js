@@ -211,6 +211,7 @@ const MultiView=(()=>{
  <p class="dim">Scenario inventory · Independent of personal balances. No orders or funds move.</p>
  <details id="hedgeInputs"><summary>Inventory, pending orders &amp; market assumptions</summary><div class="fields" id="lotFields"></div></details>
  <div class="row"><label>Market <select id="labAsset"><option>HYPE</option><option>WHYPE</option><option>BTC</option><option>ETH</option><option>SOL</option></select></label>
+ <label>EL1Read model <select id="simMarket"><option>Normal</option><option>Thin</option><option>Crash</option><option>Unavailable</option></select></label>
  <label>Hedge <select id="labRatio"><option value="dynamic">Dynamic</option><option value="10000">100%</option><option value="8000">80%</option><option value="5000">50%</option><option value="0">0%</option></select></label>
  <button id="labRun" class="primary">Calculate hedge</button></div>
  <div class="figures" id="hedgeFigures"></div><small id="labResult" role="status"></small>
@@ -246,11 +247,14 @@ const MultiView=(()=>{
     id:k,mode:'simulation',owner:'protocol',chain,asset,amount:num(k),locked:k==='qtyEly'?num('locked'):0n}))
    for(const name of ['Arc','HyperEVM','Elysium','Gateway'])lots.push({id:name,mode:'simulation',owner:'protocol',chain:name,asset:'USDC',amount:decimal(value('fund'+name),6)*10n**12n,locked:0n})
    const acct=L.inventory(lots,asset,num('goal'),position,num('used'),num('equity',18,true))
-   const price=num('labPrice'),dynamic=value('labRatio')==='dynamic'
-   const d=L.decide(acct,{price,depth:num('labDepth'),ratio:dynamic?10000n:numRatio(),
-    maxSize:num('orderLimit'),impactBps:num('slip',0),maxBps:num('slipLimit',0),funding:num('carry',0,true),dynamic,
+   const sample=L.simulatedMarket(num('labPrice'),num('labDepth'),num('slip',0),value('simMarket'))
+   check(sample.mark!==null,'EL1Read simulation unavailable · No price or depth. Hold and retry with a fresh reading.')
+   const price=sample.mark,dynamic=value('labRatio')==='dynamic'
+   const d=L.decide(acct,{price,depth:sample.depth,ratio:dynamic?10000n:numRatio(),
+    maxSize:num('orderLimit'),impactBps:sample.impactBps,maxBps:num('slipLimit',0),funding:num('carry',0,true),dynamic,
     lot:asset==='BTC'?10n**13n:asset==='ETH'?10n**14n:10n**16n,orders:pending?[{id:'model',quantity:pending,filled}]:[]})
-   figures('hedgeFigures',{'Inventory':fmt(acct.held),'Available / committed':fmt(acct.available)+' / '+fmt(acct.locked),
+   figures('hedgeFigures',{'Demo oracle / mark':fmt(sample.oracle)+' / '+fmt(sample.mark),
+    'Depth / impact':fmt(sample.depth)+' / '+sample.impactBps+' bps','Inventory':fmt(acct.held),'Available / committed':fmt(acct.available)+' / '+fmt(acct.locked),
     'USDC reserves':fmt(acct.reserves),'Model equity · USD':fmt(acct.reserves+acct.equity+acct.held*price/Q),
     'Net / target':fmt(acct.net)+' / '+fmt(acct.target),'Free margin · USD':fmt(acct.freeMargin),
     'Perp / pending':fmt(position)+' / '+fmt(d.pending),'Target perp':fmt(d.desired),
@@ -294,6 +298,10 @@ const MultiView=(()=>{
     const fee=from==='Gateway'?75000n:0n
     state={index:0,from,to,amount:amount(),balances:cash,pending:0n,fee,initial:Object.values(cash).reduce((a,b)=>a+b)}
    }else state=L.advance(state)
+   if(state.index===5){
+    for(const [name,v] of Object.entries(state.balances))$('fund'+name).value=fmt(v,6).replaceAll(',','')
+    compare();hedge()
+   }
    progress()
    try{sessionStorage.setItem(storeKey(),JSON.stringify({state,cash:balances(),route:value('simRoute')},(_,v)=>typeof v==='bigint'?String(v)+'n':v))}catch{}
   }catch(e){put('progress',e.message)}
@@ -337,7 +345,11 @@ const MultiView=(()=>{
  }
  $('compare').onclick=compare
  $('advance').onclick=step
- $('startOver').onclick=reset
+ $('startOver').onclick=()=>{
+  reset()
+  for(const el of lab.querySelectorAll('#routeFields input'))el.value=el.defaultValue
+  compare();hedge()
+ }
  $('openRouter').onclick=()=>{
   $('readTab').click()
   $('router').open=true

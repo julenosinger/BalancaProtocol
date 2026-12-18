@@ -1,5 +1,6 @@
 const MarketSession=(()=>{
 'use strict'
+const registry=typeof module==='object'?require('../multi/registry'):ChainRegistry
 const {TTL, fresh, scope, check, el1Read, parseBook, parseContext, anchor} = typeof module==='object'?require('./sources'):MarketSources
 const {analyze} = typeof module==='object'?require('./analysis'):MarketAnalysis
 const providers = {book:'Hyperliquid.l2Book', context:'Hyperliquid.metaAndAssetCtxs', rpc:'Elysium.ArbSys'}
@@ -27,7 +28,7 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
   async function read(env, asset, selected=null) {
     cancel()
     const network = scope(env,asset)
-    if(selected) check(selected.env===env, "Market environment mismatch")
+    if(selected) check(registry.get(selected.key)===selected&&selected.env===env, "Market environment mismatch")
     const run = current = new AbortController()
     const start = now()
     async function load(key) {
@@ -50,7 +51,7 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
       try {
         const stop = new Promise((_,reject) => controller.signal.addEventListener('abort',()=>reject(Error('cancelled or timed out')),{once:true}))
         const pending = key==='rpc' ? (selected&&selected.family!=='Elysium'
-          ?ChainRegistry.block(selected,ChainRegistry.rpc(selected,controller.signal,send))
+          ?registry.block(selected,registry.rpc(selected,controller.signal,send))
           :anchor(send,network,now)) :
           send(network.infoURL,key==='book'?{type:'l2Book',coin:asset}:{type:'metaAndAssetCtxs'})
         const raw = await Promise.race([pending,stop])

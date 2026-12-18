@@ -6,6 +6,16 @@ const ProtocolLab=(()=>{
  const ceil=(x,y)=>(x+y-1n)/y
  const names=['Arc','HyperEVM','Elysium','Gateway','HyperCore']
  const underlying=asset=>asset==='WHYPE'?'HYPE':asset
+ // Hypothetical precompile data for testing only. No live address or ABI is implied.
+ function simulatedMarket(price,depth,impactBps,scenario){
+  check(price>0n&&depth>=0n&&impactBps>=0n,'Invalid simulated inputs')
+  check(['Normal','Thin','Crash','Unavailable'].includes(scenario),'Unknown scenario')
+  const source='Simulation · EL1Read model'
+  if(scenario==='Unavailable')return {source,oracle:null,mark:null,depth:null,impactBps:null}
+  const mark=scenario==='Crash'?price*60n/100n:price
+  return {source,oracle:price,mark,depth:scenario==='Thin'?depth/10n:depth,
+   impactBps:scenario==='Crash'?impactBps+400n:impactBps}
+ }
  function inventory(rows,asset,target,position,margin,equity){
   const seen=new Set()
   let held=0n,locked=0n,reserves=0n
@@ -116,6 +126,6 @@ const ProtocolLab=(()=>{
   if(index===4)check(!pending&&Object.values(balances).reduce((s,n)=>s+n,0n)+fee===state.initial,'Reconciliation mismatch')
   return {...state,index:index+1,balances,pending}
  }
- return {inventory,reconcile,decide,routes,advance,stages,underlying}
+ return {simulatedMarket,inventory,reconcile,decide,routes,advance,stages,underlying}
 })()
 if(typeof module==='object')module.exports=ProtocolLab
