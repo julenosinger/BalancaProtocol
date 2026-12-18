@@ -214,3 +214,21 @@ test('unknown or imprecise limits never silently bypass risk checks',async()=>{
   assert.throws(()=>get(order,{spreadBps:1}))
   assert(get(order,{rmsBps:100n}).issues.includes('rmsBps unavailable'))
 })
+
+for (const name of ['testnet','mainnet']) test('replay normalized '+name+' evidence without live authority',()=>{
+  const sample=require('./market/evidence/'+name+'.json')
+  const observed=structuredClone(sample.observed)
+  const ctx=observed.context.value
+  for(const key of ['oracle','mark','funding']) ctx[key]=BigInt(ctx[key])
+  for(const levels of [observed.book.value.bids,observed.book.value.asks]){
+    for(const level of levels) {
+      level.price=BigInt(level.price)
+      level.size=BigInt(level.size)
+    }
+  }
+  const report=require('./market/analysis').analyze(observed,{side:'sell',size:S})
+  const serialized=JSON.parse(JSON.stringify(report,(_,value)=>typeof value==='bigint'?value.toString():value))
+  assert.deepEqual(serialized,sample)
+  assert.equal(report.hedge.canExecute,false)
+  assert.equal(observed.el1.value,null)
+})

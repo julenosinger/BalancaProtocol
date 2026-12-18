@@ -1,0 +1,179 @@
+{
+  "observed": {
+    "el1": {
+      "source": "EL1Read",
+      "env": "testnet",
+      "chain": 99801,
+      "asset": "HYPE",
+      "address": null,
+      "abi": null,
+      "value": null,
+      "status": "unverified",
+      "reason": "deployment, ABI, asset IDs and units unconfirmed"
+    },
+    "book": {
+      "env": "testnet",
+      "asset": "HYPE",
+      "chain": 99801,
+      "source": "Hyperliquid.l2Book",
+      "start": 1797621489570,
+      "received": 1797621496411,
+      "expires": 1797621504570,
+      "value": {
+        "time": 1797621495657,
+        "bids": [
+          {
+            "price": "61208000000000000000",
+            "size": "200000000000000000"
+          },
+          {
+            "price": "41897000000000000000",
+            "size": "1290000000000000000"
+          },
+          {
+            "price": "35911000000000000000",
+            "size": "1510000000000000000"
+          },
+          {
+            "price": "32271000000000000000",
+            "size": "9550000000000000000"
+          },
+          {
+            "price": "30000000000000000000",
+            "size": "65820000000000000000"
+          },
+          {
+            "price": "25000000000000000000",
+            "size": "50000000000000000000"
+          },
+          {
+            "price": "20000000000000000000",
+            "size": "1000000000000000000"
+          },
+          {
+            "price": "16000000000000000000",
+            "size": "257560000000000000000"
+          }
+        ],
+        "asks": [
+          {
+            "price": "65317000000000000000",
+            "size": "2380000000000000000"
+          },
+          {
+            "price": "65410000000000000000",
+            "size": "2430000000000000000"
+          },
+          {
+            "price": "84804000000000000000",
+            "size": "5810000000000000000"
+          },
+          {
+            "price": "86526000000000000000",
+            "size": "230000000000000000"
+          },
+          {
+            "price": "89854000000000000000",
+            "size": "220000000000000000"
+          },
+          {
+            "price": "97509000000000000000",
+            "size": "3580000000000000000"
+          }
+        ]
+      }
+    },
+    "context": {
+      "env": "testnet",
+      "asset": "HYPE",
+      "chain": 99801,
+      "source": "Hyperliquid.metaAndAssetCtxs",
+      "start": 1797621489570,
+      "received": 1797621496399,
+      "expires": 1797621504570,
+      "value": {
+        "szDecimals": 2,
+        "oracle": "111997000000000000000",
+        "mark": "63255400000000000000",
+        "funding": "0",
+        "issues": []
+      }
+    },
+    "rpc": {
+      "env": "testnet",
+      "asset": "HYPE",
+      "chain": 99801,
+      "source": "Elysium.ArbSys",
+      "start": 1797621489570,
+      "received": 1797621501446,
+      "expires": 1797621504570,
+      "value": {
+        "time": 1797621496000,
+        "hash": "0x682490b91f33922228f51c98bf4bb78a8ac97ae3deb6e00080ca086ccf411610",
+        "height": "36931548",
+        "version": "116",
+        "to": "0x0000000000000000000000000000000000000064"
+      }
+    }
+  },
+  "order": {
+    "side": "sell",
+    "size": "1000000000000000000"
+  },
+  "derived": {
+    "bid": "61208000000000000000",
+    "ask": "65317000000000000000",
+    "mid": "63262500000000000000",
+    "spreadBps": "650",
+    "basisBps": "-4353",
+    "liquidity": {
+      "bid": "386930000000000000000",
+      "ask": "14650000000000000000"
+    },
+    "movement": null
+  },
+  "estimates": {
+    "execution": {
+      "filled": "1000000000000000000",
+      "remaining": "0",
+      "vwap": "45759200000000000000",
+      "slippageBps": "2524",
+      "impactCost": "15448800000000000000",
+      "quote": "45759200000000000000"
+    }
+  },
+  "comparisons": {
+    "bid": {
+      "status": "uncomparable"
+    },
+    "ask": {
+      "status": "uncomparable"
+    },
+    "mark": {
+      "status": "uncomparable"
+    },
+    "oracle": {
+      "status": "uncomparable"
+    }
+  },
+  "issues": [
+    "oracle-mark gap exceeds inside spread"
+  ],
+  "quality": "degraded",
+  "hedge": {
+    "inventory": null,
+    "target": null,
+    "net": null,
+    "confirmedPosition": null,
+    "residual": null,
+    "availableMargin": null,
+    "protectionCost": null,
+    "executionRisk": "blocked",
+    "canExecute": false,
+    "blockers": [
+      "unverified EL1Read",
+      "unverified protocol inventory and account",
+      "oracle-mark gap exceeds inside spread"
+    ]
+  }
+}
