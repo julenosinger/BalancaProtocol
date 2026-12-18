@@ -2,6 +2,29 @@
  const $=id=>document.getElementById(id)
  const put=(id,value)=>$(id).textContent=value
  let address=null,net=null,depth=null,active=false,epoch=0,busy=false,due=0
+ const trading=Trading.mount(Networks.testnet)
+ const walletHint=$('walletHint').textContent
+ let onTrade=false
+ function view(trade){
+   onTrade=trade&&adapter===Networks.testnet
+   $('testTabs').hidden=adapter!==Networks.testnet
+   $('readTab').setAttribute('aria-pressed',String(!onTrade))
+   $('tradeTab').setAttribute('aria-pressed',String(onTrade))
+   $('gasHint').hidden=!onTrade
+   $('readView').hidden=$('readControls').hidden=onTrade
+   $('trading').hidden=!onTrade
+   $(onTrade?'tradeWallet':'readGrid').append($('browserWallet'))
+   put('walletTag',onTrade?'Test tokens':'Read only')
+   put('walletHint',onTrade?'Connect on chain 99801. Review each approval and trade separately in your wallet.':walletHint)
+   if(adapter)put('networkId','Chain ID '+adapter.chain+' · HYPE · '+(onTrade?'Trading':'Read only'))
+   if(onTrade){
+     $('autoRead').checked=false
+     invalidate()
+   }else if(active&&document.body.dataset.env==='testnet')refresh()
+   trading.session(onTrade,address)
+ }
+ $('tradeTab').onclick=()=>{if(!onTrade)view(true)}
+ $('readTab').onclick=()=>{if(onTrade)view(false)}
  let spec=Pricing.asset('ETH')
  let adapter=null,wallet=null,controller=null
  function invalidate(){
@@ -17,8 +40,9 @@
    $('unlink').hidden=['Disconnected','Request declined','Wallet unavailable'].includes(info.status)||info.status.startsWith('No injected')
    $('connect').disabled=!$('unlink').hidden
    address=info.address||null
+   if(onTrade)trading.session(true,address)
    if(net)net.balance=null
-   if(active){invalidate();paint();if(address||!net)refresh()}
+   if(active){invalidate();paint();if(!onTrade&&(address||!net))refresh()}
  }
  $('connect').onclick=()=>wallet.connect(window.ethereum)
  $('unlink').onclick=()=>wallet.disconnect()
@@ -67,7 +91,7 @@
    put('arb',ok?'Chain '+adapter.chain+' · ArbOS '+net.version+' · '+age(net.time):net?'Block expired':'Awaiting verified block')
    put('badge',ok?'ArbSys verified':'Unverified')
    $('badge').classList.toggle('down',!ok)
-   put('balance',ok&&address&&net.balance!==null?net.balance+' HYPE':'—')
+   if(!onTrade)put('balance',ok&&address&&net.balance!==null?net.balance+' HYPE':'—')
    put('feed',valid?'Snapshot · '+age(depth.time):depth?'Expired · refresh required':'No snapshot')
    put('midpoint',valid?dollars(depth.mid):'—')
    put('top',valid?'Bid '+usd(depth.bids[0].price)+' · Ask '+usd(depth.asks[0].price):'Depth unavailable')
@@ -105,12 +129,14 @@
    pause()
    active=false
    invalidate()
+   onTrade=false
    wallet?.disconnect()
    wallet=null
    address=net=depth=null
    $('autoRead').checked=false
    for(const id of ['block','balance','midpoint','top','arb','feed','badge','walkStatus','liveRows','netError','bookError','address'])put(id,'')
    adapter=next
+   view(false)
    active=!!adapter
    document.body.dataset.env=key
    controls.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.env===key)))

@@ -25,6 +25,7 @@ const Networks=(()=>{
   async function rpc(method,params=[],signal){
     const request=++id
     const data=await post(rpcURL,{jsonrpc:'2.0',method,params,id:request},signal)
+    if(data?.error?.code===-32017)throw Error('RPC busy · retry shortly')
     check(data?.id===request&&data.jsonrpc==='2.0'&&!data.error,'RPC rejected '+method)
     return data.result
   }
@@ -115,7 +116,7 @@ const Networks=(()=>{
       return sync(true)
     }}
   }
-  return Object.freeze({name,chain,rpcURL,infoURL,explorer,network,book,wallet,normalize,fresh})
+  return Object.freeze({name,chain,rpcURL,infoURL,explorer,network,book,wallet,normalize,fresh,rpc})
  }
  return Object.freeze({
   testnet:adapter({name:'Testnet',chain:99801,rpcURL:'https://testnet-rpc.elysium.kinetiq.xyz',

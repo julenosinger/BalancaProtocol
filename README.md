@@ -4,11 +4,11 @@ Standalone multi-pair market-making simulator. The dashboard compares inventory 
 
 ## Local preview
 
-Open index.html with pricing.js, engine.js, networks.js and monitor.js in the same directory. Run `node --test engine.test.cjs` for the model checks. No dependencies, wallet, network or keys are needed.
+Open index.html with pricing.js, engine.js, networks.js, trading.js and monitor.js in the same directory. Run `node --test engine.test.cjs` for the model checks. No dependencies, wallet, network or keys are needed.
 
 ## Scope
 
-This pre-event design baseline adapts an existing Balança HTML simulation. Document any future hackathon changes separately. Simulator prices, orders and positions are synthetic. The two read-only monitors use external data. No transactions are sent. This repository has no runtime dependency on Elligentt.
+This pre-event design baseline adapts an existing Balança HTML simulation. Document any future hackathon changes separately. Simulator prices, orders and positions are synthetic. The two read-only monitors use external data. Only Testnet → Trading can request transactions. This repository has no runtime dependency on Elligentt.
 
 The default ETH pool starts with 50 ETH and 150,000 USDC at $3,000 per ETH. An additional $40,000 is reserved for simulated hedge margin. Hedging offsets changes relative to 50 ETH. The initial inventory remains exposed. Net results include this inventory, simulated execution costs and funding. The model uses floating point approximations for illustration only. No liquidation engine, real exchange execution, external prices, contracts or custody are included.
 
@@ -32,7 +32,7 @@ Customer buys reduce pool inventory. A positive offset buys perpetual asks and a
 
 Market accepts a third constructor argument, a synchronous reader of already normalized snapshots. The default is Pricing.synthetic. A snapshot must match the selected market (default ETH/USDC), integer height, timestampMs, bids descending and asks ascending. Rows contain price (USDC per base unit) and size (base units). Each simulation tick represents 1,000 model milliseconds. Missing data, crossed or unsorted levels, nonpositive values, timestamps in the future or older than 1,500 model milliseconds and levels beyond 10% of reference fail closed. These are prototype policy choices.
 
-For a future Elysium adapter, fetch and validate the network, market, units, block continuity and freshness externally, normalize the clock and reference price, then supply coherent immutable snapshots. Archive inputs for replay. This demo contains no RPC calls, contract ABI or live order submission. Its floating-point model is unsuitable for settlement.
+For a future Elysium adapter, fetch and validate the network, market, units, block continuity and freshness externally, normalize the clock and reference price, then supply coherent immutable snapshots. Archive inputs for replay. The simulator contains no RPC calls, contract ABI or live order submission. Its floating-point model is unsuitable for settlement.
 
 ## Read-only network monitors
 
@@ -41,7 +41,7 @@ Choose **Testnet** or **Mainnet** in the header. Neither environment is selected
 - The selected RPC checks chain 99801 (testnet) or 99901 (mainnet), fetches a block, then reads ArbSys at 0x64 at that exact block. The three selectors correspond to arbBlockNumber(), arbChainID() and arbOSVersion(). These cross-checks use one RPC, not independent consensus proofs.
 - Connect wallet uses an injected EIP-1193 provider and requests account visibility only. Select the correct chain in the wallet. The account is used for eth_getBalance via public RPC. No account is sent to Hyperliquid. The display truncates to six HYPE decimals. Disconnect clears local access in this page, without revoking wallet permissions.
 - The selected perpetual depth table walks a separate Hyperliquid l2Book snapshot for the selected environment. Its REST data has no Elysium or HyperCore block attestation. It never feeds simulated fills. Book and block expire independently after 15 seconds. Refresh is manual by default.
-- EL1Read is pending a confirmed per-network deployment address, ABI, market IDs, unit scales and freshness semantics. ArbSys and REST do not demonstrate a HyperCore precompile integration. No transaction, order or smart contract is deployed.
+- EL1Read is pending a confirmed per-network deployment address, ABI, market IDs, unit scales and freshness semantics. ArbSys and REST do not demonstrate a HyperCore precompile integration. Neither monitor sends transactions.
 
 Switching environments pauses playback, cancels requests, clears balances and snapshots, detaches wallet listeners and turns off auto-refresh. The simulator keeps its own in-memory runs. Late responses cannot overwrite a different environment. Each environment has fixed endpoints in networks.js and never falls back to another chain. A wrong wallet chain hides the account and blocks balance requests. Reload always starts in Simulation.
 
@@ -61,3 +61,19 @@ Select ETH, BTC, HYPE or SOL against USDC. Switching pairs pauses playback and p
 Each synthetic market starts with $150,000 of the base asset and 150,000 USDC. Prices at tick zero are illustrative ($3,000 ETH, $60,000 BTC, $50 HYPE and $100 SOL). Depth, default order quantities and hedge targets scale to the same initial dollar exposure. Pass the asset symbol as the fourth Market argument.
 
 The monitor opens on the selected asset and supports independent perpetual selection. These books are Hyperliquid perpetual market data. They do not establish token addresses or spot pools on Elysium. No mainnet transactions or token approvals are supported.
+
+
+## Testnet trading
+
+Open **Testnet → Trading** over HTTPS or localhost. The only book is [WHYPE / USDC](https://elysium.kinetiq.xyz/testnet-explorer/address/0x75F07B1b21389D51cD2b357107c1C79DE7b1180f) on chain 99801. The pinned runtime SHA-256 covers its immutable token addresses, unit scales and fee collector. Orders are snapshots of five consecutive IDs at a time, newest first. Refresh manually. Zero remaining volume means filled or cancelled.
+
+1. Connect an injected EIP-1193 wallet on Elysium Testnet. Keep native HYPE for gas. Selling requires WHYPE (18 decimals), buying requires USDC (6 decimals).
+2. Enter WHYPE and a price in USDC per WHYPE. Review and confirm. When allowance is insufficient, the first transaction sets an exact approval. A nonzero insufficient allowance requires a separate reset first. After each receipt, review again to submit the order. Only the seller can cancel an open balance.
+3. Use a different account to select Buy and enter a full or partial amount. The app checks quoteFill, rejects unfillable remainders, caps gross payment and sets a five-minute deadline. A 30 bps seller fee rounds up per fill, so tiny trades can pay proportionally more.
+4. The public RPC receives the account and transaction simulation, including the intended trade. The app checks the runtime, simulates each operation and rechecks wallet identity before sending a wallet request. Confirm chain, recipient and amounts in the wallet. Switching views cannot revoke a wallet prompt already open. Pending orders never expire automatically. Check the explorer before retrying. Activity is local to the session.
+
+This contract is experimental. The spot book does not execute the simulator's hedging strategy. Mainnet remains read-only.
+
+### Local trading checks
+
+Run `node --test *.test.cjs`. The optional `trading.browser.js` requires Playwright, ethers 5, solc 0.8.24 and a fresh disposable Anvil on port 18547 with chain ID 99801. Pass the JSON-RPC response from eth_getCode for the above contract as the first argument. The test checks the bytecode hash before installing it on Anvil with local mock tokens. Set CHROME to the Chromium executable. Never reuse this test chain for other work.

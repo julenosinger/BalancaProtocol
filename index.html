@@ -107,6 +107,36 @@ body[data-env="testnet"]{--accent:var(--blue)}
  header>.row:first-child svg{grid-row:span 2}
  #mode{padding:0;background:none;font-size:10px;letter-spacing:.6px}
 }
+#testTabs{justify-content:flex-start;margin:16px 0}
+#testTabs [aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--soft)}
+#trading section{margin-top:15px}
+#trading .grid{margin:0}
+#trading label{display:block;margin-top:15px}
+#trading input{color:var(--ink);cursor:text;background:var(--bg);padding:14px}
+#trading button.primary{width:100%;margin-top:12px;padding:14px}
+#trading .row{margin:6px 0}
+#trading .ticket{display:flex;flex-direction:column}
+#trading .ticket p{margin-top:auto}
+#trading .ticket select{max-width:100%}
+#trading .quote{white-space:pre-line;line-height:1.8;padding:12px;background:var(--soft);border-radius:8px}
+#trading output{display:block;margin:12px 0;line-height:1.55}
+#trading .actions{display:flex;gap:6px;justify-content:flex-end}
+#trading .actions button{padding:6px 10px}
+#trading a{overflow-wrap:anywhere}
+#tradeWallet section{height:100%;margin:0}
+@media(max-width:620px){
+ #chainOrders tr{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+ #trading #chainOrders td{white-space:normal;overflow-wrap:anywhere;border:0;padding:4px 0;text-align:left}
+ #chainOrders td:nth-child(3),#chainOrders td:nth-child(4){grid-column:1/3}
+ #chainOrders td:nth-child(3)::before{content:"Price · ";color:var(--dim)}
+ #chainOrders td:nth-child(3)::after{content:" USDC"}
+ #chainOrders td:nth-child(4)::after{content:" WHYPE left";color:var(--dim)}
+ #chainOrders td:last-child{grid-area:1/3/4/4}
+ #trading table,#chainOrders{display:block}
+ #trading thead{display:none}
+}
+#tradeWallet{min-width:0;margin-top:15px}
+#tradeHistory:empty:after{content:"No transactions in this session.";color:var(--dim)}
 </style></head><body>
 <header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><div id="environments" role="group" aria-label="Environment">
 <button data-env="simulation" aria-pressed="true">Simulation</button>
@@ -155,18 +185,20 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <footer>Each pair keeps its own run until reload. Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
 <main id="monitor" hidden>
 <div class="bar"><div><h1 id="networkTitle"></h1><small id="networkId"></small></div>
-<div class="row"><label><input id="autoRead" type="checkbox">Auto-refresh</label><button id="refresh" class="primary">Refresh</button></div></div>
+<div class="row" id="readControls"><label><input id="autoRead" type="checkbox">Auto-refresh</label><button id="refresh" class="primary">Refresh</button></div></div>
 <div id="networkSummary" class="row" role="status"><strong id="networkType"></strong><span id="networkNote"></span></div>
-<div class="grid">
+<nav id="testTabs" hidden aria-label="Testnet view"><button id="readTab" aria-pressed="true">Monitor</button><button id="tradeTab" aria-pressed="false">Trading</button></nav>
+<div id="readView">
+<div class="grid" id="readGrid">
 <section><div class="row"><h2>Elysium block</h2><span class="tag" id="badge"></span></div>
 <b id="block">—</b><small id="arb"></small><p class="down" role="status" id="netError"></p>
 <hr><div class="row"><h2>ArbSys</h2><a id="explorer" target="_blank" rel="noopener">Explorer ↗</a></div>
 <p class="dim">Three calls at 0x64 check the block height, chain ID and ArbOS version against the same RPC block.</p>
 <p class="notice">EL1Read · Pending verified network address and ABI. No HyperCore precompile data is displayed.</p></section>
-<section><div class="row"><h2>Browser wallet</h2><span class="tag">Read only</span></div>
-<p id="walletState" role="status">Disconnected</p><p id="address"></p><b id="balance">—</b>
+<section id="browserWallet"><div class="row"><h2>Browser wallet</h2><span class="tag" id="walletTag">Read only</span></div>
+<p id="walletState" role="status">Disconnected</p><p id="address"></p><b id="balance">—</b><small id="gasHint" hidden>Native HYPE for gas</small>
 <div class="row"><button id="connect">Connect wallet</button><button id="unlink" hidden>Disconnect</button></div>
-<p class="dim">Optional. Your public address is sent to the selected Elysium RPC to read native HYPE. Disconnect clears the local session. No signatures or transactions.</p>
+<p class="dim" id="walletHint">Optional. Your public address is sent to the selected Elysium RPC to read native HYPE. Disconnect clears the local session. No signatures or transactions.</p>
 <hr><details><summary>Wallet network settings</summary><p class="dim"><span id="walletChain"></span><br><span id="rpc"></span><br>Open on HTTPS or localhost if your extension cannot access local files.</p></details></section></div>
 <div class="grid"><section><div class="row"><select id="feedPair" aria-label="Perpetual market"></select><span class="tag" id="feed"></span></div>
 <b id="midpoint">—</b><small id="top"></small><p id="bookError" class="down" role="status"></p>
@@ -177,6 +209,41 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <div class="scroll"><table><thead><tr><th>Side</th><th>Avg. price</th><th>Filled <span data-base>ETH</span></th><th>Impact (bps)</th><th>Open <span data-base>ETH</span></th></tr></thead><tbody id="liveRows"></tbody></table></div>
 <p class="dim" id="walkStatus"></p></section></div>
 <footer>Read-only estimates. Switching environments disconnects the wallet locally. No orders are placed. Returning to the simulator keeps its previous state paused.</footer>
+</div>
+<div id="trading" hidden>
+<div class="grid">
+<section><div class="row"><h2>WHYPE / USDC</h2><span class="tag">Spot · Limit orders</span></div>
+<p class="dim">Elysium Testnet · 0.30% seller fee, rounded up per fill</p>
+<hr><div class="row"><small>Available WHYPE</small><span id="tradeA">—</span></div>
+<div class="row"><small>Available USDC</small><span id="tradeB">—</span></div>
+<p><a id="bookLink" target="_blank" rel="noopener">View contract ↗</a></p>
+<p class="notice">Experimental · Use test tokens only. WHYPE is wrapped HYPE. Keep native HYPE for gas.</p>
+</section>
+<div id="tradeWallet"></div></div>
+<section><div class="row"><h2>Limit orders</h2><button id="syncBook">Refresh orders</button></div>
+<output id="bookState" role="status"></output>
+<div class="scroll"><table><thead><tr><th>ID</th><th>Seller</th><th>USDC / WHYPE</th><th>Open WHYPE</th><th>Action</th></tr></thead><tbody id="chainOrders"></tbody></table></div>
+<div class="row"><button id="newer">Newer</button><small id="orderRange"></small><button id="older">Older</button></div>
+</section>
+<div class="grid">
+<section class="ticket"><h2>Sell WHYPE</h2>
+<label>Amount · WHYPE<input inputmode="decimal" id="sellAmount" placeholder="0.00" autocomplete="off"></label>
+<label>Limit price · USDC per WHYPE<input inputmode="decimal" id="sellPrice" placeholder="0.00" autocomplete="off"></label>
+<output id="sellPreview" class="quote">Enter amount and price.</output>
+<p class="dim">WHYPE is held in the contract until filled or cancelled. Orders do not expire. Partial fills may change the total fee.</p>
+<button class="primary" id="sellReview" disabled>Review sell order</button></section>
+<section class="ticket" id="buyPanel"><h2>Buy WHYPE</h2>
+<label>Open order · ID<input id="buyId" readonly placeholder="Select Buy in the order list"></label>
+<label>Amount · WHYPE<input inputmode="decimal" id="buyAmount" autocomplete="off" placeholder="Full or partial amount"></label>
+<output id="buyPreview" class="quote">Select an order to see your payment.</output>
+<p class="dim">Payment includes the seller fee. The contract checks your maximum payment and a five-minute transaction deadline.</p>
+<button class="primary" id="buyReview" disabled>Review purchase</button></section>
+</div>
+<section id="tradeReview" hidden><h2>Review transaction</h2><output id="reviewText" class="quote"></output>
+<div class="row"><button id="backTrade">Dismiss</button><button id="signTrade">Confirm in wallet</button></div></section>
+<section><h2>Transaction activity</h2><output role="status" id="tradeStatus"></output><div id="tradeHistory"></div></section>
+<footer>Activity resets when you change accounts or leave Trading. Check the explorer before retrying a pending transaction. Disconnecting does not revoke approvals or cancel orders.</footer>
+</div>
 </main>
 <script src="pricing.js"></script>
 <script src="engine.js"></script>
@@ -389,4 +456,4 @@ el('pair').onchange=()=>{
 }
 reset(120);window.onresize=plot
 setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i++){m.step();if(replaying)replayTick();if(m.halted)pause()}draw()}},650)
-</script><script src="networks.js"></script><script src="monitor.js"></script></body></html>
+</script><script src="networks.js"></script><script src="trading.js"></script><script src="monitor.js"></script></body></html>
