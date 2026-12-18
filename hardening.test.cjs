@@ -102,3 +102,16 @@ test('network and CORS failures are explicit',async t=>{
  t.mock.method(globalThis,'fetch',async()=>{throw new TypeError('Failed to fetch')})
  await assert.rejects(post(config.mainnet.core,{}),/Network or CORS/)
 })
+test('recorded HLP snapshot with a 0.0000000001 USD difference preserves account fields',()=>{
+ const d=require('./test/fixtures/hlp-1797599409935.json')
+ const assetPositions=d.positions.map(([coin,szi,positionValue,type])=>({type:'oneWay',position:{coin,szi,positionValue,leverage:{type}}}))
+ const report=coreReport({...d,assetPositions},d.time)
+ assert.equal(report.positionError,'Inconsistent position exposure')
+ assert.equal(report.notional,null)
+ assert.equal(report.positions,null)
+ assert.equal(report.equity,3245790014446999900000000n)
+ assert.equal(report.margin,136173912762000000000000n)
+ assert.equal(report.withdrawable,2973442188860999900000000n)
+ const exact={...d.marginSummary,totalNtlPos:'2723478.256311'}
+ assert.equal(coreReport({...d,assetPositions,marginSummary:exact},d.time).positions.length,176)
+})
