@@ -85,3 +85,19 @@ Both Elysium views open on Overview. The header selector changes environments. C
 Overview runs an isolated 180-second HYPE model. The chart and pool metrics use the same synthetic fills for the hedged and unhedged comparison. The quote separately models a sale into a neutral pool at the last model price. The demo caps sales at 10 WHYPE, models immediate coverage with 8 HYPE of depth in Thin liquidity and 20 in Normal, and shows the residual after the hypothetical hedge. No CoinGecko or HyperCore precompile input powers this preview. Review swap only opens a summary. The preview never sends a transaction.
 
 Liquidity shows the independent live network monitor. Risk opens the decision details. Activity lists recent synthetic strategy events. Testnet Trading contains the separate WHYPE/USDC order book and transaction activity. Mainnet only offers a swap preview. Serve strategy.css and strategy.js alongside the original app assets.
+
+
+## Unified Balance (read-only)
+
+Open Testnet or Mainnet, connect the browser wallet, select **Unified Balance**, then select **Refresh balances**. The page intentionally requires an explicit refresh because it sends the public account address to the selected Elysium RPC, HyperEVM RPC, Hyperliquid API and Circle Gateway API. No approvals, signatures, transfers, API keys or private keys are required. All sources are independent; changing tab, account or network aborts previous requests and clears their data. Snapshots expire after 30 seconds.
+
+- Elysium reads native HYPE, WHYPE and the configured local USDC token. Testnet token addresses match the existing testnet trading book; mainnet addresses are from the Elysium contract-address reference.
+- HyperEVM reads native HYPE and Circle native USDC using the corresponding HyperEVM chain and official USDC address.
+- HyperCore reports equity, margin used and withdrawable from the default perpetual DEX account via the public API; it is not the complete account valuation (shared collateral, spot, HIP-3 DEXes, vaults and subaccounts are excluded).
+- Circle Gateway uses `POST /v1/balances` with USDC and the connected EVM depositor on the 12 configured supported EVM domains; Solana is excluded. Balances are exact decimal quantities, duplicate or unexpected domains fail closed, and missing domain responses suppress the aggregate. Circle Gateway balance is not a local wallet balance. No overall spendable total is claimed because independent readings can overlap during transfers.
+- Gateway supports HyperEVM (domain 19), but Elysium and HyperCore are not direct Gateway domains. Future movement requires separately verified ecosystem routes and settlement tracking; never infer executable routes from this read-only display.
+- Live API/RPC availability and CORS still need verification using a connected wallet on each network. Testnet remains isolated and mainnet remains read-only.
+
+Run `node --test *.test.cjs` for regression and adapter checks. Serve `unified-balance.js` alongside the original files.
+
+References: [Circle Gateway](https://developers.circle.com/gateway), [supported networks](https://developers.circle.com/gateway/references/supported-blockchains), [USDC contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses), [Gateway balance quickstart](https://developers.circle.com/gateway/quickstarts/unified-balance-evm), [HyperCore perps account data](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals), [Elysium addresses](https://elysium.kinetiq.xyz/docs/contract-addresses).

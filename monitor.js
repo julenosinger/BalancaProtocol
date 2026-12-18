@@ -3,6 +3,8 @@
  const put=(id,value)=>$(id).textContent=value
  let address=null,net=null,depth=null,active=false,epoch=0,busy=false,due=0
  const trading=Trading.mount(Networks.testnet)
+ const unified=UnifiedBalance.mount()
+ let onBalance=false
  const walletHint=$('walletHint').textContent
  let onTrade=false
  const nav=[...document.querySelectorAll('#deskNav button')]
@@ -14,26 +16,31 @@
  document.addEventListener('click',e=>{if(!e.target.closest('#globalWallet'))menu(false)})
  document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
  function view(key,scroll=true){
-   const wasTrade=onTrade
+   const wasTrade=onTrade,wasBalance=onBalance
    onTrade=key==='tradeTab'&&adapter===Networks.testnet
+   onBalance=key==='balanceTab'
    nav.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.id===key)))
    $('gasHint').hidden=!onTrade
-   $('liveMonitor').hidden=$('strategy').hidden=onTrade
+   $('liveMonitor').hidden=$('strategy').hidden=onTrade||onBalance
+   $('unifiedBalance').hidden=!onBalance
+   unified.context(adapter?.name.toLowerCase(),address,onBalance)
    $('trading').hidden=!onTrade
    $('modelActivity').hidden=key!=='eventsTab'
    Strategy.details(key==='riskTab')
    put('walletTag',onTrade?'Test tokens':'Read only')
    put('walletHint',onTrade?'Connect on chain 99801. Review each approval and trade separately in your wallet.':walletHint)
+   if(onBalance){$('autoRead').checked=false;invalidate()}
    if(adapter)put('networkId','Chain ID '+adapter.chain+' · HYPE · '+(onTrade?'Trading':'Read only'))
    if(onTrade!==wasTrade){
      if(onTrade){
        $('autoRead').checked=false
        invalidate()
-     }else if(active){paint();refresh()}
+     }else if(active&&!onBalance){paint();refresh()}
      trading.session(onTrade,address)
    }
+   if(wasBalance&&!onBalance&&!onTrade&&active){paint();refresh()}
    if(scroll){
-     const target={readTab:'liveMonitor',riskTab:'decision',eventsTab:'modelActivity',tradeTab:onTrade?'trading':'swapPreview'}[key]
+     const target={balanceTab:'unifiedBalance',readTab:'liveMonitor',riskTab:'decision',eventsTab:'modelActivity',tradeTab:onTrade?'trading':'swapPreview'}[key]
      if(target)$(target).scrollIntoView({block:'nearest'})
      else window.scrollTo(0,0)
    }
@@ -63,9 +70,10 @@
    }
    put('balance','—')
    address=info.address||null
+   unified.context(adapter?.name.toLowerCase(),address,onBalance)
    if(onTrade)trading.session(true,address)
    if(net)net.balance=null
-   if(active){invalidate();paint();if(!onTrade&&(address||!net))refresh()}
+   if(active){invalidate();paint();if(!onTrade&&!onBalance&&(address||!net))refresh()}
  }
  $('connect').onclick=()=>wallet.connect(window.ethereum)
  $('unlink').onclick=()=>{
@@ -78,7 +86,7 @@
    return e.message
  }
  async function refresh(){
-   if(!active||busy)return
+   if(!active||busy||onBalance)return
    const run=++epoch, source=adapter
    controller=new AbortController()
    const signal=controller.signal
@@ -157,6 +165,8 @@
    invalidate()
    if(onTrade)trading.session(false,null)
    onTrade=false
+   onBalance=false
+   unified.context(null,null,false)
    menu(false)
    wallet?.disconnect()
    wallet=null
@@ -205,9 +215,11 @@
  controls.forEach(btn=>btn.onclick=()=>enter(btn.dataset.env))
  $('autoRead').checked=false
  setInterval(()=>{
-   if(!active||document.hidden)return
+   unified.tick()
+   if(!active||document.hidden||onBalance)return
    paint()
    if($('autoRead').checked&&Date.now()>=due)refresh()
  },500)
  document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden)paint()})
 })()
+

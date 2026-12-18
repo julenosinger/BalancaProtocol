@@ -138,7 +138,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
 #tradeWallet{min-width:0;margin-top:15px}
 #tradeHistory:empty:after{content:"No transactions in this session.";color:var(--dim)}
 </style><link rel="stylesheet" href="strategy.css"></head><body>
-<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><nav id="deskNav" hidden aria-label="Dashboard"><button id="homeTab">Overview</button><button id="readTab">Liquidity</button><button id="tradeTab">Trading</button><button id="riskTab">Risk</button><button id="eventsTab">Activity</button></nav>
+<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><nav id="deskNav" hidden aria-label="Dashboard"><button id="homeTab">Overview</button><button id="balanceTab">Unified Balance</button><button id="readTab">Liquidity</button><button id="tradeTab">Trading</button><button id="riskTab">Risk</button><button id="eventsTab">Activity</button></nav>
 <select id="netSelect" aria-label="Environment" hidden><option value="simulation">Simulation</option><option value="testnet">●  Elysium Testnet</option><option value="mainnet">●  Elysium Mainnet</option></select>
 <div id="environments" role="group" aria-label="Environment">
 <button data-env="simulation" aria-pressed="true">Simulation</button>
@@ -230,6 +230,22 @@ body[data-env="testnet"]{--accent:var(--blue)}
 </div>
 <dialog id="swapDialog"><form method="dialog"><h2>Swap preview</h2><p id="dialogText"></p><p class="dim">Model only. This preview cannot move funds or create an order.</p><button>Close</button></form></dialog>
 <section id="modelActivity" hidden><div class="row"><h2>Strategy activity</h2><small>Demo · Last 12 model events</small></div><div class="scroll"><table><thead><tr><th>Tick</th><th>Action</th><th>HYPE</th><th>Price</th></tr></thead><tbody id="modelEvents"></tbody></table></div></section>
+</div>
+<div id="unifiedBalance" hidden>
+ <div class="bar"><div><h1>Unified Balance</h1><small id="ubEnv"></small></div><button id="ubRefresh" class="primary" disabled>Refresh balances</button></div>
+ <p id="ubStatus" role="status" class="dim"></p>
+ <p class="dim">Read-only · Refresh sends the connected public address to Elysium, HyperEVM, Hyperliquid and Circle. No signatures or funds moved.</p>
+ <div class="ub-hero">
+  <section class="ub-gateway"><div class="row"><h2>Circle Gateway</h2><span class="pill">USDC liquidity</span></div><small>Unified Gateway balance</small><b id="ubGateway">—</b><small id="ubGatewayState">Not read</small>
+  <p>Confirmed deposits across supported EVM domains. Separate from local wallets and hedge collateral.</p><details><summary>Breakdown by source network</summary><div class="scroll"><table><thead><tr><th>Network · domain</th><th>Balance</th></tr></thead><tbody id="ubDomains"></tbody></table></div></details></section>
+  <section><h2>Elysium wallet</h2><small>Local USDC</small><b id="ubElysium">—</b><small id="ubElysiumState">Not read</small><dl><dt>Native gas</dt><dd id="ubGateGas">—</dd><dt>Wrapped HYPE</dt><dd id="ubWrap">—</dd></dl></section>
+  <section><h2>HyperEVM wallet</h2><small>Local native USDC</small><b id="ubHyper">—</b><small id="ubHyperState">Not read</small><dl><dt>Native gas</dt><dd id="ubHyperGas">—</dd></dl></section>
+ </div>
+ <div class="ub-bottom">
+  <section><div class="row"><h2>HyperCore · Perpetuals</h2><span class="tag">Account report</span></div><small>Reported equity</small><b id="ubCoreEquity">—</b><small id="ubCoreState">Not read</small><dl><dt>Margin used</dt><dd id="ubCoreMargin">—</dd><dt>Withdrawable · reported</dt><dd id="ubCoreWithdrawable">—</dd></dl><p class="dim">Default perpetual account only; spot, other DEXes, vaults, subaccounts and shared collateral are not included.</p></section>
+  <section><h2>Capital routes</h2><ol class="ub-route"><li>Gateway supported networks · USDC</li><li>HyperEVM · Gateway destination</li><li>Elysium or HyperCore · ecosystem transfer</li></ol><p class="dim">Elysium is not listed as a direct Gateway domain. Transfers, fees and pending settlements are not enabled here.</p><a href="https://developers.circle.com/gateway/references/supported-blockchains" target="_blank" rel="noopener noreferrer">Circle supported networks ↗</a></section>
+ </div>
+ <footer>No global spendable total is inferred: independent snapshots may overlap while funds move. Gateway, wallet and margin balances cannot be added safely without settlement reconciliation. No simulated amounts are shown.</footer>
 </div>
 <div id="liveMonitor">
 <div class="bar"><div><h1 id="networkTitle"></h1><small id="networkId"></small></div>
@@ -500,4 +516,5 @@ el('pair').onchange=()=>{
 }
 reset(120);window.onresize=plot
 setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i++){m.step();if(replaying)replayTick();if(m.halted)pause()}draw()}},650)
-</script><script src="networks.js"></script><script src="trading.js"></script><script src="strategy.js"></script><script src="monitor.js"></script></body></html>
+</script><script src="networks.js"></script><script src="trading.js"></script><script src="strategy.js"></script><script src="unified-balance.js"></script><script src="monitor.js"></script></body></html>
+
