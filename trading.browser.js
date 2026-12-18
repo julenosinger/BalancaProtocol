@@ -64,6 +64,10 @@ async function main(){
    window.fetch=async(url,{body})=>{
      const {method,params,id}=JSON.parse(body)
      if(!method||method==='eth_getBlockByNumber'||url.includes('rpc.elysium')&&!url.includes('testnet'))return {ok:false,status:503}
+     if(method==='eth_getCode'&&window.timeoutOnce){
+       window.timeoutOnce=false
+       throw new DOMException('Timed out','AbortError')
+     }
      const result=await window.localRpc(method,params)
      return {ok:true,json:async()=>({id,result,jsonrpc:'2.0'})}
    }
@@ -79,6 +83,9 @@ async function main(){
  }
  try{
  await click('monitorBtn');await click('tradeTab');await click('connect');await ready()
+ await page.evaluate(()=>window.timeoutOnce=true)
+ await click('syncBook');await ready()
+ assert.equal(await page.evaluate(()=>window.timeoutOnce),false)
  assert.equal(await page.innerText('#tradeA'),'2.00')
  await page.fill('#sellAmount','1');await page.fill('#sellPrice','50')
  await click('sellReview')

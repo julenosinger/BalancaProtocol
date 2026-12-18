@@ -59,7 +59,16 @@ const Trading=(()=>{
    function api(s){
      return async(method,params)=>{
        valid(s)
-       const result=await network.rpc(method,params,s.stop.signal)
+       // Retry only public RPC reads. Wallet requests are never replayed.
+       let result
+       try{result=await network.rpc(method,params,s.stop.signal)}
+       catch(e){
+         valid(s)
+         if(e.name!=='AbortError'&&!/HTTP 429|RPC busy/.test(e.message))throw e
+         await new Promise(resolve=>setTimeout(resolve,1500))
+         valid(s)
+         result=await network.rpc(method,params,s.stop.signal)
+       }
        valid(s)
        return result
      }
@@ -142,7 +151,7 @@ const Trading=(()=>{
        }
        cell.append(btn)
      }
-     put('orderRange',s.total+' orders · Newest first')
+     put('orderRange',s.ready?s.total+' orders · Newest first':'—')
    }
    function error(e){
      return e.code===4001?'Wallet request declined.':e.name==='AbortError'?'Request timed out. Refresh and retry.':e.message
