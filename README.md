@@ -77,3 +77,11 @@ This contract is experimental. The spot book does not execute the simulator's he
 ### Local trading checks
 
 Run `node --test *.test.cjs`. The optional `trading.browser.js` requires Playwright, ethers 5, solc 0.8.24 and a fresh disposable Anvil on port 18547 with chain ID 99801. Pass the JSON-RPC response from eth_getCode for the above contract as the first argument. The test checks the bytecode hash before installing it on Anvil with local mock tokens. Set CHROME to the Chromium executable. Never reuse this test chain for other work.
+
+## Strategy dashboard
+
+Both Elysium views open on Overview. The header selector changes environments. Connect once per network in this tab. On returning, the app only checks existing permissions via eth_accounts and the wallet chain. No account address is persisted. Disconnect from the account menu to forget the session for that network.
+
+Overview runs an isolated 180-second HYPE model. The chart and pool metrics use the same synthetic fills for the hedged and unhedged comparison. The quote separately models a sale into a neutral pool at the last model price. The demo caps sales at 10 WHYPE, models immediate coverage with 8 HYPE of depth in Thin liquidity and 20 in Normal, and shows the residual after the hypothetical hedge. No CoinGecko or HyperCore precompile input powers this preview. Review swap only opens a summary. The preview never sends a transaction.
+
+Liquidity shows the independent live network monitor. Risk opens the decision details. Activity lists recent synthetic strategy events. Testnet Trading contains the separate WHYPE/USDC order book and transaction activity. Mainnet only offers a swap preview. Serve strategy.css and strategy.js alongside the original app assets.

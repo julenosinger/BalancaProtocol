@@ -106,14 +106,14 @@ const Networks=(()=>{
         if(n===seq){detach();publish({status:e.code===4001?'Request declined':'Wallet unavailable'})}
       }
     }
-    return {disconnect,connect(p){
+    return {disconnect,connect(p,prompt=true){
       detach()
       if(!p?.request||!p.on||!p.removeListener)return publish({status:'No injected wallet. Open on localhost or HTTPS with a browser wallet.'})
       provider=p
       p.on('accountsChanged',changed)
       p.on('chainChanged',changed)
       p.on('disconnect',disconnect)
-      return sync(true)
+      return sync(prompt)
     }}
   }
   return Object.freeze({name,chain,rpcURL,infoURL,explorer,network,book,wallet,normalize,fresh,rpc})

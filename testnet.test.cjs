@@ -149,3 +149,18 @@ test('aborting a monitor session stops a pending fetch without a fallback',async
  await assert.rejects(pending,{name:'AbortError'})
  assert.deepEqual(calls,['https://rpc.elysium.kinetiq.xyz'])
 })
+
+test('restore never asks for permissions or exposes an account on a different chain',async()=>{
+ const p=provider()
+ let state
+ const w=T.wallet(s=>state=s)
+ await w.connect(p,false)
+ assert.equal(state.address,addr)
+ assert.deepEqual(p.calls,['eth_accounts','eth_chainId'])
+ p.chain='0x1863d'
+ await w.connect(p,false)
+ assert.equal(state.address,undefined)
+ assert.match(state.status,/Wrong network/)
+ assert(!p.calls.includes('eth_requestAccounts'))
+ w.disconnect()
+})

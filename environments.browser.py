@@ -55,7 +55,10 @@ def check(browser, width, theme):
     assert page.evaluate("document.body.classList.contains('light')") == (theme=='Light')
     assert page.evaluate('reads.length===0')
     def enter(env):
-        page.click(f'button[data-env="{env}"]')
+        if page.is_visible('#netSelect'):
+            page.select_option('#netSelect',env)
+        else:
+            page.click(f'button[data-env="{env}"]')
         assert page.inner_text('#mode') == env.upper()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.select_option('#pair','BTC')
@@ -63,6 +66,23 @@ def check(browser, width, theme):
     page.evaluate('window.delay=true')
     enter('testnet')
     page.wait_for_function('()=>!!window.release')
+    assert page.inner_text('#modelRatio')=='80%'
+    assert page.inner_text('#modelExposure')=='2.00 HYPE'
+    assert page.locator('#poolMini text').count()==0
+    page.click('#liquidityMode button:first-child')
+    assert page.inner_text('#modelRatio')=='100%'
+    page.click('#liquidityMode button:last-child')
+    page.fill('#modelAmount','11')
+    assert page.is_disabled('#modelReview')
+    page.fill('#modelAmount','10')
+    page.click('#modelReview')
+    assert page.is_visible('#swapDialog')
+    page.keyboard.press('Escape')
+    page.click('#riskTab')
+    assert page.is_visible('#decisionDetail')
+    page.click('#eventsTab')
+    assert page.locator('#modelEvents tr').count()==12
+    page.click('#readTab')
     page.check('#autoRead')
     enter('mainnet')
     assert not page.is_checked('#autoRead')
@@ -70,7 +90,10 @@ def check(browser, width, theme):
     page.evaluate('window.release()')
     page.wait_for_function("()=>document.querySelector('#midpoint').textContent==='$200.00'")
     assert page.inner_text('#badge')=='ArbSys verified'
+    page.click('#tradeTab')
+    assert page.is_hidden('#trading') and page.is_visible('#swapPreview')
     page.click('#connect')
+    assert page.is_hidden('#connect') and page.is_visible('#accountMenu')
     assert page.inner_text('#balance')=='1.000000 HYPE'
     page.evaluate('window.delay=false')
     enter('testnet')
@@ -93,6 +116,26 @@ def check(browser, width, theme):
     for preference in ("light","dark"):
         page.emulate_media(color_scheme=preference)
         page.wait_for_function("light=>document.body.classList.contains('light')===light",arg=preference=="light")
+    page.evaluate('''void (window.ethereum.request=async ({method})=>{
+      walletCalls.push(method)
+      if(method==='eth_chainId')return '0x185d9'
+      if(['eth_accounts','eth_requestAccounts'].includes(method))return ['0x'+'b'.repeat(40)]
+      throw Error(method)
+    })''')
+    enter('testnet')
+    page.click('#connect')
+    page.click('#readTab')
+    page.click('#homeTab')
+    assert page.is_hidden('#connect')
+    enter('simulation')
+    enter('testnet')
+    assert page.is_hidden('#connect') and '0xbbbb' in page.inner_text('#accountMenu')
+    assert page.evaluate("walletCalls.filter(m=>m==='eth_requestAccounts').length")==1
+    page.click('#accountMenu')
+    page.click('#unlink')
+    enter('simulation')
+    enter('testnet')
+    assert page.is_visible('#connect')
     assert not errors, errors
     page.close()
     print(width,theme,'passed')

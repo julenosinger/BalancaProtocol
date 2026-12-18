@@ -5,26 +5,40 @@
  const trading=Trading.mount(Networks.testnet)
  const walletHint=$('walletHint').textContent
  let onTrade=false
- function view(trade){
-   onTrade=trade&&adapter===Networks.testnet
-   $('testTabs').hidden=adapter!==Networks.testnet
-   $('readTab').setAttribute('aria-pressed',String(!onTrade))
-   $('tradeTab').setAttribute('aria-pressed',String(onTrade))
+ const nav=[...document.querySelectorAll('#deskNav button')]
+ function menu(open){
+   $('browserWallet').hidden=!open
+   $('accountMenu').setAttribute('aria-expanded',String(open))
+ }
+ $('accountMenu').onclick=()=>menu($('browserWallet').hidden)
+ document.addEventListener('click',e=>{if(!e.target.closest('#globalWallet'))menu(false)})
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
+ function view(key,scroll=true){
+   const wasTrade=onTrade
+   onTrade=key==='tradeTab'&&adapter===Networks.testnet
+   nav.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.id===key)))
    $('gasHint').hidden=!onTrade
-   $('readView').hidden=$('readControls').hidden=onTrade
+   $('liveMonitor').hidden=$('strategy').hidden=onTrade
    $('trading').hidden=!onTrade
-   $(onTrade?'tradeWallet':'readGrid').append($('browserWallet'))
+   $('modelActivity').hidden=key!=='eventsTab'
+   Strategy.details(key==='riskTab')
    put('walletTag',onTrade?'Test tokens':'Read only')
    put('walletHint',onTrade?'Connect on chain 99801. Review each approval and trade separately in your wallet.':walletHint)
    if(adapter)put('networkId','Chain ID '+adapter.chain+' · HYPE · '+(onTrade?'Trading':'Read only'))
-   if(onTrade){
-     $('autoRead').checked=false
-     invalidate()
-   }else if(active&&document.body.dataset.env==='testnet')refresh()
-   trading.session(onTrade,address)
+   if(onTrade!==wasTrade){
+     if(onTrade){
+       $('autoRead').checked=false
+       invalidate()
+     }else if(active){paint();refresh()}
+     trading.session(onTrade,address)
+   }
+   if(scroll){
+     const target={readTab:'liveMonitor',riskTab:'decision',eventsTab:'modelActivity',tradeTab:onTrade?'trading':'swapPreview'}[key]
+     if(target)$(target).scrollIntoView({block:'nearest'})
+     else window.scrollTo(0,0)
+   }
  }
- $('tradeTab').onclick=()=>{if(!onTrade)view(true)}
- $('readTab').onclick=()=>{if(onTrade)view(false)}
+ nav.forEach(btn=>btn.onclick=()=>view(btn.id))
  let spec=Pricing.asset('ETH')
  let adapter=null,wallet=null,controller=null
  function invalidate(){
@@ -38,14 +52,26 @@
    put('walletState',info.status)
    put('address',info.address||'')
    $('unlink').hidden=['Disconnected','Request declined','Wallet unavailable'].includes(info.status)||info.status.startsWith('No injected')
-   $('connect').disabled=!$('unlink').hidden
+   $('connect').hidden=!$('unlink').hidden
+   $('accountMenu').hidden=$('unlink').hidden
+   const wrong=info.status.startsWith('Wrong network')
+   $('accountMenu').classList.toggle('wrong',wrong)
+   put('accountMenu',info.address?info.address.slice(0,6)+'…'+info.address.slice(-4):wrong?'Wrong network':'Checking…')
+   menu(!$('accountMenu').hidden?wrong:info.status!=='Disconnected')
+   if(active&&info.address){
+     try{sessionStorage.setItem('balanca-wallet-'+adapter.chain,'yes')}catch{}
+   }
+   put('balance','—')
    address=info.address||null
    if(onTrade)trading.session(true,address)
    if(net)net.balance=null
    if(active){invalidate();paint();if(!onTrade&&(address||!net))refresh()}
  }
  $('connect').onclick=()=>wallet.connect(window.ethereum)
- $('unlink').onclick=()=>wallet.disconnect()
+ $('unlink').onclick=()=>{
+   try{sessionStorage.removeItem('balanca-wallet-'+adapter.chain)}catch{}
+   wallet.disconnect()
+ }
  function message(e){
    if(e.name==='AbortError')return 'Request timed out'
    if(e instanceof TypeError)return 'Network unavailable · retry'
@@ -129,17 +155,22 @@
    pause()
    active=false
    invalidate()
+   if(onTrade)trading.session(false,null)
    onTrade=false
+   menu(false)
    wallet?.disconnect()
    wallet=null
    address=net=depth=null
    $('autoRead').checked=false
    for(const id of ['block','balance','midpoint','top','arb','feed','badge','walkStatus','liveRows','netError','bookError','address'])put(id,'')
    adapter=next
-   view(false)
+   view('homeTab',false)
    active=!!adapter
    document.body.dataset.env=key
    controls.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.env===key)))
+   $('globalWallet').hidden=$('deskNav').hidden=$('netSelect').hidden=!active
+   $('environments').hidden=active
+   $('netSelect').value=key
    $('overview').hidden=active
    $('monitor').hidden=!active
    document.querySelector('.links').hidden=active
@@ -147,6 +178,8 @@
    window.scrollTo(0,0)
    if(!active){document.title='Balança · Market simulator';plot();return}
 
+   Strategy.reset()
+   put('tradeTab',key==='mainnet'?'Swap preview':'Trading')
    const {name,chain,rpcURL,infoURL,explorer}=adapter
    const title='Elysium '+name
    document.title='Balança · '+title
@@ -160,11 +193,15 @@
    put('apiHost',new URL(infoURL).hostname)
    $('explorer').href=explorer
    $('explorer').textContent=name+' explorer ↗'
-   $('connect').textContent='Connect to '+name
+   $('connect').textContent='Connect wallet'
    wallet=adapter.wallet(walletChanged)
    selectFeed(m.spec.base)
-   refresh()
+   let restore=false
+   try{restore=sessionStorage.getItem('balanca-wallet-'+chain)==='yes'}catch{}
+   if(restore&&window.ethereum)wallet.connect(window.ethereum,false)
+   else refresh()
  }
+ $('netSelect').onchange=()=>enter($('netSelect').value)
  controls.forEach(btn=>btn.onclick=()=>enter(btn.dataset.env))
  $('autoRead').checked=false
  setInterval(()=>{

@@ -137,15 +137,21 @@ body[data-env="testnet"]{--accent:var(--blue)}
 }
 #tradeWallet{min-width:0;margin-top:15px}
 #tradeHistory:empty:after{content:"No transactions in this session.";color:var(--dim)}
-</style></head><body>
-<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><div id="environments" role="group" aria-label="Environment">
+</style><link rel="stylesheet" href="strategy.css"></head><body>
+<header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><nav id="deskNav" hidden aria-label="Dashboard"><button id="homeTab">Overview</button><button id="readTab">Liquidity</button><button id="tradeTab">Trading</button><button id="riskTab">Risk</button><button id="eventsTab">Activity</button></nav>
+<select id="netSelect" aria-label="Environment" hidden><option value="simulation">Simulation</option><option value="testnet">●  Elysium Testnet</option><option value="mainnet">●  Elysium Mainnet</option></select>
+<div id="environments" role="group" aria-label="Environment">
 <button data-env="simulation" aria-pressed="true">Simulation</button>
 <button data-env="testnet" aria-pressed="false" id="monitorBtn">Testnet</button>
 <button data-env="mainnet" aria-pressed="false">Mainnet</button></div><div id="theme" role="radiogroup" aria-label="Color theme">
 <label title="Dark"><input type="radio" name="theme" value="Dark" aria-label="Dark" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1a9 9 0 1 0 10.3 10.3Z"/></svg></label>
 <label title="Light"><input type="radio" name="theme" value="Light" aria-label="Light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></label>
 <label title="System"><input type="radio" name="theme" value="System" aria-label="System"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></label>
-</div></header>
+</div><div id="globalWallet" hidden><button id="connect">Connect wallet</button><button id="accountMenu" hidden aria-expanded="false" aria-controls="browserWallet"></button><section id="browserWallet" hidden><div class="row"><h2>Browser wallet</h2><span class="tag" id="walletTag">Read only</span></div>
+<p id="walletState" role="status">Disconnected</p><p id="address"></p><b id="balance">—</b><small id="gasHint" hidden>Native HYPE for gas</small>
+<div class="row"><button id="unlink" hidden>Disconnect</button></div>
+<p class="dim" id="walletHint">Optional. Your public address is sent to the selected Elysium RPC to read native HYPE. Disconnect clears the local session. No signatures or transactions.</p>
+<hr><details><summary>Wallet network settings</summary><p class="dim"><span id="walletChain"></span><br><span id="rpc"></span><br>Open on HTTPS or localhost if your extension cannot access local files.</p></details></section></div></header>
 <main id="overview"><div class="bar"><div><h1>Market overview</h1><select id="pair" aria-label="Simulation pair"></select> <small>PropAMM &nbsp; · &nbsp; <span id="clock"></span></small></div>
 <nav><select id="scenario" aria-label="Market scenario"><option>Normal</option><option>Bull market</option><option>Bear market</option><option>High volatility</option><option>Liquidity crisis</option><option>Flash crash</option><option>Thin liquidity</option><option>Oracle outage</option><option>Hedge outage</option></select>
 <select id="speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select>
@@ -184,10 +190,52 @@ body[data-env="testnet"]{--accent:var(--blue)}
 </div>
 <footer>Each pair keeps its own run until reload. Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
 <main id="monitor" hidden>
+<div id="strategy">
+<div class="row pairBar">
+ <div class="row"><span class="coins"><i>W</i><i>$</i></span><h1>WHYPE / USDC</h1><span class="pill">PropAMM</span></div>
+ <div class="row"><span class="demo" title="Synthetic strategy and quote. Network data appears under Liquidity.">Demo data</span><div class="segment" id="liquidityMode"><button aria-pressed="false">Normal</button><button aria-pressed="true">Thin liquidity</button></div></div>
+</div>
+<section id="summaryStrip">
+ <div><small>Pool value</small><b id="modelPool"></b><svg id="poolMini" aria-hidden="true"></svg></div>
+ <div><small>Strategy P&amp;L</small><b id="modelPnl"></b><svg id="pnlMini" aria-hidden="true"></svg></div>
+ <div><small>Net exposure · preview</small><b id="modelExposure"></b></div>
+ <div><small>Hedge ratio · preview</small><b id="modelRatio"></b><span id="donut"></span></div>
+</section>
+<div id="workspace">
+ <section id="performance">
+  <div class="row"><h2>Strategy performance</h2><div class="row legend"><span>Hedged <span id="resultH"></span></span><span>Unhedged <span id="resultU"></span></span></div>
+  <div id="periods" class="row"><button aria-pressed="false">30s</button><button aria-pressed="false">1m</button><button aria-pressed="true">3m</button></div></div>
+  <svg id="strategyPlot" role="img" aria-label="Simulated hedged and unhedged P and L in USD over time"></svg>
+ </section>
+ <section id="decision">
+  <div class="row"><h2>Hedge decision</h2><button class="plain" id="decisionMore" aria-expanded="false">View details ↗</button></div>
+  <div id="flow">
+   <div><h3><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5M3 12a9 3 0 0 0 18 0"/></svg>Liquidity cap</h3><small>Demo limit</small><b>10 HYPE</b></div>
+   <div><h3><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Book depth</h3><small>Simulated bids</small><b id="modelDepth"></b></div>
+   <div><h3><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6zM8 12l3 3 5-6"/></svg>Target hedge</h3><b class="up" id="targetQty"></b><small id="residual"></small></div>
+  </div>
+  <div class="explain"><span>&lt;/&gt; &nbsp; Hedge model</span><span id="decisionNote"></span></div>
+  <p hidden class="dim" id="decisionDetail">The chart replays a separate synthetic strategy. The preview models one sale into a neutral pool at the last model price, with a 10 HYPE cap and immediate hedging. CoinGecko and HyperCore precompile inputs are not connected. No hedge is submitted.</p>
+ </section>
+ <section id="swapPreview">
+  <div class="row"><h2><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h9m4 0h5"/><circle cx="9" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg> Swap</h2><span class="pill">Preview</span></div>
+  <div class="amountBox"><label for="modelAmount">You pay</label><div><input id="modelAmount" inputmode="decimal" value="10.00" autocomplete="off"><i>W</i> WHYPE</div></div>
+  <span id="downArrow">↓</span>
+  <div class="amountBox"><small>You receive</small><div><output id="modelReceive" for="modelAmount"></output><i>$</i> USDC</div></div>
+  <h3>Quote breakdown</h3>
+  <dl id="costs"></dl>
+  <div class="row" id="riskRead"><span>Risk</span><span id="riskBars"></span><small id="riskText"></small></div>
+  <button id="modelReview">Review swap</button><small class="noSend">Simulation only · No funds moved</small>
+ </section>
+</div>
+<dialog id="swapDialog"><form method="dialog"><h2>Swap preview</h2><p id="dialogText"></p><p class="dim">Model only. This preview cannot move funds or create an order.</p><button>Close</button></form></dialog>
+<section id="modelActivity" hidden><div class="row"><h2>Strategy activity</h2><small>Demo · Last 12 model events</small></div><div class="scroll"><table><thead><tr><th>Tick</th><th>Action</th><th>HYPE</th><th>Price</th></tr></thead><tbody id="modelEvents"></tbody></table></div></section>
+</div>
+<div id="liveMonitor">
 <div class="bar"><div><h1 id="networkTitle"></h1><small id="networkId"></small></div>
 <div class="row" id="readControls"><label><input id="autoRead" type="checkbox">Auto-refresh</label><button id="refresh" class="primary">Refresh</button></div></div>
 <div id="networkSummary" class="row" role="status"><strong id="networkType"></strong><span id="networkNote"></span></div>
-<nav id="testTabs" hidden aria-label="Testnet view"><button id="readTab" aria-pressed="true">Monitor</button><button id="tradeTab" aria-pressed="false">Trading</button></nav>
+
 <div id="readView">
 <div class="grid" id="readGrid">
 <section><div class="row"><h2>Elysium block</h2><span class="tag" id="badge"></span></div>
@@ -195,11 +243,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <hr><div class="row"><h2>ArbSys</h2><a id="explorer" target="_blank" rel="noopener">Explorer ↗</a></div>
 <p class="dim">Three calls at 0x64 check the block height, chain ID and ArbOS version against the same RPC block.</p>
 <p class="notice">EL1Read · Pending verified network address and ABI. No HyperCore precompile data is displayed.</p></section>
-<section id="browserWallet"><div class="row"><h2>Browser wallet</h2><span class="tag" id="walletTag">Read only</span></div>
-<p id="walletState" role="status">Disconnected</p><p id="address"></p><b id="balance">—</b><small id="gasHint" hidden>Native HYPE for gas</small>
-<div class="row"><button id="connect">Connect wallet</button><button id="unlink" hidden>Disconnect</button></div>
-<p class="dim" id="walletHint">Optional. Your public address is sent to the selected Elysium RPC to read native HYPE. Disconnect clears the local session. No signatures or transactions.</p>
-<hr><details><summary>Wallet network settings</summary><p class="dim"><span id="walletChain"></span><br><span id="rpc"></span><br>Open on HTTPS or localhost if your extension cannot access local files.</p></details></section></div>
+</div>
 <div class="grid"><section><div class="row"><select id="feedPair" aria-label="Perpetual market"></select><span class="tag" id="feed"></span></div>
 <b id="midpoint">—</b><small id="top"></small><p id="bookError" class="down" role="status"></p>
 <hr><h2 id="feedTitle"></h2><p class="dim">Perpetual order book, separate from Elysium spot liquidity. Direct L2 book snapshot from <span id="apiHost"></span>. This separate data source can remain available during Elysium RPC outages.</p>
@@ -208,9 +252,9 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <input id="liveQty" type="number" min=".01" max="1000" step=".01" value="2">
 <div class="scroll"><table><thead><tr><th>Side</th><th>Avg. price</th><th>Filled <span data-base>ETH</span></th><th>Impact (bps)</th><th>Open <span data-base>ETH</span></th></tr></thead><tbody id="liveRows"></tbody></table></div>
 <p class="dim" id="walkStatus"></p></section></div>
-<footer>Read-only estimates. Switching environments disconnects the wallet locally. No orders are placed. Returning to the simulator keeps its previous state paused.</footer>
+<footer>Read-only market data · Switching environments clears balances and pauses the simulator.</footer>
 </div>
-<div id="trading" hidden>
+</div><div id="trading" hidden>
 <div class="grid">
 <section><div class="row"><h2>WHYPE / USDC</h2><span class="tag">Spot · Limit orders</span></div>
 <p class="dim">Elysium Testnet · 0.30% seller fee, rounded up per fill</p>
@@ -219,13 +263,13 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <p><a id="bookLink" target="_blank" rel="noopener">View contract ↗</a></p>
 <p class="notice">Experimental · Use test tokens only. WHYPE is wrapped HYPE. Keep native HYPE for gas.</p>
 </section>
-<div id="tradeWallet"></div></div>
-<section><div class="row"><h2>Limit orders</h2><button id="syncBook">Refresh orders</button></div>
+</div>
+<section id="orderList"><div class="row"><h2>Limit orders</h2><button id="syncBook">Refresh orders</button></div>
 <output id="bookState" role="status"></output>
 <div class="scroll"><table><thead><tr><th>ID</th><th>Seller</th><th>USDC / WHYPE</th><th>Open WHYPE</th><th>Action</th></tr></thead><tbody id="chainOrders"></tbody></table></div>
 <div class="row"><button id="newer">Newer</button><small id="orderRange"></small><button id="older">Older</button></div>
 </section>
-<div class="grid">
+<div class="grid" id="orderTickets">
 <section class="ticket"><h2>Sell WHYPE</h2>
 <label>Amount · WHYPE<input inputmode="decimal" id="sellAmount" placeholder="0.00" autocomplete="off"></label>
 <label>Limit price · USDC per WHYPE<input inputmode="decimal" id="sellPrice" placeholder="0.00" autocomplete="off"></label>
@@ -241,7 +285,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
 </div>
 <section id="tradeReview" hidden><h2>Review transaction</h2><output id="reviewText" class="quote"></output>
 <div class="row"><button id="backTrade">Dismiss</button><button id="signTrade">Confirm in wallet</button></div></section>
-<section><h2>Transaction activity</h2><output role="status" id="tradeStatus"></output><div id="tradeHistory"></div></section>
+<section id="transactions"><h2>Transaction activity</h2><output role="status" id="tradeStatus"></output><div id="tradeHistory"></div></section>
 <footer>Activity resets when you change accounts or leave Trading. Check the explorer before retrying a pending transaction. Disconnecting does not revoke approvals or cancel orders.</footer>
 </div>
 </main>
@@ -456,4 +500,4 @@ el('pair').onchange=()=>{
 }
 reset(120);window.onresize=plot
 setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i++){m.step();if(replaying)replayTick();if(m.halted)pause()}draw()}},650)
-</script><script src="networks.js"></script><script src="trading.js"></script><script src="monitor.js"></script></body></html>
+</script><script src="networks.js"></script><script src="trading.js"></script><script src="strategy.js"></script><script src="monitor.js"></script></body></html>

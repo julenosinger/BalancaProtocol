@@ -100,7 +100,7 @@ async function main(){
  await submit('sellReview')
  assert((await a.balanceOf(book)).eq(E.constants.WeiPerEther))
  async function switchTo(who){
-   await click('unlink');await page.evaluate(w=>window.account=w,who);await click('connect');await ready()
+   await click('accountMenu');await click('unlink');await page.evaluate(w=>window.account=w,who);await click('connect');await ready()
  }
  await switchTo(buyer)
  await page.click('#chainOrders button')
@@ -118,7 +118,7 @@ async function main(){
  assert((await a.balanceOf(maker)).eq(E.utils.parseEther('1.5')))
  assert.equal(sent.length,5)
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
- await page.click('button[data-env=mainnet]')
+ await page.selectOption('#netSelect','mainnet')
  assert(await page.isHidden('#trading'))
  assert.equal(await page.textContent('#tradeHistory'),'')
  assert.deepEqual(errors,[])
