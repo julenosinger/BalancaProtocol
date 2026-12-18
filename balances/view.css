@@ -1,0 +1,97 @@
+#deskNav{gap:clamp(8px,1.3vw,20px)}
+#deskNav button{white-space:nowrap}
+#unifiedBalance{--edge:color-mix(in srgb,var(--dim) 40%,var(--line));--mint:var(--green);--violet:var(--lilac);font-size:clamp(14px,1.07vw,18px);padding-top:8px;overflow-wrap:anywhere}
+#unifiedBalance .ubHeading{justify-content:flex-start;gap:14px 3vw}
+#unifiedBalance h1{font-size:clamp(29px,2.65vw,48px);letter-spacing:-.04em}
+.ubHeading>div:first-child>span{color:var(--dim);font-size:1.1em}
+.ubHeading .row>span,#ubRefresh,.ubRouteInfo span{display:inline-flex;align-items:center;gap:9px;border-radius:9px;border:1px solid var(--edge);padding:9px 14px;font-size:.92em}
+#ubEnv{color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,var(--card));border-color:var(--accent)}
+#ubRefresh{margin-left:auto;color:var(--mint);border-color:currentColor;min-height:44px;font-weight:600}
+#ubRefresh:hover:enabled{background:var(--soft)}
+#unifiedBalance[aria-busy=true] #ubRefresh svg{animation:ubSpin 1.4s linear infinite}
+@keyframes ubSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#unifiedBalance[aria-busy=true] #ubRefresh svg{animation:none}}
+.ubHeading svg,.ubRoutes h2 svg,.ubFork{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#unifiedBalance .ubInfo{margin:14px 0;font-size:13px;color:var(--dim)}
+.ubCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.2vw,20px)}
+#unifiedBalance section{border-color:var(--edge);display:flex;flex-direction:column;gap:14px;min-width:0}
+#unifiedBalance .ubGatewayCard,#unifiedBalance .ubHCard,#unifiedBalance .ubECard{border-color:color-mix(in srgb,var(--mint) 64%,var(--edge));background:linear-gradient(120deg,color-mix(in srgb,var(--mint) 8%,var(--card)),var(--card))}
+#unifiedBalance .ubECard{border-color:var(--violet);background:linear-gradient(130deg,color-mix(in srgb,var(--violet) 10%,var(--card)),var(--card))}
+.ubGatewayCard,.ubCoreCard,.ubNetworks{grid-column:span 2}
+.ubTitle,.ubRoutes h2,.ubNode{display:flex;align-items:center;gap:12px}
+.ubTitle>svg,.ubNode>svg{width:clamp(34px,3vw,50px);height:clamp(34px,3vw,50px);flex:none}
+#unifiedBalance h2{font-size:clamp(17px,1.48vw,26px)}
+#unifiedBalance small{font-size:clamp(12px,.91vw,16px)}
+#unifiedBalance b{margin:0;letter-spacing:-.03em;color:var(--mint);font-size:clamp(21px,1.98vw,35px)}
+#unifiedBalance #ubGateway{font-size:clamp(28px,3vw,51px)}
+#ubCount,#ubCoreState{margin-left:auto}
+#ubDistribution{font-size:.92em}
+#ubSegments{display:flex;height:32px;overflow:hidden;border-radius:9px;background:var(--soft);border:1px solid var(--line)}
+#ubSegments span{display:grid;place-items:center;color:#102231;font-weight:bold;font-size:.94em;box-shadow:inset -1px 0 #0a132366}
+#ubLegend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 14px;font-size:.88em}
+#ubLegend span:before{content:'';display:inline-block;background:var(--dot);width:11px;height:11px;border-radius:3px;margin-right:7px}
+#unifiedBalance dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;margin:4px 0 0;padding:16px 0 0;border-top:1px solid var(--edge)}
+#unifiedBalance dd{text-align:right;margin:0}
+.ubState.warn{color:var(--red)}
+.ubState.ok{color:var(--dim)}
+.ubECard small,.ubHCard small{margin-top:auto}
+.ubCoreCard .ubTitle{flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ubCoreCard .ubTitle svg{width:30px;height:30px}
+.ubFigures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:auto 0;padding:12px 0;gap:12px}
+.ubFigures div+div{padding-left:1.2vw;border-left:1px solid var(--edge)}
+#unifiedBalance .ubFigures b{font-size:clamp(17px,1.55vw,28px);margin-top:10px}
+#unifiedBalance summary{color:var(--mint);cursor:pointer;font-size:14px}
+#unifiedBalance .ubNetworks{gap:5px}
+#unifiedBalance table{font-size:.92em;table-layout:fixed}
+#unifiedBalance td,#unifiedBalance th{padding:10px 4px;white-space:normal}
+#unifiedBalance td small{display:block}
+.ubNetworks th:first-child{width:36%}
+.ubNetworks th:last-child{width:28%}
+#ubPlaceholder{margin:auto;text-align:center;padding:16px}
+.ubConfirmed{display:inline-block;background:color-mix(in srgb,var(--mint) 9%,transparent);color:var(--mint);border-radius:14px;padding:4px 9px;font-size:.88em}
+.ubConfirmed:before{content:'✓ ';font-weight:bold}
+.ubCoin{display:inline-grid;place-items:center;color:#081a21;font-size:13px;font-weight:bold;width:22px;height:22px;margin-right:8px;border-radius:50%}
+.ubPending{padding-top:8px;font-size:.85em;margin-top:auto}
+.ubRoutes{grid-column:1/-1}
+.ubRoutes h2 svg{color:var(--mint);width:28px;height:28px}
+.ubMap{display:grid;align-items:center;grid-template-columns:1fr 6% 1fr 7% 1.12fr 1.4fr;margin:0 1vw}
+.ubNode{justify-content:center;border:1px solid var(--mint);background:color-mix(in srgb,var(--mint) 6%,transparent);font-weight:600;border-radius:14px;padding:12px 8px}
+.ubNode>svg{width:30px;height:30px}
+.ubArrow{text-align:center;font-size:2em}
+.ubFork{width:100%;height:98px}
+.ubTargets{display:grid;gap:10px}
+.ubTargets .ubNode{border-color:var(--violet);background:color-mix(in srgb,var(--violet) 6%,transparent);padding:9px}
+.ubTargets small{display:block;font-weight:400}
+.ubRouteInfo{margin-left:2vw;padding-left:2vw;border-left:1px solid var(--edge);line-height:1.5}
+.ubRouteInfo span{display:flex;width:fit-content;color:var(--dim);margin-top:10px}
+@media(max-width:1100px){
+ .ubCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ubMap{grid-template-columns:1fr 6% 1fr 8% 1fr}
+ .ubRouteInfo{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;padding:0;border:0}
+ .ubRouteInfo span{margin:0;flex-shrink:0}
+ .ubHeading .row{order:3}
+}
+@media(max-width:680px){
+ #deskNav{overflow-x:auto;justify-content:flex-start;gap:16px;min-width:0;max-width:100%}
+ #deskNav button{flex-shrink:0}
+ #unifiedBalance .ubHeading{gap:12px}
+ .ubHeading .row{order:initial}
+ #ubRefresh{width:100%;justify-content:center}
+ .ubCards,.ubMap{grid-template-columns:minmax(0,1fr)}
+ .ubCards>section{grid-column:1}
+ .ubArrow{transform:rotate(90deg);justify-self:center}
+ .ubFork{display:none}
+ .ubTargets{grid-template-columns:1fr 1fr}
+ .ubTargets:before{content:'↙         ↘';white-space:pre;text-align:center;grid-column:1/-1;font-size:24px}
+ .ubTargets .ubNode{flex-direction:column;gap:5px;text-align:center}
+ .ubRouteInfo{display:block}
+ .ubRouteInfo span{margin:10px 0}
+ .ubFigures{grid-template-columns:1fr;gap:10px;padding:0}
+ .ubFigures>div,.ubFigures div+div{display:flex;justify-content:space-between;border:0;padding:0;gap:8px}
+ #unifiedBalance .ubFigures b{margin:0;text-align:right}
+ #unifiedBalance table{font-size:12px}
+ .ubCoin{display:none}
+ .ubConfirmed{padding:3px}
+ .ubTitle{flex-wrap:wrap}
+ #ubCount,#ubCoreState{margin:0}
+}

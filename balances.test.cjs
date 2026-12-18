@@ -78,3 +78,31 @@ test('no reads for disconnected, invalid or changed accounts; no write capabilit
  assert(Object.values(routes.capabilities).every(v=>!v))
  assert.deepEqual(routes.routes.map(r=>r.domain),[19,null,null])
 })
+test('a silent account change during a query invalidates the pending snapshot',async()=>{
+ let checks=0
+ const events=[],engine=create(e=>events.push(e),{identity:async()=>++checks===1,request:async()=>data()})
+ engine.context('testnet',addr,true)
+ await engine.refresh()
+ assert.equal(events.at(-1).type,'identity')
+ assert(!events.some(e=>e.type==='result'))
+})
+test('timeout aborts an unresponsive API and HTTP failures do not turn into zero',async t=>{
+ const {post}=require('./balances/common.js')
+ t.mock.timers.enable({apis:['setTimeout']})
+ t.mock.method(globalThis,'fetch',(_,o)=>new Promise((resolve,reject)=>o.signal.addEventListener('abort',()=>reject(Error('aborted')))))
+ const pending=post(config.testnet.gateway,{})
+ t.mock.timers.tick(14001)
+ await assert.rejects(pending,/timed out/)
+ globalThis.fetch.mock.mockImplementation(async()=>({ok:false,status:429}))
+ await assert.rejects(post(config.mainnet.gateway,{}),/HTTP 429/)
+})
+test('wrong symbol cannot pass just by matching decimals',async()=>{
+ const call=async(method,p)=>{
+   if(method==='eth_chainId')return '0x1'
+   if(method==='eth_getBlockByNumber')return {number:'0x1',timestamp:'0x1'}
+   if(method==='eth_getCode')return '0x6001'
+   if(method==='eth_getBalance')return '0x0'
+   return '0x'+(p[0].data==='0x313ce567'?'6':'0').padStart(64,'0')
+ }
+ await assert.rejects(readWallet(call,1,addr,[{token:other,decimals:6,symbol:'USDC'}],()=>1000),/symbol/)
+})

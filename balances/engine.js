@@ -45,13 +45,14 @@ const UnifiedEngine=(()=>{
      job.timer=setTimeout(()=>expire(job),30000)
      job.timer.unref?.()
      emit({type:'loading',session:s})
-     if(identity){
-       try{check(await identity(s),'Wallet changed')}
+     async function matches(){
+       try{check(await identity(s),'Wallet changed');return current()}
        catch{
          if(current()){cancel();emit({type:'identity',session:s})}
-         return
+         return false
        }
      }
+     if(identity&&!await matches())return
      if(!current())return
      let ok=0,partial=false
      const entries=Object.entries(sources(s.env,s.address,controller.signal,request))
@@ -59,6 +60,7 @@ const UnifiedEngine=(()=>{
        try{
          const value=await load()
          if(!current())return
+         if(identity&&!await matches())return
          // A slow source may not extend the lifetime of a previously rendered block.
          if(value.time!==undefined)job.until=Math.min(job.until,value.time+30000)
          if(!current())return

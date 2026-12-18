@@ -166,31 +166,3 @@ header:has(#deskNav:not([hidden])) #mode{display:none}
  #summaryStrip small{font-size:12px}
  #donut{top:auto;bottom:0;height:50%}
 }
-
-
-/* Unified balance uses the existing theme and dashboard navigation. */
-#unifiedBalance .ub-hero,#unifiedBalance .ub-bottom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
-#unifiedBalance .ub-bottom{grid-template-columns:repeat(2,minmax(0,1fr))}
-#unifiedBalance section{min-width:0;overflow-wrap:anywhere}
-#unifiedBalance h2{margin:0 0 12px;font-size:20px}
-#unifiedBalance section>b{display:block;font-size:clamp(21px,2.1vw,34px);font-variant-numeric:tabular-nums;margin:8px 0}
-#unifiedBalance .ub-gateway{border-color:var(--green)}
-#unifiedBalance .ub-gateway>b{color:var(--green)}
-#unifiedBalance dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:12px;margin:20px 0 0}
-#unifiedBalance dt{color:var(--dim)}
-#unifiedBalance dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-#unifiedBalance summary{cursor:pointer;margin:12px 0}
-#unifiedBalance .ub-route{display:grid;gap:10px;padding-left:25px}
-#unifiedBalance .ub-route li{padding:10px;background:var(--soft);border-radius:8px}
-#unifiedBalance #ubStatus{overflow-wrap:anywhere}
-#deskNav{gap:clamp(8px,1.3vw,20px)}
-#deskNav button{white-space:nowrap}
-@media(max-width:1000px){
- #unifiedBalance .ub-hero{grid-template-columns:1fr 1fr}
- #unifiedBalance .ub-gateway{grid-column:1/-1}
-}
-@media(max-width:680px){
- #unifiedBalance .ub-hero,#unifiedBalance .ub-bottom{grid-template-columns:1fr}
- #deskNav{overflow-x:auto;justify-content:flex-start;gap:16px;min-width:0;max-width:100%}
- #deskNav button{flex-shrink:0}
-}

@@ -3,7 +3,13 @@
  const put=(id,value)=>$(id).textContent=value
  let address=null,net=null,depth=null,active=false,epoch=0,busy=false,due=0
  const trading=Trading.mount(Networks.testnet)
- const unified=UnifiedBalance.mount()
+ const unified=UnifiedBalance.mount({identity:async session=>{
+   const source=window.ethereum
+   if(!source||!onBalance||!active)return false
+   const [accounts,chain]=await Promise.all(['eth_accounts','eth_chainId'].map(method=>source.request({method})))
+   return source===window.ethereum&&onBalance&&active&&document.body.dataset.env===session.env&&
+     accounts?.[0]?.toLowerCase()===session.address&&BigInt(chain)===BigInt(adapter.chain)
+ }})
  let onBalance=false
  const walletHint=$('walletHint').textContent
  let onTrade=false
@@ -29,7 +35,10 @@
    Strategy.details(key==='riskTab')
    put('walletTag',onTrade?'Test tokens':'Read only')
    put('walletHint',onTrade?'Connect on chain 99801. Review each approval and trade separately in your wallet.':walletHint)
-   if(onBalance){$('autoRead').checked=false;invalidate()}
+   if(onBalance){
+     $('autoRead').checked=false;invalidate()
+     put('balance','—')
+   }
    if(adapter)put('networkId','Chain ID '+adapter.chain+' · HYPE · '+(onTrade?'Trading':'Read only'))
    if(onTrade!==wasTrade){
      if(onTrade){
@@ -125,7 +134,7 @@
    put('arb',ok?'Chain '+adapter.chain+' · ArbOS '+net.version+' · '+age(net.time):net?'Block expired':'Awaiting verified block')
    put('badge',ok?'ArbSys verified':'Unverified')
    $('badge').classList.toggle('down',!ok)
-   if(!onTrade)put('balance',ok&&address&&net.balance!==null?net.balance+' HYPE':'—')
+   if(!onTrade&&!onBalance)put('balance',ok&&address&&net.balance!==null?net.balance+' HYPE':'—')
    put('feed',valid?'Snapshot · '+age(depth.time):depth?'Expired · refresh required':'No snapshot')
    put('midpoint',valid?dollars(depth.mid):'—')
    put('top',valid?'Bid '+usd(depth.bids[0].price)+' · Ask '+usd(depth.asks[0].price):'Depth unavailable')
@@ -220,6 +229,6 @@
    paint()
    if($('autoRead').checked&&Date.now()>=due)refresh()
  },500)
- document.addEventListener('visibilitychange',()=>{if(active&&!document.hidden)paint()})
+ document.addEventListener('visibilitychange',()=>{unified.tick();if(active&&!document.hidden&&!onBalance)paint()})
 })()
 
