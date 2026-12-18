@@ -27,7 +27,9 @@ const BalanceEVM=(()=>{
    const [chainId,block]=await batch([['eth_chainId',[]],['eth_getBlockByNumber',['latest',false]]])
    check(uint(chainId)===BigInt(chain),'Wrong RPC network')
    const height=uint(block?.number),time=Number(uint(block?.timestamp))*1000
-   check(height>0n&&fresh(time,now()),'Stale RPC block')
+   const received=now()
+   check(height>0n&&Number.isSafeInteger(time)&&time>0&&time<=received+2000,'Invalid RPC block')
+   check(fresh(time,received),'Stale RPC block')
    const reads=[['eth_getBalance',[address,block.number]]]
    for(const {token} of tokens){
      check(validAddress(token),'Invalid token contract')

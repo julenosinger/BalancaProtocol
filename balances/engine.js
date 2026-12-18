@@ -14,66 +14,103 @@ const UnifiedEngine=(()=>{
    return Object.fromEntries(Object.entries(adapters).map(([key,adapter])=>[key,()=>adapter.read(ctx)]))
  }
  function create(emit,{request=post,now=Date.now,identity}={}){
-   let session=null,run=null
-   function cancel(){
-     const prev=run
-     run=null
-     prev?.controller.abort()
-     clearTimeout(prev?.timer)
+   const keys=Object.keys(adapters),jobs=new Map()
+   let session=null
+   function report(type,details={}){
+     const entries=[...jobs.values()]
+     const ok=entries.filter(j=>j.state==='Complete'||j.state==='Partial data').length
+     const some=state=>entries.some(j=>j.state===state)
+     const busy=some('Loading'),partial=ok<keys.length||some('Partial data')
+     const status=!session?.address?'Disconnected':busy?'Loading':ok?(partial?'Partial data':'Complete'):
+       some('Stale data')?'Stale data':entries.length?'Unavailable':'Ready to read'
+     const loading=entries.filter(j=>j.state==='Loading').map(j=>j.key)
+     emit({type,session,ok,busy,status,partial,loading,...details})
    }
-   function context(env,address,visible){
-     const s=visible&&Object.hasOwn(config,env)?{env,address:validAddress(address)?address.toLowerCase():null}:null
-     if(s&&s.env===session?.env&&s.address===session.address)return
-     cancel()
+   function cancel(key){
+     const job=jobs.get(key)
+     if(!job)return
+     jobs.delete(key)
+     clearTimeout(job.timer)
+     job.controller.abort()
+   }
+   function context(env,address,visible,mode='wallet'){
+     const s=visible&&Object.hasOwn(config,env)?{env,mode,address:validAddress(address)?address.toLowerCase():null}:null
+     if(s&&s.env===session?.env&&s.address===session.address&&s.mode===session.mode)return
+     keys.forEach(cancel)
      session=s
-     emit({type:'clear',session})
+     report('clear')
    }
-   function expire(job){
-     if(run!==job)return
-     cancel()
-     emit({type:'expired',session})
+   function expire(key,job,stale=job.at!==undefined){
+     if(jobs.get(key)!==job)return
+     clearTimeout(job.timer)
+     job.state=stale?'Stale data':'Unavailable'
+     job.controller.abort()
+     if(stale)report('expired',{key,at:job.at})
+     else report('error',{key,message:'Request timed out'})
    }
    function tick(){
-     if(run&&(now()>=run.until||now()<run.start))expire(run)
+     const t=now()
+     for(const [key,j] of jobs){
+       if(!j.controller.signal.aborted&&(t>=j.until||t<j.start))expire(key,j)
+     }
    }
-   async function refresh(){
-     if(!session?.address||run?.busy)return
-     cancel()
-     const start=now(),controller=new AbortController(),s=session
-     const job=run={start,until:start+30000,busy:true,controller}
-     const current=()=>{tick();return run===job&&!controller.signal.aborted}
-     job.timer=setTimeout(()=>expire(job),30000)
-     job.timer.unref?.()
-     emit({type:'loading',session:s})
-     async function matches(){
-       try{check(await identity(s),'Wallet changed');return current()}
-       catch{
-         if(current()){cancel();emit({type:'identity',session:s})}
+   async function refresh(key){
+     tick()
+     const s=session
+     if(!s?.address||key!==undefined&&!keys.includes(key))return
+     const selected=key===undefined?keys:[key]
+     if(selected.some(k=>jobs.get(k)?.state==='Loading'))return
+     const start=now()
+     const batch=selected.map(k=>{
+       cancel(k)
+       const job={key:k,start,until:start+30000,state:'Loading',controller:new AbortController()}
+       jobs.set(k,job)
+       job.timer=setTimeout(()=>expire(k,job),30000)
+       job.timer.unref?.()
+       return job
+     })
+     report('loading',{key})
+     const current=j=>session===s&&jobs.get(j.key)===j&&!j.controller.signal.aborted
+     async function matches(group){
+       let valid=false
+       try{valid=await identity(s)}catch{}
+       tick()
+       if(!group.some(current))return false
+       if(!valid){
+         keys.forEach(cancel)
+         report('identity',{status:'Disconnected'})
          return false
        }
+       return true
      }
-     if(identity&&!await matches())return
-     if(!current())return
-     let ok=0,partial=false
-     const entries=Object.entries(sources(s.env,s.address,controller.signal,request))
-     await Promise.all(entries.map(async([key,load])=>{
-       try{
-         const value=await load()
-         if(!current())return
-         if(identity&&!await matches())return
-         // A slow source may not extend the lifetime of a previously rendered block.
-         if(value.time!==undefined)job.until=Math.min(job.until,value.time+30000)
-         if(!current())return
-         if(value.complete===false||value.positions===null)partial=true
-         emit({type:'result',key,value})
-         ok++
-       }catch(e){
-         if(current())emit({type:'error',key,message:e.message})
+     if(identity&&!await matches(batch))return
+     await Promise.all(batch.map(async job=>{
+       if(!current(job))return
+       const {key,controller}=job
+       let value,error
+       try{value=await sources(s.env,s.address,controller.signal,request)[key]()}
+       catch(e){error=e instanceof Error?e.message:'Read failed'}
+       tick()
+       if(!current(job)||identity&&!await matches([job])||!current(job))return
+       clearTimeout(job.timer)
+       if(!value){
+         if(['Stale HyperCore data','Stale RPC block','RPC block expired'].includes(error))return expire(key,job,true)
+         job.state='Unavailable'
+         controller.abort()
+         report('error',{key,message:error})
+         return
        }
+       // A delayed response cannot extend the life of its block or request.
+       job.at=value.time??now()
+       job.until=Math.min(job.until,job.at+30000)
+       tick()
+       if(!current(job))return
+       job.timer=setTimeout(()=>expire(key,job),job.until-now())
+       job.timer.unref?.()
+       job.state=value.complete===false||value.positions===null?'Partial data':'Complete'
+       report('result',{key,value,at:job.at})
      }))
-     if(!current())return
-     job.busy=false
-     emit({type:'done',session:s,ok,partial,at:now(),until:job.until})
+     if(batch.some(j=>jobs.get(j.key)===j))report('done',{key})
    }
    return {context,tick,refresh}
  }
