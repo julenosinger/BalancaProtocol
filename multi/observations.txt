@@ -1,0 +1,41 @@
+18 December 2026 · independent read-only samples · address 0x000000000000000000000000000000000000dead
+Rows show network chainId height hash, Gateway address and hex response length, or native USDC-token WHYPE raw units (null when unsupported). HYPE prices are Q18. Bare testnet/mainnet means Elysium.
+arc-mainnet 5042 37058421 0xba02e6cbaa3f71cb0f137dc65d048e1c4a27c490786a2bca25a6b93c447bfaca
+testnet 99801 36933210 0x265d56eb5b026597e60646006fc6ff7a6bad84200136dddfa077df14d283e35b
+arc-testnet 5042002 78028935 0x134da6b489c875449fceacd87697dea4ce9525c22d3cae5fad1963446ba256a1
+hyperevm-mainnet 999 54254609 0x61a22875c7cd0717a7983095f8663a94cfbb623000d6dd99f81bf7db275a1fe7
+arc-mainnet 0x77777777Dcc4d5A8B6E418Fd04D8997ef11000eE 328
+hyperevm-testnet 998 72607143 0xa272b9747f9b302844fb7a3d0af9b2880041d6cf9a2140bb3aee48e5e32a0550
+arc-mainnet 0x2222222d7164433c4C09B0b0D809a9b52C04C205 328
+mainnet 99901 27352817 0xd940e85305e57e58eebce7718c65659246123df8f191d80c21bf394acb05a4bd
+arc-testnet 0x0077777d7EBA4688BDeF3E311b846F25870A19B9 328
+arc-testnet 0x0022222ABE238Cc2C7Bb1f21003F0a260052475B 328
+hyperevm-mainnet 0x77777777Dcc4d5A8B6E418Fd04D8997ef11000eE 328
+hyperevm-mainnet 0x2222222d7164433c4C09B0b0D809a9b52C04C205 328
+hyperevm-testnet 0x0077777d7EBA4688BDeF3E311b846F25870A19B9 328
+hyperevm-testnet 0x0022222ABE238Cc2C7Bb1f21003F0a260052475B 328
+arc-mainnet 188429444002453296406n 188429444n null
+hyperevm-mainnet RPC rejected eth_getBlockByNumber
+hyperevm-mainnet 4313222746301584704n 38184388n null
+arc-testnet 13997320079970904394377n 13997320079n null
+testnet 7565315809881969333n 0n 0n
+hyperevm-testnet HyperEVM L1Read 72607158 135 111997000000000000000n 63261900000000000000n
+hyperevm-testnet 892506623050928687n 38802n null
+mainnet 505832186780755762n 1000000n 1027000n
+{
+  time: 1797622448000,
+  height: 54254693,
+  tag: '0x33bdc65',
+  hash: '0x4fabb31b173abda4ef4c0764d7f6272ea758008359794ebfb16df097e0c6d357',
+  chain: 999,
+  source: 'HyperEVM L1Read',
+  asset: 'HYPE',
+  index: 159,
+  oracle: 65150000000000000000n,
+  mark: 65141000000000000000n
+}
+Gateway quotes, source key and maximum fee in micro-USDC for 1 USDC
+hyperevm-mainnet 65748
+arc-mainnet 74782
+arc-testnet 74883
+hyperevm-testnet 159199
