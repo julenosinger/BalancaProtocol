@@ -4,7 +4,7 @@ Standalone multi-pair market-making simulator. The dashboard compares inventory 
 
 ## Local preview
 
-Open index.html with pricing.js, engine.js, networks.js, trading.js and monitor.js in the same directory. Run `node --test engine.test.cjs` for the model checks. No dependencies, wallet, network or keys are needed.
+Serve the repository root including the balances/ directory and all JS and CSS files. Run `node --test engine.test.cjs` for the model checks. No dependencies, wallet, network or keys are needed.
 
 ## Scope
 
@@ -89,15 +89,15 @@ Liquidity shows the independent live network monitor. Risk opens the decision de
 
 ## Unified Balance (read-only)
 
-Open Testnet or Mainnet, connect the browser wallet, select **Unified Balance**, then select **Refresh balances**. The page intentionally requires an explicit refresh because it sends the public account address to the selected Elysium RPC, HyperEVM RPC, Hyperliquid API and Circle Gateway API. No approvals, signatures, transfers, API keys or private keys are required. All sources are independent; changing tab, account or network aborts previous requests and clears their data. Snapshots expire after 30 seconds.
+Open Testnet or Mainnet, connect the browser wallet, select **Unified Balance**, then select **Refresh balances**. The page intentionally requires an explicit refresh because it sends the public account address to the selected Elysium RPC, HyperEVM RPC, Hyperliquid API and Circle Gateway API. No approvals, signatures, transfers, API keys or private keys are required. All sources are independent; changing tab, account or network aborts previous requests and clears their data. Snapshot lifetime is at most 30 seconds, shortened by the age of the oldest reported block or account state.
 
 - Elysium reads native HYPE, WHYPE and the configured local USDC token. Testnet token addresses match the existing testnet trading book; mainnet addresses are from the Elysium contract-address reference.
 - HyperEVM reads native HYPE and Circle native USDC using the corresponding HyperEVM chain and official USDC address.
 - HyperCore reports equity, margin used and withdrawable from the default perpetual DEX account via the public API; it is not the complete account valuation (shared collateral, spot, HIP-3 DEXes, vaults and subaccounts are excluded).
 - Circle Gateway uses `POST /v1/balances` with USDC and the connected EVM depositor on the 12 configured supported EVM domains; Solana is excluded. Balances are exact decimal quantities, duplicate or unexpected domains fail closed, and missing domain responses suppress the aggregate. Circle Gateway balance is not a local wallet balance. No overall spendable total is claimed because independent readings can overlap during transfers.
 - Gateway supports HyperEVM (domain 19), but Elysium and HyperCore are not direct Gateway domains. Future movement requires separately verified ecosystem routes and settlement tracking; never infer executable routes from this read-only display.
-- Live API/RPC availability and CORS still need verification using a connected wallet on each network. Testnet remains isolated and mainnet remains read-only.
+- Browser reads were checked on both networks with an injected test provider and a public address. Availability depends on each public RPC or API, browser policy and rate limits. Mainnet remains read-only.
 
-Run `node --test *.test.cjs` for regression and adapter checks. Serve `unified-balance.js` alongside the original files.
+Run `node --test *.test.cjs` for regression and adapter checks. Include `unified-balance.js` and all files under `balances/`. See [implementation notes, test evidence and integration limits](UNIFIED_BALANCE.md).
 
 References: [Circle Gateway](https://developers.circle.com/gateway), [supported networks](https://developers.circle.com/gateway/references/supported-blockchains), [USDC contracts](https://developers.circle.com/stablecoins/usdc-contract-addresses), [Gateway balance quickstart](https://developers.circle.com/gateway/quickstarts/unified-balance-evm), [HyperCore perps account data](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals), [Elysium addresses](https://elysium.kinetiq.xyz/docs/contract-addresses).
