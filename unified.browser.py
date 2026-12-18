@@ -135,7 +135,8 @@ def check(browser,width,theme,env,live):
     assert not errors,errors
     page.close()
 
-with sync_playwright() as p:
+if __name__=="__main__":
+  with sync_playwright() as p:
     live='--live' in sys.argv
     opts={'executable_path':os.getenv('CHROME')}
     if live and os.getenv('HTTPS_PROXY'):opts['proxy']={'server':os.environ['HTTPS_PROXY']}

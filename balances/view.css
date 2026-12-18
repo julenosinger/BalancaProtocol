@@ -95,3 +95,11 @@
  .ubTitle{flex-wrap:wrap}
  #ubCount,#ubCoreState{margin:0}
 }
+#ubWatch{font:inherit;color:var(--mint);padding:0;min-height:0;background:none;border:none}
+.ubState[role=button]{cursor:pointer}
+.ubState[role=button]::after{content:" ↻"}
+.ubState[role=button]:hover,#ubWatch:hover{text-decoration:underline}
+#ubDialog{width:min(94vw,460px);background:var(--card);color:inherit;border:1px solid var(--line);border-radius:12px}
+#ubDialog::backdrop{background:#0008}
+#ubLookup{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#ubLookup input{min-width:0;width:100%}

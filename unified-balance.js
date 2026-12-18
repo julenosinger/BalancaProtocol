@@ -10,18 +10,27 @@ const UnifiedBalance=(()=>{
    const $=id=>document.getElementById(id)
    const put=(id,value)=>$(id).textContent=value
    const states={elysium:'ubElysiumState',hyper:'ubHyperState',core:'ubCoreState',gateway:'ubGatewayState'}
-   const fields=['ubElysium','ubHyper','ubGateway','ubGateGas','ubWrap','ubHyperGas','ubCoreEquity','ubCoreMargin','ubCoreWithdrawable','ubExposure','ubPending','ubCount']
-   const containers=['ubDomains','ubSegments','ubLegend','ubPositions']
+   const fields={elysium:['ubElysium','ubGateGas','ubWrap'],hyper:['ubHyper','ubHyperGas'],
+     core:['ubCoreEquity','ubCoreMargin','ubCoreWithdrawable','ubExposure'],gateway:['ubGateway','ubPending','ubCount']}
+   const times={}
+   let linked={},watch=null
    function state(key,value,level=''){
-     put(states[key],value)
+     const time=times[key]?new Date(times[key]).toLocaleTimeString('en-GB'):''
+     put(states[key],value+(time?' · '+(value.startsWith('Unavailable')||value==='Stale data'||value==='Reading…'?'Last ':'')+time:''))
      $(states[key]).className='ubState '+level
    }
-   function clear(loading){
-     fields.forEach(id=>put(id,'—'))
-     containers.forEach(id=>$(id).replaceChildren())
-     Object.keys(states).forEach(key=>state(key,loading?'Reading…':'Not read'))
-     $('ubEmpty').hidden=$('ubPositionDetails').hidden=true
-     $('ubPositionDetails').open=false
+   function clear(key,loading){
+     fields[key].forEach(id=>put(id,'—'))
+     state(key,loading?'Reading…':'Not read')
+     if(key==='core'){
+       $('ubPositions').replaceChildren()
+       $('ubPositionDetails').hidden=true
+       $('ubPositionDetails').open=false
+       put('ubPositionCount','')
+     }
+     if(key!=='gateway')return
+     for(const id of ['ubDomains','ubSegments','ubLegend'])$(id).replaceChildren()
+     $('ubEmpty').hidden=true
      put('ubPlaceholder',loading?'Reading deposits…':'No snapshot')
      $('ubPlaceholder').hidden=false
      $('ubExpand').hidden=true
@@ -36,17 +45,17 @@ const UnifiedBalance=(()=>{
      state(key,'Block '+v.height.toLocaleString('en-US'),'ok')
    }
    function coreResult(v){
-     put('ubCoreEquity',display(v.equity,8)+' USD')
-     put('ubCoreMargin',display(v.margin,8)+' USD')
-     put('ubCoreWithdrawable',display(v.withdrawable,8)+' USD')
+     put('ubCoreEquity',display(v.equity,v.places)+' USD')
+     put('ubCoreMargin',display(v.margin,v.places)+' USD')
+     put('ubCoreWithdrawable',display(v.withdrawable,v.places)+' USD')
      state('core',v.positions===null?'Positions unavailable':'Default perp account',v.positions===null?'warn':'ok')
      if(v.positions===null)return
-     put('ubExposure',display(v.notional,8)+' USD')
+     put('ubExposure',display(v.notional,v.places)+' USD')
      put('ubPositionCount',v.positions.length+(v.positions.length===1?' open position':' open positions'))
      $('ubPositionDetails').hidden=false
      for(const p of v.positions){
        const row=$('ubPositions').insertRow()
-       for(const value of [p.coin,p.size<0n?'Short':'Long',display(p.size<0n?-p.size:p.size,8),display(p.notional,8)])
+       for(const value of [p.coin,p.size<0n?'Short':'Long',display(p.size<0n?-p.size:p.size,v.places),display(p.notional,v.places)])
          row.insertCell().textContent=value
      }
    }
@@ -103,35 +112,84 @@ const UnifiedBalance=(()=>{
    }
    function render(e){
      const {type,session:s,key,value}=e
+     if(type==='clear'||type==='identity'||type==='loading'){
+       for(const k of key?[key]:Object.keys(states)){
+         if(type!=='loading')delete times[k]
+         clear(k,type==='loading')
+       }
+     }
      if(type==='result'){
+       times[key]=e.at
        if(key==='gateway')gatewayResult(value)
        else if(key==='core')coreResult(value)
        else walletResult(key,value)
-       return
      }
-     if(type==='error'){
-       state(key,'Unavailable · '+e.message,'warn')
-       if(key==='gateway')put('ubPlaceholder','Gateway unavailable')
-       return
+     if(type==='expired'||type==='error'){
+       clear(key,false)
+       const stale=type==='expired'
+       state(key,stale?'Stale data':'Unavailable · '+e.message,'warn')
+       if(key==='gateway')put('ubPlaceholder',stale?'Snapshot expired':'Gateway unavailable')
      }
-     const loading=type==='loading'
-     if(type!=='done')clear(loading)
-     $('ubRefresh').disabled=loading||!s?.address
-     $('unifiedBalance').setAttribute?.('aria-busy',String(loading))
+     $('ubRefresh').disabled=e.busy||!s?.address
+     $('unifiedBalance').setAttribute?.('aria-busy',String(e.busy))
+     for(const [k,id] of Object.entries(states)){
+       const el=$(id),enabled=s?.address&&!e.loading.includes(k)
+       el.tabIndex=enabled?0:-1
+       if(enabled)el.setAttribute?.('role','button')
+       else el.removeAttribute?.('role')
+       el.title=enabled?'Refresh '+({core:'HyperCore',gateway:'Circle Gateway',elysium:'Elysium',hyper:'HyperEVM'})[k]:''
+     }
      put('ubEnv',s?.env==='mainnet'?'Mainnet · Real balances':'Testnet · Test tokens')
-     const status={
-       clear:s?.address?'Ready to read · '+s.address:'Connect a wallet on the selected Elysium network.',
-       loading:'Reading independent sources…',
-       expired:'Snapshot expired · Refresh balances to update.',
-       identity:'Wallet or network changed. Check your connection.',
-       done:type==='done'?e.ok+' of 4 sources read'+(e.partial?' · Partial data':'')+' · '+new Date(e.at).toLocaleTimeString('en-US'):''
-     }
-     put('ubStatus',status[type])
+     const publicMode=s?.mode==='public'
+     put('ubWatch',publicMode?'Back to wallet':'Public address')
+     const scope=publicMode?'Public address · '+s.address:'Wallet · '+s?.address
+     const status=type==='identity'?'Wallet or network changed. Check your connection.':
+       !s?.address?'Disconnected · Connect a wallet or view a public address.':
+       scope+' · '+e.status+(type==='clear'?'':' · '+e.ok+' of 4 sources read')
+     put('ubStatus',status)
    }
    routes.routes.forEach((r,i)=>put('ubRoute'+i,r.status))
    const controller=engine.create(render,options)
-   $('ubRefresh').onclick=controller.refresh
-   return controller
+   $('ubRefresh').onclick=()=>controller.refresh()
+   for(const [key,id] of Object.entries(states)){
+     const el=$(id)
+     el.onclick=()=>controller.refresh(key)
+     el.onkeydown=e=>{
+       if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}
+     }
+   }
+   function select(){
+     controller.context(linked.env,watch||linked.address,linked.visible,watch?'public':'wallet')
+   }
+   const dialog=$('ubDialog'),input=$('ubAddress')
+   $('ubWatch').onclick=()=>{
+     if(watch){watch=null;select();return}
+     input.value=''
+     input.setCustomValidity('')
+     dialog.showModal()
+   }
+   $('ubCancel').onclick=()=>dialog.close()
+   input.oninput=()=>input.setCustomValidity('')
+   $('ubLookup').onsubmit=e=>{
+     e.preventDefault()
+     if(!base.validAddress(input.value)){
+       input.setCustomValidity('Enter a non-zero EVM address.')
+       input.reportValidity()
+       return
+     }
+     watch=input.value.toLowerCase()
+     dialog.close()
+     select()
+   }
+   dialog.onclose=()=>{input.value=''}
+   return {...controller,context(env,address,visible){
+     if(!visible||linked.env!==env||linked.address!==address){
+       if(dialog.open)dialog.close()
+       watch=null
+     }
+     linked={env,address,visible}
+     select()
+   }}
  }
  return {...base,...engine,mount,
    gatewayRows:(node?require('./balances/reconciliation.js'):BalanceReconciliation).gatewayRows,

@@ -246,7 +246,15 @@ body[data-env="testnet"]{--accent:var(--blue)}
   <div class="row"><span id="ubEnv"></span><span class="ubLock"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>Read only</span></div>
   <button id="ubRefresh" disabled><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-7l3 3m0-6v6h-6"/></svg>Refresh balances</button>
  </div>
- <div class="row ubInfo"><span id="ubStatus" role="status"></span><small>Refresh shares your public address with Circle, Elysium and Hyperliquid.</small></div>
+ <div class="row ubInfo"><span id="ubStatus" role="status"></span><small><button id="ubWatch" type="button">Public address</button> · Refresh shares the selected address with the requested providers.</small></div>
+ <dialog id="ubDialog" aria-labelledby="ubLabel">
+  <form id="ubLookup">
+   <label id="ubLabel" for="ubAddress">Public EVM address · Read only</label>
+   <input id="ubAddress" placeholder="0x…" maxlength="42" autocomplete="off" required pattern="0x[0-9a-fA-F]{40}">
+   <small>Separate from your wallet. Refresh to request balances from Circle, Elysium or Hyperliquid.</small>
+   <div class="row"><button type="button" id="ubCancel">Cancel</button><button type="submit">View address</button></div>
+  </form>
+ </dialog>
  <div class="ubCards">
   <section class="ubGatewayCard">
    <div class="ubTitle"><svg><use href="#ubCircle"/></svg><div><h2>Circle Gateway</h2><small>Unified USDC balance</small></div><small id="ubCount"></small></div>
@@ -295,7 +303,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
    </div>
   </section>
  </div>
- <footer>Personal account only · No simulated funds. Gateway, wallet and default perpetual account snapshots are independent. Margin and withdrawable funds may overlap with equity. In-flight capital is not reconciled across networks.</footer>
+ <footer>Selected account only · Positions do not represent the Balança hedge · No simulated funds. Gateway, wallet and default perpetual account snapshots are independent. Margin and withdrawable funds may overlap with equity. In-flight capital is not reconciled across networks.</footer>
 </div>
 <div id="liveMonitor">
 <div class="bar"><div><h1 id="networkTitle"></h1><small id="networkId"></small></div>

@@ -4,6 +4,7 @@
  let address=null,net=null,depth=null,active=false,epoch=0,busy=false,due=0
  const trading=Trading.mount(Networks.testnet)
  const unified=UnifiedBalance.mount({identity:async session=>{
+   if(session.mode==='public')return active&&onBalance&&document.body.dataset.env===session.env
    const source=window.ethereum
    if(!source||!onBalance||!active)return false
    const [accounts,chain]=await Promise.all(['eth_accounts','eth_chainId'].map(method=>source.request({method})))
