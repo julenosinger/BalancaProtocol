@@ -137,9 +137,9 @@ body[data-env="testnet"]{--accent:var(--blue)}
 }
 #tradeWallet{min-width:0;margin-top:15px}
 #tradeHistory:empty:after{content:"No transactions in this session.";color:var(--dim)}
-</style><link rel="stylesheet" href="strategy.css"><link rel="stylesheet" href="balances/view.css"></head><body>
+</style><link rel="stylesheet" href="strategy.css"><link rel="stylesheet" href="balances/view.css"><link rel="stylesheet" href="multi/view.css"></head><body>
 <header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><nav id="deskNav" hidden aria-label="Dashboard"><button id="homeTab">Overview</button><button id="balanceTab">Unified Balance</button><button id="readTab">Liquidity</button><button id="tradeTab">Trading</button><button id="riskTab">Risk</button><button id="eventsTab">Activity</button></nav>
-<select id="netSelect" aria-label="Environment" hidden><option value="simulation">Simulation</option><option value="testnet">●  Elysium Testnet</option><option value="mainnet">●  Elysium Mainnet</option></select>
+<select id="netSelect" aria-label="Environment" hidden><option value="simulation">Simulation</option><optgroup label="Testnet"><option value="testnet">●  Elysium Testnet</option><option value="hyperevm-testnet">●  HyperEVM Testnet</option><option value="arc-testnet">●  Arc Testnet</option></optgroup><optgroup label="Mainnet"><option value="mainnet">●  Elysium Mainnet</option><option value="hyperevm-mainnet">●  HyperEVM Mainnet</option><option value="arc-mainnet">●  Arc Mainnet</option></optgroup></select>
 <div id="environments" role="group" aria-label="Environment">
 <button data-env="simulation" aria-pressed="true">Simulation</button>
 <button data-env="testnet" aria-pressed="false" id="monitorBtn">Testnet</button>
@@ -149,8 +149,8 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <label title="System"><input type="radio" name="theme" value="System" aria-label="System"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg></label>
 </div><div id="globalWallet" hidden><button id="connect">Connect wallet</button><button id="accountMenu" hidden aria-expanded="false" aria-controls="browserWallet"></button><section id="browserWallet" hidden><div class="row"><h2>Browser wallet</h2><span class="tag" id="walletTag">Read only</span></div>
 <p id="walletState" role="status">Disconnected</p><p id="address"></p><b id="balance">—</b><small id="gasHint" hidden>Native HYPE for gas</small>
-<div class="row"><button id="unlink" hidden>Disconnect</button></div>
-<p class="dim" id="walletHint">Optional. Your public address is sent to the selected Elysium RPC to read native HYPE. Disconnect clears the local session. No signatures or transactions.</p>
+<div class="row"><button id="switchChain">Switch / add network</button><button id="unlink" hidden>Disconnect</button></div>
+<p class="dim" id="walletHint">Optional. Your public address is sent to the selected RPC to read the gas balance. Disconnect clears the local session. No signatures or transactions.</p>
 <hr><details><summary>Wallet network settings</summary><p class="dim"><span id="walletChain"></span><br><span id="rpc"></span><br>Open on HTTPS or localhost if your extension cannot access local files.</p></details></section></div></header>
 <main id="overview"><div class="bar"><div><h1>Market overview</h1><select id="pair" aria-label="Simulation pair"></select> <small>PropAMM &nbsp; · &nbsp; <span id="clock"></span></small></div>
 <nav><select id="scenario" aria-label="Market scenario"><option>Normal</option><option>Bull market</option><option>Bear market</option><option>High volatility</option><option>Liquidity crisis</option><option>Flash crash</option><option>Thin liquidity</option><option>Oracle outage</option><option>Hedge outage</option></select>
@@ -188,7 +188,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <div class="grid" id="activity"><section><div class="row"><h2>Execution log</h2><button id="export">Export CSV ↓</button></div>
 <div id="log"><table><thead><tr><th>Tick</th><th>Pool action</th><th><span data-base>ETH</span></th><th>Price</th></tr></thead><tbody id="events"></tbody></table></div></section>
 </div>
-<footer>Each pair keeps its own run until reload. Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
+<div id="offlineLab"></div><footer>Each pair keeps its own run until reload. Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
 <main id="monitor" hidden>
 <div id="strategy">
 <div class="row pairBar">
@@ -243,7 +243,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
  </svg>
  <div class="bar ubHeading">
   <div><h1>Unified Balance</h1><span>Cross-chain liquidity &amp; hedge collateral</span></div>
-  <div class="row"><span id="ubEnv"></span><span class="ubLock"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>Read only</span></div>
+  <div class="row"><span id="ubEnv"></span><span class="ubLock"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg>Balance reads</span></div>
   <button id="ubRefresh" disabled><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-7l3 3m0-6v6h-6"/></svg>Refresh balances</button>
  </div>
  <div class="row ubInfo"><span id="ubStatus" role="status"></span><small><button id="ubWatch" type="button">Public address</button> · Refresh shares the selected address with the requested providers.</small></div>
@@ -292,6 +292,27 @@ body[data-env="testnet"]{--accent:var(--blue)}
    <details id="ubPositionDetails" hidden><summary id="ubPositionCount"></summary>
    <div class="scroll"><table><thead><tr><th>Market</th><th>Side</th><th>Size</th><th>Notional (USD)</th></tr></thead><tbody id="ubPositions"></tbody></table></div></details>
   </section>
+  <section class="ubHCard" id="arcCard">
+   <div class="ubTitle"><svg><use href="#ubCircle"/></svg><h2>Arc wallet</h2></div>
+   <b id="arcAmount">—</b><small>Native USDC · Gas included</small>
+   <small id="arcInfo">ERC-20 shares this balance.</small>
+   <label><input type="checkbox" id="includeArc"> Include in refresh</label><button id="arcRefresh" class="plain">Read Arc ↻</button>
+  </section>
+  <section class="tools" id="capitalTools">
+   <div class="row"><h2>Capital operations</h2><span class="tag" id="capitalNetwork"></span></div>
+   <small id="capitalIdentity"></small>
+   <div class="fields">
+    <label>Operation<select id="operation"><option value="gas">Gas simulation · Native</option><option value="quote">Gateway fee quote · USDC</option><option value="deposit">Gateway deposit · USDC</option><option value="transfer">Gateway transfer · USDC</option></select></label>
+    <label>Amount<input id="opAmount" value="1" inputmode="decimal"></label>
+    <label>Recipient<input id="recipient" placeholder="Self · 0x…" autocomplete="off"></label>
+   </div>
+   <div class="row"><button id="opPreview">Preview only</button><button id="opReview" hidden>Review in wallet</button><button id="openRouter" class="plain">Simulate routes ↗</button></div>
+   <small id="opResult" role="status">Select Arc or HyperEVM for Gateway. No automatic transactions.</small>
+   <details><summary>Transaction lookup &amp; local history</summary>
+    <div class="row"><input id="txId" placeholder="Transaction hash or Circle transfer ID" aria-label="Transaction hash or Circle transfer ID"><button id="trackTx">Check status</button></div>
+    <p id="txResult" role="status"></p><a id="txLink" target="_blank" rel="noopener" hidden>Open explorer ↗</a><div id="txHistory"></div>
+   </details>
+  </section>
   <section class="ubRoutes">
    <h2><svg viewBox="0 0 28 28"><circle cx="14" cy="5" r="3"/><circle cx="5" cy="22" r="3"/><circle cx="23" cy="22" r="3"/><path d="M12 8 6 19m2 3h12m2-3L16 8"/></svg>Capital routes</h2>
    <div class="ubMap">
@@ -299,7 +320,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
     <div class="ubNode"><svg><use href="#ubH"/></svg>HyperEVM</div>
     <svg class="ubFork" viewBox="0 0 70 90" preserveAspectRatio="none"><path d="M0 45h24q8 0 8-8V17q0-8 8-8h26m-7-6 7 6-7 6M24 45q8 0 8 8v20q0 8 8 8h26m-7-6 7 6-7 6"/></svg>
     <div class="ubTargets"><div class="ubNode"><svg><use href="#ubE"/></svg><div>Elysium<small id="ubRoute1"></small></div></div><div class="ubNode"><svg><use href="#ubC"/></svg><div>HyperCore<small id="ubRoute2"></small></div></div></div>
-    <div class="ubRouteInfo">Only HyperEVM is a direct Gateway destination on this map.<span id="ubRoute0"></span></div>
+    <div class="ubRouteInfo">Gateway supports Arc and HyperEVM. Elysium and HyperCore need separate routes.<span id="ubRoute0"></span></div>
    </div>
   </section>
  </div>
@@ -310,23 +331,27 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <div class="row" id="readControls"><label><input id="autoRead" type="checkbox">Auto-refresh</label><button id="refresh" class="primary">Refresh</button></div></div>
 <div id="networkSummary" class="row" role="status"><strong id="networkType"></strong><span id="networkNote"></span></div>
 
+<section id="intel" class="tools">
+ <div class="row"><h2>Market intelligence</h2><small>Hyperliquid perps · Uses market &amp; size below</small><button id="readIntel">Read market</button></div>
+ <div id="intelData" class="figures"></div><small id="intelState" role="status">Live on request · Independent of the demo pool</small>
+</section>
 <div id="readView">
 <div class="grid" id="readGrid">
-<section><div class="row"><h2>Elysium block</h2><span class="tag" id="badge"></span></div>
+<section><div class="row"><h2 id="blockTitle">Elysium block</h2><span class="tag" id="badge"></span></div>
 <b id="block">—</b><small id="arb"></small><p class="down" role="status" id="netError"></p>
-<hr><div class="row"><h2>ArbSys</h2><a id="explorer" target="_blank" rel="noopener">Explorer ↗</a></div>
-<p class="dim">Three calls at 0x64 check the block height, chain ID and ArbOS version against the same RPC block.</p>
-<p class="notice">EL1Read · Pending verified network address and ABI. No HyperCore precompile data is displayed.</p></section>
+<hr><div class="row"><h2 id="arbTitle">ArbSys</h2><a id="explorer" target="_blank" rel="noopener">Explorer ↗</a></div>
+<p id="rpcHint" class="dim">Three calls at 0x64 check the block height, chain ID and ArbOS version against the same RPC block.</p>
+<p class="notice" id="readHint">EL1Read · Pending verified network address and ABI. No HyperCore precompile data is displayed.</p></section>
 </div>
 <div class="grid"><section><div class="row"><select id="feedPair" aria-label="Perpetual market"></select><span class="tag" id="feed"></span></div>
 <b id="midpoint">—</b><small id="top"></small><p id="bookError" class="down" role="status"></p>
-<hr><h2 id="feedTitle"></h2><p class="dim">Perpetual order book, separate from Elysium spot liquidity. Direct L2 book snapshot from <span id="apiHost"></span>. This separate data source can remain available during Elysium RPC outages.</p>
+<hr><h2 id="feedTitle"></h2><p class="dim">Perpetual order book, separate from spot liquidity. Direct L2 book snapshot from <span id="apiHost"></span>. This separate data source can remain available during Elysium RPC outages.</p>
 <p class="dim">Snapshots expire after 15 seconds. Auto-refresh waits five seconds between reads and pauses in the background.</p></section>
 <section><h2>Depth estimate</h2><p><label for="liveQty">Order size · <span data-base>ETH</span></label></p>
 <input id="liveQty" type="number" min=".01" max="1000" step=".01" value="2">
 <div class="scroll"><table><thead><tr><th>Side</th><th>Avg. price</th><th>Filled <span data-base>ETH</span></th><th>Impact (bps)</th><th>Open <span data-base>ETH</span></th></tr></thead><tbody id="liveRows"></tbody></table></div>
 <p class="dim" id="walkStatus"></p></section></div>
-<footer>Read-only market data · Switching environments clears balances and pauses the simulator.</footer>
+<div id="onlineLab"></div><footer>Read-only market data · Switching environments clears balances and pauses the simulator.</footer>
 </div>
 </div><div id="trading" hidden>
 <div class="grid">
@@ -574,8 +599,7 @@ el('pair').onchange=()=>{
 }
 reset(120);window.onresize=plot
 setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i++){m.step();if(replaying)replayTick();if(m.halted)pause()}draw()}},650)
-</script><script src="networks.js"></script><script src="trading.js"></script><script src="strategy.js"></script>
-<script src="balances/common.js"></script>
+</script><script src="balances/common.js"></script><script src="multi/registry.js"></script><script src="networks.js"></script><script src="trading.js"></script><script src="strategy.js"></script>
 <script src="balances/reconciliation.js"></script>
 <script src="balances/evm.js"></script>
 <script src="balances/elysium.js"></script>
@@ -584,5 +608,6 @@ setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i+
 <script src="balances/hypercore.js"></script>
 <script src="balances/routes.js"></script>
 <script src="balances/engine.js"></script>
-<script src="unified-balance.js"></script><script src="monitor.js"></script></body></html>
+<script src="unified-balance.js"></script><script src="market/sources.js"></script><script src="market/analysis.js"></script><script src="market/session.js"></script>
+<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script></body></html>
 

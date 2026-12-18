@@ -112,6 +112,7 @@ const UnifiedBalance=(()=>{
    }
    function render(e){
      const {type,session:s,key,value}=e
+     if(type==='clear'||type==='identity')options.onScope?.(type==='clear'?s:null,options.identity)
      if(type==='clear'||type==='identity'||type==='loading'){
        for(const k of key?[key]:Object.keys(states)){
          if(type!=='loading')delete times[k]
@@ -145,12 +146,12 @@ const UnifiedBalance=(()=>{
      const scope=publicMode?'Public address · '+s.address:'Wallet · '+s?.address
      const status=type==='identity'?'Wallet or network changed. Check your connection.':
        !s?.address?'Disconnected · Connect a wallet or view a public address.':
-       scope+' · '+e.status+(type==='clear'?'':' · '+e.ok+' of 4 sources read')
+       scope+' · '+e.status+(type==='clear'?'':' · '+e.ok+' of 4 sources read · Arc tracked separately')
      put('ubStatus',status)
    }
    routes.routes.forEach((r,i)=>put('ubRoute'+i,r.status))
    const controller=engine.create(render,options)
-   $('ubRefresh').onclick=()=>controller.refresh()
+   $('ubRefresh').onclick=()=>{options.onScope?.refresh?.();return controller.refresh()}
    for(const [key,id] of Object.entries(states)){
      const el=$(id)
      el.onclick=()=>controller.refresh(key)

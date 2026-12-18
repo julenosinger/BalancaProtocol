@@ -1,0 +1,347 @@
+const MultiView=(()=>{
+ const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v
+ const {check,decimal,display,validAddress,fresh}=BalanceData
+ const fmt=(n,p=18)=>n==null?'—':display(n,p)
+ const Q=10n**18n, G=CapitalGateway, C=ChainRegistry, L=ProtocolLab
+ const value=id=>$(id).value.trim()
+ function figures(id,data){
+  $(id).replaceChildren()
+  for(const [name,v] of Object.entries(data)){
+   const label=document.createElement('span'),strong=document.createElement('strong')
+   label.textContent=name
+   strong.textContent=v??'—'
+   label.append(strong)
+   $(id).append(label)
+  }
+ }
+ let signing=false,chain=null,scope=null,identity=null,arc,operation,tracking,plan,marketAbort,expiry,arcExpiry
+ const market=MarketSession.session()
+ function resetMarket(){
+  market.cancel()
+  marketAbort?.abort()
+  clearTimeout(expiry)
+  $('readIntel').disabled=false
+  put('intelData','')
+  put('intelState','Live on request · Independent of the demo pool')
+ }
+ async function movement(asset,signal){
+  const endTime=Math.floor(Date.now()/60000)*60000-1
+  const rows=await MarketSession.request(chain.infoURL,{type:'candleSnapshot',req:{coin:asset,interval:'1m',startTime:endTime-599999,endTime}},signal)
+  check(Array.isArray(rows)&&rows.length>=3&&rows.at(-1).T===endTime,'Incomplete candle history')
+  const history=rows.map((r,i)=>{
+   check(r.s===asset&&r.i==='1m'&&r.T===endTime-(rows.length-1-i)*60000,'Invalid candle')
+   return {time:r.T,mid:decimal(r.c,18),env:chain.env,asset,source:'Hyperliquid.candleSnapshot'}
+  })
+  return MarketAnalysis.candleVolatility(history)
+ }
+ $('readIntel').onclick=async()=>{
+  resetMarket()
+  const a=marketAbort=new AbortController(), asset=value('feedPair'), c=chain
+  $('readIntel').disabled=true
+  put('intelState','Reading market…')
+  try{
+   const size=decimal(value('liveQty'),18)
+   check(size>0n,'Enter a positive size')
+   const [read,prices,vol]=await Promise.all([market.read(c.env,asset,c),
+    c.l1Read?C.l1(c,asset,a.signal).catch(()=>null):null,
+    Promise.race([movement(asset,a.signal).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),10000))])])
+   if(a.signal.aborted)return
+   const report=read({side:'sell',size})
+   const {book,context,rpc}=report.observed, d=report.derived, x=report.estimates.execution
+   const l1=prices&&MarketSources.fresh(prices.time,Date.now())?prices:null
+   const vals={'Oracle · USD':fmt(context.value?.oracle),'Mark · USD':fmt(context.value?.mark),
+    'Bid / ask':fmt(d.bid)+' / '+fmt(d.ask),'Spread · bps':d.spreadBps,'Mark basis · bps':d.basisBps,
+    'Funding · hourly':context.value?.funding!=null?fmt(context.value.funding*100n)+'%':'—',
+    ['Bid / ask depth · '+asset]:fmt(d.liquidity?.bid)+' / '+fmt(d.liquidity?.ask),
+    'Sell impact · bps':x?.slippageBps,'Impact cost · USD':fmt(x?.impactCost),
+    'Filled / open':fmt(x?.filled)+' / '+fmt(x?.remaining),'Historical RMS · 1m bps':vol?.rmsBps}
+   if(c.l1Read){
+    vals['L1Read · oracle / mark']=fmt(l1?.oracle)+' / '+fmt(l1?.mark)
+    vals['HyperEVM block']=l1?.height
+    if(l1&&context.value?.oracle)vals['Oracle gap · L1 − REST']=fmt(l1.oracle-context.value.oracle)
+   }
+   figures('intelData',vals)
+   const notes=[asset,c.name,'Hyperliquid API',report.quality,...report.issues,
+    book.value?'Book '+new Date(book.value.time).toLocaleTimeString():'No current book',
+    rpc.value?c.family+' block '+rpc.value.height:'RPC unverified',
+    c.l1Read?(l1?'Asynchronous samples · comparison only':'L1Read unavailable'):c.domain?'External data':'EL1Read unverified',
+    'Sell estimate excludes fees · no execution']
+   put('intelState',notes.join(' · '))
+   const until=Math.min(...[book,context,rpc].map(r=>r.expires??Infinity),l1?l1.time+15000:Infinity,Date.now()+15000)
+   expiry=setTimeout(()=>{put('intelData','');put('intelState','Snapshot expired · Read market again')},Math.max(0,until-Date.now()))
+  }catch(e){if(!a.signal.aborted)put('intelState',e.message)}
+  finally{if(!a.signal.aborted)$('readIntel').disabled=false}
+ }
+ $('liveQty').addEventListener('input',resetMarket)
+
+ function clearArc(){
+  arc?.abort();clearTimeout(arcExpiry)
+  put('arcAmount','—');put('arcInfo','Same balance in both interfaces · separate refresh')
+  $('arcRefresh').disabled=!scope?.address
+ }
+ $('arcRefresh').onclick=async()=>{
+  clearArc()
+  const a=arc=new AbortController(),s=scope
+  if(!s?.address)return
+  const c=C.get('arc-'+s.env)
+  $('arcRefresh').disabled=true
+  put('arcInfo','Reading Arc…')
+  try{
+   check(await identity(s)&&!a.signal.aborted,'Account changed')
+   const data=await C.balances(c,s.address,C.rpc(c,a.signal))
+   check(await identity(s)&&fresh(data.time,Date.now()),'Expired or changed account')
+   if(a.signal.aborted)return
+   put('arcAmount',fmt(data.native)+' USDC')
+   put('arcInfo','ERC-20 view · '+fmt(data.usdc,6)+' USDC · counted once · '+new Date(data.time).toLocaleTimeString())
+   arcExpiry=setTimeout(()=>{clearArc();put('arcInfo','Stale data · refresh')},data.time+30000-Date.now())
+  }catch(e){if(!a.signal.aborted)put('arcInfo','Unavailable · '+e.message)}
+  finally{if(!a.signal.aborted)$('arcRefresh').disabled=false}
+ }
+ function invalidate(){
+  operation?.abort();plan=null
+  $('opReview').hidden=true
+  $('opPreview').disabled=false
+  put('opResult',chain?.domain?'Preview first · No automatic transactions':'Select Arc or HyperEVM for Gateway · Other routes in the simulator')
+ }
+ function account(next,verify){
+  scope=next;identity=verify
+  clearArc();invalidate();tracking?.abort()
+  $('recipient').value=$('txId').value=''
+  put('txResult','');$('txLink').hidden=true
+  put('capitalIdentity',next?.address?(next.mode==='public'?'Public lookup · Preview only':'Wallet · Review each action separately'):'Connect or view a public address for estimates')
+  history()
+ }
+ account.refresh=()=>{if($('includeArc').checked&&scope?.address)$('arcRefresh').click()}
+ const storageKey=(key,owner)=>'balanca:capital:'+key+':'+owner.toLowerCase()
+ function entries(key,owner){
+  try{return JSON.parse(localStorage.getItem(storageKey(key,owner))||'[]').filter(r=>r.key===key&&r.owner===owner)}
+  catch{return []}
+ }
+ function save(row){
+  const rows=entries(row.key,row.owner).filter(r=>row.salt?r.salt!==row.salt:r.hash!==row.hash)
+  localStorage.setItem(storageKey(row.key,row.owner),JSON.stringify([row,...rows].slice(0,50)))
+  history()
+  return row
+ }
+ function history(){
+  put('txHistory','')
+  if(!chain||scope?.mode!=='wallet'||!scope.address)return
+  for(const r of entries(chain.key,scope.address)){
+   const b=document.createElement('button'),id=r.hash||r.transferId
+   b.textContent=new Date(r.at).toLocaleString()+' · '+r.stage+' · '+fmt(BigInt(r.amount),6)+' USDC · '+(id||'Submission uncertain · check Circle before retrying · '+r.salt)
+   if(id)b.onclick=()=>{$('txId').value=id;$('trackTx').click()}
+   $('txHistory').append(b)
+  }
+ }
+ for(const id of ['operation','opAmount','recipient'])$(id).oninput=invalidate
+ $('opPreview').onclick=async()=>{
+  invalidate()
+  const a=operation=new AbortController(),s=scope,c=chain
+  try{
+   check(s?.address,'Connect a wallet or use Public address')
+   const kind=value('operation'),recipient=value('recipient')||s.address
+   check(validAddress(recipient),'Invalid recipient')
+   const amount=decimal(value('opAmount'),kind==='gas'?18:6)
+   put('opResult','Checking network, tokens and amount…')
+   $('opPreview').disabled=true
+   check(await identity(s)&&!a.signal.aborted,'Account changed')
+   if(kind==='quote'){
+    const spec=G.specFor(c,s.address,recipient,amount)
+    const typed=await G.quote(c,spec,a.signal)
+    if(!a.signal.aborted&&await identity(s)&&!a.signal.aborted)
+     put('opResult','Circle estimate · '+c.family+' → '+G.pair(c).family+' · '+fmt(amount,6)+' USDC · Maximum fee '+fmt(BigInt(typed.message.maxFee),6)+' USDC · Valid through source block '+typed.message.maxBlockHeight+' · No funds reserved')
+    return
+   }
+   const p=await G.preview(c,s.address,recipient,amount,kind,a.signal)
+   check(await identity(s)&&fresh(p.time,Date.now()),'Expired · refresh preview')
+   if(a.signal.aborted)return
+   const action=p.stage+' · '+fmt(p.stage==='reset allowance'?0n:amount,kind==='gas'?18:6)+' '+(kind==='gas'?c.symbol:'USDC')
+   const desc=p.typed?' → '+G.pair(c).family+' · Gateway available '+fmt(p.available,6)+' · fee cap '+fmt(p.fee,6)+' USDC · Forwarder · expires at block '+p.typed.message.maxBlockHeight+(p.ready?'':' · Insufficient confirmed Gateway funds')
+    :' · Simulated gas '+p.gas+' · ≈ '+fmt(p.gasCost)+' '+c.symbol+(p.stage==='approve'||p.stage==='reset allowance'?' · Recheck after confirmation before depositing':'')
+   p.text=c.family+' '+c.name+' · '+action+desc+' · Recipient '+recipient+(p.stage==='approve'||p.stage==='reset allowance'?' · Spender '+c.wallet:'')
+   put('opResult',p.text)
+   plan=p
+   $('opReview').hidden=s.mode!=='wallet'||!p.ready
+   put('opReview',p.typed?'Review transfer signature':'Review '+p.stage)
+  }catch(e){if(!a.signal.aborted)put('opResult',e.message)}
+  finally{if(!a.signal.aborted)$('opPreview').disabled=false}
+ }
+ $('opReview').onclick=async()=>{
+  const p=plan,a=operation
+  if(signing||!p||scope?.mode!=='wallet'||!confirm(p.text+'\n\n'+(p.typed?'Signing authorizes Circle to burn Gateway USDC and forward to the recipient.':'This requests a real wallet transaction. Review the contract and gas.')+' Continue?'))return
+  signing=true
+  plan=null
+  $('opReview').hidden=true;$('opPreview').disabled=true
+  try{
+   const key=storageKey(p.key,p.owner)
+   localStorage.setItem(key,JSON.stringify(entries(p.key,p.owner)))
+   if(p.typed){
+    const uncertain=entries(p.key,p.owner).some(r=>r.salt&&!r.transferId&&r.recipient===p.recipient&&r.amount===String(p.amount))
+    if(uncertain&&!confirm('An earlier submission has unknown status. Check Circle before proceeding. Authorize a separate transfer?'))return
+   }
+   const row=await G.authorize(p,window.ethereum,a.signal,save)
+   if(a.signal.aborted)return
+   put('opResult','Submitted · Verify status before any further action')
+   $('txId').value=row.hash||row.transferId
+   $('trackTx').click()
+  }catch(e){if(!a.signal.aborted)put('opResult',e.message+' · Check wallet and history before retrying')}
+  finally{signing=false;if(!a.signal.aborted)$('opPreview').disabled=false}
+ }
+ $('trackTx').onclick=async()=>{
+  tracking?.abort()
+  const a=tracking=new AbortController(),id=value('txId'),c=chain
+  $('txLink').hidden=true
+  put('txResult','Checking…')
+  try{
+   const hash=id.startsWith('0x')
+   const result=hash?{hash:id,status:await G.receipt(c,id,a.signal)}:await G.track(c,id,a.signal)
+   if(a.signal.aborted)return
+   put('txResult',result.status)
+   if(/^0x[0-9a-f]{64}$/i.test(result.hash)){
+    $('txLink').href=(hash?c:G.pair(c)).explorer+'/tx/'+result.hash
+    $('txLink').hidden=false
+   }
+  }catch(e){if(!a.signal.aborted)put('txResult',e.message)}
+ }
+ $('txId').oninput=()=>{tracking?.abort();put('txResult','');$('txLink').hidden=true}
+ const lab=document.createElement('section')
+ lab.className='tools'
+ lab.id='protocolLab'
+ lab.innerHTML=`<div class="row"><h2>Protocol inventory &amp; hedge</h2><span class="tag">Simulation only</span></div>
+ <p class="dim">Scenario inventory · Independent of personal balances. No orders or funds move.</p>
+ <details id="hedgeInputs"><summary>Inventory, pending orders &amp; market assumptions</summary><div class="fields" id="lotFields"></div></details>
+ <div class="row"><label>Market <select id="labAsset"><option>HYPE</option><option>WHYPE</option><option>BTC</option><option>ETH</option><option>SOL</option></select></label>
+ <label>Hedge <select id="labRatio"><option value="dynamic">Dynamic</option><option value="10000">100%</option><option value="8000">80%</option><option value="5000">50%</option><option value="0">0%</option></select></label>
+ <button id="labRun" class="primary">Calculate hedge</button></div>
+ <div class="figures" id="hedgeFigures"></div><small id="labResult" role="status"></small>
+ <details id="router"><summary>Capital router &amp; transfer simulator</summary>
+ <p class="dim">Illustrative USDC balances, fees, gas and times. Compare funding paths to HyperCore. Gateway balances are separate deposits.</p>
+ <div class="fields" id="routeFields"></div><button id="compare">Compare routes</button>
+ <div class="scroll"><table><thead><tr><th>Source</th><th>Available</th><th>Fees</th><th>Gas</th><th>Seconds</th><th>Risk / 5</th></tr></thead><tbody id="routeRows"></tbody></table></div>
+ <p id="routeResult"></p><div class="row"><select id="simRoute" aria-label="Simulated route"></select>
+ <button id="advance">Preview operation</button><button id="startOver">Reset scenario</button></div>
+ <p id="progress" role="status"></p></details>`
+ const input=(parent,id,label,initial)=>{
+  const el=document.createElement('label'),field=document.createElement('input')
+  field.defaultValue=initial;field.value=initial;field.id=id;field.inputMode='decimal'
+  el.textContent=label;el.append(field);lab.querySelector('#'+parent).append(el)
+ }
+ for(const [id,label,n] of [
+  ['qtyArc','Arc · base units',0],['qtyHyper','HyperEVM · base units',4],['qtyEly','Elysium · base units',6],
+  ['locked','Committed · Elysium',1],['goal','Target units',0],['position','Perp · signed units',-2],
+  ['pending','Pending · signed units',0],['filled','Already filled units',0],['labPrice','Price · USD',65],
+  ['labDepth','EL1Read demo · depth',6],['orderLimit','Order limit',10],['slip','Impact · bps',5],
+  ['slipLimit','Max impact · bps',25],['carry','Funding · bps',0],['equity','Perp equity · USD',2500],['used','Margin used · USD',500]
+ ])input('lotFields','lab'+id,label,n)
+ for(const [id,n] of [['Arc',10000],['HyperEVM',2500],['Elysium',4500],['Gateway',1000],['HyperCore',0],['Required',100]])
+  input('routeFields','fund'+id,id==='Required'?'Required USDC':id==='HyperCore'?'Free collateral':id+' USDC',n)
+ const paths=[['Arc','Gateway','Deposit'],['HyperEVM','Gateway','Deposit'],['Gateway','HyperEVM','Arc deposit'],['Gateway','Arc','HyperEVM deposit'],['HyperEVM','Elysium','Bridge'],['Elysium','HyperEVM','Bridge'],['HyperEVM','HyperCore','Funding'],['HyperCore','HyperEVM','Withdrawal']]
+ paths.forEach(([from,to,kind],i)=>lab.querySelector('#simRoute').add(new Option(from+' → '+to+' · '+kind,i)))
+ const num=(id,p=18,signed=false)=>decimal(value('lab'+id),p,signed)
+ function hedge(){
+  try{
+   const asset=value('labAsset'),position=num('position',18,true),pending=num('pending',18,true),filled=num('filled')
+   check(pending!==0n||!filled,'Enter original order size for fills')
+   const lots=[['Arc','qtyArc'],['HyperEVM','qtyHyper'],['Elysium','qtyEly']].map(([chain,k])=>({
+    id:k,mode:'simulation',owner:'protocol',chain,asset,amount:num(k),locked:k==='qtyEly'?num('locked'):0n}))
+   for(const name of ['Arc','HyperEVM','Elysium','Gateway'])lots.push({id:name,mode:'simulation',owner:'protocol',chain:name,asset:'USDC',amount:decimal(value('fund'+name),6)*10n**12n,locked:0n})
+   const acct=L.inventory(lots,asset,num('goal'),position,num('used'),num('equity',18,true))
+   const price=num('labPrice'),dynamic=value('labRatio')==='dynamic'
+   const d=L.decide(acct,{price,depth:num('labDepth'),ratio:dynamic?10000n:numRatio(),
+    maxSize:num('orderLimit'),impactBps:num('slip',0),maxBps:num('slipLimit',0),funding:num('carry',0,true),dynamic,
+    lot:asset==='BTC'?10n**13n:asset==='ETH'?10n**14n:10n**16n,orders:pending?[{id:'model',quantity:pending,filled}]:[]})
+   figures('hedgeFigures',{'Inventory':fmt(acct.held),'Available / committed':fmt(acct.available)+' / '+fmt(acct.locked),
+    'USDC reserves':fmt(acct.reserves),'Model equity · USD':fmt(acct.reserves+acct.equity+acct.held*price/Q),
+    'Net / target':fmt(acct.net)+' / '+fmt(acct.target),'Free margin · USD':fmt(acct.freeMargin),
+    'Perp / pending':fmt(position)+' / '+fmt(d.pending),'Target perp':fmt(d.desired),
+    ['Order · '+L.underlying(asset)]:d.order===0n?'Hold':(d.order<0n?'Sell ':'Buy ')+fmt(d.order<0n?-d.order:d.order),
+    'Projected residual':fmt(d.residual),'Execution cost · USD':fmt(d.cost),'Funding cost · USD':fmt(d.carry)})
+   put('labResult',(d.flags.join(' · ')||'Within scenario limits')+' · 5× margin model · 3.5 bps fee · one funding interval. Position includes past fills.')
+  }catch(e){put('hedgeFigures','');put('labResult',e.message)}
+ }
+ function numRatio(){return decimal(value('labRatio'),0)}
+ const amount=()=>decimal(value('fundRequired'),6)
+ function balances(){
+  return Object.fromEntries(['Arc','HyperEVM','Elysium','Gateway','HyperCore'].map(n=>[n,decimal(value('fund'+n),6)]))
+ }
+ function compare(){
+  put('routeRows','')
+  try{
+   const routes=L.routes(balances(),amount())
+   for(const r of routes){
+    const row=$('routeRows').insertRow()
+    for(const cell of [r.source+(r.eligible?'':' · Insufficient'),fmt(r.free,6),fmt(r.fee,6),fmt(r.gas,6),r.seconds,r.risk])row.insertCell().textContent=cell
+   }
+   put('routeResult',routes[0].eligible?'Model preference · '+routes[0].path:'No fully funded route')
+  }catch(e){put('routeResult',e.message)}
+ }
+ let state
+ const storeKey=()=>'balanca:scenario:v1:'+(chain?.key||'simulation')
+ function reset(){
+  state=null
+  try{sessionStorage.removeItem(storeKey())}catch{}
+  put('advance','Preview operation');put('progress','')
+ }
+ function progress(){
+  put('progress',L.stages[state.index]+' · '+fmt(state.amount,6)+' USDC · '+state.from+' '+fmt(state.balances[state.from],6)+' → '+state.to+' '+fmt(state.balances[state.to],6)+' · In transit '+fmt(state.pending,6)+' · Fee '+fmt(state.fee,6)+' USDC · Simulation')
+  put('advance',L.stages[state.index+1]||'New preview')
+ }
+ function step(){
+  try{
+   if(!state||state.index===5){
+    const [from,to]=paths[value('simRoute')],cash=balances()
+    check(amount()>0n,'Positive amount required')
+    const fee=from==='Gateway'?75000n:0n
+    state={index:0,from,to,amount:amount(),balances:cash,pending:0n,fee,initial:Object.values(cash).reduce((a,b)=>a+b)}
+   }else state=L.advance(state)
+   progress()
+   try{sessionStorage.setItem(storeKey(),JSON.stringify({state,cash:balances(),route:value('simRoute')},(_,v)=>typeof v==='bigint'?String(v)+'n':v))}catch{}
+  }catch(e){put('progress',e.message)}
+ }
+ function select(key){
+  resetMarket()
+  chain=key==='simulation'?null:C.get(key)
+  account(null,null)
+  $('includeArc').checked=chain?.family==='Arc'
+  put('capitalNetwork',chain?chain.family+' '+chain.name:'Simulation')
+  $(chain?'onlineLab':'offlineLab').append(lab)
+  for(const el of lab.querySelectorAll('#routeFields input'))el.value=el.defaultValue
+  state=null;put('advance','Preview operation');put('progress','')
+  try{
+   const saved=JSON.parse(sessionStorage.getItem(storeKey()),(_,v)=>typeof v==='string'&&/^\d+n$/.test(v)?BigInt(v.slice(0,-1)):v)
+   if(saved){
+    state=saved.state
+    $('simRoute').value=saved.route
+    $('fundRequired').value=fmt(state.amount,6).replaceAll(',','')
+    for(const [name,amount] of Object.entries(saved.cash)){
+     if($('fund'+name))$('fund'+name).value=fmt(amount,6).replaceAll(',','')
+    }
+    progress()
+   }
+  }catch{reset()}
+  hedge();compare()
+ }
+ function tab(key){
+  if(key!=='readTab')resetMarket()
+  if(key==='riskTab')$('hedgeInputs').open=true
+ }
+ select('simulation')
+ $('labRun').onclick=hedge
+ $('labAsset').onchange=()=>{
+  $('lablabPrice').value={BTC:60000,ETH:3000,HYPE:65,WHYPE:65,SOL:150}[value('labAsset')]
+  hedge()
+ }
+ lab.oninput=e=>{
+  if(e.target.closest('#router')){reset();compare()}
+  hedge()
+ }
+ $('compare').onclick=compare
+ $('advance').onclick=step
+ $('startOver').onclick=reset
+ $('openRouter').onclick=()=>{
+  $('readTab').click()
+  $('router').open=true
+  $('router').scrollIntoView({block:'center'})
+ }
+ return {select,account,tab,resetMarket}
+})()

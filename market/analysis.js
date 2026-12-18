@@ -130,6 +130,10 @@ function scenario(input) {
   const net=inventory+position
   return {env,net,residual:net-target,insufficientMargin:margin<required,canExecute:false}
 }
-return {analyze,reconcile,scenario}
+function candleVolatility(history){
+    const last=history.at(-1)
+    return volatility(history,{...last,value:{time:last.time,bids:[{price:last.mid}],asks:[{price:last.mid}]}})
+  }
+  return {analyze,reconcile,scenario,candleVolatility}
 })()
 if(typeof module==="object")module.exports=MarketAnalysis

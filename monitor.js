@@ -3,7 +3,7 @@
  const put=(id,value)=>$(id).textContent=value
  let address=null,net=null,depth=null,active=false,epoch=0,busy=false,due=0
  const trading=Trading.mount(Networks.testnet)
- const unified=UnifiedBalance.mount({identity:async session=>{
+ const unified=UnifiedBalance.mount({onScope:MultiView.account,identity:async session=>{
    if(session.mode==='public')return active&&onBalance&&document.body.dataset.env===session.env
    const source=window.ethereum
    if(!source||!onBalance||!active)return false
@@ -23,6 +23,7 @@
  document.addEventListener('click',e=>{if(!e.target.closest('#globalWallet'))menu(false)})
  document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)})
  function view(key,scroll=true){
+   MultiView.tab(key)
    const wasTrade=onTrade,wasBalance=onBalance
    onTrade=key==='tradeTab'&&adapter===Networks.testnet
    onBalance=key==='balanceTab'
@@ -34,13 +35,13 @@
    $('trading').hidden=!onTrade
    $('modelActivity').hidden=key!=='eventsTab'
    Strategy.details(key==='riskTab')
-   put('walletTag',onTrade?'Test tokens':'Read only')
+   put('walletTag',onTrade?'Test tokens':'Balance reads')
    put('walletHint',onTrade?'Connect on chain 99801. Review each approval and trade separately in your wallet.':walletHint)
    if(onBalance){
      $('autoRead').checked=false;invalidate()
      put('balance','—')
    }
-   if(adapter)put('networkId','Chain ID '+adapter.chain+' · HYPE · '+(onTrade?'Trading':'Read only'))
+   if(adapter)put('networkId','Chain ID '+adapter.chain+' · '+adapter.symbol+' · '+(onTrade?'Trading':'Read only'))
    if(onTrade!==wasTrade){
      if(onTrade){
        $('autoRead').checked=false
@@ -84,6 +85,11 @@
    if(onTrade)trading.session(true,address)
    if(net)net.balance=null
    if(active){invalidate();paint();if(!onTrade&&!onBalance&&(address||!net))refresh()}
+ }
+ $('switchChain').onclick=async()=>{
+   const original=adapter
+   try{await ChainRegistry.switchChain(ChainRegistry.get(original.key),window.ethereum)}
+   catch(e){if(original===adapter)put('walletState',e.message)}
  }
  $('connect').onclick=()=>wallet.connect(window.ethereum)
  $('unlink').onclick=()=>{
@@ -132,10 +138,10 @@
    const ok=net?.chain===adapter.chain&&adapter.fresh(net.time)
    const valid=depth?.chain===adapter.chain&&depth.coin===spec.base&&adapter.fresh(depth.time)
    put('block',ok?net.height.toLocaleString('en-US'):'—')
-   put('arb',ok?'Chain '+adapter.chain+' · ArbOS '+net.version+' · '+age(net.time):net?'Block expired':'Awaiting verified block')
-   put('badge',ok?'ArbSys verified':'Unverified')
+   put('arb',ok?'Chain '+adapter.chain+(net.version?' · ArbOS '+net.version:' · RPC')+' · '+age(net.time):net?'Block expired':'Awaiting verified block')
+   put('badge',ok?(net.version?'ArbSys verified':'RPC verified'):'Unverified')
    $('badge').classList.toggle('down',!ok)
-   if(!onTrade&&!onBalance)put('balance',ok&&address&&net.balance!==null?net.balance+' HYPE':'—')
+   if(!onTrade&&!onBalance)put('balance',ok&&address&&net.balance!==null?net.balance+ ' '+adapter.symbol:'—')
    put('feed',valid?'Snapshot · '+age(depth.time):depth?'Expired · refresh required':'No snapshot')
    put('midpoint',valid?dollars(depth.mid):'—')
    put('top',valid?'Bid '+usd(depth.bids[0].price)+' · Ask '+usd(depth.asks[0].price):'Depth unavailable')
@@ -153,6 +159,7 @@
    put('walkStatus',depth.bids.length+' bids · '+depth.asks.length+' asks · Impact vs. midpoint, excluding fees. Unfilled size stays open.')
  }
  function selectFeed(base){
+   MultiView.resetMarket()
    spec=Pricing.asset(base)
    $('feedPair').value=base
    document.querySelectorAll('#monitor [data-base]').forEach(node=>node.textContent=base)
@@ -168,7 +175,9 @@
  $('refresh').onclick=refresh
  const controls=document.querySelectorAll('#environments button')
  function enter(key){
-   const next=key==='simulation'?null:Networks[key]
+   const selected=key
+   const next=selected==='simulation'?null:Networks[selected]
+   if(next)key=ChainRegistry.get(selected).env
    if(next===adapter||!['simulation','testnet','mainnet'].includes(key))return
    pause()
    active=false
@@ -184,13 +193,14 @@
    $('autoRead').checked=false
    for(const id of ['block','balance','midpoint','top','arb','feed','badge','walkStatus','liveRows','netError','bookError','address'])put(id,'')
    adapter=next
+   MultiView.select(selected)
    view('homeTab',false)
    active=!!adapter
    document.body.dataset.env=key
    controls.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.env===key)))
    $('globalWallet').hidden=$('deskNav').hidden=$('netSelect').hidden=!active
    $('environments').hidden=active
-   $('netSelect').value=key
+   $('netSelect').value=selected
    $('overview').hidden=active
    $('monitor').hidden=!active
    document.querySelector('.links').hidden=active
@@ -199,15 +209,20 @@
    if(!active){document.title='Balança · Market simulator';plot();return}
 
    Strategy.reset()
-   put('tradeTab',key==='mainnet'?'Swap preview':'Trading')
+   put('tradeTab',next!==Networks.testnet?'Swap preview':'Trading')
    const {name,chain,rpcURL,infoURL,explorer}=adapter
-   const title='Elysium '+name
+   const title=adapter.family+' '+name
+   const el=adapter.family==='Elysium'
+   put('blockTitle',adapter.family+' block')
+   put('arbTitle',el?'ArbSys':'RPC verification')
+   put('rpcHint',el?'Three calls at 0x64 check the block height, chain ID and ArbOS version against the same RPC block.':'Chain ID, block height, hash and timestamp checked on the selected RPC.')
+   put('readHint',el?'EL1Read · Pending verified network address and ABI.':adapter.family==='Arc'?'Arc uses external Hyperliquid data only.':'HyperEVM L1Read · Use Read market for a separate price check.')
    document.title='Balança · '+title
    put('networkTitle',title)
-   put('networkId','Chain ID '+chain+' · HYPE · Read only')
+   put('networkId','Chain ID '+chain+' · '+adapter.symbol+' · Read only')
    put('networkType',key==='mainnet'?'Mainnet · Real balances':'Testnet · Test balances')
-   put('networkNote',key==='mainnet'?'View real HYPE balances. No signatures, approvals or trades.':'Test tokens only. This environment does not access mainnet balances.')
-   put('walletChain',title+' · '+chain+' (0x'+chain.toString(16)+') · HYPE')
+   put('networkNote',key==='mainnet'?'Real balances · Wallet actions require separate confirmation.':'Test tokens only. This environment does not access mainnet balances.')
+   put('walletChain',title+' · '+chain+' (0x'+chain.toString(16)+') · '+adapter.symbol)
    put('rpc',rpcURL)
    put('feedTitle','Hyperliquid '+name+' API')
    put('apiHost',new URL(infoURL).hostname)

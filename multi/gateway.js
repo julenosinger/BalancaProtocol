@@ -57,8 +57,7 @@ const CapitalGateway=(()=>{
    tx={from:owner,to:recipient,value:'0x'+amount.toString(16)}
   }else{
    const dest=pair(c)
-   await contract(call,c.wallet,b)
-   const balance=await C.asset(c,call,owner,b)
+   const [balance]=await Promise.all([C.asset(c,call,owner,b),contract(call,c.wallet,b)])
    if(kind==='transfer'){
     const other=C.rpc(dest,signal),anchor=await C.block(dest,other)
     await Promise.all([contract(other,dest.minter,anchor),C.asset(dest,other,recipient,anchor)])
@@ -89,6 +88,7 @@ const CapitalGateway=(()=>{
   check(plan.ready&&plan.kind!=='gas'&&D.fresh(plan.time,Date.now()),'Refresh preview')
   const call=C.rpc(c,signal)
   const b=await C.block(c,call)
+  check(b.height>=plan.block,'RPC height moved backwards')
   async function verify(){
    const [chain,accounts]=await Promise.all(['eth_chainId','eth_accounts'].map(method=>provider.request({method})))
    check(!signal.aborted&&provider===window.ethereum&&uint(chain)===BigInt(c.chain)&&accounts[0]?.toLowerCase()===plan.owner.toLowerCase(),'Wallet changed')
@@ -104,6 +104,10 @@ const CapitalGateway=(()=>{
    return save({...common,hash})
   }
   check(plan.kind==='transfer'&&BigInt(b.height)<BigInt(plan.typed.message.maxBlockHeight),'Expired transfer')
+  const balances=await post(c.gateway+'/balances',{token:'USDC',sources:[{domain:c.domain,depositor:plan.owner}]},signal)
+  const rowBalance=balances.balances?.[0]
+  check(balances.token==='USDC'&&balances.balances.length===1&&rowBalance?.domain===c.domain&&
+   rowBalance.depositor.toLowerCase()===plan.owner.toLowerCase()&&decimal(rowBalance.balance)>=plan.amount+plan.fee,'Recheck Gateway funds')
   await verify()
   check(D.fresh(plan.time,Date.now()),'Expired preview')
   const signature=await provider.request({method:'eth_signTypedData_v4',params:[plan.owner,JSON.stringify(plan.typed)]})
@@ -133,10 +137,12 @@ const CapitalGateway=(()=>{
   const response=await fetch(c.gateway+'/transfer/'+id,{signal:AbortSignal.any([signal,AbortSignal.timeout(14000)]),redirect:'error',credentials:'omit',cache:'no-store'})
   check(response.ok,'Circle status unavailable')
   const data=await response.json()
-  check(data.transferId===id&&typeof data.status==='string','Unexpected transfer')
+  check((data.transferId===undefined||data.transferId===id)&&typeof data.status==='string','Unexpected transfer')
   const hash=data.transactionHash||data.forwardingDetails?.transactionHash
   const status='Circle · '+data.status+(data.attestation?' · Attestation issued':' · Attestation not reported')
-  return {status:status+(goodHash(hash)?' · Destination '+await receipt(pair(c),hash,signal):' · Destination unconfirmed'),hash}
+  if(!goodHash(hash))return {status:status+' · Destination unconfirmed'}
+  try{return {status:status+' · Destination '+await receipt(pair(c),hash,signal),hash}}
+  catch{return {status:status+' · Destination RPC not verified',hash}}
  }
  return {pair,specFor,quote,preview,authorize,receipt,track}
 })()

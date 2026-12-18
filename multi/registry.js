@@ -32,8 +32,8 @@ const ChainRegistry=(()=>{
   }
  }
  async function block(c,call){
-  check(uint(await call('eth_chainId'))===BigInt(c.chain),'Wrong RPC network')
-  const b=await call('eth_getBlockByNumber',['latest',false])
+  const [id,b]=await Promise.all([call('eth_chainId'),call('eth_getBlockByNumber',['latest',false])])
+  check(uint(id)===BigInt(c.chain),'Wrong RPC network')
   const time=Number(uint(b.timestamp))*1000,height=Number(uint(b.number))
   check(Number.isSafeInteger(height)&&height>0&&fresh(time,Date.now())&&uint(b.hash,true)>0n,'Invalid or stale block')
   return {time,height,tag:b.number,hash:b.hash,chain:c.chain}
@@ -76,7 +76,7 @@ const ChainRegistry=(()=>{
  }
  async function l1(c,assetName,signal,request=post){
   check(c.l1Read&&get(c.key)===c,'L1Read requires HyperEVM')
-  const call=rpc(c,signal)
+  const call=rpc(c,signal,request)
   const meta=await request(c.infoURL,{type:'meta'},signal)
   const matches=meta.universe.filter(m=>m.name===assetName&&!m.isDelisted)
   check(matches.length===1,'Ambiguous market')
