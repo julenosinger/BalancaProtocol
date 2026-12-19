@@ -29,7 +29,10 @@
    onBalance=key==='balanceTab'
    nav.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.id===key)))
    $('gasHint').hidden=!onTrade
-   $('liveMonitor').hidden=onTrade||onBalance
+   $('deskStrategy').hidden=onBalance||onTrade||key==='readTab'
+   $('liveMonitor').hidden=key!=='homeTab'&&key!=='readTab'
+   if(key==='readTab')$('liquidityDock').append($('liveMonitor'))
+   else $('monitor').append($('liveMonitor'))
    window.dispatchEvent(new CustomEvent('balanca-tab',{detail:key}))
    $('unifiedBalance').hidden=!onBalance
    unified.context(adapter?.name.toLowerCase(),address,onBalance)
@@ -51,9 +54,11 @@
    }
    if(wasBalance&&!onBalance&&!onTrade&&active){paint();refresh()}
    if(scroll){
-     const target={balanceTab:'unifiedBalance',readTab:'liveMonitor',riskTab:'protocolData',eventsTab:'protocolData',tradeTab:'protocolData'}[key]
-     if(target)$(target).scrollIntoView({block:'nearest'})
-     else window.scrollTo(0,0)
+     const target={balanceTab:'unifiedBalance',readTab:'liveMonitor',riskTab:'deskDecision',
+       eventsTab:'activityFeed',tradeTab:onTrade?'trading':'swapPreview'}[key]
+     const block=key==='riskTab'?'nearest':key==='eventsTab'&&!$('summaryEmpty').hidden?'end':'start'
+     if(target)$(target).scrollIntoView({block,behavior:'instant'})
+     else window.scrollTo({top:0,behavior:'instant'})
    }
  }
  nav.forEach(btn=>btn.onclick=()=>view(btn.id))
@@ -198,7 +203,7 @@
    active=!!adapter
    document.body.dataset.env=key
    controls.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.env===key)))
-   $('globalWallet').hidden=$('deskNav').hidden=$('netSelect').hidden=!active
+   $('protocolSettings').hidden=$('globalWallet').hidden=$('deskNav').hidden=$('netSelect').hidden=!active
    $('environments').hidden=active
    $('netSelect').value=selected
    window.dispatchEvent(new Event('balanca-network'))
@@ -210,7 +215,7 @@
    if(!active){document.title='Balança · Market simulator';plot();return}
 
    $('paperMode').open=false
-   put('tradeTab',next!==Networks.testnet?'Swap preview':'Trading')
+   put('tradeTab','Trading')
    const {name,chain,rpcURL,infoURL,explorer}=adapter
    const title=adapter.family+' '+name
    const el=adapter.family==='Elysium'
@@ -237,6 +242,13 @@
    if(restore&&window.ethereum)wallet.connect(window.ethereum,false)
    else refresh()
  }
+ // Optional direct links use the same environment and tab handlers as navigation.
+ const route=/^#(testnet|mainnet)\/(overview|balance|liquidity|trading|risk|activity)$/.exec(location.hash)
+ if(route)window.addEventListener('DOMContentLoaded',()=>{
+   enter(route[1])
+   const pages={overview:'homeTab',balance:'balanceTab',liquidity:'readTab',trading:'tradeTab',risk:'riskTab',activity:'eventsTab'}
+   view(pages[route[2]])
+ },{once:true})
  $('netSelect').onchange=()=>enter($('netSelect').value)
  controls.forEach(btn=>btn.onclick=()=>enter(btn.dataset.env))
  $('autoRead').checked=false

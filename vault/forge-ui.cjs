@@ -9,6 +9,8 @@ const H=require('./hypercore.cjs')
 const $=id=>document.getElementById(id),put=(id,s)=>$(id).textContent=s
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const json=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v,2)
+const Dashboard=require('./dashboard.cjs')
+const dashboard=Dashboard.mount(checkQuote)
 const titles={homeTab:'Protocol overview',balanceTab:'Unified Balance · Protocol accounts',readTab:'Liquidity · Proprietary reserves',
  tradeTab:'Trading · PropAMM',riskTab:'Risk · Inventory and hedging',eventsTab:'Activity · Contract events'}
 let tab='homeTab',epoch=0,source,live,archive,controller,older,working=false
@@ -37,21 +39,45 @@ function render(){
  put('positionStatus','Verify a current manifest to check the dedicated account.')
  put('protocolTitle',titles[tab])
  $('swapPreview').hidden=tab!=='tradeTab'
- for(const id of ['protocolMetrics','coreMetrics','protocolHistory','chartArea','forgeView','coreStatus'])put(id,'')
+ for(const id of ['protocolMetrics','coreMetrics','protocolHistory','chartArea','forgeView','coreStatus','protocolNotes','custodyBalances','fillHistory'])put(id,'')
  const name=$('netSelect').value
  if(!name||name==='simulation')return
  const c=ChainRegistry.get(name)
+ dashboard.update(live,archive,c)
  put('executionRoute',c.family==='HyperEVM'?'HyperEVM · L1Read comparison in Market intelligence · CoreWriter IOC with the dedicated wallet.':
    c.family==='Elysium'?'EL1Read and ElysiumCoreWriter await a verified interface. External Hyperliquid data is labeled separately.':'Arc · external Hyperliquid observations only. No local CoreWriter.')
  put('protocolSource',live?c.family+' · '+c.name+' · #'+live.block.height:'No verified deployment selected')
- if(!live){put('protocolHistory','Import a manifest or recover a public pool to load on-chain data.');return}
+ $('summaryEmpty').hidden=!!live
+ if(!live){
+  if(tab==='riskTab')put('protocolNotes','Compare the exchange account and mandate below after loading a market.')
+  put('custodyBalances','No verified market. Wallet balances remain separate.')
+  if(['eventsTab','riskTab','tradeTab'].includes(tab)){
+   const table=element('table',$('protocolHistory'))
+   const head=table.createTHead().insertRow()
+   for(const label of ['Block','Event','Transaction','Details'])element('th',head,label)
+   const message=table.createTBody().insertRow().insertCell()
+   message.colSpan=4
+   message.className='emptyHistory'
+   message.textContent='No verified contract events.'
+  }
+  if(tab==='eventsTab'){
+   element('h3',$('fillHistory'),'Hyperliquid fills')
+   element('p',$('fillHistory'),'No verified fill history.')
+  }
+  return
+ }
  const {summary:s,dp,mark,core,coreError,limits}=live
  const base=x=>formatUnits(x,dp),usd=x=>formatUnits(x,6)+' USDC'
- const nav=mark?usd(s.base.reserves*mark/live.unit+s.quote.reserves):'No fresh reference'
+ const nav=mark&&Date.now()<=live.priceUntil?usd(s.base.reserves*mark/live.unit+s.quote.reserves):'No fresh reference'
  const risk={'Inventory vs target':base(s.exposure),'Gross base exposure':base(s.base.reserves),'Inventory target':base(s.rolesAndLimits.target),
   'Max swap':base(s.rolesAndLimits.maxSize),'Residual after exchange fills':'Unverified','Hedge ratio':'Unverified'}
  const v4=live.pin===current&&live.reported
  const state=v4?Position.status(live.guard,live.reported,core):null
+ // Refresh both the overview and detailed metrics when a snapshot loses validity.
+ const deadlines=[live.priceUntil+1,live.depthUntil+1,live.block.time+15001,core?.observedAt+15000]
+ if(state)deadlines.push(Number(live.guard.positionAt+live.guard.maxAge+1n)*1000)
+ const future=deadlines.filter(x=>x>=Date.now())
+ if(future.length)expiryTimer=setTimeout(render,Math.max(0,Math.min(...future)-Date.now()+2))
  if(state){
   const w=live.guard.first
   risk['Reported position']=base(live.reported.position)
@@ -63,16 +89,16 @@ function render(){
   risk['Position and margin']=state.protection
   risk['Valid through UTC']=expiry
   put('positionStatus',state.protection+' · '+state.label+' · '+pending+' · account '+live.reported.account)
-  const deadlines=[Number(live.guard.positionAt+live.guard.maxAge+1n)*1000,core?.observedAt+15000].filter(x=>x>Date.now())
-  if(deadlines.length)expiryTimer=setTimeout(render,Math.max(0,Math.min(...deadlines)-Date.now()+1))
  }else if(live.reported){
   risk['Position divergence']=Position.status({marginFresh:false},live.reported,core).label
   put('positionStatus','Earlier mandate · read and settle using its original controls. Absolute reconciliation requires the new deployment.')
  }
  if(core&&Position.fresh(core.observedAt)){
   const r=H.exposure(s.base.reserves,core.position)
-  risk['Residual after exchange fills']=base(r.residual)+' '+core.coin
-  risk['Hedge ratio']=r.ratio
+  if(!state||(state.valid&&state.matches)){
+   risk['Residual after exchange fills']=base(r.residual)+' '+core.coin
+   risk['Hedge ratio']=r.ratio
+  }
   risk['Hyperliquid mark / oracle']=H.withinBand(core.oracle,core.mark)?'Within 1% at observation':'Outside 1% · check prices before trading'
   metrics('coreMetrics',core.metrics)
  }
@@ -93,9 +119,10 @@ function render(){
  const details=tab==='balanceTab'||tab==='readTab'?{...funds,...custody}:tab==='riskTab'?{...risk,...limits}:
   tab==='tradeTab'?{...custody,'Max swap':risk['Max swap']}:tab==='eventsTab'?{}:{...funds,...risk}
  metrics('protocolMetrics',{'Market':s.paused?'Paused':'Open',...details})
+ metrics('custodyBalances',{...funds,...custody})
  put('forgeView',json({...s,limits,reportedByMandate:live.reported}))
  put('coreStatus',core?'Hyperliquid Info · '+core.user+' · '+new Date(core.observedAt).toISOString()+' · recent fills only. Contract reports are excluded.':coreError)
- const area=$('protocolHistory')
+ const area=$('protocolNotes')
  if(tab==='balanceTab')element('p',area,'Protocol custody is separate. Personal wallet, Gateway, posted collateral and vault balances are never added here.')
  if(tab==='riskTab'||tab==='homeTab'){
   element('small',area,core?'Hyperliquid Info · '+core.coin+' position '+core.metrics['Perp position']+' · margin used USD '+core.metrics['Margin used USD']+' · unrealized P&L USD '+core.metrics['Unrealized P&L USD']+' · funding USD '+core.metrics['Funding · last 24 h USD']:coreError)
@@ -106,8 +133,9 @@ function render(){
   for(const [key,label,p] of [['nav','Pool value · USDC (includes capital flows)',6],['exposure','Inventory relative to target',dp],['fees','Accumulated quote fees · USDC',6]]){
    const points=[]
    for(const row of [...rows].reverse()){
-    const d=JSON.parse(row.body),v=key==='fees'?d.quote.fees:d[key]
-    if(v!=null)points.push({height:row.height,value:v})
+    const d=Dashboard.snapshotRow(row,live)
+    const v=key==='fees'?d?.quote?.fees:d?.[key]
+    if(/^-?\d+$/.test(String(v)))points.push({height:row.height,value:v})
    }
    renderSeries(label,points,p)
   }
@@ -115,18 +143,44 @@ function render(){
  }
  if(tab==='eventsTab'||tab==='tradeTab'||tab==='riskTab'){
   const events=archive?.events?.length?archive.events:s.recentEvents.map(e=>({kind:e.name,tx:e.transaction,body:json(e.args)}))
-  const table=element('table',area)
+  const history=$('protocolHistory')
+  const table=element('table',history)
+  const head=table.createTHead().insertRow()
+  for(const title of ['Block','Event','Transaction','Details'])element('th',head,title)
+  const body=table.createTBody()
   for(const e of [...events].sort((a,b)=>b.height-a.height||b.idx-a.idx)){
    if(tab==='tradeTab'&&e.kind!=='Swap')continue
-   const tr=table.insertRow()
+   const tr=body.insertRow()
    tr.insertCell().textContent=e.height??'Recent'
    tr.insertCell().textContent=e.kind
    const link=element('a',tr.insertCell(),e.tx.slice(0,14)+'…')
    if(/^0x[0-9a-f]{64}$/i.test(e.tx))link.href=c.explorer+'/tx/'+e.tx
-   tr.insertCell().textContent=e.body
+   const details=element('details',tr.insertCell())
+   element('summary',details,'View')
+   element('pre',details,e.body)
   }
-  if(!table.rows.length)element('p',area,'No matching events in this interval.')
-  if(core&&tab==='eventsTab')element('pre',area,json({exchangeFills:core.rows.slice(0,20),orders:core.history}))
+  if(!body.rows.length)element('p',history,'No matching events in this interval.')
+  if(tab==='eventsTab'){
+   const fills=$('fillHistory')
+   element('h3',fills,'Hyperliquid fills')
+   if(!core?.rows.length)element('p',fills,core?'No confirmed fills returned.':coreError)
+   else {
+    const trades=element('table',element('div',fills))
+    trades.parentElement.className='scroll'
+    const header=trades.createTHead().insertRow()
+    for(const label of ['Time · UTC','Side','Size','Price','Closed P&L','Fee'])element('th',header,label)
+    const rows=trades.createTBody()
+    for(const f of core.rows.slice().sort((a,b)=>b.time-a.time).slice(0,20)){
+     const row=rows.insertRow()
+     for(const v of [Number.isSafeInteger(f.time)&&f.time>0&&f.time<8.64e15?new Date(f.time).toISOString():'—',f.side==='B'?'Buy':f.side==='A'?'Sell':'—',f.sz,f.px,f.closedPnl,f.fee])row.insertCell().textContent=v??'—'
+    }
+   }
+   if(core){
+    const d=element('details',fills)
+    element('summary',d,'Exchange fills and order history')
+    element('pre',d,json({exchangeFills:core.rows.slice(0,20),orders:core.history}))
+   }
+  }
  }
  if(archive)element('small',area,'D1 · indexed through '+archive.cursors.map(x=>x.height).join(' / ')+' · '+rows.length+' snapshots')
 }
@@ -136,10 +190,10 @@ function invalidate(clear){
   for(const id of ['forgeSize','forgeTrader','hedgeSize','hedgePrice','fillFunding','fillMargin','writerHash','feedReference','feedOracle','feedMark','feedDepth','feedSpread','feedVolatility','feedSlippage','feedFunding'])$(id).value=''}
  put('orderView','');put('protocolAction','');render()
 }
-window.addEventListener('balanca-tab',e=>{tab=e.detail;render()})
-window.addEventListener('balanca-network',()=>{tab='homeTab';invalidate(true);$('liveHedge').open=false
+window.addEventListener('balanca-tab',e=>{tab=e.detail;dashboard.tab(tab);render()})
+window.addEventListener('balanca-network',()=>{tab='homeTab';dashboard.clear();invalidate(true);$('liveHedge').open=false
  put('forgeStatus','No deployment loaded. Import a manifest or discover public markets.')})
-$('forgeManifest').onchange=()=>{invalidate(false);source=null;put('forgeStatus','Verify the selected file against this network.')}
+$('forgeManifest').onchange=()=>{dashboard.resetQuote();invalidate(false);source=null;put('forgeStatus','Verify the selected file against this network.')}
 async function api(c,address,data,before){
  const url=new URL('/api/protocol',location.origin)
  url.searchParams.set('network',c.key)
@@ -158,6 +212,17 @@ async function load(c,id,manifest){
  const read=async(x,k)=>(await x.read(k))[0]
  const summary=await inspect(contracts,block,call)
  const [unit,price,time,revision]=await Promise.all(['unit','referencePrice','referenceTime','revision'].map(k=>read(a,k)))
+ const priceUntil=Number(time+30n)*1000
+ let depth,depthUntil
+ // Older manifests may not expose the current market tuple. Depth is optional display data.
+ if(a.iface.hasFunction('market')&&a.iface.hasFunction('consumed')){
+  try{
+   const [sample,used]=await Promise.all([a.read('market'),read(a,'consumed')])
+   if(sample.time>0n&&sample.time<=BigInt(block.time/1000)&&sample.depth>=used){
+    depth=sample.depth-used;depthUntil=Number(sample.time+30n)*1000
+   }
+  }catch{ /* Missing depth never implies zero available liquidity. */ }
+ }
  const dp=unit.toString().length-1,limits={},guard={},reported={}
  const mark=price>0n&&time<=BigInt(block.time/1000)&&BigInt(block.time/1000)-time<=30n?price:null
  if(pin===current&&h){
@@ -178,7 +243,7 @@ async function load(c,id,manifest){
  if(coin&&h)try{core=await H.observe(c,BalanceData.post,h.values.account,coin,signal)}catch(e){coreError='Hyperliquid unavailable · '+e.message}
  same(id,c)
  check((await call('eth_getBlockByNumber',[block.tag,false])).hash===block.hash,'Reorg during observation')
- return {c,id,pin,contracts,summary,unit,dp,mark,revision,block,call,core,coreError,limits,guard,reported:h?reported:null}
+ return {c,id,pin,contracts,summary,unit,dp,mark,priceUntil,depth,depthUntil,revision,block,call,core,coreError,limits,guard,reported:h?reported:null}
 }
 async function refresh(mode){
  const c=ChainRegistry.get($('netSelect').value),id=++epoch
@@ -188,6 +253,7 @@ async function refresh(mode){
  live=archive=null;render()
  put('forgeStatus','Checking chain, receipts, token identities and deployed code…')
  if(mode==='openMarket'){
+  dashboard.resetQuote()
   history=await api(c,getAddress(address));manifest=history.manifest
  }else if(!manifest){
   check(file&&file.size<=1024*1024,'Choose a deployment manifest up to 1 MiB')
@@ -319,7 +385,7 @@ async function request(s,from,to,data,title,detail,key,writer=false){
   put('protocolAction','Pending finality · '+hash+' · verify and refresh before continuing.')
  })
 }
-async function swap(s,mode){
+function checkQuote(s){
  if(s.pin===current&&H.coinFor(s.c,s.summary.base.token,s.unit)){
   check(s.reported,'Load the complete mandate before trading')
   const state=Position.status(s.guard,s.reported,s.core)
@@ -327,6 +393,9 @@ async function swap(s,mode){
   check(H.withinBand(s.core.oracle,s.core.mark),'Mark deviates from oracle by over 1%')
   check(s.core.margin>=s.guard.minMargin*10n**12n||s.guard.marginDeficit,'Free margin has changed. Reconcile in Risk.')
  }
+}
+async function swap(s,mode){
+ checkQuote(s)
  const buy=$('forgeDirection').value==='buy',size=amount('forgeSize',s.dp)
  const q=await prepare(s.contracts,s.block,buy,String(size),$('forgeTrader').value.trim())
  const token=buy?s.summary.quote.token:s.summary.base.token
@@ -506,6 +575,7 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
    if(['newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill'].includes(mode))await hedge(s,mode)
   }catch(e){
    if(c.key===$('netSelect').value){
+    if(!live&&!$('settingsDialog').open&&['homeTab','balanceTab'].includes(tab))dashboard.settings()
     if(!live)put('forgeStatus','Not verified · '+e.message)
     put('protocolAction',e.message)
    }

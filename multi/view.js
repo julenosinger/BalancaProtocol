@@ -24,7 +24,7 @@ const MultiView=(()=>{
   clearTimeout(expiry)
   $('readIntel').disabled=false
   put('intelData','')
-  put('intelState','Live on request · Independent of the demo pool')
+  put('intelState','Live on request · Independent of pool reserves')
  }
  async function movement(asset,signal){
   const endTime=Math.floor(Date.now()/60000)*60000-1

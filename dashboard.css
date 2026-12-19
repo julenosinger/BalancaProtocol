@@ -1,0 +1,86 @@
+/* The original strategy grid and its media queries are shared in strategy.css. */
+#protocolSettings{width:36px;height:36px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--bg);color:var(--dim);flex-shrink:0}
+#protocolSettings:hover{color:var(--green)}
+#settingsDialog{margin:auto;width:min(680px,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:22px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+#settingsDialog::backdrop{background:#03070bb0}
+#settingsDialog h2{font-size:21px}
+#settingsDialog label{flex:1 1 210px}
+#settingsDialog ol{line-height:1.6;padding-left:22px}
+#settingsDialog #forgeVerify{margin-top:8px}
+#settingsNetwork{color:var(--lilac)}
+:is(#settingsDialog,#summaryDock) pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto;font-size:13px;line-height:1.5}
+:is(#settingsDialog,#summaryDock) details{margin:14px 0 0;border-top:1px solid var(--line);padding-top:6px}
+:is(#settingsDialog,#summaryDock) .row{gap:12px;flex-wrap:wrap;margin:8px 0}
+:is(#settingsDialog,#summaryDock) :is(input,label,button,select){max-width:100%;min-width:0}
+:is(#settingsDialog,#summaryDock) :is(input,select){display:block;margin-top:5px}
+:is(#settingsDialog,#summaryDock) :is(.figures,pre):empty{display:none}
+:is(#settingsDialog,#summaryDock) small{display:block;margin:6px 0;line-height:1.5}
+#summaryDock h3{margin:0}
+#summaryDock :is(#liveHedge,#positionPanel,#livePricing){border:0;margin:0;padding:0}
+#tradingActions #liveHedge{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#summaryDock #activityFeed td details{margin:0;border:0;padding:0}
+#activityFeed td summary{padding:0}
+#activityFeed #fillHistory{margin-top:20px}
+#fillHistory:empty,#deskResult:empty,#deskOperations:has(#tradingActions[hidden] ~ #deskResult):has(#riskActions[hidden]):has(#liquidityActions[hidden]):has(#protocolAction:empty):has(#orderView:empty){display:none}
+#summaryDock svg{width:100%;height:122px;color:var(--green)}
+#chartArea:not(:empty){margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+#marketSummary :is(p,small),#activityFeed p{color:var(--dim)}
+#deskSummaryStrip b{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#deskSummaryStrip>div:nth-child(-n+2) b{max-width:61%}
+#deskSummaryStrip>div:last-child b{max-width:75%}
+#deskSummaryStrip #deskPnl.loss{color:var(--red)}
+#deskSummaryStrip #pnlScope{font-size:11px}
+#deskSummaryStrip svg{pointer-events:none}
+#deskFlow b,#deskCosts dd,#deskReceive{overflow-wrap:anywhere}
+#deskSwapPreview #deskDownArrow{padding:0;line-height:1}
+#deskSwapPreview #quoteBox i{background:#2686ee;color:#fff}
+#deskSwapPreview #baseBox i{background:#4cf3c6;color:#09161a}
+#deskAmount::placeholder{color:var(--dim)}
+#deskRiskRead{gap:6px}
+#deskCosts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#deskPerformance .legend button{padding:3px 0}
+#deskPerformance .legend button::before{content:'●';color:var(--green);margin-right:6px}
+#deskPerformance .legend button+button::before{color:var(--lilac)}
+#deskPerformance .legend button[aria-pressed=true]{color:var(--ink)}
+#deskPerformance .legend button:hover{text-decoration:underline}
+#deskStrategyPlot{min-width:0}
+#deskStrategy .pairBar .demo{overflow-wrap:anywhere}
+#deskStrategy .segment{display:flex}
+#deskStrategy .segment button{white-space:nowrap}
+#deskStrategy .segment button:hover{color:var(--green)}
+#deskStrategy #quickRefresh{background:#d6bcff;color:#150e21;font-weight:600}
+#deskDecisionDetail #riskShortcut{font:inherit;padding:0;color:var(--accent)}
+#deskDecisionDetail #riskShortcut:hover{text-decoration:underline}
+#monitor #activityFeed{margin-top:20px}
+#monitor #activityFeed>.row{align-items:flex-start}
+#monitor :is(#activityFeed,#marketSummary)>.row{margin:0}
+#monitor :is(#activityFeed,#marketSummary) h2{font-size:clamp(19px,1.6vw,28px);margin:0}
+#monitor :is(#activityFeed,#marketSummary)>.row button{padding:3px;border:0;color:var(--dim);background:transparent}
+#monitor :is(#activityFeed,#marketSummary)>.row button:hover{color:var(--green)}
+#monitor .emptyHistory{height:clamp(150px,47vh,395px);color:var(--dim);white-space:normal;text-align:center}
+#fillHistory h3{color:var(--ink)}
+#deskStrategy .pairBar>.row:last-child{flex-wrap:wrap}
+#liquidityDock #liveMonitor{margin-top:0}
+@media(min-width:1151px){
+ #liquidityDock:not(:empty){padding-top:3.5px}
+}
+@media(max-width:1290px) and (min-width:1151px){
+ header:has(#deskNav:not([hidden])){gap:1vw}
+ #deskNav{gap:1.15vw}
+}
+@media(max-width:680px){
+ #monitor .emptyHistory{height:clamp(150px,46vh,381px)}
+ #protocolSettings{width:31px;height:31px}
+ #settingsDialog{padding:16px}
+ #deskSummaryStrip>div:nth-child(-n+2) b{max-width:none}
+ #deskStrategy .segment button{padding-inline:8px}
+ #deskStrategy .pairBar .demo{max-width:46%}
+ #deskPerformance .legend button{padding:0;font:inherit}
+ #monitor :is(#marketSummary,#activityFeed) h2{font-size:17px}
+ #deskNav{overflow-x:auto}
+ #deskOperations label,#settingsDialog label{flex:1 1 100%}
+}
+@media(max-width:360px){
+ #deskStrategy .segment button{padding-inline:6px}
+ #deskStrategy .pairBar .demo{max-width:none}
+}

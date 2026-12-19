@@ -82,7 +82,7 @@ def check(browser, width, theme):
     page.evaluate('window.delay=true')
     enter('testnet')
     page.wait_for_function('()=>!!window.release')
-    assert page.is_hidden('#strategy') and page.is_visible('#protocolData')
+    assert page.is_hidden('#strategy') and page.is_visible('#deskStrategy') and page.is_visible('#protocolSettings') and not page.locator('#protocolData').count()
     page.click('#riskTab')
     assert 'Risk' in page.inner_text('#protocolTitle')
     page.click('#eventsTab')

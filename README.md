@@ -72,7 +72,7 @@ Open **Testnet → Trading** over HTTPS or localhost. The only book is [WHYPE / 
 3. Use a different account to select Buy and enter a full or partial amount. The app checks quoteFill, rejects unfillable remainders, caps gross payment and sets a five-minute deadline. A 30 bps seller fee rounds up per fill, so tiny trades can pay proportionally more.
 4. The public RPC receives the account and transaction simulation, including the intended trade. The app checks the runtime, simulates each operation and rechecks wallet identity before sending a wallet request. Confirm chain, recipient and amounts in the wallet. Switching views cannot revoke a wallet prompt already open. Pending orders never expire automatically. Check the explorer before retrying. Activity is local to the session.
 
-This contract is experimental. The spot book does not execute the simulator's hedging strategy. Mainnet remains read-only.
+This contract is experimental. The spot book does not execute the simulator's hedging strategy. The Elysium Testnet spot book is unavailable on Mainnet.
 
 ### Local trading checks
 
@@ -82,10 +82,16 @@ Run `node --test *.test.cjs`. The optional `trading.browser.js` requires Playwri
 
 Both Elysium views open on Overview. The header selector changes environments. Connect once per network in this tab. On returning, the app only checks existing permissions via eth_accounts and the wallet chain. No account address is persisted. Disconnect from the account menu to forget the session for that network.
 
-Overview runs an isolated 180-second HYPE model. The chart and pool metrics use the same synthetic fills for the hedged and unhedged comparison. The quote separately models a sale into a neutral pool at the last model price. The demo caps sales at 10 WHYPE, models immediate coverage with 8 HYPE of depth in Thin liquidity and 20 in Normal, and shows the residual after the hypothetical hedge. No CoinGecko or HyperCore precompile input powers this preview. Review swap only opens a summary. The preview never sends a transaction.
+The gear in the header opens **Protocol Settings** for verifying a ContractForge manifest or recovering a public market. Load the same chain and pair as the deployment. The default page still opens Simulation. Direct links such as `/#testnet/overview` and `/#mainnet/balance` open the corresponding Elysium dashboard. The six route names are `overview`, `balance`, `liquidity`, `trading`, `risk` and `activity`.
 
-Liquidity shows the independent live network monitor. Risk opens the decision details. Activity lists recent synthetic strategy events. Testnet Trading contains the separate WHYPE/USDC order book and transaction activity. Mainnet only offers a swap preview. Serve strategy.css and strategy.js alongside the original app assets.
+- **Overview** uses verified reserves and a fresh reference price. The two chart selectors show distinct series. Pool value includes capital flows. The P&L shown covers gross closed P&L from returned Hyperliquid fills in the chosen window only, excluding funding, execution costs, fees and open positions. A chart needs at least two timestamps. Missing observations stay empty. **Review swap** transfers the amount and direction to Trading for review. It never signs.
+- **Unified Balance** opens on the wallet cards. Protocol custody stays separate under Capital operations.
+- **Liquidity** shows the independent market monitor and the reporter and verifier controls.
+- **Trading** contains swap preparation and hedge execution. Only Elysium Testnet provides the separate WHYPE/USDC limit order book.
+- **Risk** compares exchange observations with the mandate. Open **Position and margin** for observation, reconciliation, margin updates and suspension. Divergent or expired v4 observations give no displayed hedge credit.
+- **Activity** lists contract events, recent fills and exchange orders. Expand individual events for the raw details.
 
+The isolated simulation retains its original comparison chart, scenarios, preview and model activity. See [visual regression checks](VISUAL.md).
 
 ## Unified Balance (read-only)
 
@@ -96,7 +102,7 @@ Open Testnet or Mainnet and select **Unified Balance**. Connect a matching walle
 - HyperCore reports equity, margin used and withdrawable from the default perpetual DEX account via the public API; it is not the complete account valuation (shared collateral, spot, HIP-3 DEXes, vaults and subaccounts are excluded).
 - Circle Gateway uses `POST /v1/balances` with USDC and the selected EVM depositor on the 12 configured supported EVM domains; Solana is excluded. Balances are exact decimal quantities, duplicate or unexpected domains fail closed, and missing domain responses suppress the aggregate. Circle Gateway balance is not a local wallet balance. No overall spendable total is claimed because independent readings can overlap during transfers.
 - Gateway supports HyperEVM (domain 19), but Elysium and HyperCore are not direct Gateway domains. Future movement requires separately verified ecosystem routes and settlement tracking; never infer executable routes from this read-only display.
-- Browser reads were checked on both networks with an injected test provider and a public address. Availability depends on each public RPC or API, browser policy and rate limits. Mainnet remains read-only.
+- Browser reads were checked on both networks with an injected test provider and a public address. Availability depends on each public RPC or API, browser policy and rate limits. The Elysium Testnet spot book is unavailable on Mainnet.
 
 Run `node --test *.test.cjs` for regression and adapter checks. Include `unified-balance.js` and all files under `balances/`. See [implementation notes, test evidence and integration limits](UNIFIED_BALANCE.md).
 
