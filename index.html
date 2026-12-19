@@ -310,7 +310,9 @@ body[data-env="testnet"]{--accent:var(--blue)}
    <small id="opResult" role="status">Select Arc or HyperEVM for Gateway. No automatic transactions.</small>
    <details><summary>Transaction lookup &amp; local history</summary>
     <div class="row"><input id="txId" placeholder="Transaction hash or Circle transfer ID" aria-label="Transaction hash or Circle transfer ID"><button id="trackTx">Check status</button></div>
-    <p id="txResult" role="status"></p><a id="txLink" target="_blank" rel="noopener" hidden>Open explorer ↗</a><div id="txHistory"></div>
+    <p id="txResult" role="status"></p><a id="txLink" target="_blank" rel="noopener" hidden>Open explorer ↗</a><p id="transferTotals"></p>
+   <div class="row"><label>Source burn hash (optional)<input id="burnId" placeholder="0x…" autocomplete="off"></label><button id="recoverOp">Verify selected operation</button></div>
+   <small>Select a history entry and check its ID above. Recovery never submits a transaction.</small><div id="txHistory"></div>
    </details>
   </section>
   <section class="ubRoutes">
@@ -609,5 +611,5 @@ setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i+
 <script src="balances/routes.js"></script>
 <script src="balances/engine.js"></script>
 <script src="unified-balance.js"></script><script src="market/sources.js"></script><script src="market/analysis.js"></script><script src="market/transport.js"></script><script src="market/session.js"></script>
-<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script></body></html>
+<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="execution/keccak.js"></script><script src="execution/reconciliation.js"></script><script src="execution/journal.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script></body></html>
 

@@ -105,7 +105,7 @@ const MultiView=(()=>{
   put('opResult',chain?.domain?'Preview first · No automatic transactions':'Select Arc or HyperEVM for Gateway · Other routes in the simulator')
  }
  function account(next,verify){
-  scope=next;identity=verify
+  scope=next;identity=verify;selectedRow=null;$('burnId').value=''
   clearArc();invalidate();tracking?.abort()
   $('recipient').value=$('txId').value=''
   put('txResult','');$('txLink').hidden=true
@@ -118,15 +118,33 @@ const MultiView=(()=>{
   try{return JSON.parse(localStorage.getItem(storageKey(key,owner))||'[]').filter(r=>r.key===key&&r.owner===owner)}
   catch{return []}
  }
- function save(row){
-  const rows=entries(row.key,row.owner).filter(r=>row.salt?r.salt!==row.salt:r.hash!==row.hash)
-  localStorage.setItem(storageKey(row.key,row.owner),JSON.stringify([row,...rows].slice(0,50)))
-  history()
-  return row
- }
+ const journal=()=>OperationJournal.create(localStorage,navigator.locks)
+ let selectedRow=null
+ window.addEventListener('storage',e=>{if(e.key?.startsWith(OperationJournal.prefix))history()})
  function history(){
   put('txHistory','')
+  put('transferTotals','Gateway and wallet balances are separate · Protocol hedge allocation unavailable')
   if(!chain||scope?.mode!=='wallet'||!scope.address)return
+  try{
+   let pending=0n,commit=0n
+   for(const r of journal().list(chain.key,scope.address)){
+    if(r.state==='Quoted')continue
+    if(!OperationJournal.closed(r)){
+     if(r.intent)pending+=BigInt(r.amount)
+     else if(r.stage==='deposit')commit+=BigInt(r.amount)
+    }
+    const b=document.createElement('button')
+    b.textContent=r.stage+' · '+fmt(BigInt(r.amount),6)+' USDC · '+r.state+' · '+r.id
+    b.onclick=()=>{
+     selectedRow=r
+     $('txId').value=r.transferId||r.hash||''
+     $('burnId').value=r.source?.hash||''
+     put('txResult',r.history.map(h=>h.state).join(' → ')+' · '+(r.specHash||r.hash||r.id)+' · Verify again to refresh')
+    }
+    $('txHistory').append(b)
+   }
+   put('transferTotals','Unresolved deposits '+fmt(commit,6)+' USDC · Pending transfers (including uncertain) '+fmt(pending,6)+' USDC · Excluded from totals · Protocol hedge allocation unavailable')
+  }catch(e){put('transferTotals',e.message)}
   for(const r of entries(chain.key,scope.address)){
    const b=document.createElement('button'),id=r.hash||r.transferId
    b.textContent=new Date(r.at).toLocaleString()+' · '+r.stage+' · '+fmt(BigInt(r.amount),6)+' USDC · '+(id||'Submission uncertain · check Circle before retrying · '+r.salt)
@@ -161,6 +179,7 @@ const MultiView=(()=>{
     :' · Simulated gas '+p.gas+' · ≈ '+fmt(p.gasCost)+' '+c.symbol+(p.stage==='approve'||p.stage==='reset allowance'?' · Recheck after confirmation before depositing':'')
    p.text=c.family+' '+c.name+' · '+action+desc+' · Recipient '+recipient+(p.stage==='approve'||p.stage==='reset allowance'?' · Spender '+c.wallet:'')
    put('opResult',p.text)
+   if(p.ready&&s.mode==='wallet')p.record=journal().prepare(p)
    plan=p
    $('opReview').hidden=s.mode!=='wallet'||!p.ready
    put('opReview',p.typed?'Review transfer signature':'Review '+p.stage)
@@ -174,19 +193,26 @@ const MultiView=(()=>{
   plan=null
   $('opReview').hidden=true;$('opPreview').disabled=true
   try{
-   const key=storageKey(p.key,p.owner)
-   localStorage.setItem(key,JSON.stringify(entries(p.key,p.owner)))
-   if(p.typed){
-    const uncertain=entries(p.key,p.owner).some(r=>r.salt&&!r.transferId&&r.recipient===p.recipient&&r.amount===String(p.amount))
-    if(uncertain&&!confirm('An earlier submission has unknown status. Check Circle before proceeding. Authorize a separate transfer?'))return
-   }
-   const row=await G.authorize(p,window.ethereum,a.signal,save)
+   check(!entries(p.key,p.owner).some(r=>r.salt&&!r.transferId&&r.recipient.toLowerCase()===p.recipient.toLowerCase()&&r.amount===String(p.amount)),'Unresolved legacy transfer · verify with Circle')
+   const row=await journal().submit(p.record,save=>G.authorize(p,window.ethereum,a.signal,save))
+   if(!a.signal.aborted)selectedRow=row
    if(a.signal.aborted)return
    put('opResult','Submitted · Verify status before any further action')
    $('txId').value=row.hash||row.transferId
    $('trackTx').click()
   }catch(e){if(!a.signal.aborted)put('opResult',e.message+' · Check wallet and history before retrying')}
-  finally{signing=false;if(!a.signal.aborted)$('opPreview').disabled=false}
+  finally{signing=false;history();if(!a.signal.aborted)$('opPreview').disabled=false}
+ }
+ $('recoverOp').onclick=async()=>{
+  tracking?.abort()
+  const a=tracking=new AbortController()
+  try{
+   check(selectedRow&&scope?.mode==='wallet'&&selectedRow.key===chain.key&&await identity(scope)&&!a.signal.aborted,'Select your operation in history first')
+   put('txResult','Checking canonical events and finality…')
+   const r=await journal().recover(selectedRow,a.signal,value('burnId'),value('txId'))
+   if(!a.signal.aborted)put('txResult',r.state+' · '+r.id+(r.fee?' · Fee '+fmt(BigInt(r.fee),6)+' USDC':'')+(r.destination?' · Mint '+r.destination.hash:'')+(r.source?' · Source '+r.source.hash:''))
+  }catch(e){if(!a.signal.aborted)put('txResult',e.message+' · Do not resubmit')}
+  finally{history()}
  }
  $('trackTx').onclick=async()=>{
   tracking?.abort()

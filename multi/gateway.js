@@ -40,7 +40,7 @@ const CapitalGateway=(()=>{
    check(match===String(value),'Changed transfer field '+key)
   }
   for(const v of [e.maxBlockHeight,e.maxFee])check(typeof v==='string'&&/^\d{1,78}$/.test(v)&&BigInt(v)<2n**256n,'Invalid quote limit')
-  return {types,domain:{name:'GatewayWallet',version:'1'},primaryType:'BurnIntent',
+  return {fees:response.fees,types,domain:{name:'GatewayWallet',version:'1'},primaryType:'BurnIntent',
     message:{maxBlockHeight:e.maxBlockHeight,maxFee:e.maxFee,spec}}
  }
  async function contract(call,to,b){
@@ -101,7 +101,12 @@ const CapitalGateway=(()=>{
    check(D.fresh(plan.time,Date.now()),'Expired preview')
    const hash=await provider.request({method:'eth_sendTransaction',params:[next.tx]})
    check(goodHash(hash),'Invalid transaction hash')
-   return save({...common,hash})
+   const saved=save({...common,hash})
+   try{
+    const tx=await call('eth_getTransactionByHash',[hash])
+    if(tx?.nonce&&tx.hash===hash&&tx.from.toLowerCase()===plan.owner.toLowerCase())return save({...common,hash,nonce:tx.nonce})
+   }catch{}
+   return saved
   }
   check(plan.kind==='transfer'&&BigInt(b.height)<BigInt(plan.typed.message.maxBlockHeight),'Expired transfer')
   const balances=await post(c.gateway+'/balances',{token:'USDC',sources:[{domain:c.domain,depositor:plan.owner}]},signal)
@@ -110,7 +115,7 @@ const CapitalGateway=(()=>{
    rowBalance.depositor.toLowerCase()===plan.owner.toLowerCase()&&decimal(rowBalance.balance)>=plan.amount+plan.fee,'Recheck Gateway funds')
   await verify()
   check(D.fresh(plan.time,Date.now()),'Expired preview')
-  const signature=await provider.request({method:'eth_signTypedData_v4',params:[plan.owner,JSON.stringify(plan.typed)]})
+  const signature=await provider.request({method:'eth_signTypedData_v4',params:[plan.owner,JSON.stringify({domain:plan.typed.domain,types:plan.typed.types,primaryType:plan.typed.primaryType,message:plan.typed.message})]})
   await verify()
   check(/^0x[0-9a-f]{130}$/i.test(signature)&&D.fresh(plan.time,Date.now()),'Invalid or expired signature')
   // Save the intent reference before submission. Never retry a submission automatically.
@@ -139,7 +144,7 @@ const CapitalGateway=(()=>{
   const data=await response.json()
   check((data.transferId===undefined||data.transferId===id)&&typeof data.status==='string','Unexpected transfer')
   const hash=data.transactionHash||data.forwardingDetails?.transactionHash
-  const status='Circle · '+data.status+(data.attestation?' · Attestation issued':' · Attestation not reported')
+  const status='Unverified API report · No settlement proof · Circle · '+data.status+(data.attestation?' · Attestation issued':' · Attestation not reported')
   if(!goodHash(hash))return {status:status+' · Destination unconfirmed'}
   try{return {status:status+' · Destination '+await receipt(pair(c),hash,signal),hash}}
   catch{return {status:status+' · Destination RPC not verified',hash}}
