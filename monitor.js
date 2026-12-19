@@ -201,6 +201,7 @@
    $('globalWallet').hidden=$('deskNav').hidden=$('netSelect').hidden=!active
    $('environments').hidden=active
    $('netSelect').value=selected
+   window.dispatchEvent(new Event('balanca-network'))
    $('overview').hidden=active
    $('monitor').hidden=!active
    document.querySelector('.links').hidden=active

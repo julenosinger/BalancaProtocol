@@ -339,6 +339,18 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <div class="row" id="readControls"><label><input id="autoRead" type="checkbox">Auto-refresh</label><button id="refresh" class="primary">Refresh</button></div></div>
 <div id="networkSummary" class="row" role="status"><strong id="networkType"></strong><span id="networkNote"></span></div>
 
+<details class="tools" id="forgePanel" hidden>
+ <summary>ContractForge · Verify deployed reserves</summary>
+ <p>Read-only on the selected network. Imported reserves stay separate from the simulation and personal balances. Quote amounts use raw token units. No wallet signature.</p>
+ <div class="row"><label>Deployment manifest <input type="file" accept=".json" id="forgeManifest"></label>
+ <button id="forgeVerify" type="button">Verify &amp; refresh</button></div>
+ <div class="row"><label>Direction <select id="forgeDirection"><option value="buy">Buy base</option><option value="sell">Sell base</option></select></label>
+ <label>Base units <input id="forgeSize" inputmode="numeric" autocomplete="off"></label>
+ <label>Trader address <input id="forgeTrader" placeholder="0x…" autocomplete="off"></label>
+ <button id="forgeQuote" type="button">Prepare unsigned swap</button></div>
+ <p role="status" id="forgeStatus">Requires a matching ContractForge v1 manifest and the pinned Balança build.</p>
+ <pre id="forgeView" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:26rem;overflow:auto"></pre>
+</details>
 <section id="intel" class="tools">
  <div class="row"><h2>Market intelligence</h2><small>Hyperliquid perps · Uses market &amp; size below</small><button id="readIntel">Read market</button></div>
  <div id="intelData" class="figures"></div><small id="intelState" role="status">Live on request · Independent of the demo pool</small>
@@ -617,5 +629,5 @@ setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i+
 <script src="balances/routes.js"></script>
 <script src="balances/engine.js"></script>
 <script src="unified-balance.js"></script><script src="market/sources.js"></script><script src="market/analysis.js"></script><script src="market/transport.js"></script><script src="market/session.js"></script>
-<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="execution/keccak.js"></script><script src="execution/reconciliation.js"></script><script src="execution/replay.js"></script><script src="execution/journal.js"></script><script src="execution/inventory.js"></script><script src="execution/strategy.js"></script><script src="execution/orders.js"></script><script src="execution/cloud.js"></script><script src="execution/reserves.js"></script><script src="execution/center.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script></body></html>
+<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="execution/keccak.js"></script><script src="execution/reconciliation.js"></script><script src="execution/replay.js"></script><script src="execution/journal.js"></script><script src="execution/inventory.js"></script><script src="execution/strategy.js"></script><script src="execution/orders.js"></script><script src="execution/cloud.js"></script><script src="execution/reserves.js"></script><script src="execution/center.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script><script src="vault/forge-reader.js"></script></body></html>
 
