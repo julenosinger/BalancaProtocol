@@ -16,7 +16,9 @@ const MultiView=(()=>{
  }
  let signing=false,chain=null,scope=null,identity=null,arc,operation,tracking,plan,marketAbort,expiry,arcExpiry
  const market=MarketSession.session()
+ let snapshot
  function resetMarket(){
+  snapshot=null
   market.cancel()
   marketAbort?.abort()
   clearTimeout(expiry)
@@ -69,6 +71,7 @@ const MultiView=(()=>{
    notes.push(...[context,book,rpc].map(r=>r.source+' · '+(r.value?r.latency+' ms · age at read '+(Date.now()-(r.value.time??r.start))+' ms':r.error)))
    put('intelState',notes.join(' · '))
    const until=Math.min(...[book,context,rpc].map(r=>r.expires??Infinity),l1?l1.time+15000:Infinity,Date.now()+15000)
+   snapshot={report,asset,key:c.key,chain:c.chain,env:c.env,at:Date.now(),until,vol:vol?.rmsBps,l1}
    expiry=setTimeout(()=>{put('intelData','');put('intelState','Snapshot expired · Read market again')},Math.max(0,until-Date.now()))
   }catch(e){if(!a.signal.aborted)put('intelState',e.message)}
   finally{if(!a.signal.aborted)$('readIntel').disabled=false}
@@ -223,7 +226,7 @@ const MultiView=(()=>{
    const hash=id.startsWith('0x')
    const result=hash?{hash:id,status:await G.receipt(c,id,a.signal)}:await G.track(c,id,a.signal)
    if(a.signal.aborted)return
-   put('txResult',result.status)
+   put('txResult',result.status+' · Lookup only · Use Verify selected operation for reconciliation')
    if(/^0x[0-9a-f]{64}$/i.test(result.hash)){
     $('txLink').href=(hash?c:G.pair(c)).explorer+'/tx/'+result.hash
     $('txLink').hidden=false
@@ -248,7 +251,9 @@ const MultiView=(()=>{
  <div class="scroll"><table><thead><tr><th>Source</th><th>Available</th><th>Fees</th><th>Gas</th><th>Seconds</th><th>Risk / 5</th></tr></thead><tbody id="routeRows"></tbody></table></div>
  <p id="routeResult"></p><div class="row"><select id="simRoute" aria-label="Simulated route"></select>
  <button id="advance">Preview operation</button><button id="startOver">Reset scenario</button></div>
- <p id="progress" role="status"></p></details>`
+ <p id="progress" role="status"></p>
+ <div class="row"><label>Gateway evidence · simulation<select id="proofCase"><option>Valid</option><option>Wrong domain</option><option>Wrong recipient</option><option>Short mint</option><option>Timeout</option><option>Reorg</option><option>Expired</option><option>Rejected</option></select></label><button id="runProof">Replay evidence</button></div>
+ <p id="proofResult" role="status"></p></details>`
  const input=(parent,id,label,initial)=>{
   const el=document.createElement('label'),field=document.createElement('input')
   field.defaultValue=initial;field.value=initial;field.id=id;field.inputMode='decimal'
@@ -263,7 +268,7 @@ const MultiView=(()=>{
  ])input('lotFields','lab'+id,label,n)
  for(const [id,n] of [['Arc',10000],['HyperEVM',2500],['Elysium',4500],['Gateway',1000],['HyperCore',0],['Required',100]])
   input('routeFields','fund'+id,id==='Required'?'Required USDC':id==='HyperCore'?'Free collateral':id+' USDC',n)
- const paths=[['Arc','Gateway','Deposit'],['HyperEVM','Gateway','Deposit'],['Gateway','HyperEVM','Arc deposit'],['Gateway','Arc','HyperEVM deposit'],['HyperEVM','Elysium','Bridge'],['Elysium','HyperEVM','Bridge'],['HyperEVM','HyperCore','Funding'],['HyperCore','HyperEVM','Withdrawal']]
+ const paths=[['Arc','Gateway','Deposit'],['HyperEVM','Gateway','Deposit'],['Gateway','HyperEVM','Arc deposit'],['Gateway','Arc','HyperEVM deposit'],['HyperEVM','Elysium','Bridge'],['Elysium','HyperEVM','Bridge'],['HyperEVM','HyperCore','Funding'],['HyperCore','HyperEVM','Withdrawal'],['Arc','HyperEVM','CCTP Standard'],['HyperEVM','Arc','CCTP Standard']]
  paths.forEach(([from,to,kind],i)=>lab.querySelector('#simRoute').add(new Option(from+' → '+to+' · '+kind,i)))
  const num=(id,p=18,signed=false)=>decimal(value('lab'+id),p,signed)
  function hedge(){
@@ -301,7 +306,7 @@ const MultiView=(()=>{
    const routes=L.routes(balances(),amount())
    for(const r of routes){
     const row=$('routeRows').insertRow()
-    for(const cell of [r.source+(r.eligible?'':' · Insufficient'),fmt(r.free,6),fmt(r.fee,6),fmt(r.gas,6),r.seconds,r.risk])row.insertCell().textContent=cell
+    for(const cell of [r.source+(r.path.includes('CCTP')?' · CCTP':'')+(r.eligible?'':' · Insufficient'),fmt(r.free,6),fmt(r.fee,6),fmt(r.gas,6),r.seconds,r.risk])row.insertCell().textContent=cell
    }
    put('routeResult',routes[0].eligible?'Model preference · '+routes[0].path:'No fully funded route')
   }catch(e){put('routeResult',e.message)}
@@ -322,7 +327,7 @@ const MultiView=(()=>{
    if(!state||state.index===5){
     const [from,to]=paths[value('simRoute')],cash=balances()
     check(amount()>0n,'Positive amount required')
-    const fee=from==='Gateway'?75000n:0n
+    const fee=paths[value('simRoute')][2]==='CCTP Standard'?95000n:from==='Gateway'?75000n:0n
     state={index:0,from,to,amount:amount(),balances:cash,pending:0n,fee,initial:Object.values(cash).reduce((a,b)=>a+b)}
    }else state=L.advance(state)
    if(state.index===5){
@@ -333,6 +338,7 @@ const MultiView=(()=>{
    try{sessionStorage.setItem(storeKey(),JSON.stringify({state,cash:balances(),route:value('simRoute')},(_,v)=>typeof v==='bigint'?String(v)+'n':v))}catch{}
   }catch(e){put('progress',e.message)}
  }
+ const center=HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain:()=>chain,getMarket:()=>snapshot})
  function select(key){
   resetMarket()
   chain=key==='simulation'?null:C.get(key)
@@ -340,6 +346,8 @@ const MultiView=(()=>{
   $('includeArc').checked=chain?.family==='Arc'
   put('capitalNetwork',chain?chain.family+' '+chain.name:'Simulation')
   $(chain?'onlineLab':'offlineLab').append(lab)
+  center.reset()
+  put('proofResult','')
   for(const el of lab.querySelectorAll('#routeFields input'))el.value=el.defaultValue
   state=null;put('advance','Preview operation');put('progress','')
   try{
@@ -369,6 +377,10 @@ const MultiView=(()=>{
  lab.oninput=e=>{
   if(e.target.closest('#router')){reset();compare()}
   hedge()
+ }
+ $('runProof').onclick=()=>{
+  const x=ProofReplay.run(chain?.key||'simulation',value('proofCase'))
+  put('proofResult','Simulation · '+x.route+' · '+x.states.join(' → '))
  }
  $('compare').onclick=compare
  $('advance').onclick=step

@@ -134,6 +134,6 @@ function candleVolatility(history){
     const last=history.at(-1)
     return volatility(history,{...last,value:{time:last.time,bids:[{price:last.mid}],asks:[{price:last.mid}]}})
   }
-  return {analyze,reconcile,scenario,candleVolatility}
+  return {analyze,reconcile,scenario,candleVolatility,estimate}
 })()
 if(typeof module==="object")module.exports=MarketAnalysis

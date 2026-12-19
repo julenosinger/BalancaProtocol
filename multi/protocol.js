@@ -54,7 +54,8 @@ const ProtocolLab=(()=>{
     price>0n&&depth>=0n&&ratio>=0n&&ratio<=B&&maxSize>=0n&&impactBps>=0n&&maxBps>=0n&&lot>0n,'Invalid policy')
   const {pending,projected}=reconcile(account.position,orders)
   const delta=account.held-account.target
-  const desired=-delta*ratio/B
+  const desired=opts.manualTarget??(-delta*ratio/B)
+  check(desired*delta<=0n&&abs(desired)<=abs(delta),"Unsafe target")
   const gap=desired-projected
   const sign=gap<0n?-1n:1n
   const reversal=projected*desired<0n
@@ -98,6 +99,7 @@ const ProtocolLab=(()=>{
    ['Gateway','Gateway → HyperEVM → HyperCore',75000n,0n,20n,2n],
    ['HyperEVM','HyperEVM → HyperCore',0n,20000n,10n,1n],
    ['Arc','Arc → Gateway → HyperEVM → HyperCore',95000n,12000n,35n,3n],
+   ['Arc','CCTP Standard → HyperEVM → HyperCore',95000n,12000n,60n,2n],
    ['Elysium','Ecosystem bridge → HyperEVM → HyperCore',120000n,40000n,604800n,5n]
   ]
   return paths.map(([source,path,fee,gas,seconds,risk])=>{
