@@ -64,6 +64,8 @@ function parseContext(payload, asset) {
   }
   const result = {szDecimals, oracle:field('oraclePx'), mark:field('markPx'), funding:field('funding'), issues}
   check(issues.length < 3, 'empty market context')
+  result.index=universe.indexOf(matches[0])
+  try{result.openInterest=decimal(ctx.openInterest,18)}catch{result.openInterest=null}
   return result
 }
 

@@ -17,7 +17,8 @@ async function request(url, body, signal) {
   return response.json()
 }
 
-function session({post=request, now=Date.now, timeout=12000}={}) {
+const pool=(typeof module==='object'?require('./transport'):MarketTransport).create(request)
+function session({post=pool, now=Date.now, timeout=12000}={}) {
   const breakers = new Map()
   let current = null
   function cancel() {
@@ -34,9 +35,10 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
     async function load(key) {
       const chain=selected?.chain??network.chain
       const provider=key==='rpc'&&selected&&selected.family!=='Elysium'?selected.family+'.RPC':providers[key]
-      const group=[env,chain,provider,key].join('/')
+      const endpoint=key==='rpc'?(selected??network).rpcURL:network.infoURL
+      const group=[env,endpoint,key].join('/')
       const id=group+'/'+asset
-      const meta = {env,asset,chain,source:provider,start}
+      const meta = {env,asset,chain,source:provider,start,endpoint}
       const {failures=0,until=0} = breakers.get(id) || {}
       const retryAt=Math.max(until,breakers.get(group)?.until??0)
       if (start < retryAt) return {...meta, error:'circuit open', retryAt, value:null}
@@ -62,7 +64,7 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
         if (value.issues?.length) {
           breakers.set(id,{failures:failures+1,until:failures>=2?received+30000:0})
         } else breakers.delete(id)
-        return {...meta,received, expires:Math.min(start,value.time??start)+TTL,value}
+        return {...meta,received,latency:received-start, expires:Math.min(start,value.time??start)+TTL,value}
       } catch (error) {
         if (current===run) {
           const delay = error.cooldown || (failures>=2 ? 30000 : 0)
@@ -106,6 +108,6 @@ function session({post=request, now=Date.now, timeout=12000}={}) {
   }
   return {read,cancel}
 }
-return {session,request}
+return {session,request,pool}
 })()
 if(typeof module==="object")module.exports=MarketSession

@@ -26,7 +26,7 @@ const MultiView=(()=>{
  }
  async function movement(asset,signal){
   const endTime=Math.floor(Date.now()/60000)*60000-1
-  const rows=await MarketSession.request(chain.infoURL,{type:'candleSnapshot',req:{coin:asset,interval:'1m',startTime:endTime-599999,endTime}},signal)
+  const rows=await MarketSession.pool(chain.infoURL,{type:'candleSnapshot',req:{coin:asset,interval:'1m',startTime:endTime-599999,endTime}},signal)
   check(Array.isArray(rows)&&rows.length>=3&&rows.at(-1).T===endTime,'Incomplete candle history')
   const history=rows.map((r,i)=>{
    check(r.s===asset&&r.i==='1m'&&r.T===endTime-(rows.length-1-i)*60000,'Invalid candle')
@@ -43,13 +43,13 @@ const MultiView=(()=>{
    const size=decimal(value('liveQty'),18)
    check(size>0n,'Enter a positive size')
    const [read,prices,vol]=await Promise.all([market.read(c.env,asset,c),
-    c.l1Read?C.l1(c,asset,a.signal).catch(()=>null):null,
+    c.l1Read?C.l1(c,asset,a.signal,MarketSession.pool).catch(()=>null):null,
     Promise.race([movement(asset,a.signal).catch(()=>null),new Promise(r=>setTimeout(()=>r(null),10000))])])
    if(a.signal.aborted)return
    const report=read({side:'sell',size})
    const {book,context,rpc}=report.observed, d=report.derived, x=report.estimates.execution
    const l1=prices&&MarketSources.fresh(prices.time,Date.now())?prices:null
-   const vals={'Oracle · USD':fmt(context.value?.oracle),'Mark · USD':fmt(context.value?.mark),
+   const vals={['Open interest · '+asset]:fmt(context.value?.openInterest),'Oracle · USD':fmt(context.value?.oracle),'Mark · USD':fmt(context.value?.mark),
     'Bid / ask':fmt(d.bid)+' / '+fmt(d.ask),'Spread · bps':d.spreadBps,'Mark basis · bps':d.basisBps,
     'Funding · hourly':context.value?.funding!=null?fmt(context.value.funding*100n)+'%':'—',
     ['Bid / ask depth · '+asset]:fmt(d.liquidity?.bid)+' / '+fmt(d.liquidity?.ask),
@@ -66,6 +66,7 @@ const MultiView=(()=>{
     rpc.value?c.family+' block '+rpc.value.height:'RPC unverified',
     c.l1Read?(l1?'Asynchronous samples · comparison only':'L1Read unavailable'):c.domain?'External data':'EL1Read unverified',
     'Sell estimate excludes fees · no execution']
+   notes.push(...[context,book,rpc].map(r=>r.source+' · '+(r.value?r.latency+' ms · age at read '+(Date.now()-(r.value.time??r.start))+' ms':r.error)))
    put('intelState',notes.join(' · '))
    const until=Math.min(...[book,context,rpc].map(r=>r.expires??Infinity),l1?l1.time+15000:Infinity,Date.now()+15000)
    expiry=setTimeout(()=>{put('intelData','');put('intelState','Snapshot expired · Read market again')},Math.max(0,until-Date.now()))
