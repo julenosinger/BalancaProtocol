@@ -17,6 +17,7 @@ async function run(){
  await assert.rejects(v.bindMandate.staticCall(h.target))
  await send(h.setRisk(5n*q,110n*q,1,5n*q))
  await send(v.bindMandate(h.target))
+ await require('./local-observation.cjs')(p,h,g,b,0n,100n)
  await assert.rejects(v.bindMandate.staticCall(h.target))
  await send(v.resume())
  assert.equal(await v.economicExposure(),0n)

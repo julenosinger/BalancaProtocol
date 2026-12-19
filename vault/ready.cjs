@@ -15,6 +15,8 @@ async function run(){
  await send(h.setRisk(100n*q,5n*q,100,140n*q))
  await assert.rejects(amm.connect(u).bindMandate.staticCall(h.target))
  await send(amm.bindMandate(h.target))
+ const checkpoint=require('./local-observation.cjs')
+ await checkpoint(p,h,g,r,0n,1000n)
  await send(h.configure(o.address,await now()+3600,10n*q));await send(amm.resume())
  for(const [token,n] of [[base,100n*q],[quote,20000000000n]]){
   await send(token.approve(amm.target,n));await send(amm.deposit(token.target,n))
@@ -74,6 +76,9 @@ async function run(){
  assert.equal(await h.active(),interrupted)
  await send(amm.pause());await send(h.configure(e.ZeroAddress,0,0))
  await send(h.connect(g).attestReport(...pending));await send(h.connect(r).report(...pending))
+ assert.equal(await h.positionFresh(),false)
+ assert.equal(await h.residual(),98n*q)
+ await checkpoint(p,h,g,r,-14n*q,1000n)
  assert.equal(await h.residual(),84n*q);assert.equal(await h.pending(),0n)
  await send(h.configure(o.address,await now()+3600,10n*q));await send(amm.resume())
  console.log('PASS no automatic release, expired evidence refused, paused dual zero-fill close and revocation')
