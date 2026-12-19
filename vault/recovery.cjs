@@ -7,7 +7,7 @@ const terminal=new Set(['filled','canceled','iocCancel','iocCancelRejected','rej
  'marketOrderNoLiquidityRejected','marginCanceled','perpMarginRejected','minTradeNtlRejected',
  'tickRejected','reduceOnlyRejected','reduceOnlyCanceled','selfTradeCanceled','scheduledCancel',
  'oracleRejected','badAloPxRejected','openInterestCapCanceled'])
-function reconcile({result,cloid,core,pending,position,dp,proposedAt}){
+function reconcile({result,cloid,core,pending,position,dp,proposedAt,quarantine=false}){
  const record=result?.order,o=record?.order
  check(result?.status==='order'&&o?.cloid===cloid&&o.coin===core.coin,'No matching exchange evidence. Keep the mandate open and check the original wallet submission.')
  check(terminal.has(record.status),'Order still open or status unrecognized. Do not resubmit.')
@@ -29,13 +29,13 @@ function reconcile({result,cloid,core,pending,position,dp,proposedAt}){
  check(prior===0n&&!(i&&i<rows.length&&rows[i-1].time===rows[i].time),'Ambiguous earlier report')
  const delta=H.reconcileFills(rows.slice(i),o,core.coin)
  const fill=signed*parseUnits(delta.observed,dp),fees=parseUnits(delta.fees,6)
- check(fees>=0n&&abs(fill)<=abs(pending)&&core.position===position+fill,'Exchange position, fees or remaining amount differs. Review history.')
- return {status:record.status,oid:o.oid,fill,fees,ids:delta.trades,observed,remaining,priorTrades:i}
+ check(fees>=0n&&abs(fill)<=abs(pending)&&(core.position===position+fill||(quarantine&&core.orders.length===0)),'Exchange position, fees or remaining amount differs. Review history.')
+ return {status:record.status,oid:o.oid,fill,fees,positionDrift:core.position-position-fill,ids:delta.trades,observed,remaining,priorTrades:i}
 }
 function decision({core,base,qty,guard,reported,limit,proposing,time,progressive}){
  const order=H.decision(core,base,qty,guard.minMargin)
  const next=abs(core.position+order),cut=next<abs(core.position)
- check(qty<=limit&&next<=guard.maxPosition,'Mandate order or position limit exceeded')
+ check(qty<=limit&&(next<=guard.maxPosition||(guard.marginFresh===true&&cut)),'Mandate order or position limit exceeded')
  if(progressive){
   check(!guard.marginDeficit||cut,'Recover margin or reduce the absolute position first')
   const used=guard.day===BigInt(Math.floor(time/86400000))?guard.dailyUsed:0n
@@ -78,10 +78,10 @@ module.exports={reconcile,decision,recoverWriter}
 
 // A proposal can be closed with zero fill after an identified reverted writer call.
 // Neither an absent order, a disconnect nor a user-supplied hash alone is evidence.
-async function revertedIOC({call,chain,account,cloid,hash,proposedAt,core,reported,pending,paused,exchangeStatus}){
+async function revertedIOC({call,chain,account,cloid,hash,proposedAt,core,reported,pending,paused,exchangeStatus,quarantine=false}){
  check(paused&&pending!==0n&&proposedAt>0n,'Pause the market before reviewing a failed writer call')
  check([998,999].includes(chain)&&/^0x[\da-f]{64}$/i.test(hash),'Enter the reverted HyperEVM writer transaction hash')
- check(exchangeStatus==='unknownOid'&&core.orders.length===0&&core.position===reported,'Reconcile the exchange position or open orders first')
+ check(exchangeStatus==='unknownOid'&&core.orders.length===0&&(core.position===reported||quarantine),'Reconcile the exchange position or open orders first')
  const {Interface,getAddress}=require('ethers')
  const [tx,r]=await Promise.all([call('eth_getTransactionByHash',[hash]),call('eth_getTransactionReceipt',[hash])])
  check(tx?.hash===hash&&r?.transactionHash===hash&&r.status==='0x0'&&tx.blockHash===r.blockHash&&r.blockNumber===tx.blockNumber&&

@@ -41,9 +41,10 @@ async function observe(c,post,user,coin,signal){
  const asset=meta[0].universe[index],ctx=meta[1][index]
  check(Number.isInteger(asset.szDecimals)&&asset.szDecimals>=0&&asset.szDecimals<=6,'Unknown lot precision')
  const lot=10n**BigInt(18-asset.szDecimals)
+ const state=require('./positions.cjs').accountState(account,coin)
  const pos=account.assetPositions.map(x=>x.position).filter(p=>p.coin===coin)
  check(pos.length<=1&&Array.isArray(orders)&&Array.isArray(fills),'Ambiguous position or history')
- const position=decimal(pos[0]?.szi||'0'), margin=account.marginSummary
+ const position=state.position, margin=account.marginSummary
  const [bid,ask]=book.levels.map(x=>x.length?decimal(x[0].px):null), mark=decimal(ctx.markPx),oracle=decimal(ctx.oraclePx)
  check(mark>0n&&oracle>0n&&book.levels.length===2&&[bid,ask].every(x=>x===null||x>0n)&&(bid===null||ask===null||ask>bid),'Invalid price')
  const trades=new Map()
@@ -54,7 +55,7 @@ async function observe(c,post,user,coin,signal){
  const sum=(rows,fn)=>rows.length?human(rows.reduce((n,r)=>n+decimal(fn(r)),0n)):'—'
  const rows=[...trades.values()],funds=funding?.filter(r=>r.delta?.coin===coin)
  return {query,user,coin,index,lot,bid,ask,position,mark,oracle,orders,rows,observedAt:Math.min(book.time,account.time),
-  margin:decimal(margin.accountValue)-decimal(margin.totalMarginUsed),
+  margin:state.margin,
   metrics:{'Oracle / mark USD':ctx.oraclePx+' / '+ctx.markPx,'Bid / ask USD':(bid?human(bid):'no bid')+' / '+(ask?human(ask):'no ask'),'Funding rate':ctx.funding,
   'Perp position':human(position)+' '+coin,'Margin used USD':margin.totalMarginUsed,'Account value USD':margin.accountValue,
   'Unrealized P&L USD':pos[0]?.unrealizedPnl??'—','Realized P&L · recent fills USD':sum(rows,r=>r.closedPnl),

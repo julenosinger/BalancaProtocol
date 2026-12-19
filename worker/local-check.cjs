@@ -63,7 +63,9 @@ module.exports.indexCycle=async function(data,c,call,options={}){
  const row=db.prepare('SELECT * FROM observations WHERE market=?').get(id)
  assert.equal(BigInt(JSON.parse(row.body).base.reserves),49n*10n**18n)
  if(options.hedge){
-  for(const event of ['Mandate','Proposed','Report'])assert(first.includes(event),event)
+  assert.equal(JSON.parse(row.body).protectionAtBlock,true)
+  assert.equal(JSON.parse(row.body).reported_sequence,'2')
+  for(const event of ['PositionWitnessed','PositionReconciled','Mandate','Proposed','Report'])assert(first.includes(event),event)
   assert.equal(BigInt(JSON.parse(row.body).reported_residual),48n*10n**18n)
   assert.equal(BigInt(JSON.parse(row.body).reported_pending),0n)
   console.log('PASS indexed mandate, proposal, partial fill and separate attested residual snapshot')

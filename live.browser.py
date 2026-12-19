@@ -44,6 +44,12 @@ with sync_playwright() as p:
  for control in ('recoverHedge','witnessMargin','confirmMargin','writerHash'):
   assert page.is_visible('#'+control),control
  assert not page.evaluate('window.ethereum?.selectedAddress')
+ page.click('#positionPanel summary')
+ for control in ('readPosition','witnessPosition','confirmPosition','invalidatePosition'):
+  assert page.is_visible('#'+control),control
+  page.click('#'+control)
+  page.wait_for_function("()=>document.querySelector('#forgeStatus').textContent.includes('Not verified')")
+  assert not page.inner_text('#protocolMetrics')
  page.click('#livePricing summary')
  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
  page.select_option('#netSelect','simulation')

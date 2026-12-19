@@ -1,13 +1,14 @@
 import C from '../multi/registry.js'
 import V from '../vault/manifest.cjs'
 import current from '../vault/forge-build.json' with {type:'json'}
+import progressive from '../vault/forge-v3.json' with {type:'json'}
 import previous from '../vault/forge-v2.json' with {type:'json'}
 import legacy from '../vault/forge-v1.json' with {type:'json'}
 import {Interface,getAddress,keccak256} from '../vault/node_modules/ethers/lib.esm/index.js'
 const json=x=>JSON.stringify(x,(_,n)=>typeof n==='bigint'?String(n):n)
 const check=(x,msg)=>{if(!x)throw Error(msg)}
 const tag=i=>'0x'+Number(i).toString(16)
-const pinFor=data=>[current,previous,legacy].find(x=>x.info.projectId===data.contracts?.[0]?.projectId)
+const pinFor=data=>[current,progressive,previous,legacy].find(x=>x.info.projectId===data.contracts?.[0]?.projectId)
 const sql=(db,s,...p)=>db.prepare(s).bind(...p)
 const rows=async q=>(await q.all()).results
 const canonical=async(call,h,hash)=>(await call('eth_getBlockByNumber',[tag(h),false]))?.hash===hash
@@ -59,7 +60,7 @@ export async function advance(db,id,row,call,block,abi){
 export async function register(db,c,data,call){
  const pin=pinFor(data);check(pin,'Unknown build')
  const verified=await V.verify(data,c,call,pin,await checkpoint(c,call))
- if(pin===current&&verified.HedgeMandate)check(verified.BalancaAMM.values.hedgeMandate===verified.HedgeMandate.address,'Bind the verified mandate before registration')
+ if((pin===current||pin===progressive)&&verified.HedgeMandate)check(verified.BalancaAMM.values.hedgeMandate===verified.HedgeMandate.address,'Bind the verified mandate before registration')
  const id=c.chain+'-'+verified.BalancaAMM.address.toLowerCase()
  const q=(s,...a)=>sql(db,s,...a)
  const old=await q('SELECT manifest FROM markets WHERE id=?',id).first()
@@ -103,10 +104,17 @@ export async function sync(db,m,call,c=C.get(m.network)){
  const mark=referenceTime<=BigInt(b.time/1000)&&BigInt(b.time/1000)-referenceTime<=30n&&referencePrice>0n?referencePrice:null
  const nav=mark==null?null:state.base.reserves*mark/unit+state.quote.reserves
  const snapshot={base:state.base,quote:state.quote,exposure:state.exposure,target:(await amm.read('target'))[0],paused:state.paused,nav,mark,unit}
- if(pin===current&&instances.HedgeMandate){
+ if((pin===current||pin===progressive)&&instances.HedgeMandate){
   const [guard]=await amm.read('hedgeMandate')
   check(guard===getAddress(data.contracts.find(x=>x.contractName==='HedgeMandate').address),'Risk binding changed')
   for(const k of ['active','pending','riskBreach','marginDeficit','maxResidual','residual'])snapshot['reported_'+k]=(await instances.HedgeMandate.read(k))[0]
+ }
+ if(pin===current&&instances.HedgeMandate){
+  for(const k of ['sequence','positionAt','marginAt','lastObservation','marginFresh','nativeAligned','marketId']){
+   snapshot['reported_'+k]=(await instances.HedgeMandate.read(k))[0]
+  }
+  snapshot.protectionAtBlock=snapshot.reported_marginFresh&&snapshot.reported_nativeAligned
+  snapshot.validUntil=snapshot.reported_positionAt>0n?snapshot.reported_positionAt+300n:null
  }
  if(instances.HedgeMandate)for(const k of ['position','margin','funding','costs'])snapshot['reported_'+k]=(await instances.HedgeMandate.read(k))[0]
  check(await canonical(call,b.height,b.hash),'Reorg before snapshot')

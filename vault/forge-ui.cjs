@@ -1,6 +1,8 @@
 // Rebuild with node vault/bundle-reader.cjs. All contract data originates in a pinned build.
 const {verify,inspect,prepare}=require('./manifest.cjs')
 const Recovery=require('./recovery.cjs')
+const Position=require('./positions.cjs')
+const prior=require('./forge-v3.json')
 const current=require('./forge-build.json'),previous=require('./forge-v2.json'),legacy=require('./forge-v1.json')
 const {formatUnits,parseUnits,getAddress,keccak256,randomBytes,Interface,ZeroHash,toUtf8Bytes}=require('ethers')
 const H=require('./hypercore.cjs')
@@ -29,7 +31,10 @@ function renderSeries(label,points,decimals){
  line.setAttribute('points',points.map((p,i)=>(600*(p.height-start)/(end-start))+','+(hi===lo?60:114-Number((vs[i]-lo)*108n/(hi-lo)))).join(' '))
  svg.append(line);parent.append(svg)
 }
+let expiryTimer
 function render(){
+ clearTimeout(expiryTimer)
+ put('positionStatus','Verify a current manifest to check the dedicated account.')
  put('protocolTitle',titles[tab])
  $('swapPreview').hidden=tab!=='tradeTab'
  for(const id of ['protocolMetrics','coreMetrics','protocolHistory','chartArea','forgeView','coreStatus'])put(id,'')
@@ -45,7 +50,26 @@ function render(){
  const nav=mark?usd(s.base.reserves*mark/live.unit+s.quote.reserves):'No fresh reference'
  const risk={'Inventory vs target':base(s.exposure),'Gross base exposure':base(s.base.reserves),'Inventory target':base(s.rolesAndLimits.target),
   'Max swap':base(s.rolesAndLimits.maxSize),'Residual after exchange fills':'Unverified','Hedge ratio':'Unverified'}
- if(core){
+ const v4=live.pin===current&&live.reported
+ const state=v4?Position.status(live.guard,live.reported,core):null
+ if(state){
+  const w=live.guard.first
+  risk['Reported position']=base(live.reported.position)
+  risk['Reported free margin']=usd(live.reported.margin)
+  if(state.observed)risk['Observed free margin']=formatUnits(core.margin,18)+' USD'
+  const pending=w?.evidence!==ZeroHash?'Witness submitted · sequence '+w.next+' · confirm by '+new Date(Number(w.observedAt+live.guard.maxAge)*1000).toISOString():'No pending observation'
+  const expiry=live.guard.positionAt>0n?new Date(Number(live.guard.positionAt+live.guard.maxAge)*1000).toISOString():'Awaiting both observations'
+  risk['Position divergence']=state.label
+  risk['Position and margin']=state.protection
+  risk['Valid through UTC']=expiry
+  put('positionStatus',state.protection+' · '+state.label+' · '+pending+' · account '+live.reported.account)
+  const deadlines=[Number(live.guard.positionAt+live.guard.maxAge+1n)*1000,core?.observedAt+15000].filter(x=>x>Date.now())
+  if(deadlines.length)expiryTimer=setTimeout(render,Math.max(0,Math.min(...deadlines)-Date.now()+1))
+ }else if(live.reported){
+  risk['Position divergence']=Position.status({marginFresh:false},live.reported,core).label
+  put('positionStatus','Earlier mandate · read and settle using its original controls. Absolute reconciliation requires the new deployment.')
+ }
+ if(core&&Position.fresh(core.observedAt)){
   const r=H.exposure(s.base.reserves,core.position)
   risk['Residual after exchange fills']=base(r.residual)+' '+core.coin
   risk['Hedge ratio']=r.ratio
@@ -55,10 +79,10 @@ function render(){
  if(live.guard.maxResidual!==undefined){
   risk['Residual limit']=base(live.guard.maxResidual)
   risk['Open hedge · unfilled']=base(live.guard.pending)
-  risk['Mandate risk']=live.guard.riskBreach?'Outside limits':'Within limits'
+  risk['Mandate risk']=state&&(!state.valid||!state.matches)?'Review position':live.guard.riskBreach?'Outside limits':'Within limits'
   if(live.guard.marginDeficit!==undefined){
-   risk['Attested residual']=base(live.guard.residual)
-   risk['Attested margin']=live.guard.marginDeficit?'Below floor':'No shortfall reported'
+   risk['Attested residual']=state&&(!state.valid||!state.matches)?'No verified offset':base(live.guard.residual)
+   risk['Attested margin']=state&&!state.valid?'Unconfirmed':live.guard.marginDeficit?'Below floor':'No shortfall reported'
   }
  }
  const funds={'Base reserve':base(s.base.reserves),'Quote reserve':usd(s.quote.reserves),'Pool value':nav,
@@ -126,7 +150,7 @@ async function api(c,address,data,before){
 }
 const same=(id,c)=>check(epoch===id&&c.key===$('netSelect').value,'Network or market changed')
 async function load(c,id,manifest){
- const pin=[current,previous,legacy].find(x=>x.info.projectId===manifest.contracts?.[0]?.projectId)
+ const pin=[current,prior,previous,legacy].find(x=>x.info.projectId===manifest.contracts?.[0]?.projectId)
  check(pin,'Unexpected project or compiler')
  const signal=controller.signal,call=ChainRegistry.rpc(c,signal),block=await ChainRegistry.block(c,call)
  const contracts=await verify(manifest,c,call,pin,block)
@@ -136,7 +160,13 @@ async function load(c,id,manifest){
  const [unit,price,time,revision]=await Promise.all(['unit','referencePrice','referenceTime','revision'].map(k=>read(a,k)))
  const dp=unit.toString().length-1,limits={},guard={},reported={}
  const mark=price>0n&&time<=BigInt(block.time/1000)&&BigInt(block.time/1000)-time<=30n?price:null
- if(pin===current&&h)await Promise.all(['proposedAt','proposalRevision','marginDeficit','residual'].map(async k=>guard[k]=await read(h,k)))
+ if(pin===current&&h){
+  guard.maxAge=h.values.maxAge
+  guard.first=await h.read('first')
+  reported.account=h.values.account
+  await Promise.all(['positionAt','marginAt','lastObservation','marginFresh','nativeAligned'].map(async k=>guard[k]=await read(h,k)))
+ }
+ if((pin===current||pin===prior)&&h)await Promise.all(['proposedAt','proposalRevision','marginDeficit','residual'].map(async k=>guard[k]=await read(h,k)))
  if(pin!==legacy){
   await Promise.all(['minInventory','maxInventory','maxGrossExposure','maxSkew','dailyVolumeLimit','dailyVolume'].map(async k=>limits[k]=formatUnits(await read(a,k),dp)))
   if(h)await Promise.all(['active','pending','epoch','riskBreach','maxPosition','maxResidual','minMargin','dailyLimit','dailyUsed','day','sequence','witness'].map(async k=>guard[k]=await read(h,k)))
@@ -210,7 +240,16 @@ async function request(s,from,to,data,title,detail,key,writer=false){
   same(id,c)
   check(getAddress((await rpc('eth_accounts'))[0])===tx.from&&BigInt(await rpc('eth_chainId'))===BigInt(c.chain),'Switch to the required signer and network')
   check((await call('eth_getBlockByNumber',[block.tag,false])).hash===block.hash,'Reorg. Refresh.')
-  check(Math.abs(Date.now()-block.time)<15000&&(!writer||Date.now()-s.core.observedAt<15000),'Review expired. Refresh.')
+  check(Math.abs(Date.now()-block.time)<15000&&(!writer||Position.fresh(s.core.observedAt)),'Review expired. Refresh.')
+  if(s.pin===current){
+   if(writer||['Propose hedge','Buy base','Sell base','Approve exact input'].includes(title)&&s.core){
+    const state=Position.status(s.guard,s.reported,s.core)
+    check(state.valid&&state.matches,'Account evidence expired. Verify and refresh.')
+   }
+   if(['attestPosition','reconcilePosition'].includes(title)){
+    check(Position.fresh(detail.proof.source.time)&&(!detail.proof.info||Position.fresh(detail.proof.info.time)),'Position evidence expired during review')
+   }
+  }
   same(id,c)
  }
  const ref=['balanca:v2',c.chain,tx.from,tx.to,key].join(':')
@@ -244,9 +283,8 @@ async function request(s,from,to,data,title,detail,key,writer=false){
    const orders=await s.core.query('openOrders',{user:tx.from})
    check(orders.length===0,'Outstanding orders. Reconcile first.')
    const account=await s.core.query('clearinghouseState',{user:tx.from})
-   const latestPosition=account.assetPositions.find(x=>x.position.coin===s.core.coin)?.position.szi||'0'
-   const free=parseUnits(account.marginSummary.accountValue,18)-parseUnits(account.marginSummary.totalMarginUsed,18)
-   check(Math.abs(Date.now()-account.time)<15000&&parseUnits(latestPosition,18)===s.core.position&&
+   const {position:latestPosition,margin:free}=Position.accountState(account,s.core.coin)
+   check(latestPosition===s.core.position&&
     (free>=s.guard.minMargin*10n**12n||abs(s.core.position+s.guard.pending)<abs(s.core.position)),'Exchange margin or position changed. Review again.')
    const state=await s.core.query('orderStatus',{user:tx.from,oid:key.slice(7)})
    check(state.status==='unknownOid','Order already visible. Reconcile first.')
@@ -282,6 +320,13 @@ async function request(s,from,to,data,title,detail,key,writer=false){
  })
 }
 async function swap(s,mode){
+ if(s.pin===current&&H.coinFor(s.c,s.summary.base.token,s.unit)){
+  check(s.reported,'Load the complete mandate before trading')
+  const state=Position.status(s.guard,s.reported,s.core)
+  check(state.valid&&state.matches,'Refresh and reconcile the position in Risk')
+  check(H.withinBand(s.core.oracle,s.core.mark),'Mark deviates from oracle by over 1%')
+  check(s.core.margin>=s.guard.minMargin*10n**12n||s.guard.marginDeficit,'Free margin has changed. Reconcile in Risk.')
+ }
  const buy=$('forgeDirection').value==='buy',size=amount('forgeSize',s.dp)
  const q=await prepare(s.contracts,s.block,buy,String(size),$('forgeTrader').value.trim())
  const token=buy?s.summary.quote.token:s.summary.base.token
@@ -297,11 +342,38 @@ async function swap(s,mode){
  check(allowance>=q.maxInput,'Review token allowance first')
  return request(s,q.from,q.to,q.data,buy?'Buy base':'Sell base',detail,'swap:'+q.data.slice(-64))
 }
+async function positionAction(s,mode){
+ const {contracts,c,id,guard}=s,h=contracts.HedgeMandate
+ check(h&&s.pin===current&&contracts.BalancaAMM.values.hedgeMandate===h.address,'Use the verified bound v4 mandate')
+ const account=h.values.account
+ if(mode==='invalidatePosition'){
+  check(window.ethereum?.request,'Connect a guardian or observer wallet')
+  const from=getAddress((await window.ethereum.request({method:'eth_accounts'}))[0])
+  check([guard.witness,h.values.reconciler,contracts.BalancaAMM.values.guardian].includes(from),'Guardian or observer required')
+  return request(s,from,h.address,h.iface.encodeFunctionData('invalidatePosition'),'Suspend hedge credit',{account,pending:guard.pending},'invalidate:'+guard.sequence)
+ }
+ check(H.coinFor(c,s.summary.base.token,s.unit)==='HYPE','No verified exchange identity for this pair')
+ const signal=controller.signal
+ const witness=mode==='witnessPosition'
+ const hyper=ChainRegistry.get('hyperevm-'+c.env)
+ const [info,l1]=await Promise.all([Position.capture(c,BalanceData.post,account,signal),
+  witness?null:Position.native(c,ChainRegistry.rpc(hyper,signal),account)])
+ same(id,c)
+ const display=x=>({source:x.source,network:x.id,account:x.user,positionHYPE:formatUnits(x.position,18),
+  freeUSD:formatUnits(x.free,6),observedUTC:new Date(x.time).toISOString(),blockHash:x.hash})
+ const review={storedHYPE:formatUnits(s.reported.position,18),info:display(info),native:l1&&display(l1),
+  driftHYPE:formatUnits(info.position-s.reported.position,18),sourcesAgree:l1?info.position===l1.position:null}
+ put('orderView',json(review))
+ if(mode==='readPosition')return
+ const {proof,args}=Position.observation({c,h,guard,info,l1,first:guard.first})
+ const method=witness?'attestPosition':'reconcilePosition',from=witness?guard.witness:h.values.reconciler
+ return request(s,from,h.address,h.iface.encodeFunctionData(method,args),method,{review,proof},method+':'+args.at(-1)[6])
+}
 async function hedge(s,mode){
  const {core,c,contracts,guard,summary,reported}=s,h=contracts.HedgeMandate
  check(h&&core&&s.pin!==legacy,'Requires a hardened mandate and freshly verified Hyperliquid account')
  const m=summary.mandate,account=m.account
- const progressive=s.pin===current
+ const progressive=s.pin===current||s.pin===prior
  if(progressive)check(contracts.BalancaAMM.values.hedgeMandate===h.address,'Bind the verified mandate in ContractForge first')
  const margin=()=>{
   const value=decimal6('fillMargin')
@@ -338,13 +410,15 @@ async function hedge(s,mode){
    if(mode==='recoverHedge'||mode==='readFills')return
    throw Error('No terminal order. Keep exposure unchanged.')
   }
+  const quarantine=s.pin===current&&summary.paused
   const executed=failure?await Recovery.revertedIOC({call:s.call,chain:c.chain,account,cloid,hash:$('writerHash').value.trim(),
-    proposedAt:guard.proposedAt,core,reported:reported.position,pending:guard.pending,paused:summary.paused,exchangeStatus:result.status})
-   :Recovery.reconcile({result,cloid,core,pending:guard.pending,position:reported.position,dp:s.dp,proposedAt:guard.proposedAt})
+    proposedAt:guard.proposedAt,core,reported:reported.position,pending:guard.pending,paused:summary.paused,quarantine,exchangeStatus:result.status})
+   :Recovery.reconcile({result,cloid,core,pending:guard.pending,position:reported.position,dp:s.dp,proposedAt:guard.proposedAt,quarantine})
   same(s.id,c);put('orderView',json({...view,executed}))
   if(mode==='readFills'||mode==='recoverHedge')return
   const {oid,ids,fill,fees,status}=executed
   const proof={chain:c.chain,mandate:h.address,account,proposal:guard.active,cloid,oid,ids,fill,fees,status,block:executed.blockHash}
+  if(s.pin===current)proof.pausedRecovery=quarantine
   const evidence=keccak256(toUtf8Bytes(json(proof)))
   const args=[guard.active,evidence,fill,fees,failure?0n:decimal6('fillFunding',true),margin(),true]
   const witness=mode==='endorseFill'||mode==='witnessFailure',method=witness?'attestReport':'report'
@@ -352,6 +426,7 @@ async function hedge(s,mode){
   return request(s,from,h.address,h.iface.encodeFunctionData(method,args),method,{proof,executed,args},method+':'+evidence+':'+guard.sequence+(witness?':'+s.block.height:''))
  }
  check(!summary.paused&&guard.epoch===guard.roleEpoch&&m.expiry>BigInt(Math.floor(Date.now()/1000)),'Paused, rotated or expired mandate')
+ if(s.pin===current)check(Position.status(guard,reported,core).valid,'Renew the absolute position and margin in Risk')
  check(reported.position===core.position,'Reconcile the attested position with exchange fills before another order')
  const proposing=mode==='newProposal'
  check(proposing?guard.active===ZeroHash:guard.active!==ZeroHash,proposing?'Reconcile active order first':'Propose and finalize a mandate order first')
@@ -409,7 +484,8 @@ async function pricing(s,mode){
  const from=reference?a.values.verifier:a.values.reporter
  return request(s,from,a.address,a.iface.encodeFunctionData(method,args),method,{args,base:a.values.base,priceDecimals:6},method+':'+t)
 }
-for(const mode of ['loadPrices','sendReference','sendObservation','forgeVerify','openMarket','publishMarket','syncMarket','listMarkets','nextEvents','forgeQuote','approveSwap','sendSwap','newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill']){
+const positionModes=['readPosition','witnessPosition','confirmPosition','invalidatePosition']
+for(const mode of [...positionModes,'loadPrices','sendReference','sendObservation','forgeVerify','openMarket','publishMarket','syncMarket','listMarkets','nextEvents','forgeQuote','approveSwap','sendSwap','newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill']){
  $(mode).onclick=async()=>{
   if(working)return
   const c=ChainRegistry.get($('netSelect').value)
@@ -424,6 +500,7 @@ for(const mode of ['loadPrices','sendReference','sendObservation','forgeVerify',
    }
    if(mode==='nextEvents')check(older,'No older index page available')
    const s=await refresh(mode)
+   if(positionModes.includes(mode))await positionAction(s,mode)
    if(['loadPrices','sendReference','sendObservation'].includes(mode))await pricing(s,mode)
    if(['forgeQuote','approveSwap','sendSwap'].includes(mode))await swap(s,mode)
    if(['newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill'].includes(mode))await hedge(s,mode)

@@ -277,8 +277,8 @@ body[data-env="testnet"]{--accent:var(--blue)}
   <summary>Hyperliquid · Market, hedge and fills</summary>
   <details><summary>Owner checklist · Testnet</summary>
    <ol><li>Select the same Testnet and verified pair in ContractForge. Compile, run Test Lab and simulate. Sign both creations separately.</li>
-   <li>Set guardians, inventory and hedge limits. Bind the mandate once and authorize the operator. Resume, then approve and deposit each reserve separately.</li>
-   <li>Import the verified manifest here. Check balances, roles and limits. Register it to recover the pool from D1 on another device.</li>
+   <li>Set guardians, inventory and hedge limits. Bind the mandate once and authorize the operator. Export the verified manifest while paused.</li>
+   <li>Import the verified manifest here. Check balances, roles and limits. Register it to recover the pool from D1 on another device. Reconcile the absolute position in Risk. Resume in ContractForge, then approve and deposit each reserve separately.</li>
    <li>Attest the reference and publish a fresh observation. Quote, approve and sign the swap. Refresh the pool.</li>
    <li>Check the dedicated account, live position, lot size and margin. Propose a reducing hedge. Prepare and review one IOC on HyperEVM.</li>
    <li>After a disconnect recover the proposal first. Compare exchange execution, fees and margin. Witness and reconcile matching evidence, then refresh before the next reduction.</li></ol>
@@ -286,6 +286,16 @@ body[data-env="testnet"]{--accent:var(--blue)}
   </details>
   <p id="executionRoute"></p><p id="coreStatus"></p>
   <div id="coreMetrics" class="figures"></div>
+  <details id="positionPanel">
+   <summary>Absolute position and margin · independent observations</summary>
+   <p id="positionStatus" role="status">Verify a current manifest to check the dedicated account.</p>
+   <small>Settle outstanding orders first. The witness reads Hyperliquid Info. A separate reconciler must confirm the same HYPE position at a later HyperEVM block. On Elysium this second source is external. The lower free margin applies. Renew within 5 minutes of the first reading, including when flat.</small>
+   <div class="row"><button id="readPosition">Compare sources</button>
+   <button id="witnessPosition">Witness · observe position</button>
+   <button id="confirmPosition">Reconciler · confirm position</button>
+   <button id="invalidatePosition">Review suspension of hedge credit</button></div>
+   <small>Suspension requires a guardian or observer signature. It retains pending orders. After liquidation or external execution, pause and settle any terminal IOC using only its actual fills. Obtain new observations before resuming.</small>
+  </details>
   <div class="row"><label>Hedge size in base units <input autocomplete="off" id="hedgeSize" inputmode="decimal"></label>
   <label>IOC limit in USD <input autocomplete="off" id="hedgePrice" inputmode="decimal"></label>
   <button id="newProposal">Review hedge proposal</button><button id="buildOrder">Prepare IOC</button>

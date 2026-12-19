@@ -1,5 +1,5 @@
 // No signing transport. Caller supplies a ChainRegistry read-only RPC function and an independently pinned build.
-const {Interface,keccak256,getAddress,getCreateAddress,ZeroAddress}=require('ethers')
+const {AbiCoder,Interface,keccak256,getAddress,getCreateAddress,ZeroAddress}=require('ethers')
 const canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':x&&typeof x==='object'?
   '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x)
 const check=(ok,message)=>{if(!ok)throw Error(message)}
@@ -44,7 +44,9 @@ async function verify(data,c,call,pin,block){
   const canonicalBlock=await call('eth_getBlockByNumber',[tx.blockNumber,false])
   check(same(receipt.contractAddress,address)&&same(canonicalBlock?.hash,tx.blockHash),'Reorg or address mismatch')
   const code=await call('eth_getCode',[address,block.tag])
-  const expected={...intent,deploymentId:await digest(intent),contractName:name,version:1,network:c.family+' '+c.name,
+  const protocol=pin.revision==='23623ce7edf5c54ebf2587c28bdf163dfdbbb2ba'
+   ?{version:4,protocolRevision:pin.revision,...(name==='HedgeMandate'?{positionMaxAge:300}:{})}:{version:1}
+  const expected={...intent,deploymentId:await digest(intent),contractName:name,...protocol,network:c.family+' '+c.name,
     environment:c.env,address,abi:a.abi,runtimeBytecodeHash:runtime(a,code),transactionHash:receipt.transactionHash,
     deploymentBlock:Number(BigInt(receipt.blockNumber)),blockHash:receipt.blockHash,
     explorerURL:c.explorer+'/address/'+address,verificationStatus:'receipt-and-runtime'}
@@ -57,7 +59,7 @@ async function verify(data,c,call,pin,block){
   const values={}
   await Promise.all(names.map(async(k,j)=>{
    const [v]=await read(k)
-   const rotating=['9aaba131267ef8c6dd2ab2a25eb0438cf19d53c8','4af7813430bcc9413463030f21e81d4b379d7a01'].includes(pin.revision)&&['treasury','guardian','reporter','verifier','reconciler'].includes(k)
+   const rotating=['23623ce7edf5c54ebf2587c28bdf163dfdbbb2ba','9aaba131267ef8c6dd2ab2a25eb0438cf19d53c8','4af7813430bcc9413463030f21e81d4b379d7a01'].includes(pin.revision)&&['treasury','guardian','reporter','verifier','reconciler'].includes(k)
    if(rotating)check(getAddress(v)!==ZeroAddress,'Empty current role')
    else check(typeof v==='bigint'?v===BigInt(args[j]):same(v,args[j]),'Immutable mismatch: '+k)
    values[k]=v
@@ -76,6 +78,14 @@ async function verify(data,c,call,pin,block){
  }
  const amm=known.BalancaAMM,hedge=known.HedgeMandate
  check(amm&&(!hedge||same(hedge.values.vault,amm.address)),'Missing AMM or foreign mandate')
+ if(hedge?.iface.hasFunction('reconcilePosition')){
+  const identity=keccak256(AbiCoder.defaultAbiCoder().encode(['string','uint256','address','address','address'],
+   ['Balanca.Position.v1',c.chain,amm.address,amm.values.base,amm.values.usd]))
+  const [marketId]=await hedge.read('marketId'),[maxAge]=await hedge.read('MAX_AGE')
+  check(marketId===identity&&maxAge===300n,'Wrong position market or lifetime')
+  hedge.values.marketId=marketId
+  hedge.values.maxAge=maxAge
+ }
  if(amm.iface.hasFunction('hedgeMandate')){
   const [bound]=await amm.read('hedgeMandate')
   if(bound===ZeroAddress)check((await amm.read('paused'))[0],'Unbound live market')
