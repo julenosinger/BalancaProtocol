@@ -1,0 +1,22 @@
+// Run from repo root after npm ci --prefix vault. Bundle to stdout only.
+const {buildSync}=require('../vault/node_modules/esbuild')
+const fs=require('node:fs'),crypto=require('node:crypto')
+const page=fs.readFileSync('index.html','utf8')
+const names=['index.html',...Array.from(page.matchAll(/(?:href|src)="([a-z0-9./-]+\.(?:js|css))"/g),m=>m[1])]
+const files=Object.fromEntries(names.map(f=>['/'+f,fs.readFileSync(f,'utf8')]))
+const hash=crypto.createHash('sha256').update(page.split('<script>')[1].split('</script>')[0]).digest('base64')
+const headers={
+ 'Content-Security-Policy':"default-src 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://testnet-rpc.elysium.kinetiq.xyz https://rpc.elysium.kinetiq.xyz https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz https://gateway-api.circle.com https://gateway-api-testnet.circle.com https://rpc.hyperliquid.xyz https://rpc.hyperliquid-testnet.xyz https://rpc.mainnet.arc.io https://rpc.testnet.arc.io; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+ 'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'
+}
+const code=buildSync({stdin:{contents:`import {journal} from './worker/journal.mjs'
+const files=${JSON.stringify(files)}
+export default {async fetch(req,env){
+ const path=new URL(req.url).pathname
+ if(path==='/api/journal')return journal(req,env)
+ const key=path==='/'?'/index.html':path
+ if(!['GET','HEAD'].includes(req.method)||!Object.hasOwn(files,key))return new Response(null,{status:404})
+ return new Response(req.method==='HEAD'?null:files[key],{headers:{...${JSON.stringify(headers)},
+ 'Content-Type':(key.endsWith('.js')?'application/javascript':key.endsWith('.css')?'text/css':'text/html')+'; charset=utf-8'}})
+}}`,resolveDir:process.cwd()},bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,write:false,legalComments:'inline'})
+process.stdout.write(code.outputFiles[0].contents)

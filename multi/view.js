@@ -108,6 +108,7 @@ const MultiView=(()=>{
   put('opResult',chain?.domain?'Preview first · No automatic transactions':'Select Arc or HyperEVM for Gateway · Other routes in the simulator')
  }
  function account(next,verify){
+  if(!next?.address||!chain||next.mode!=='wallet'||!JournalCloud.active(chain.key,next.address))JournalCloud.clear()
   scope=next;identity=verify;selectedRow=null;$('burnId').value=''
   clearArc();invalidate();tracking?.abort()
   $('recipient').value=$('txId').value=''
@@ -121,7 +122,8 @@ const MultiView=(()=>{
   try{return JSON.parse(localStorage.getItem(storageKey(key,owner))||'[]').filter(r=>r.key===key&&r.owner===owner)}
   catch{return []}
  }
- const journal=()=>OperationJournal.create(localStorage,navigator.locks)
+ const journal=(sync=false)=>OperationJournal.create(localStorage,navigator.locks,sync?JournalCloud.push:null)
+ JournalCloud.mount(()=>({scope,c:chain}),(key,owner)=>journal().list(key,owner),history,()=>selectedRow)
  let selectedRow=null
  window.addEventListener('storage',e=>{if(e.key?.startsWith(OperationJournal.prefix))history()})
  function history(){
@@ -199,7 +201,8 @@ const MultiView=(()=>{
   $('opReview').hidden=true;$('opPreview').disabled=true
   try{
    check(!entries(p.key,p.owner).some(r=>r.salt&&!r.transferId&&r.recipient.toLowerCase()===p.recipient.toLowerCase()&&r.amount===String(p.amount)),'Unresolved legacy transfer · verify with Circle')
-   const row=await journal().submit(p.record,save=>G.authorize(p,window.ethereum,a.signal,save))
+   check(JournalCloud.active(p.key,p.owner),'Sign in to Owner journal before authorizing')
+   const row=await journal(true).submit(p.record,save=>G.authorize(p,window.ethereum,a.signal,save))
    if(!a.signal.aborted)selectedRow=row
    if(a.signal.aborted)return
    put('opResult','Submitted · Verify status before any further action')
@@ -215,7 +218,7 @@ const MultiView=(()=>{
    const selected=selectedRow
    check(selected&&scope?.mode==='wallet'&&selectedRow.key===chain.key&&await identity(scope)&&selectedRow===selected&&!a.signal.aborted,'Select your operation in history first')
    put('txResult','Checking canonical events and finality…')
-   const r=await journal().recover(selectedRow,a.signal,value('burnId'),value('txId'))
+   const r=await journal(JournalCloud.active(chain.key,scope.address)).recover(selectedRow,a.signal,value('burnId'),value('txId'))
    if(!a.signal.aborted)put('txResult',r.state+' · '+r.id+(r.fee?' · Fee '+fmt(BigInt(r.fee),6)+' USDC':'')+(r.destination?' · Mint '+r.destination.hash:'')+(r.source?' · Source '+r.source.hash:''))
   }catch(e){if(!a.signal.aborted)put('txResult',e.message+' · Do not resubmit')}
   finally{history()}

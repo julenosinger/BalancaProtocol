@@ -87,11 +87,12 @@ const Settlement=(()=>{
   const b=await C.block(c,call)
   await C.asset(c,call,r.owner,b)
   if(!r.intent){
+   check(good(r.hash),'Original submission hash missing · do not link by amount')
    const txid=lookup||r.hash
    let failed=false
    const source=await proof(call,txid,(t,logs,reverted)=>{
     check(uint(t.blockNumber)>=BigInt(r.block)&&r.owner.toLowerCase()===r.recipient.toLowerCase(),'Wrong source')
-    if(r.hash&&!same(txid,r.hash))check(r.nonce!=null&&t.nonce===r.nonce,'Replacement nonce unverified')
+    if(!same(txid,r.hash))check(r.nonce!=null&&t.nonce===r.nonce,'Replacement nonce unverified')
     direct(c,r,t,reverted?null:logs)
     failed=reverted
    })

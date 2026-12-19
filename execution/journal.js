@@ -6,7 +6,7 @@ const OperationJournal=(()=>{
  const prefix='balanca:proof:v1:'
  const closed=r=>['Finalized','Rejected','Expired quote','Failed definitively'].includes(r.state)
  const lockKey=r=>[r.key,r.owner.toLowerCase(),r.stage==='transfer'?r.recipient.toLowerCase()+'-'+r.amount:r.stage==='deposit'?'deposit-'+r.amount:'approval'].join(':')
- function create(storage,locks){
+ function create(storage,locks,sync=null){
   const get=id=>JSON.parse(storage.getItem(prefix+id))
   function list(key,owner){
    const rows=[]
@@ -56,16 +56,18 @@ const OperationJournal=(()=>{
     let sent=false
     r=write(r,r.intent?'Signature requested':r.stage==='deposit'?'Deposit requested':'Approval requested')
     try{
+     if(sync)await sync(r)
      await run(update=>{
       sent=true
       const {hash,transferId,salt,nonce}=update
       const patch=Object.fromEntries(Object.entries({hash,transferId,salt,nonce}).filter(([,x])=>x!=null))
       r=write(r,transferId?'Burn intent':hash?'Confirmation pending':'Signed',patch)
-      return r
+      return sync?sync(r).then(()=>r):r
      })
      return r
     }catch(e){
-     write(r,!sent&&e.code===4001?'Rejected':'Recovery required')
+     r=write(r,!sent&&e.code===4001?'Rejected':'Recovery required')
+     if(sync&&r.cloudVersion)await sync(r).catch(()=>{})
      throw e
     }
    })
@@ -83,7 +85,11 @@ const OperationJournal=(()=>{
      if(result.destination)r=write(r,'Attestation used')
      if(result.destination)r=write(r,'Mint verified')
      if(result.state==='Finalized')r=write(r,'Reconciled')
-     return write(r,result.state,result)
+     if(r.hash&&result.hash&&r.hash.toLowerCase()!==result.hash.toLowerCase())
+      result.replaced=[...(r.replaced||[]),{hash:r.hash,nonce:r.nonce}]
+     r=write(r,result.state,result)
+     if(sync)await sync(r)
+     return r
     }catch(e){
      if(!signal.aborted)write(r,'Recovery required')
      throw e

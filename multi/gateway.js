@@ -101,7 +101,7 @@ const CapitalGateway=(()=>{
    check(D.fresh(plan.time,Date.now()),'Expired preview')
    const hash=await provider.request({method:'eth_sendTransaction',params:[next.tx]})
    check(goodHash(hash),'Invalid transaction hash')
-   const saved=save({...common,hash})
+   const saved=await save({...common,hash})
    try{
     const tx=await call('eth_getTransactionByHash',[hash])
     if(tx?.nonce&&tx.hash===hash&&tx.from.toLowerCase()===plan.owner.toLowerCase())return save({...common,hash,nonce:tx.nonce})
@@ -120,7 +120,9 @@ const CapitalGateway=(()=>{
   check(/^0x[0-9a-f]{130}$/i.test(signature)&&D.fresh(plan.time,Date.now()),'Invalid or expired signature')
   // Save the intent reference before submission. Never retry a submission automatically.
   const row={...common,salt:plan.typed.message.spec.salt,fee:String(plan.fee)}
-  save(row)
+  await save(row)
+  await verify()
+  check(D.fresh(plan.time,Date.now()),"Signature expired during sync")
   const r=await post(c.gateway+'/transfer?enableForwarder=true',[{burnIntent:plan.typed.message,signature}])
   check(/^[a-zA-Z0-9-]{8,100}$/.test(r.transferId),'Unknown submission status · do not resubmit')
   return save({...row,transferId:r.transferId,attested:!!(r.attestation&&r.signature)})

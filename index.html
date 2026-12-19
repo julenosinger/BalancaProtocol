@@ -301,6 +301,10 @@ body[data-env="testnet"]{--accent:var(--blue)}
   <section class="tools" id="capitalTools">
    <div class="row"><h2>Capital operations</h2><span class="tag" id="capitalNetwork"></span></div>
    <small id="capitalIdentity"></small>
+   <details><summary>Owner journal · Device recovery</summary>
+   <p>Sign in with an EVM account for 15 minutes. Only public operation details are synchronized. Never sign a transfer to recover history.</p>
+   <div class="row"><button id="journalAuth">Sign in to journal</button><button id="journalSync">Sync history</button><button id="journalImport">Back up local records</button><button id="journalAudit">View selected audit</button></div>
+   <p id="syncState" role="status"></p></details>
    <div class="fields">
     <label>Operation<select id="operation"><option value="gas">Gas simulation · Native</option><option value="quote">Gateway fee quote · USDC</option><option value="deposit">Gateway deposit · USDC</option><option value="transfer">Gateway transfer · USDC</option></select></label>
     <label>Amount<input id="opAmount" value="1" inputmode="decimal"></label>
@@ -611,5 +615,5 @@ setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i+
 <script src="balances/routes.js"></script>
 <script src="balances/engine.js"></script>
 <script src="unified-balance.js"></script><script src="market/sources.js"></script><script src="market/analysis.js"></script><script src="market/transport.js"></script><script src="market/session.js"></script>
-<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="execution/keccak.js"></script><script src="execution/reconciliation.js"></script><script src="execution/replay.js"></script><script src="execution/journal.js"></script><script src="execution/inventory.js"></script><script src="execution/strategy.js"></script><script src="execution/orders.js"></script><script src="execution/center.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script></body></html>
+<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="execution/keccak.js"></script><script src="execution/reconciliation.js"></script><script src="execution/replay.js"></script><script src="execution/journal.js"></script><script src="execution/inventory.js"></script><script src="execution/strategy.js"></script><script src="execution/orders.js"></script><script src="execution/cloud.js"></script><script src="execution/center.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script></body></html>
 
