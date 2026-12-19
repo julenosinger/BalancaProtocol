@@ -3,6 +3,12 @@ pragma solidity 0.8.30;
 import {ReserveVault} from "./ReserveVault.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
+interface IHedgeRisk {
+    function vault() external view returns(address);
+    function riskConfigured() external view returns(bool);
+    function checkSwap(uint256 current,uint256 next) external view;
+}
+
 /// Experimental. Prices are micro-USDC per whole base. Quantities are atomic.
 contract BalancaAMM is ReserveVault {
     struct Market {
@@ -22,6 +28,20 @@ contract BalancaAMM is ReserveVault {
     uint256 public dailyVolumeLimit;
     uint256 public dailyVolume;
     uint256 public volumeDay;
+    IHedgeRisk public hedgeMandate;
+    event MandateBound(address indexed mandate);
+    // One mandate for the life of this market. A fresh, empty mandate must never
+    // be used to forget outstanding orders or a reported position.
+    function bindMandate(IHedgeRisk mandate) external onlyTreasury whenPaused {
+        require(address(hedgeMandate)==address(0)&&address(mandate).code.length>0,"already bound or no code");
+        require(mandate.vault()==address(this)&&mandate.riskConfigured(),"invalid mandate");
+        hedgeMandate=mandate;revision++;
+        emit MandateBound(address(mandate));
+    }
+    function riskUpdated() external {
+        require(msg.sender==address(hedgeMandate),"mandate only");
+        revision++;
+    }
     event Risk(uint128 floor,uint128 ceiling,uint128 gross,uint128 skew,uint256 daily);
     function _distinct(address a) internal view override returns(bool){
         return super._distinct(a)&&a!=reporter&&a!=verifier;
@@ -49,6 +69,8 @@ contract BalancaAMM is ReserveVault {
         require(!buy||size<=current,"liquidity");
         uint256 next=buy?current-size:current+size;
         _inventory(next,true);
+        require(address(hedgeMandate)!=address(0),"bind risk mandate");
+        hedgeMandate.checkSwap(current,next);
         require((next>target?next-target:target-next)<=maxSkew,"inventory skew");
         require((volumeDay==block.timestamp/1 days?dailyVolume:0)+size<=dailyVolumeLimit,"daily limit");
     }
@@ -127,7 +149,7 @@ contract BalancaAMM is ReserveVault {
         else {ledger[base].reserves+=size;ledger[usd].reserves-=q.output+q.fee;}
         ledger[usd].fees+=q.fee;
         _move(buy?base:usd,msg.sender,q.output,false);
-        require(!paused(),"paused");
+        require(!paused()&&version==revision,"paused or risk changed");
         _record(base);_record(usd);
         emit Swap(id,msg.sender,buy,size,q);
         emit HedgeRequested(id,q.exposure,revision);

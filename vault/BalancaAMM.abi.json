@@ -148,6 +148,19 @@
     "inputs": [
       {
         "indexed": true,
+        "internalType": "address",
+        "name": "mandate",
+        "type": "address"
+      }
+    ],
+    "name": "MandateBound",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
         "internalType": "uint256",
         "name": "revision",
         "type": "uint256"
@@ -477,6 +490,19 @@
     "type": "function"
   },
   {
+    "inputs": [
+      {
+        "internalType": "contract IHedgeRisk",
+        "name": "mandate",
+        "type": "address"
+      }
+    ],
+    "name": "bindMandate",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [],
     "name": "cancelRotation",
     "outputs": [],
@@ -595,6 +621,19 @@
     "outputs": [
       {
         "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "hedgeMandate",
+    "outputs": [
+      {
+        "internalType": "contract IHedgeRisk",
         "name": "",
         "type": "address"
       }
@@ -1032,6 +1071,13 @@
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "riskUpdated",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {

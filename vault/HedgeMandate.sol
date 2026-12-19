@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 interface IReserve {
+    function hedgeMandate() external view returns(address);
+    function riskUpdated() external;
     function treasury() external view returns(address);
     function paused() external view returns(bool);
     function revision() external view returns(uint256);
@@ -28,7 +30,33 @@ contract HedgeMandate {
     bytes32 public attestation;
     uint256 public attestedAt;
     uint256 public sequence;
-    bool public riskBreach;
+    bool public riskConfigured;
+    uint256 public proposedAt;
+    uint256 public proposalRevision;
+    event MarginObserved(bytes32 indexed evidence,uint128 freeMargin,uint256 sequence);
+    function marginDeficit() public view returns(bool){
+        return position!=0 && margin<minMargin;
+    }
+    // Derived from current inventory and settled fills. Never count pending as filled.
+    function riskBreach() public view returns(bool){
+        return marginDeficit()||abs(position)>maxPosition||abs(residual())>maxResidual;
+    }
+    function _withinOrReducing(int256 beforeDelta,int256 afterDelta) private view returns(bool){
+        if(abs(beforeDelta)<=maxResidual&&!marginDeficit())return abs(afterDelta)<=maxResidual;
+        return abs(afterDelta)<abs(beforeDelta)&&(afterDelta==0||(beforeDelta>0)==(afterDelta>0));
+    }
+    // Check both ends of the possible fill interval. A swap cannot rely on
+    // future execution, enlarge a breach, or turn a pending hedge into a reversal.
+    function checkSwap(uint256 current,uint256 next) external view {
+        require(msg.sender==address(vault)&&riskConfigured,"market only");
+        int256 beforeDelta=int256(current)+position;
+        int256 afterDelta=int256(next)+position;
+        require(_withinOrReducing(beforeDelta,afterDelta),"residual exposure");
+        if(active!=0){
+            require(pending<0?afterDelta>=-pending:afterDelta<=-pending,"pending hedge");
+            require(_withinOrReducing(beforeDelta+pending,afterDelta+pending),"projected residual");
+        }
+    }
     event Limits(uint128 positionCap,uint128 residualCap,uint128 marginFloor,uint128 dayCap);
     event Endorsed(bytes32 indexed key,address indexed witness);
     event Settlement(bytes32 indexed id,uint128 fee,int128 carry,uint128 margin,int256 reportedPosition,int256 residual);
@@ -40,6 +68,8 @@ contract HedgeMandate {
         require(msg.sender==vault.treasury()&&vault.paused()&&active==0&&positionCap>0&&marginFloor>0&&dayCap>0,"risk");
         require(positionCap>=abs(position),"position");
         maxPosition=positionCap;maxResidual=residualCap;minMargin=marginFloor;dailyLimit=dayCap;
+        riskConfigured=true;
+        if(vault.hedgeMandate()==address(this))vault.riskUpdated();
         emit Limits(positionCap,residualCap,marginFloor,dayCap);
     }
     function rotateObserver(address observer,address second) external {
@@ -77,14 +107,18 @@ contract HedgeMandate {
         require(msg.sender==operator&&epoch==vault.roleEpoch()&&block.timestamp<expiry&&!vault.paused());
         require(version==vault.revision()&&active==0&&id!=0&&!used[id]);
         int256 delta=residual();
-        require(abs(position+size)<=maxPosition&&abs(delta+size)<=maxResidual,"risk cap");
-        require(!riskBreach||abs(position+size)<abs(position),"reconcile margin or residual first");
+        require(riskConfigured&&vault.hedgeMandate()==address(this),"unbound mandate");
+        require(abs(position+size)<=maxPosition,"position cap");
+        require(!marginDeficit()||abs(position+size)<abs(position),"restore margin first");
+        require(abs(delta+size)<abs(delta),"must reduce residual");
         uint256 today=block.timestamp/1 days;
         if(day!=today){day=today;dailyUsed=0;}
         dailyUsed+=abs(size);require(dailyUsed<=dailyLimit,"daily hedge limit");
         require(size!=0&&int256(size)<=int256(uint256(maxOrder))&&int256(size)>=-int256(uint256(maxOrder)));
         require(delta>0 ? size<0&&size>=-delta : size>0&&size<=-delta);
         used[id]=true;active=id;pending=size;
+        proposalRevision=version;proposedAt=block.timestamp;
+        vault.riskUpdated();
         emit Proposed(id,version,size);
     }
     // Two distinct identities must agree on the exact partial fill. This is still
@@ -100,7 +134,26 @@ contract HedgeMandate {
     function acknowledgeRisk() external {
         require(msg.sender==vault.treasury()&&vault.paused()&&active==0&&abs(residual())<=maxResidual);
         require(position==0||margin>=minMargin,"insufficient margin");
-        riskBreach=false;
+        require(!riskBreach(),"risk remains");
+        emit RiskAcknowledged(sequence);
+    }
+    event RiskAcknowledged(uint256 sequence);
+    // Recover margin after recapitalization without manufacturing a fill.
+    // Separate domain, sequence, expiry and one-use evidence prevent replay.
+    function _marginDigest(bytes32 evidence,uint128 freeMargin) private view returns(bytes32){
+        return keccak256(abi.encode("margin",block.chainid,address(this),vault.roleEpoch(),sequence,evidence,freeMargin));
+    }
+    function attestMargin(bytes32 evidence,uint128 freeMargin) external {
+        require(msg.sender==witness&&active==0&&evidence!=0&&!used[evidence],"margin witness");
+        attestation=_marginDigest(evidence,freeMargin);attestedAt=block.timestamp;
+        emit Endorsed(attestation,msg.sender);
+    }
+    function updateMargin(bytes32 evidence,uint128 freeMargin) external {
+        require(msg.sender==reconciler&&active==0&&evidence!=0&&!used[evidence],"margin observer");
+        require(block.timestamp<=attestedAt+300&&attestation==_marginDigest(evidence,freeMargin),"margin proof");
+        used[evidence]=true;attestation=0;margin=freeMargin;sequence++;
+        vault.riskUpdated();
+        emit MarginObserved(evidence,freeMargin,sequence);
     }
     function report(bytes32 id,bytes32 evidence,int128 fill,uint128 fee,int128 carry,uint128 freeMargin,bool close) external {
         require(msg.sender==reconciler&&id!=0&&active==id&&evidence!=0&&!used[evidence]);
@@ -111,8 +164,10 @@ contract HedgeMandate {
         used[evidence]=true;position+=fill;pending-=fill;costs+=fee;funding+=carry;margin=freeMargin;
         bool closed=close||pending==0;
         emit Report(id,evidence,fill,pending,closed);
-        if((position!=0&&margin<minMargin)||abs(position)>maxPosition||(closed&&abs(residual())>maxResidual))riskBreach=true;
+        // Record every proven partial fill even if inventory moved or the
+        // permission expired. Reconciliation remains possible during a pause.
+        vault.riskUpdated();
         emit Settlement(id,fee,carry,freeMargin,position,residual());
-        if(closed){active=0;pending=0;}
+        if(closed){active=0;pending=0;proposedAt=0;proposalRevision=0;}
     }
 }

@@ -13,6 +13,11 @@ async function run(){
  await assert.rejects(v.connect(a).setLimits.staticCall(0,110n*q,110n*q,100n*q,200n*q))
  await assert.rejects(v.setLimits.staticCall(0,110n*q,105n*q,100n*q,200n*q))
  await send(v.setLimits(0,110n*q,110n*q,100n*q,200n*q))
+ const h=await deploy('HedgeMandate',v.target,A.target,b.address)
+ await assert.rejects(v.bindMandate.staticCall(h.target))
+ await send(h.setRisk(5n*q,110n*q,1,5n*q))
+ await send(v.bindMandate(h.target))
+ await assert.rejects(v.bindMandate.staticCall(h.target))
  await send(v.resume())
  assert.equal(await v.economicExposure(),0n)
  assert.equal(await v.exposure(),-50n*q)
@@ -94,7 +99,6 @@ async function run(){
  console.log('LOCAL swap proof',verified.key,'PAPER only',sent.status,done.status,'residual',String(done.actualResidual))
  await assert.rejects(trader.swap.staticCall(...args))
  await assert.rejects(trader.swap.staticCall(...conflict))
- const h=await deploy('HedgeMandate',v.target,A.target,b.address)
  await send(v.pause())
  await send(h.setRisk(5n*q,100n*q,1,5n*q))
  await send(v.resume())
@@ -120,6 +124,11 @@ async function run(){
  assert.equal(await h.residual(),await v.economicExposure()-q/2n)
  await assert.rejects(h.connect(a).propose.staticCall(e.id('new'),version,-q))
  console.log('PASS local mandate permissions, partial fill, duplicate evidence, revocation and cancellation')
+ // A sell of two base would now breach the 100-unit cap. Verify it
+ // explicitly before the independent 32-swap fuzz sequence with a 110 cap.
+ await feed()
+ await assert.rejects(v.quote(false,2n*q),/residual exposure/)
+ await send(v.pause());await send(h.setRisk(5n*q,110n*q,1,5n*q));await send(v.resume())
  let seed=314159n
  for(let i=0;i<32;i++){
   if(i%8===0)await feed()
