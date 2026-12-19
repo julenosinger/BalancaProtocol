@@ -15,6 +15,7 @@ const Networks=(()=>{
     if(signal?.aborted)abort()
     signal?.addEventListener('abort',abort,{once:true})
     try{
+      if(url===infoURL&&typeof MarketSession!=='undefined')return await MarketSession.pool(url,body,c.signal)
       const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
         credentials:'omit',redirect:'error',cache:'no-store',body:JSON.stringify(body),signal:c.signal})
       check(r.ok,'Request failed · HTTP '+r.status)

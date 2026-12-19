@@ -34,7 +34,8 @@ const Settlement=(()=>{
    String(item.maxBlockHeight)===r.intent.maxBlockHeight&&String(item.maxFee)===r.intent.maxFee,'Intent mismatch')
   check(fees?.token==='USDC'&&fees.perIntent?.length===1&&f.domain===c.domain&&same(f.transferSpecHash,h),'Fee origin mismatch')
   const fee=decimal(fees.total)
-  check(fee>=0n&&fee<=BigInt(r.intent.maxFee),'Fee cap exceeded')
+  const parts=[f.baseFee,f.transferFee,fees.forwardingFee].filter(v=>v!=null)
+  check(fee>=0n&&fee<=BigInt(r.intent.maxFee)&&parts.length&&parts.reduce((sum,v)=>sum+decimal(v),0n)===fee,'Inconsistent fee or cap exceeded')
   return fee
  }
  function match(logs,address,topics,words){
@@ -62,6 +63,7 @@ const Settlement=(()=>{
   const data=deposit?'0x47e7ef24'+hex(c.usdc)+hex(a):'0x095ea7b3'+hex(c.wallet)+hex(a)
   check(['deposit','approve','reset allowance'].includes(r.stage)&&same(tx.from,r.owner)&&same(tx.to,deposit?c.wallet:c.usdc)
     &&same(tx.input,data)&&BigInt(tx.value)===0n,'Different transaction')
+  if(logs===null)return
   if(deposit){
    match(logs,c.wallet,[events.deposit,word(c.usdc),word(r.owner),word(r.owner)],[a])
    match(logs,c.usdc,[events.token,word(r.owner),word(c.wallet)],[a])
@@ -75,8 +77,8 @@ const Settlement=(()=>{
    call('eth_getBlockByNumber',['finalized',false]),call('eth_getTransactionByHash',[txid])])
   check(same(t.hash,txid)&&same(t.blockHash,b.hash)&&same(receipt.blockHash,b.hash)&&b.number===receipt.blockNumber&&
    good(f?.hash)&&uint(f.number)>=uint(b.number)&&receipt.logs.every(l=>same(l.transactionHash,txid)&&same(l.blockHash,b.hash)),'Reorg or finality pending')
-  check(receipt.status==='0x1','Reverted or unknown transaction')
-  verify(t,receipt.logs)
+  check(t.blockNumber===b.number&&['0x0','0x1'].includes(receipt.status),'Unknown transaction')
+  verify(t,receipt.logs,receipt.status==='0x0')
   return {hash:txid,height:b.number,block:b.hash}
  }
  async function reconcile(r,signal,sourceHash='',lookup=''){
@@ -86,12 +88,14 @@ const Settlement=(()=>{
   await C.asset(c,call,r.owner,b)
   if(!r.intent){
    const txid=lookup||r.hash
-   const source=await proof(call,txid,(t,logs)=>{
+   let failed=false
+   const source=await proof(call,txid,(t,logs,reverted)=>{
     check(uint(t.blockNumber)>=BigInt(r.block)&&r.owner.toLowerCase()===r.recipient.toLowerCase(),'Wrong source')
     if(r.hash&&!same(txid,r.hash))check(r.nonce!=null&&t.nonce===r.nonce,'Replacement nonce unverified')
-    direct(c,r,t,logs)
+    direct(c,r,t,reverted?null:logs)
+    failed=reverted
    })
-   return {state:'Finalized',source,hash:txid}
+   return {state:failed?'Failed definitively':'Finalized',source,hash:txid}
   }
   const id=r.transferId||lookup
   check(typeof id==='string'&&/^[a-zA-Z0-9-]{8,100}$/.test(id),'Recover the Circle transfer ID first')
@@ -102,7 +106,10 @@ const Settlement=(()=>{
   await C.asset(d,other,r.recipient,anchor)
   const result={transferId:id,fee:String(fee),state:'Burn intent'}
   if(!good(data.transactionHash))return {...result,state:data.status==='expired'?'Expired · verify refund':'Recovery required'}
-  result.destination=await proof(other,data.transactionHash,(_,logs)=>mint(c,r,logs))
+  result.destination=await proof(other,data.transactionHash,(_,logs,reverted)=>{
+   check(!reverted,'Mint failed')
+   mint(c,r,logs)
+  })
   result.state='Mint verified'
   let txid=sourceHash||r.source?.hash
   if(!txid){
@@ -113,7 +120,10 @@ const Settlement=(()=>{
    check(logs.length===1,'Ambiguous burn')
    txid=logs[0].transactionHash
   }
-  result.source=await proof(call,txid,(_,logs)=>burn(c,r,logs,fee))
+  result.source=await proof(call,txid,(t,logs,reverted)=>{
+   check(!reverted&&uint(t.blockNumber)>=BigInt(r.block),'Invalid burn')
+   burn(c,r,logs,fee)
+  })
   return {...result,state:'Finalized'}
  }
  return {specHash,circle,match,burn,mint,direct,proof,reconcile,events,word}

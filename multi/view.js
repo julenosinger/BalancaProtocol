@@ -131,14 +131,16 @@ const MultiView=(()=>{
   try{
    let pending=0n,commit=0n
    for(const r of journal().list(chain.key,scope.address)){
-    if(r.state==='Quoted')continue
+    if(r.state==='Quoted'&&Date.now()-r.at<30000)continue
+    if(r.state==='Quoted')r.state='Expired quote'
     if(!OperationJournal.closed(r)){
      if(r.intent)pending+=BigInt(r.amount)
      else if(r.stage==='deposit')commit+=BigInt(r.amount)
     }
     const b=document.createElement('button')
-    b.textContent=r.stage+' · '+fmt(BigInt(r.amount),6)+' USDC · '+r.state+' · '+r.id
+    b.textContent=new Date(r.updated).toLocaleString()+' · '+r.stage+' · '+fmt(BigInt(r.amount),6)+' USDC · '+r.state+' · '+r.id
     b.onclick=()=>{
+     tracking?.abort()
      selectedRow=r
      $('txId').value=r.transferId||r.hash||''
      $('burnId').value=r.source?.hash||''
@@ -210,7 +212,8 @@ const MultiView=(()=>{
   tracking?.abort()
   const a=tracking=new AbortController()
   try{
-   check(selectedRow&&scope?.mode==='wallet'&&selectedRow.key===chain.key&&await identity(scope)&&!a.signal.aborted,'Select your operation in history first')
+   const selected=selectedRow
+   check(selected&&scope?.mode==='wallet'&&selectedRow.key===chain.key&&await identity(scope)&&selectedRow===selected&&!a.signal.aborted,'Select your operation in history first')
    put('txResult','Checking canonical events and finality…')
    const r=await journal().recover(selectedRow,a.signal,value('burnId'),value('txId'))
    if(!a.signal.aborted)put('txResult',r.state+' · '+r.id+(r.fee?' · Fee '+fmt(BigInt(r.fee),6)+' USDC':'')+(r.destination?' · Mint '+r.destination.hash:'')+(r.source?' · Source '+r.source.hash:''))
@@ -233,6 +236,7 @@ const MultiView=(()=>{
    }
   }catch(e){if(!a.signal.aborted)put('txResult',e.message)}
  }
+ $('burnId').oninput=()=>tracking?.abort()
  $('txId').oninput=()=>{tracking?.abort();put('txResult','');$('txLink').hidden=true}
  const lab=document.createElement('section')
  lab.className='tools'
@@ -277,7 +281,7 @@ const MultiView=(()=>{
    check(pending!==0n||!filled,'Enter original order size for fills')
    const lots=[['Arc','qtyArc'],['HyperEVM','qtyHyper'],['Elysium','qtyEly']].map(([chain,k])=>({
     id:k,mode:'simulation',owner:'protocol',chain,asset,amount:num(k),locked:k==='qtyEly'?num('locked'):0n}))
-   for(const name of ['Arc','HyperEVM','Elysium','Gateway'])lots.push({id:name,mode:'simulation',owner:'protocol',chain:name,asset:'USDC',amount:decimal(value('fund'+name),6)*10n**12n,locked:0n})
+   for(const name of ['Arc','HyperEVM','Elysium','Gateway'])lots.push({id:name,mode:'simulation',owner:'protocol',chain:name,asset:'USDC',amount:(state&&state.index<5?state.balances[name]:decimal(value('fund'+name),6))*10n**12n,locked:0n})
    const acct=L.inventory(lots,asset,num('goal'),position,num('used'),num('equity',18,true))
    const sample=L.simulatedMarket(num('labPrice'),num('labDepth'),num('slip',0),value('simMarket'))
    check(sample.mark!==null,'EL1Read simulation unavailable · No price or depth. Hold and retry with a fresh reading.')
@@ -303,7 +307,7 @@ const MultiView=(()=>{
  function compare(){
   put('routeRows','')
   try{
-   const routes=L.routes(balances(),amount())
+   const routes=L.routes(state&&state.index<5?state.balances:balances(),amount())
    for(const r of routes){
     const row=$('routeRows').insertRow()
     for(const cell of [r.source+(r.path.includes('CCTP')?' · CCTP':'')+(r.eligible?'':' · Insufficient'),fmt(r.free,6),fmt(r.fee,6),fmt(r.gas,6),r.seconds,r.risk])row.insertCell().textContent=cell
@@ -334,11 +338,19 @@ const MultiView=(()=>{
     for(const [name,v] of Object.entries(state.balances))$('fund'+name).value=fmt(v,6).replaceAll(',','')
     compare();hedge()
    }
-   progress()
+   progress();compare();hedge()
    try{sessionStorage.setItem(storeKey(),JSON.stringify({state,cash:balances(),route:value('simRoute')},(_,v)=>typeof v==='bigint'?String(v)+'n':v))}catch{}
   }catch(e){put('progress',e.message)}
  }
- const center=HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain:()=>chain,getMarket:()=>snapshot})
+ function settleSwap(cost){
+  check(!state||state.index===5,'Finish or reset the simulated transfer first')
+  const remaining=decimal(value('fundElysium'),6)-cost
+  check(remaining>=0n,'Insufficient simulated Elysium USDC')
+  reset()
+  $('fundElysium').value=fmt(remaining,6).replaceAll(',','')
+  compare()
+ }
+ const center=HedgeCenter({lab,value,put,fmt,figures,num,hedge,settleSwap,getChain:()=>chain,getMarket:()=>snapshot})
  function select(key){
   resetMarket()
   chain=key==='simulation'?null:C.get(key)
@@ -346,6 +358,9 @@ const MultiView=(()=>{
   $('includeArc').checked=chain?.family==='Arc'
   put('capitalNetwork',chain?chain.family+' '+chain.name:'Simulation')
   $(chain?'onlineLab':'offlineLab').append(lab)
+  for(const el of lab.querySelectorAll('#lotFields input'))el.value=el.defaultValue
+  $('labAsset').value='HYPE'
+  $('simMarket').value='Normal'
   center.reset()
   put('proofResult','')
   for(const el of lab.querySelectorAll('#routeFields input'))el.value=el.defaultValue

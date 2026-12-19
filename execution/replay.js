@@ -12,7 +12,7 @@ const ProofReplay=(()=>{
    intent:{spec:G.specFor(c,owner,recipient,1000000n),maxFee:'100000',maxBlockHeight:'100'}}
   const h=r.specHash=S.specHash(c,r),w=S.word,e=S.events
   const data={destinationDomain:d.domain,burnIntents:[{transferSpecHash:h,maxFee:'100000',maxBlockHeight:'100'}],
-   fees:{token:'USDC',total:'0.05',perIntent:[{domain:c.domain,transferSpecHash:h}]}}
+   fees:{token:'USDC',total:'0.05',perIntent:[{baseFee:"0.05",domain:c.domain,transferSpecHash:h}]}}
   const log=(address,topics,words)=>({address,topics,data:'0x'+words.map(v=>w(v).slice(2)).join('')})
   const route=c.family+' → '+d.family+' · '+c.name+' model'
   const states=['Quote','Approval','Deposit','Confirmation','Signature','Burn intent']

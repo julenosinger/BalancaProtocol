@@ -1,4 +1,4 @@
-function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket}){
+function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,settleSwap}){
  const $=id=>lab.querySelector('#'+id)
  const {check,decimal}=BalanceData,L=ProtocolLab,Q=10n**18n,abs=x=>x<0n?-x:x
  const section=document.createElement('section')
@@ -97,9 +97,10 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket}){
    'Funding · bps':m.funding,'Projected residual':fmt(d.residual),'Execution / carry':fmt(d.cost)+' / '+fmt(d.carry),
    'PropAMM bid / ask · model':fmt(d.bid)+' / '+fmt(d.ask),'Impact · bps':d.impact})
   put('hcState',asset+' · '+m.source+' · '+(d.flags.join(' · ')||'Within model limits'))
-  if(!d.order){put('hcOrder','Hold · No order');return}
+  if(!d.order){put('hcOrder','Hold · No order');return d}
   scope=key()+'/'+asset
   log(engine.prepare({...d,position:account.position},scope,value('hcAdapter')))
+  return d
  }
  function send(){
   check(active?.status==='Prepared','Prepare a fresh hedge')
@@ -141,7 +142,21 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket}){
   const change=n('Swap',18,true),next=num('qtyEly')+change
   check(change&&next>=num('locked'),'Swap exceeds available inventory or is zero')
   active=null
-  set('labqtyEly',next);hedge();prepare()
+  const previous=num('qtyEly')
+  set('labqtyEly',next)
+  try{
+   const quote=prepare()
+   const gross=abs(change)*(change>0n?quote.bid:quote.ask)
+   const scale=10n**30n
+   const cost=change>0n?gross/scale:-((gross+scale-1n)/scale)
+   check(cost!==0n,'Below one micro-USDC')
+   settleSwap(cost)
+   hedge()
+   put('hcState',$('hcState').textContent+' · Paper swap · Pool USDC change '+fmt(-cost,6))
+  }catch(error){
+   active=null;set('labqtyEly',previous);hedge();put('hcMetrics','');put('hcOrder','Swap rolled back')
+   throw error
+  }
   if($('hcMode').selectedIndex===1&&active){send();fill(false)}
  })
  lab.addEventListener('input',e=>{
