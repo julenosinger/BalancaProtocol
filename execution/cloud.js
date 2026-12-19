@@ -28,7 +28,7 @@ const JournalCloud=(()=>{
      const k=OperationJournal.prefix+row.id
      const prior=JSON.parse(localStorage.getItem(k))
      if(!prior||version>(prior.cloudVersion||0)&&!prior.unsynced){
-      const state=OperationJournal.closed(row)?'Recovery required':row.state
+      const state=row.state==='Rejected'?'Rejected':'Recovery required'
       localStorage.setItem(k,JSON.stringify({...row,cloudVersion:version,updated:Date.now(),state,
        history:[{state:'Remote claim · recheck receipts',updated:Date.now()}]}))
      }

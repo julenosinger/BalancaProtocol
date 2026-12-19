@@ -15,6 +15,9 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
  <p id="paperIdentity"></p><div class="figures" id="paperBalances"></div><p id="reserveAdvice"></p>
  <details><summary>Swap and order events</summary><p id="paperEvents"></p></details></details>
  <p id="custody" class="dim"></p>
+ <details><summary>Vault demonstration · Recorded local transaction</summary>
+ <p>Anvil block 25 · Mock tokens · Historical run only. Initial base reserve 100, after swap 99. Target 50. Requested exposure 49. The local paper executor filled a short of 49. No live HyperCore order.</p>
+ <a href="/vault/sample.json" target="_blank" rel="noopener">Inspect Anvil receipt and paper result ↗</a></details>
  <p>Simulate a swap using the inventory above. Live prices are optional. All orders, positions and margin here are simulated.</p>
  <div class="fields">
  <label>Market source<select id="hcSource"><option>EL1Read model</option><option>Last market snapshot</option></select></label>
@@ -246,10 +249,13 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
  })
  lab.addEventListener('input',e=>{
   if(e.target.id==='labAsset'){reset();refresh();return}
-  if(e.target.id==='hcMode'&&revoked&&e.target.selectedIndex===1)e.target.selectedIndex=0
+  if(e.target.id==='hcMode'&&revoked&&e.target.selectedIndex===1){
+   if(confirm('Clear the paper revocation? Select Auto again to enable it.'))revoked=false
+   e.target.selectedIndex=0
+  }
   refresh()
   if(pending()&&e.target.id.startsWith('lab')&&e.target.id!=='labposition'){
-   log(engine.update(active.id,scope,{status:'Cancelled'}))
+   log(engine.update(active.id,scope,{status:'Cancelled'}));saveCycle()
    put('hcOrder','Paper remainder cancelled after changing inventory inputs')
   }
   if(e.target.id==='hcMode'&&e.target.selectedIndex===1&&!confirm('Allow automatic paper fills after each simulated swap? No wallet access.'))e.target.selectedIndex=0
