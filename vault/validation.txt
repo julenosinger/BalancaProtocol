@@ -1,0 +1,156 @@
+18 December 2026 BRT. Historical evidence only. No public deployments or real financial transactions.
+Node
+ℹ tests 184
+ℹ suites 0
+ℹ pass 184
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 326.214932
+Anvil mock assets
+LOCAL 0xffef95234e19f451df5725c3eee9149fdb6ef1f907569f12ff577f7144128d9b 0xf47a89cf42db8163d7402972020daeeaf82507bf7f638cba3bd720f43d9b9031 49000000000000000000
+LOCAL swap proof 99801/0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0/0xf47a89cf42db8163d7402972020daeeaf82507bf7f638cba3bd720f43d9b9031 PAPER only Submitted Filled residual 0
+PASS local mandate permissions, partial fill, duplicate evidence, revocation and cancellation
+PASS 32 seeded swap invariants, conflicting quotes, segregated deposits, fees, replay, hostile callback, limits, pause and stale feed
+Elysium Testnet fork · isolated Anvil mock assets
+Fork verified 0x185d9 0x2341929 0
+LOCAL 0x9788408446e595a7c391f4aa67cffe68eb01c68420e9fb3bef4c3773cb0e7ea6 0x8e7bc00dfa5ca01ee4b971ad3ffac02be70d07d6887d664a473459b28ad27df0 49000000000000000000
+LOCAL swap proof 99801/0x1A93855E59869D68A8Ea737ed04d2FC9335a19F5/0x8e7bc00dfa5ca01ee4b971ad3ffac02be70d07d6887d664a473459b28ad27df0 PAPER only Submitted Filled residual 0
+PASS local mandate permissions, partial fill, duplicate evidence, revocation and cancellation
+PASS 32 seeded swap invariants, conflicting quotes, segregated deposits, fees, replay, hostile callback, limits, pause and stale feed
+Constructor eth_call · chain, observed block, base decimals, temporary init hash and hex response length
+testnet 36972053 18 0xa31842a52ace59d18aec82f7fd89dcd89596b1e65031c8230a0ef6c10b0e0bcc 22498
+mainnet 27484199 18 0x34002634ab5d308d56b8e651cd43cf0d62198b1c4970a85a27d2229233b740a7 22498
+Public chain probes · raw balances for public 0x000000000000000000000000000000000000dead · sampled code lengths, Q18 HYPE observations
+testnet 99801 36973078 0xd0e47dcc98b0592882a3153ac43f7d3d6c18de6b88d58c403483d29e09709dde
+arc-mainnet 5042 37096829 0xb44a491975b718aad53858eb1c9c0842ba8d9c2d1e81c18169554e779ef51f05
+mainnet 99901 27487077 0x030002203710d6f06f6bbd2f8b8452a0694664f11f8191843b43af68f56aa236
+hyperevm-mainnet 999 54274132 0x6681bc90c5935829cc23f7c2594a0c327218bf5ba6079cdc1c2504f8e0cee8e5
+arc-testnet 5042002 78067341 0xc6758170d95488503715c8216ffb4ceb2767488e1880b4713b66ca7f83077a8a
+hyperevm-testnet 998 72626666 0x3bc08d77762973def5a76ff9266f522991af01a5809fe27da1093174cd1909d3
+arc-mainnet 0x2222222d7164433c4C09B0b0D809a9b52C04C205 328
+arc-mainnet 0x77777777Dcc4d5A8B6E418Fd04D8997ef11000eE 328
+hyperevm-mainnet 0x2222222d7164433c4C09B0b0D809a9b52C04C205 328
+hyperevm-mainnet 0x77777777Dcc4d5A8B6E418Fd04D8997ef11000eE 328
+arc-testnet 0x0022222ABE238Cc2C7Bb1f21003F0a260052475B 328
+arc-testnet 0x0077777d7EBA4688BDeF3E311b846F25870A19B9 328
+mainnet 505832186780755762n 1000000n 1027000n
+hyperevm-testnet 0x0022222ABE238Cc2C7Bb1f21003F0a260052475B 328
+hyperevm-testnet 0x0077777d7EBA4688BDeF3E311b846F25870A19B9 328
+hyperevm-mainnet 4313222746301584704n 38184388n null
+testnet 7565315809881969333n 0n 0n
+arc-mainnet 188429444002453296406n 188429444n null
+arc-testnet 13998620079970904394377n 13998620079n null
+hyperevm-mainnet HyperEVM L1Read 54274140 159 66500700000000000000n 66474000000000000000n
+hyperevm-testnet RPC rejected eth_getBlockByNumber
+hyperevm-testnet 892506623050928687n 38802n null
+HyperEVM Testnet retry
+{
+  time: 1797641623000,
+  height: 72626720,
+  tag: '0x4543220',
+  hash: '0x785636cc2d3d5135e0f6c1eaec4458922961399e822ba132f99f2d5d7db00563',
+  chain: 998,
+  source: 'HyperEVM L1Read',
+  asset: 'HYPE',
+  index: 135,
+  oracle: 111997000000000000000n,
+  mark: 45477000000000000000n
+}
+Remote Cloudflare and synthetic EOA authentication
+PASS D1 two independent logins, replay, simultaneous intent exclusion, recovery, immutable amount, version audit, owner and environment isolation
+PASS account setup, reserved funds, timeout, reload, exact partial restore, completion, revocation and mobile width
+PASS simulation
+testnet Elysium Testnet · Order custody only · Block 36973121 · 0.00 WHYPE · 0.00 USDC · Committed 0.00 WHYPE · Open 0 · Maker assets excluded from protocol reserves
+PASS testnet
+hyperevm-testnet HyperEVM Testnet · No verified deployment · Use simulated inventory
+PASS hyperevm-testnet
+arc-testnet Arc Testnet · No verified deployment · Use simulated inventory
+PASS arc-testnet
+mainnet Elysium Mainnet · No verified deployment · Use simulated inventory
+PASS mainnet
+hyperevm-mainnet HyperEVM Mainnet · No verified deployment · Use simulated inventory
+PASS hyperevm-mainnet
+arc-mainnet Arc Mainnet · No verified deployment · Use simulated inventory
+PASS arc-mainnet
+Local browser cases
+360 Light passed
+360 Dark passed
+820 Light passed
+820 Dark passed
+1366 Light passed
+1366 Dark passed
+0
+PASS testnet 360 Dark
+PASS mainnet 1366 Light
+PASS testnet 820 System
+0
+1586 Dark testnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+1586 Light mainnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+1586 System testnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+820 Dark testnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+820 Light mainnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+820 System testnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+360 Dark testnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+360 Light mainnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+360 System testnet Wallet · 0x000000000000000000000000000000000000dead · Complete · 4 of 4 sources read · Arc tracked separately
+0
+PASS: wrong chain, exact approvals, create, partial fill, fee, refund, environment isolation
+0
+../multi.vfinal:PASS testnet 360 Dark
+../multi.vfinal:PASS hyperevm-testnet 820 System
+../multi.vfinal:PASS arc-testnet 1366 Light
+../multi.vfinal:PASS mainnet 360 System
+../multi.vfinal:PASS hyperevm-mainnet 820 Light
+../multi.vfinal:PASS arc-mainnet 1366 Dark
+../execution.vfinal:PASS simulation
+../execution.vfinal:PASS testnet
+../execution.vfinal:PASS hyperevm-testnet
+../execution.vfinal:PASS arc-testnet
+../execution.vfinal:PASS mainnet
+../execution.vfinal:PASS hyperevm-mainnet
+../execution.vfinal:PASS arc-mainnet
+../reserve.vfinal:PASS account setup, reserved funds, timeout, reload, exact partial restore, completion, revocation and mobile width
+Worker SHA256, compared against Worker returned from Cloudflare
+38b2bffa5e1665ffdf7e152d82a6f657de38338fdc0b2911cbbfb9538d3af0f0  -
+Downloaded preview files · byte equality · SHA256
+/index.html True 3c3e61a1c05eeb841adee70feef602d04bcf3a452180a1dd9a8f35aeaa771d6b
+/vault/sample.json True 73f9d3411906f4130f1c6e726ddff2003cf7195e93e9ecc5f42d886161d14cef
+/strategy.css True b10ffac93cc535613d071bc3fe42893cc5a1a4d05bca7208e59bda36ba4bba37
+/balances/view.css True b1f7054caa3532a66e5212620b7648126302f80dc29a194ec805eeb014092290
+/multi/view.css True f4f0ca98d37c2b7fc6c48e88f323bdf968e76c1908e39ad3fb4fb531beb84477
+/pricing.js True 4baace385fd056a36aa513d813b357bb33c18cd5133e8b318f0da049941f8f2a
+/engine.js True c754b5b1d076f4d2bd839a2fa599341c2cb460ddd457e632f0a02069d4c43c2c
+/balances/common.js True 219e6b64406d3db51033ee661d155cfaf4e0dcb0f7d9b81c33fbbeb5f7e0c199
+/multi/registry.js True 15db7884e1751c5ac3150d309c455fcab74b7f4dfa26ff88a6b6681f776fad13
+/networks.js True a7ad8c911c9c20856646dc88438e66eb251f97422f31fd165ef3886d29cb9e26
+/trading.js True 783461fc0ea0be9627cbcad98bad991fbfcc5dbc31eefd9709ac32ee0392640e
+/strategy.js True c76a65eec6b070b5085049fd87fee0512500bf3fbc0f74e3539ed60d2381a099
+/balances/reconciliation.js True 35a23cd175ce4fee02c0826907a30bccac5344d305315948db86c7e184a361ab
+/balances/evm.js True 70b20b91a4500c970ec3253b7b7a4a5d8b802d1a7391689e44adc1f107ec4885
+/balances/elysium.js True 36c1ec4ff72a50fcc283fe9b5b71c9645e4a8d508e105cbe6d58ba6b121feb42
+/balances/hyperevm.js True 8c3ecebec84788bf39f6e8dedf1154c1fd4c5379ac78a1ecc7cb0791017c6ba5
+/balances/gateway.js True fcedb8316d1949fd40fbb93da11b8c2a0e0628c13d6fc38897655ba274b6d6ef
+/balances/hypercore.js True 1ae906eb2fd5dcad9ee02ccae04244622ff45702525f2d2fb8149d48dd223482
+/balances/routes.js True e6d2a443d5dc434362a587de045845b0d95b7162e0ad58fcd1b7ff79a3f21308
+/balances/engine.js True e9d4adbdb9a87d39f117025918853b776afd998322f6c8dacef39dcbb86378c9
+/unified-balance.js True f6398f8fdcf759b6c00d6316fbc2fcfb32147e78ee507437562e23a97f31de75
+/market/sources.js True e773b646c1e786c270f8d65261c01a3029d12225d3da9b3e3e8455f7c0610c8f
+/market/analysis.js True 3b0a1ec1130b511773109b5ce95b6f750dc3ec4a08d7dd081300953577af88d9
+/market/transport.js True ea2c50b4854399fc1bfbbe5abb46703c27f8a1c8c9c7a4d151d12bfb7435d38d
+/market/session.js True 594b66cffddbd159321cf740f430d2516daf0e8223ca57956080a35b9b2c0f45
+/multi/protocol.js True c58465ed0b8d1a07535e362193abb6b5028c6987aabc54feb661e9293f7c80e3
+/multi/gateway.js True dafe3784c2d7771ce0dba2dcd28c3aa8b72696c77f1ea9a127c2888f6994adf2
+/execution/keccak.js True 297b2237f68e1456cbafdf94db74d742acc9e67e0119dd352634374dbfb8aab2
+/execution/reconciliation.js True bce5d9f8594b2ab9ecfda0344689530791a1cb62d9e30343f02ca247f161ee1a
+/execution/replay.js True 10dbb2cc81d927204721f6efa930eb31ee7e8490870540b1cf4c4ab5dac41936
+/execution/journal.js True 235a91933c741dbecab6ca9a259115f79b356b6651095e73586f162faa0234c0
+/execution/inventory.js True ac5a180d439aa2928aedec9a0fc444c4437d4e8cbd02474d2993861dc054bfb3
+/execution/strategy.js True 9eeb798c113e39597429acbe9e0ae92e263908f46310a72853f6b8c3010c6560
+/execution/orders.js True 5109df4b82a479664f0b2d6218d1a0d04acc53285be1189011ac13e4a33effb6
+/execution/cloud.js True 690bfcac62a75183706770b14af0a9bb31b1ee9b9376bb95cfcb620ee1f22817
+/execution/reserves.js True 91baf42fb5cb8240889702414129e619aff9796f635d08407de06fac45ebd507
+/execution/center.js True 92bffd4b4e63f1682bcc62e4638fa8ec3ede968ae7bbf3bccd8f5c9dd69ccfc8
+/multi/view.js True 39078c7072eaf09ca53af4f0d6d6f728c37b43462782692af90ccbb681d00d2f
+/monitor.js True fff3319a023459da3f1f5a5debb2accb095cffa2b9379a425700c2f1cf473012
