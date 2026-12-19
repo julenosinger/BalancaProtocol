@@ -1,10 +1,19 @@
-function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,settleSwap}){
+function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,settleSwap,capital}){
  const $=id=>lab.querySelector('#'+id)
  const {check,decimal}=BalanceData,L=ProtocolLab,Q=10n**18n,abs=x=>x<0n?-x:x
  const section=document.createElement('section')
  section.className='tools'
  section.innerHTML=`
  <div class="row"><h2>Hedge Center</h2><span class="tag">Paper execution</span><button id="readCustody">Read custody</button></div>
+ <details><summary>Protocol hedge account · Paper only</summary>
+ <p>Dedicated simulation account. No personal wallet, withdrawals or live mandate.</p>
+ <div class="fields"><label>Reserve for hedge · USDC<input id="reserveHold" value="0"></label>
+ <label>Minimum free margin · USD<input id="reserveMin" value="100"></label>
+ <label>Allocation policy<select id="reservePolicy"><option>Suggest only</option><option>Auto reserve shortfall</option></select></label></div>
+ <div class="row"><button id="createPaper">Create paper account</button><button id="revokePaper">Revoke automation</button>
+ <button id="timeoutPaper">Mark timeout</button><button id="resumePaper">Recover paper cycle</button></div>
+ <p id="paperIdentity"></p><div class="figures" id="paperBalances"></div><p id="reserveAdvice"></p>
+ <details><summary>Swap and order events</summary><p id="paperEvents"></p></details></details>
  <p id="custody" class="dim"></p>
  <p>Simulate a swap using the inventory above. Live prices are optional. All orders, positions and margin here are simulated.</p>
  <div class="fields">
@@ -38,8 +47,49 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
  const n=(field,p=0,s=false)=>decimal(value('hc'+field),p,s)
  const set=(id,v)=>$(id).value=fmt(v).replaceAll(',','')
  const pending=()=>['Submitted','Partial'].includes(active?.status)
+ let paper,events=[],swapRef,revoked=false
+ const store=()=> 'balanca:paper:v2:'+key()+':'+value('labAsset')
+ const encode=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v)+'n':v)
+ const decode=x=>JSON.parse(x,(_,v)=>typeof v==='string'&&/^-?\d+n$/.test(v)?BigInt(v.slice(0,-1)):v)
+ function event(kind,ref,id=crypto.randomUUID()){
+  events=ReserveModel.record(events,{id,kind,ref,time:Date.now()})
+  put('paperEvents',events.slice(-12).map(e=>e.kind+' · '+e.ref).join(' → '))
+ }
+ function saveCycle(){
+  const inputs=Object.fromEntries([...lab.querySelectorAll('#lotFields input,#routeFields input,#reserveHold')].map(el=>[el.id,el.value]))
+  try{localStorage.setItem(store(),encode({paper,events,swapRef,active,inputs,last,revoked}))}
+  catch{put('paperIdentity','Local storage unavailable · scenario is temporary')}
+ }
+ function reserve(){
+  const {cash,transit}=capital()
+  const equity=num('equity',18,true),used=num('used')
+  const free=equity>used?equity-used:0n,minimum=decimal(value('reserveMin'))
+  const short=minimum>free/10n**12n?minimum-free/10n**12n:0n
+  const requested=decimal(value('reserveHold'))
+  return {cash,transit,short,equity,used,reserved:$('reservePolicy').selectedIndex===1&&!revoked&&short>requested?
+   (short>cash.Elysium?cash.Elysium:short):requested}
+ }
+ function refresh(){
+  try{
+   const data=reserve(),{cash,short,reserved}=data
+   const held=num('qtyEly')+num('qtyHyper')+num('qtyArc')
+   const r=ReserveModel.summary({...data,held,position:num('position',18,true),locked:num('locked'),price:num('labPrice')})
+   const summary={'Total protocol equity · USD':fmt(r.total),'Reserve USDC':fmt(r.reserves,6),'Hedge collateral · USD':fmt(r.collateral),
+    ['Net · '+market()]:fmt(r.net),'Coverage %':fmt(r.coverage),'In transit · USDC':fmt(r.transit,6)}
+   figures('reserveOverview',summary)
+   const funds={'Available USDC':fmt(r.available,6),['Committed · '+market()]:fmt(r.committed),'Reserved USDC':fmt(reserved,6),'Free margin · USD':fmt(r.free)}
+   figures('reserveUnified',{...summary,...funds})
+   figures('paperBalances',funds)
+   const routes=L.routes({...cash,Elysium:cash.Elysium-reserved},short||1n)
+   put('reserveAdvice',short?'Free margin gap '+fmt(short,6)+' USD · '+(reserved>=short?'Covered by earmark · funding still required':routes.find(r=>r.eligible)?.path||'No funded route'):'Free margin above configured minimum')
+   put('paperIdentity',(paper||'Session model')+' · '+key()+' · '+(revoked?'Automation revoked':'Simulation only'))
+  }catch(e){for(const id of ['reserveOverview','reserveUnified','paperBalances','reserveAdvice'])put(id,e.message)}
+ }
  function reset(){
   accountRead?.abort();clearTimeout(expiry)
+  paper=null;events=[];swapRef=null;revoked=false
+  $('reserveHold').value='0';$('reservePolicy').selectedIndex=0
+  put('paperEvents','')
   active=null;history=[];last=0;engine=HedgeOrders.local()
   $('hcMode').selectedIndex=0
   $('hcSource').selectedIndex=0
@@ -109,6 +159,7 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
   if(active.source==='Hyperliquid API')check(getMarket()?.until===active.until,'Refresh market and prepare again')
   log(engine.submit(active.id,scope,price,true))
   last=Date.now()
+  event('Submitted',active.id);event('Acknowledged · paper',active.id);saveCycle()
  }
  function fillPart(qty,price){
   const fee=(qty*price*35n+100000n*Q-1n)/(100000n*Q)
@@ -119,6 +170,8 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
   set('labused',used>0n?used:0n)
   set('labequity',num('equity',18,true)-fee)
   set('labposition',updated)
+  event(active.status+' · residual '+fmt(active.actualResidual),active.id,active.fills.at(-1).id)
+  saveCycle();refresh()
   hedge()
  }
  function fill(half){
@@ -136,15 +189,35 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
   }
  }
  function action(id,fn){
-  $(id).onclick=()=>{try{fn()}catch(e){put('hcState','Hold · '+e.message)}}
+  $(id).onclick=()=>{try{fn();refresh()}catch(e){put('hcState','Hold · '+e.message)}}
  }
+ action('createPaper',()=>{
+  check(!pending(),'Resolve open order first')
+  check(!paper&&!localStorage.getItem(store()),'Recover the existing cycle')
+  paper='paper-'+crypto.randomUUID();event('Account created',paper);saveCycle()
+ })
+ action('revokePaper',()=>{revoked=true;$('hcMode').selectedIndex=0;$('reservePolicy').selectedIndex=0;event('Auto revoked',paper||key());saveCycle()})
+ action('timeoutPaper',()=>{check(pending(),'No open order');event('Timeout · reconcile before retry',active.id);saveCycle();put('hcState','Order unresolved · recover or cancel')})
+ action('resumePaper',()=>{
+  const saved=decode(localStorage.getItem(store()))
+  check(saved&&!capital().busy,'No saved cycle or transfer pending')
+  const s=key()+'/'+market()
+  const next=HedgeOrders.local()
+  const restored=['Partial','Submitted'].includes(saved.active?.status)?next.restore(saved.active,s):null
+  for(const el of lab.querySelectorAll('#lotFields input,#routeFields input,#reserveHold'))el.value=saved.inputs[el.id]??el.defaultValue
+  engine=next;active=restored;scope=s;paper=saved.paper;events=saved.events;last=saved.last;revoked=saved.revoked;swapRef=saved.swapRef
+  $('hcMode').selectedIndex=0;$('reservePolicy').selectedIndex=0
+  if(active)log(active)
+  else put('hcOrder','No open order · re-evaluate exposure')
+  event('Restored · manual mode',paper||key());hedge()
+ })
  action('hcPlan',prepare)
  action('hcSend',send)
  action('hcPartial',()=>fill(true))
  action('hcFill',()=>fill(false))
  for(const [id,status] of [['hcCancel','Cancelled'],['hcReject','Rejected']])action(id,()=>{
   check(pending(),'No pending order')
-  log(engine.update(active.id,scope,{status}))
+  log(engine.update(active.id,scope,{status}));event(status,active.id);saveCycle()
  })
  action('hcApply',()=>{
   check(!pending(),'Resolve the open order first')
@@ -159,17 +232,22 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
    const scale=10n**30n
    const cost=change>0n?gross/scale:-((gross+scale-1n)/scale)
    check(cost!==0n,'Below one micro-USDC')
-   settleSwap(cost)
+   settleSwap(cost,reserve().reserved)
+   swapRef='swap-'+crypto.randomUUID()
+   for(const stage of ['Swap observed','Reserves reconciled','Exposure '+fmt(quote.delta),quote.source,active?'Prepared · '+active.id:'Hold','Risk checked'])event(stage,swapRef)
+   saveCycle()
    hedge()
    put('hcState',$('hcState').textContent+' · Paper swap · Pool USDC change '+fmt(-cost,6))
   }catch(error){
    active=null;set('labqtyEly',previous);hedge();put('hcMetrics','');put('hcOrder','Swap rolled back')
    throw error
   }
-  if($('hcMode').selectedIndex===1&&active){send();fill(false)}
+  if(!revoked&&$('hcMode').selectedIndex===1&&active){send();fill(false)}
  })
  lab.addEventListener('input',e=>{
-  if(e.target.id==='labAsset'){reset();return}
+  if(e.target.id==='labAsset'){reset();refresh();return}
+  if(e.target.id==='hcMode'&&revoked&&e.target.selectedIndex===1)e.target.selectedIndex=0
+  refresh()
   if(pending()&&e.target.id.startsWith('lab')&&e.target.id!=='labposition'){
    log(engine.update(active.id,scope,{status:'Cancelled'}))
    put('hcOrder','Paper remainder cancelled after changing inventory inputs')
@@ -183,5 +261,5 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
    active=null;put('hcOrder','No prepared order');put('hcMetrics','');put('hcState','Inputs changed · Prepare again')
   }
  })
- return {reset}
+ return {reset,refresh,reserve}
 }

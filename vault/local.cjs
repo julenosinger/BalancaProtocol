@@ -60,6 +60,25 @@ async function run(){
  assert.equal(swap.args.id,hedge.args.id)
  assert.equal(hedge.args.exposure,await v.exposure())
  console.log('LOCAL',receipt.hash,swap.args.id,String(hedge.args.exposure))
+ const proof={chain:99801,address:v.target,runtime:e.keccak256(await p.getCode(v.target)),tx:receipt.hash,blockHash:receipt.blockHash}
+ const observe=require('./observe.cjs')
+ const verified=await observe(p,proof)
+ await assert.rejects(observe(p,{...proof,blockHash:e.ZeroHash}))
+ const lab=require('../multi/protocol'),strategy=require('../execution/strategy'),executor=require('../execution/orders').local()
+ const observed=verified.balances[0]
+ const acct=lab.inventory([{owner:'protocol',mode:'simulation',id:verified.key,asset:'HYPE',chain:'Elysium',
+  amount:observed.reserves*q/verified.unit,locked:observed.committed*q/verified.unit}],'HYPE',verified.target*q/verified.unit,0n,0n,5000n*q)
+ const plan=strategy.plan(acct,{price:100n*q,oracle:100n*q,depth:100n*q,impactBps:2n,spread:10n,funding:0n,lot:q/100n,vol:4n,until:Date.now()+15000},
+  {ratio:10000n,maxBasis:50n,volLimit:100n,budget:20n,style:'Full',frequency:0n,elapsed:1n,
+   maxSize:100n*q,marginLimit:8000n,maxBps:50n,orders:[]})
+ const id=swap.args.id.slice(0,34)
+ executor.prepare({...plan,position:0n},verified.key,'Local',id)
+ assert.throws(()=>executor.prepare({...plan,position:0n},verified.key,'Local',id))
+ const sent=executor.submit(id,verified.key,plan.fillPrice,true)
+ assert.equal(sent.actualResidual,verified.exposure)
+ const done=executor.update(id,verified.key,{id:'local-test',qty:-plan.order,price:plan.fillPrice,fee:plan.cost})
+ assert.equal(done.actualResidual,0n)
+ console.log('LOCAL swap proof',verified.key,'PAPER only',sent.status,done.status,'residual',String(done.actualResidual))
  await assert.rejects(trader.swap.staticCall(...args))
  await assert.rejects(trader.swap.staticCall(...conflict))
  let seed=314159n

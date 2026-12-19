@@ -68,7 +68,17 @@ const HedgeOrders=(()=>{
    }
    return structuredClone(r)
   }
-  return {prepare,submit,update}
+  function restore(r,scope){
+   check(r.scope===scope&&r.mode==='simulation'&&r.canExecute===false&&['Submitted','Partial'].includes(r.status),'Invalid paper snapshot')
+   const replay=local(()=>r.until-1)
+   replay.prepare({...r,until:r.until},scope,r.adapter,r.id)
+   let row=replay.submit(r.id,scope,r.fillPrice,true)
+   for(const f of r.fills)row=replay.update(r.id,scope,f)
+   check(row.filled===r.filled&&row.actualResidual===r.actualResidual&&!records.has(r.id),'Inconsistent paper fills')
+   records.set(r.id,structuredClone(row))
+   return row
+  }
+  return {prepare,submit,update,restore}
  }
  return {local,preview}
 })()

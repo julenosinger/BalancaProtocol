@@ -310,7 +310,8 @@ const MultiView=(()=>{
  function compare(){
   put('routeRows','')
   try{
-   const routes=L.routes(state&&state.index<5?state.balances:balances(),amount())
+   const {cash,reserved}=center.reserve()
+   const routes=L.routes({...cash,Elysium:cash.Elysium-reserved},amount())
    for(const r of routes){
     const row=$('routeRows').insertRow()
     for(const cell of [r.source+(r.path.includes('CCTP')?' · CCTP':'')+(r.eligible?'':' · Insufficient'),fmt(r.free,6),fmt(r.fee,6),fmt(r.gas,6),r.seconds,r.risk])row.insertCell().textContent=cell
@@ -334,6 +335,7 @@ const MultiView=(()=>{
    if(!state||state.index===5){
     const [from,to]=paths[value('simRoute')],cash=balances()
     check(amount()>0n,'Positive amount required')
+    if(from==='Elysium')check(cash.Elysium-amount()>=center.reserve().reserved,'Reserved for hedge')
     const fee=paths[value('simRoute')][2]==='CCTP Standard'?95000n:from==='Gateway'?75000n:0n
     state={index:0,from,to,amount:amount(),balances:cash,pending:0n,fee,initial:Object.values(cash).reduce((a,b)=>a+b)}
    }else state=L.advance(state)
@@ -341,19 +343,23 @@ const MultiView=(()=>{
     for(const [name,v] of Object.entries(state.balances))$('fund'+name).value=fmt(v,6).replaceAll(',','')
     compare();hedge()
    }
-   progress();compare();hedge()
+   progress();compare();hedge();center.refresh()
    try{sessionStorage.setItem(storeKey(),JSON.stringify({state,cash:balances(),route:value('simRoute')},(_,v)=>typeof v==='bigint'?String(v)+'n':v))}catch{}
   }catch(e){put('progress',e.message)}
  }
- function settleSwap(cost){
+ function capital(){
+  const busy=state&&state.index<5
+  return {busy,cash:busy?state.balances:balances(),transit:busy?state.pending:0n}
+ }
+ function settleSwap(cost,reserved){
   check(!state||state.index===5,'Finish or reset the simulated transfer first')
   const remaining=decimal(value('fundElysium'),6)-cost
-  check(remaining>=0n,'Insufficient simulated Elysium USDC')
+  check(remaining>=reserved,'Insufficient unreserved Elysium USDC')
   reset()
   $('fundElysium').value=fmt(remaining,6).replaceAll(',','')
   compare()
  }
- const center=HedgeCenter({lab,value,put,fmt,figures,num,hedge,settleSwap,getChain:()=>chain,getMarket:()=>snapshot})
+ const center=HedgeCenter({lab,value,put,fmt,figures,num,hedge,settleSwap,capital,getChain:()=>chain,getMarket:()=>snapshot})
  function select(key){
   resetMarket()
   chain=key==='simulation'?null:C.get(key)
@@ -380,7 +386,7 @@ const MultiView=(()=>{
     progress()
    }
   }catch{reset()}
-  hedge();compare()
+  hedge();compare();center.refresh()
  }
  function tab(key){
   if(key!=='readTab')resetMarket()
@@ -405,7 +411,7 @@ const MultiView=(()=>{
  $('startOver').onclick=()=>{
   reset()
   for(const el of lab.querySelectorAll('#routeFields input'))el.value=el.defaultValue
-  compare();hedge()
+  compare();hedge();center.refresh()
  }
  $('openRouter').onclick=()=>{
   $('readTab').click()

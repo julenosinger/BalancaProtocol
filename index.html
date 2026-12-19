@@ -228,6 +228,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
   <button id="modelReview">Review swap</button><small class="noSend">Simulation only · No funds moved</small>
  </section>
 </div>
+<section class="tools"><div class="row"><h2>Protocol overview</h2><span class="tag">Hedge Center simulation</span></div><div id="reserveOverview" class="figures"></div></section>
 <dialog id="swapDialog"><form method="dialog"><h2>Swap preview</h2><p id="dialogText"></p><p class="dim">Model only. This preview cannot move funds or create an order.</p><button>Close</button></form></dialog>
 <section id="modelActivity" hidden><div class="row"><h2>Strategy activity</h2><small>Demo · Last 12 model events</small></div><div class="scroll"><table><thead><tr><th>Tick</th><th>Action</th><th>HYPE</th><th>Price</th></tr></thead><tbody id="modelEvents"></tbody></table></div></section>
 </div>
@@ -300,6 +301,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
   </section>
   <section class="tools" id="capitalTools">
    <div class="row"><h2>Capital operations</h2><span class="tag" id="capitalNetwork"></span></div>
+   <details><summary>Protocol balance · Simulation only</summary><p>Personal balances above are excluded. HyperCore router funds are modeled separately from posted margin.</p><div id="reserveUnified" class="figures"></div></details>
    <small id="capitalIdentity"></small>
    <details><summary>Owner journal · Device recovery</summary>
    <p>Sign in with an EVM account for 15 minutes. Only public operation details are synchronized. Never sign a transfer to recover history.</p>
@@ -615,5 +617,5 @@ setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i+
 <script src="balances/routes.js"></script>
 <script src="balances/engine.js"></script>
 <script src="unified-balance.js"></script><script src="market/sources.js"></script><script src="market/analysis.js"></script><script src="market/transport.js"></script><script src="market/session.js"></script>
-<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="execution/keccak.js"></script><script src="execution/reconciliation.js"></script><script src="execution/replay.js"></script><script src="execution/journal.js"></script><script src="execution/inventory.js"></script><script src="execution/strategy.js"></script><script src="execution/orders.js"></script><script src="execution/cloud.js"></script><script src="execution/center.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script></body></html>
+<script src="multi/protocol.js"></script><script src="multi/gateway.js"></script><script src="execution/keccak.js"></script><script src="execution/reconciliation.js"></script><script src="execution/replay.js"></script><script src="execution/journal.js"></script><script src="execution/inventory.js"></script><script src="execution/strategy.js"></script><script src="execution/orders.js"></script><script src="execution/cloud.js"></script><script src="execution/reserves.js"></script><script src="execution/center.js"></script><script src="multi/view.js"></script><script src="monitor.js"></script></body></html>
 
