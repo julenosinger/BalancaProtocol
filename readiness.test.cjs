@@ -31,6 +31,8 @@ test('official rejection and zero liquidity yield no credit, unknown and interru
  assert.throws(()=>reconcile({core:{...market,rows:[]}}),/Incomplete/)
 })
 test('progressive residual, inventory reversal, daily limit, legacy cap and deficit direction',()=>{
+ for(const delta of [-101n,-100n,0n,100n,101n])assert.equal(H.withinBand(10000n,10000n+delta),delta>=-100n&&delta<=100n)
+ assert.equal(H.withinBand(0n,0n),false)
  const guard={minMargin:1n,maxPosition:20n*Q,maxResidual:Q,day:0n,dailyLimit:5n*Q,dailyUsed:2n*Q,marginDeficit:false,riskBreach:true}
  const decide=opt=>R.decision({base:12n*Q,qty:2n*Q,core:market,reported:{position:-Q},limit:3n*Q,time:1000,progressive:true,proposing:true,guard,...opt})
  assert.equal(decide(),-2n*Q)

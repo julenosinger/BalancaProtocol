@@ -49,6 +49,7 @@ function render(){
   const r=H.exposure(s.base.reserves,core.position)
   risk['Residual after exchange fills']=base(r.residual)+' '+core.coin
   risk['Hedge ratio']=r.ratio
+  risk['Hyperliquid mark / oracle']=H.withinBand(core.oracle,core.mark)?'Within 1% at observation':'Outside 1% · check prices before trading'
   metrics('coreMetrics',core.metrics)
  }
  if(live.guard.maxResidual!==undefined){
@@ -387,7 +388,7 @@ async function pricing(s,mode){
   same(s.id,s.c)
   $('feedOracle').value=formatUnits(r.oracle/10n**12n,6)
   $('feedMark').value=formatUnits(r.mark/10n**12n,6)
-  put('protocolAction','HyperEVM L1Read · block '+r.height+' · verify depth and basis points separately')
+  put('protocolAction','HyperEVM L1Read · block '+r.height+(H.withinBand(r.oracle,r.mark)?' · check depth and basis points':' · mark and oracle differ by over 1%. Wait for a valid price before trading.'))
   return
  }
  const reference=mode==='sendReference'
@@ -398,8 +399,10 @@ async function pricing(s,mode){
  }
  const args=reference?[amount('feedReference',6),t]:[[amount('feedOracle',6),amount('feedMark',6),amount('feedDepth',s.dp),t,
   bps('feedSpread'),bps('feedVolatility'),bps('feedSlippage'),bps('feedFunding',true)]]
+ if(!reference)check(H.withinBand(args[0][0],args[0][1]),'This observation fails the AMM mark / oracle limit of 1%. Review the market.')
  if(onHyper&&!reference){
   const r=await ChainRegistry.l1(s.c,'HYPE',controller.signal)
+  check(H.withinBand(r.oracle,r.mark),'Current HyperEVM prices differ by over 1%. Read the market again before publishing.')
   for(const [v,p] of [[args[0][0],r.oracle],[args[0][1],r.mark]])check(abs(v*10n**12n-p)*100n<=p,'Sample diverges from current L1Read by over 1%')
  }
  const method=reference?'attest':'observe'

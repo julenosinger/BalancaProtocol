@@ -62,13 +62,16 @@ async function observe(c,post,user,coin,signal){
   'Recent fills':rows.length,'Historical orders returned':history?.filter(r=>r.order?.coin===coin).length??'—'},
   history:history?.filter(r=>r.order?.coin===coin).slice(0,20)}
 }
+function withinBand(oracle,mark){
+ return oracle>0n&&mark>0n&&abs(mark-oracle)*100n<=oracle
+}
 function decision(market,base,qty,floor){
  const {residual}=exposure(base,market.position)
  check(abs(residual)>0n&&qty>0n&&qty<=abs(residual)&&qty%market.lot===0n,'Use whole lots within the verified residual')
  check(market.orders.length===0,'Resolve open orders first')
  check((residual>0n?market.bid:market.ask)>0n,'No executable liquidity on this side')
  check(market.margin>=floor*10n**12n||abs(market.position+(residual>0n?-qty:qty))<abs(market.position),'Restore margin or reduce the position')
- check(abs(market.mark-market.oracle)*100n<=market.oracle,'Mark deviates from oracle by over 1%')
+ check(withinBand(market.oracle,market.mark),'Mark deviates from oracle by over 1%')
  const order=residual>0n?-qty:qty
  check(market.position*order>=0n||qty<=abs(market.position),'Close the existing position first')
  return order
@@ -84,6 +87,6 @@ function ticket(core,order,limit,mandate,id,chain,preview){
  const iface=new Interface(['function sendRawAction(bytes)'])
  return {cloid,exchange,target:writer.target,data:iface.encodeFunctionData('sendRawAction',[writer.sendRawAction])}
 }
-module.exports={observe,exposure,coinFor,ticket,decision,reconcileFills}
+module.exports={withinBand,observe,exposure,coinFor,ticket,decision,reconcileFills}
 
 module.exports.orderId=orderId
