@@ -20,6 +20,29 @@ const AdaptiveHedge=(()=>{
    spread:sample.report.derived.spreadBps,vol:sample.vol,until:sample.until,
    source:'Hyperliquid API',l1:sample.l1}
  }
+ // Integer prices are always valid on Hyperliquid, even above five digits.
+ function tickFor(price,lot){
+  check(price>0n&&lot>=10n**12n&&lot<=Q&&/^10*$/.test(String(lot)),'Invalid tick inputs')
+  return 10n**BigInt(Math.min(18,Math.max(String(price).length-5,31-String(lot).length)))
+ }
+ function sweep(levels,buy,requested,raw,lot,tick=tickFor(raw,lot)){
+  check(tick>0n&&lot>0n&&raw>0n&&requested>=0n,'Bad limit')
+  const limit=(buy?raw/tick:ceil(raw,tick))*tick
+  let previous,depth=0n,remaining=requested
+  const fills=[]
+  for(const {price,size} of levels){
+   check(price>0n&&size>0n&&(!previous||(buy?price>previous:price<previous)),'Unordered book')
+   previous=price
+   if(buy?price>limit:price<limit)continue
+   const available=size/lot*lot
+   depth+=available
+   const qty=min(available,remaining/lot*lot)
+   if(qty)fills.push({size:qty,price})
+   remaining-=qty
+  }
+  const stats=estimate(fills,requested,buy)
+  return {...stats,limit,depth,fills,worst:fills.at(-1)?.price??null}
+ }
  function plan(account,m,opts){
   const {ratio,maxBasis,volLimit,budget,style,manual,frequency,elapsed}=opts
   const {price,oracle,spread,vol,lot}=m
@@ -39,9 +62,14 @@ const AdaptiveHedge=(()=>{
   }
   const buy=desired>account.position
   const side=m.book&&(buy?m.book.asks:m.book.bids)
-  const depth=side?side.reduce((sum,l)=>sum+l.size,0n):m.depth
-  const size=min(min(abs(desired-account.position),opts.maxSize),depth)
-  const walk=side&&size?estimate(side,size,buy):null
+  const reference=side?side[0]?.price:price
+  check(reference>0n&&opts.maxBps>=0n&&opts.maxBps<B,'No valid inside price')
+  const raw=buy?reference*(B+opts.maxBps)/B:ceil(reference*(B-opts.maxBps),B)
+  const gap=desired-account.position
+  const requested=min(min(abs(gap),opts.maxSize),gap*account.position<0n?abs(account.position):abs(gap))
+  const walk=side?sweep(side,buy,requested,raw,lot):null
+  const depth=walk?.depth??m.depth
+  const size=min(requested,depth)
   const impact=side?(walk?.slippageBps??0n):m.impactBps
   const opening=account.position*(desired-account.position)>=0n&&size>0n
   if(opening)check(account.equity>0n&&account.margin*B<account.equity*opts.marginLimit,'Margin utilization · hold')
@@ -57,19 +85,20 @@ const AdaptiveHedge=(()=>{
    d.order=d.cost=d.carry=d.notional=0n
    d.residual=delta+d.projected
   }
-  const reference=side?side[0].price:price
-  const executable=side&&d.order?estimate(side,abs(d.order),buy):null
+  const executable=side&&d.order?sweep(side,buy,abs(d.order),raw,lot):null
   const fillPrice=executable?.vwap??(price+(buy?1n:-1n)*price*impact/B)
-  const limit=buy?reference*(B+opts.maxBps)/B:ceil(reference*(B-opts.maxBps),B)
+  const limit=walk?.limit??raw
   check(opts.maxBps<B&&limit>0n&&(!d.order||(buy?fillPrice<=limit:fillPrice>=limit)),'Price outside limit')
   const carry=d.carry>0n?d.carry:0n
   const risk=ceil(abs(d.residual)*vol,abs(delta)+Q)
   const skew=delta*min(100n,abs(delta)*10n/Q)/(abs(delta)||1n)
   const edge=ceil(spread,2n)+vol+risk+basis+ceil((d.cost+carry)*B,d.notional||1n)
   check(edge+abs(skew)<B,'Unsafe quote')
-  return {...d,lot,price,limit,fillPrice,impact,basis,depth,ratio:target,source:m.source,
+  return {...d,lot,price,limit,fillPrice,impact:executable?.slippageBps??impact,basis,depth,ratio:target,source:m.source,
+   requested,eligible:abs(d.order),unrouted:requested-abs(d.order),levels:executable?.fills,
+   worst:executable?.worst??(d.order?fillPrice:null),
    bid:price*(B-edge-skew)/B,ask:ceil(price*(B+edge-skew),B),index:m.index,until:m.until}
  }
- return {plan,market,strategies}
+ return {plan,market,strategies,sweep,tickFor}
 })()
 if(typeof module==='object')module.exports=AdaptiveHedge

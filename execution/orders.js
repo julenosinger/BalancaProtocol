@@ -1,6 +1,7 @@
 // Unsigned adapter previews. No signer and no network submission path.
 const HedgeOrders=(()=>{
  const {check}=typeof module==='object'?require('../balances/common'):BalanceData
+ const strategy=typeof module==='object'?require('./strategy'):AdaptiveHedge
  const Q=10n**18n,abs=x=>x<0n?-x:x
  const units=x=>(x/Q)+'.'+(x%Q).toString().padStart(18,'0').replace(/0+$/,'').padEnd(1,'0')
  const word=n=>BigInt(n).toString(16).padStart(64,'0')
@@ -12,7 +13,7 @@ const HedgeOrders=(()=>{
   if(!Number.isSafeInteger(p.index))return {adapter,mode:'simulation',reason:'Read a live market to resolve the asset index'}
   check(p.index>=0&&p.index<2**32&&/^0x[0-9a-f]{32}$/.test(id)&&size>0n&&size%p.lot===0n,'Invalid order encoding')
   const reduce=p.position*p.order<0n
-  const tick=10n**BigInt(Math.min(18,Math.max(p.limit.toString().length-5,30-(p.lot.toString().length-1))))
+  const tick=strategy.tickFor(p.limit,p.lot)
   const limit=(buy?p.limit/tick:(p.limit+tick-1n)/tick)*tick
   check(limit>0n&&(buy?limit>=p.fillPrice:limit<=p.fillPrice),'No executable tick inside limit')
   if(adapter==='Exchange API')return {type:'order',orders:[{a:p.index,b:buy,p:units(limit),s:units(size),r:reduce,t:{limit:{tif:'Ioc'}},c:id}],grouping:'na'}
@@ -24,10 +25,12 @@ const HedgeOrders=(()=>{
  function local(clock=Date.now){
   const records=new Map()
   function prepare(plan,scope,adapter='Simulation',id='0x'+crypto.randomUUID().replaceAll('-','')){
+   check(!plan.levels||plan.levels.every(l=>l.size>0n&&l.size%plan.lot===0n&&
+    (plan.order>0n?l.price<=plan.limit:l.price>=plan.limit))&&plan.levels.reduce((n,l)=>n+l.size,0n)===abs(plan.order),'Ineligible IOC')
    check(plan.mode==='simulation'&&plan.canExecute===false&&plan.order&&plan.order%plan.lot===0n&&
     plan.fillPrice>0n&&clock()<plan.until&&!records.has(id),'Hold, stale or duplicate')
    const payload=preview(adapter,plan,id)
-   const row={...plan,id,scope,adapter,payload,status:'Prepared',filled:0n,gross:0n,fees:0n,fills:[],average:null,actualResidual:plan.delta+plan.position}
+   const row={...plan,id,scope,adapter,payload,status:'Prepared',cancelled:0n,filled:0n,gross:0n,fees:0n,fills:[],average:null,actualResidual:plan.delta+plan.position}
    records.set(id,row)
    return structuredClone(row)
   }
@@ -49,6 +52,7 @@ const HedgeOrders=(()=>{
    check(['Submitted','Partial'].includes(r.status),'Inactive order')
    if(event.status==='Cancelled'||event.status==='Rejected'){
     check(event.status!=='Rejected'||!r.filled,'Cannot reject past fills')
+    r.cancelled=abs(r.order)-r.filled
     r.status=event.status
    }else{
     const {qty,price,fee}=event

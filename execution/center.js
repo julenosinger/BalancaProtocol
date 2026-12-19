@@ -66,7 +66,7 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
  }
  function log(row){
   active=row
-  const line=row.status+' · '+row.id+' · Requested '+fmt(row.order)+' · Filled '+fmt(row.filled)+' · Avg '+fmt(row.average)+' · Fees $'+fmt(row.fees)+' · Actual paper residual '+fmt(row.actualResidual)
+  const line=row.status+' · '+row.id+' · Requested '+fmt(row.order)+' · Filled '+fmt(row.filled)+' · Cancelled '+fmt(row.cancelled)+' · Avg '+fmt(row.average)+' · Fees $'+fmt(row.fees)+' · Actual paper residual '+fmt(row.actualResidual)
   put('hcOrder',line)
   history.unshift(line+' · '+JSON.stringify(row.status==='Prepared'?row.payload:row.fills,(_,v)=>typeof v==='bigint'?String(v):v))
   $('hcHistory').replaceChildren(...history.slice(0,50).map(s=>{const p=document.createElement('p');p.textContent=s;return p}))
@@ -94,7 +94,7 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
    orders:pendingSize?[{id:'pending',quantity:pendingSize,filled}]:[]})
   figures('hcMetrics',{'Inventory':fmt(account.held),'Net':fmt(account.net),'Perp / ideal':fmt(account.position)+' / '+fmt(d.desired),
    'Target hedge %':d.delta?fmt(abs(d.desired)*100n*Q/abs(d.delta)):'—','Free margin':fmt(account.freeMargin),
-   'Funding · bps':m.funding,'Projected residual':fmt(d.residual),'Execution / carry':fmt(d.cost)+' / '+fmt(d.carry),
+   'Funding · bps':m.funding,'Requested / eligible':fmt(d.requested)+' / '+fmt(d.eligible),'Unrouted':fmt(d.unrouted),'Limit / worst':fmt(d.limit)+' / '+fmt(d.worst),'Projected residual':fmt(d.residual),'Execution / carry':fmt(d.cost)+' / '+fmt(d.carry),
    'PropAMM bid / ask · model':fmt(d.bid)+' / '+fmt(d.ask),'Impact · bps':d.impact})
   put('hcState',asset+' · '+m.source+' · '+(d.flags.join(' · ')||'Within model limits'))
   if(!d.order){put('hcOrder','Hold · No order');return d}
@@ -110,12 +110,7 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
   log(engine.submit(active.id,scope,price,true))
   last=Date.now()
  }
- function fill(half){
-  check(pending(),'No pending order')
-  const left=abs(active.order)-active.filled
-  const qty=half?left/(2n*active.lot)*active.lot:left
-  check(qty,'Below one lot · use Fill remaining')
-  const price=active.fillPrice
+ function fillPart(qty,price){
   const fee=(qty*price*35n+100000n*Q-1n)/(100000n*Q)
   log(engine.update(active.id,scope,{id:crypto.randomUUID(),qty,price,fee}))
   const updated=active.position+(active.order>0n?active.filled:-active.filled)
@@ -125,6 +120,20 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
   set('labequity',num('equity',18,true)-fee)
   set('labposition',updated)
   hedge()
+ }
+ function fill(half){
+  check(pending(),'No pending order')
+  const left=abs(active.order)-active.filled
+  let qty=half?left/(2n*active.lot)*active.lot:left,skip=active.filled
+  check(qty,'Below one lot · use Fill remaining')
+  if(!active.levels)return fillPart(qty,active.fillPrice)
+  for(const l of active.levels){
+   if(skip>=l.size){skip-=l.size;continue}
+   const part=qty<l.size-skip?qty:l.size-skip
+   fillPart(part,l.price)
+   qty-=part;skip=0n
+   if(!qty)break
+  }
  }
  function action(id,fn){
   $(id).onclick=()=>{try{fn()}catch(e){put('hcState','Hold · '+e.message)}}
