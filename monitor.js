@@ -29,12 +29,12 @@
    onBalance=key==='balanceTab'
    nav.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.id===key)))
    $('gasHint').hidden=!onTrade
-   $('liveMonitor').hidden=$('strategy').hidden=onTrade||onBalance
+   $('liveMonitor').hidden=onTrade||onBalance
+   window.dispatchEvent(new CustomEvent('balanca-tab',{detail:key}))
    $('unifiedBalance').hidden=!onBalance
    unified.context(adapter?.name.toLowerCase(),address,onBalance)
    $('trading').hidden=!onTrade
-   $('modelActivity').hidden=key!=='eventsTab'
-   Strategy.details(key==='riskTab')
+
    put('walletTag',onTrade?'Test tokens':'Balance reads')
    put('walletHint',onTrade?'Connect on chain 99801. Review each approval and trade separately in your wallet.':walletHint)
    if(onBalance){
@@ -51,7 +51,7 @@
    }
    if(wasBalance&&!onBalance&&!onTrade&&active){paint();refresh()}
    if(scroll){
-     const target={balanceTab:'unifiedBalance',readTab:'liveMonitor',riskTab:'decision',eventsTab:'modelActivity',tradeTab:onTrade?'trading':'swapPreview'}[key]
+     const target={balanceTab:'unifiedBalance',readTab:'liveMonitor',riskTab:'protocolData',eventsTab:'protocolData',tradeTab:'protocolData'}[key]
      if(target)$(target).scrollIntoView({block:'nearest'})
      else window.scrollTo(0,0)
    }
@@ -209,7 +209,7 @@
    window.scrollTo(0,0)
    if(!active){document.title='Balança · Market simulator';plot();return}
 
-   Strategy.reset()
+   $('paperMode').open=false
    put('tradeTab',next!==Networks.testnet?'Swap preview':'Trading')
    const {name,chain,rpcURL,infoURL,explorer}=adapter
    const title=adapter.family+' '+name

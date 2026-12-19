@@ -188,8 +188,6 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <div class="grid" id="activity"><section><div class="row"><h2>Execution log</h2><button id="export">Export CSV ↓</button></div>
 <div id="log"><table><thead><tr><th>Tick</th><th>Pool action</th><th><span data-base>ETH</span></th><th>Price</th></tr></thead><tbody id="events"></tbody></table></div></section>
 </div>
-<div id="offlineLab"></div><footer>Each pair keeps its own run until reload. Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
-<main id="monitor" hidden>
 <div id="strategy">
 <div class="row pairBar">
  <div class="row"><span class="coins"><i>W</i><i>$</i></span><h1>WHYPE / USDC</h1><span class="pill">PropAMM</span></div>
@@ -217,7 +215,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
   <div class="explain"><span>&lt;/&gt; &nbsp; Hedge model</span><span id="decisionNote"></span></div>
   <p hidden class="dim" id="decisionDetail">The chart replays a separate synthetic strategy. The preview models one sale into a neutral pool at the last model price, with a 10 HYPE cap and immediate hedging. CoinGecko and HyperCore precompile inputs are not connected. No hedge is submitted.</p>
  </section>
- <section id="swapPreview">
+ <section id="modelSwapPreview">
   <div class="row"><h2><svg viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h9m4 0h5"/><circle cx="9" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg> Swap</h2><span class="pill">Preview</span></div>
   <div class="amountBox"><label for="modelAmount">You pay</label><div><input id="modelAmount" inputmode="decimal" value="10.00" autocomplete="off"><i>W</i> WHYPE</div></div>
   <span id="downArrow">↓</span>
@@ -230,8 +228,68 @@ body[data-env="testnet"]{--accent:var(--blue)}
 </div>
 <section class="tools"><div class="row"><h2>Protocol overview</h2><span class="tag">Hedge Center simulation</span></div><div id="reserveOverview" class="figures"></div></section>
 <dialog id="swapDialog"><form method="dialog"><h2>Swap preview</h2><p id="dialogText"></p><p class="dim">Model only. This preview cannot move funds or create an order.</p><button>Close</button></form></dialog>
-<section id="modelActivity" hidden><div class="row"><h2>Strategy activity</h2><small>Demo · Last 12 model events</small></div><div class="scroll"><table><thead><tr><th>Tick</th><th>Action</th><th>HYPE</th><th>Price</th></tr></thead><tbody id="modelEvents"></tbody></table></div></section>
+<section id="modelActivity"><div class="row"><h2>Strategy activity</h2><small>Demo · Last 12 model events</small></div><div class="scroll"><table><thead><tr><th>Tick</th><th>Action</th><th>HYPE</th><th>Price</th></tr></thead><tbody id="modelEvents"></tbody></table></div></section>
 </div>
+<div id="offlineLab"></div><footer>Each pair keeps its own run until reload. Simulated data only · No wallet or real funds. New scenarios restart at tick 0. Play advances the market. Reset clears manual trades. Replay repeats the last run including manual orders and settings. Stop freezes the simulation until resumed. CSV includes the latest 100 fills.</footer></main>
+<main id="monitor" hidden>
+<section id="protocolData" class="tools">
+ <div class="row"><h2 id="protocolTitle">Protocol overview</h2><span class="tag" id="protocolSource">No deployment selected</span>
+ <button id="forgeVerify">Verify &amp; refresh</button></div>
+ <p class="dim" id="forgeStatus" role="status">Select a deployment to view verified reserves.</p>
+ <div id="protocolMetrics" class="figures"></div>
+ <div id="chartArea"></div>
+ <div id="protocolHistory" class="scroll"></div>
+ <details id="forgePanel">
+  <summary>ContractForge · Verify deployed reserves</summary>
+  <p>Verify a local manifest or open a public deployment from this network. Publishing stores the verified manifest and indexes its public history in D1.</p>
+  <div class="row"><label>Deployment manifest <input type="file" accept=".json" id="forgeManifest"></label>
+  <button id="publishMarket">Register public market</button><button id="listMarkets">Discover deployments</button></div>
+  <div class="row"><label>Pool address <input list="poolList" id="openAddress" autocomplete="off" placeholder="0x…"></label>
+  <datalist id="poolList"></datalist><button id="openMarket">Recover &amp; verify</button>
+  <button id="syncMarket">Sync history</button><button id="nextEvents">Older events</button></div>
+  <pre id="forgeView"></pre>
+ </details>
+ <div id="swapPreview" hidden>
+  <h3>PropAMM swap</h3>
+  <div class="row"><label>Direction <select id="forgeDirection"><option value="buy">Buy base</option><option value="sell">Sell base</option></select></label>
+  <label>Base amount <input id="forgeSize" inputmode="decimal" autocomplete="off"></label>
+  <label>Trader address <input id="forgeTrader" placeholder="0x…" autocomplete="off"></label>
+  <button id="forgeQuote">Prepare unsigned swap</button><button id="approveSwap">Review allowance</button>
+  <button id="sendSwap">Review swap in wallet</button></div>
+  <p>Allowance and swap require separate confirmations. Only the quoted input is requested. Changing the network cancels the review.</p>
+ </div>
+ <details id="livePricing">
+  <summary>Market observations · Reporter and verifier</summary>
+  <p>The verifier submits an independent reference. The reporter submits a fresh market sample. Prices use USDC per base. Both observations expire after 30 seconds.</p>
+  <div class="row"><label>Independent price <input id="feedReference" inputmode="decimal"></label>
+  <button id="sendReference">Review independent attestation</button></div>
+  <div class="row"><label>Oracle <input id="feedOracle" inputmode="decimal"></label>
+  <label>Mark <input id="feedMark" inputmode="decimal"></label>
+  <label>Executable depth <input id="feedDepth" inputmode="decimal"></label>
+  <label>Spread · bps <input id="feedSpread" inputmode="numeric"></label>
+  <label>Volatility · bps <input id="feedVolatility" inputmode="numeric"></label>
+  <label>Slippage · bps <input id="feedSlippage" inputmode="numeric"></label>
+  <label>Funding · signed bps <input id="feedFunding"></label></div>
+  <button id="loadPrices">Read HyperEVM L1 prices</button>
+  <button id="sendObservation">Review market observation</button>
+ </details>
+ <details id="liveHedge">
+  <summary>Hyperliquid · Market, hedge and fills</summary>
+  <p id="executionRoute"></p><p id="coreStatus"></p>
+  <div id="coreMetrics" class="figures"></div>
+  <div class="row"><label>Hedge size in base units <input autocomplete="off" id="hedgeSize" inputmode="decimal"></label>
+  <label>IOC limit in USD <input autocomplete="off" id="hedgePrice" inputmode="decimal"></label>
+  <button id="newProposal">Review hedge proposal</button><button id="buildOrder">Prepare IOC</button>
+  <button id="sendOrder">Review CoreWriter action</button><button id="readFills">Reconcile fills</button></div>
+  <p>Only a confirmed exchange position affects live exposure. A successful writer transaction does not prove a fill. The Exchange API preview is unsigned.</p>
+  <div class="row"><label>Funding for this report · signed USDC <input id="fillFunding" autocomplete="off"></label>
+  <label>Free margin · USD <input id="fillMargin" inputmode="decimal" autocomplete="off"></label>
+  <button id="endorseFill">Witness · review fill</button><button id="reportFill">Reconciler · review report</button></div>
+  <small>A closed IOC can include partial fills. Both signers must verify the same trade IDs, funding and margin. Confirm the evidence independently before signing.</small>
+  <pre id="orderView"></pre>
+ </details>
+ <pre id="protocolAction" role="status"></pre>
+</section>
 <div id="unifiedBalance" hidden>
  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
   <defs>
@@ -301,7 +359,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
   </section>
   <section class="tools" id="capitalTools">
    <div class="row"><h2>Capital operations</h2><span class="tag" id="capitalNetwork"></span></div>
-   <details><summary>Protocol balance · Simulation only</summary><p>Personal balances above are excluded. HyperCore router funds are modeled separately from posted margin.</p><div id="reserveUnified" class="figures"></div></details>
+
    <small id="capitalIdentity"></small>
    <details><summary>Owner journal · Device recovery</summary>
    <p>Sign in with an EVM account for 15 minutes. Only public operation details are synchronized. Never sign a transfer to recover history.</p>
@@ -339,18 +397,6 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <div class="row" id="readControls"><label><input id="autoRead" type="checkbox">Auto-refresh</label><button id="refresh" class="primary">Refresh</button></div></div>
 <div id="networkSummary" class="row" role="status"><strong id="networkType"></strong><span id="networkNote"></span></div>
 
-<details class="tools" id="forgePanel" hidden>
- <summary>ContractForge · Verify deployed reserves</summary>
- <p>Read-only on the selected network. Imported reserves stay separate from the simulation and personal balances. Quote amounts use raw token units. No wallet signature.</p>
- <div class="row"><label>Deployment manifest <input type="file" accept=".json" id="forgeManifest"></label>
- <button id="forgeVerify" type="button">Verify &amp; refresh</button></div>
- <div class="row"><label>Direction <select id="forgeDirection"><option value="buy">Buy base</option><option value="sell">Sell base</option></select></label>
- <label>Base units <input id="forgeSize" inputmode="numeric" autocomplete="off"></label>
- <label>Trader address <input id="forgeTrader" placeholder="0x…" autocomplete="off"></label>
- <button id="forgeQuote" type="button">Prepare unsigned swap</button></div>
- <p role="status" id="forgeStatus">Requires a matching ContractForge v1 manifest and the pinned Balança build.</p>
- <pre id="forgeView" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:26rem;overflow:auto"></pre>
-</details>
 <section id="intel" class="tools">
  <div class="row"><h2>Market intelligence</h2><small>Hyperliquid perps · Uses market &amp; size below</small><button id="readIntel">Read market</button></div>
  <div id="intelData" class="figures"></div><small id="intelState" role="status">Live on request · Independent of the demo pool</small>
@@ -371,7 +417,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <input id="liveQty" type="number" min=".01" max="1000" step=".01" value="2">
 <div class="scroll"><table><thead><tr><th>Side</th><th>Avg. price</th><th>Filled <span data-base>ETH</span></th><th>Impact (bps)</th><th>Open <span data-base>ETH</span></th></tr></thead><tbody id="liveRows"></tbody></table></div>
 <p class="dim" id="walkStatus"></p></section></div>
-<div id="onlineLab"></div><footer>Read-only market data · Switching environments clears balances and pauses the simulator.</footer>
+<details id="paperMode" class="tools"><summary>Simulation · Open isolated paper lab</summary>   <details><summary>Protocol balance · Simulation only</summary><p>Personal balances above are excluded. HyperCore router funds are modeled separately from posted margin.</p><div id="reserveUnified" class="figures"></div></details><div id="onlineLab"></div></details><footer>Read-only market data · Switching environments clears balances and pauses the simulator.</footer>
 </div>
 </div><div id="trading" hidden>
 <div class="grid">

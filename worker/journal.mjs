@@ -1,4 +1,6 @@
 import {verifyMessage,getAddress} from '../vault/node_modules/ethers/lib.esm/index.js'
+import Settlement from '../execution/reconciliation.js'
+import Registry from '../multi/registry.js'
 const networks={'testnet':99801,'mainnet':99901,'arc-testnet':5042002,'arc-mainnet':5042,'hyperevm-testnet':998,'hyperevm-mainnet':999}
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('')
 const check=(ok,reason='Invalid request')=>{if(!ok)throw Error(reason)}
@@ -70,18 +72,45 @@ export async function journal(req,env){
   check(action==='write'&&Number.isSafeInteger(version)&&version>=0)
   const {core,body}=clean(row,{owner,key})
   const intent=await digest(scope+JSON.stringify(core))
-  const guard=['Rejected','Finalized','Failed definitively'].includes(body.state)?null:await digest(scope+
+  const owned=await digest(scope+
    (core.stage==='transfer'?core.recipient+core.amount:core.stage==='deposit'?'deposit'+core.amount:'approval'))
-  const record=JSON.stringify(body)
   const prev=await sql('SELECT * FROM operations WHERE scope=? AND id=?',scope,row.id).first()
-  if(prev?.intent===intent&&prev.body===record)return reply({version:prev.version,intentHash:intent,duplicate:true})
+  const prior=prev?JSON.parse(prev.body):null
+  let guard=owned
   if(prev){
-   check(prev.intent===intent&&prev.version===version)
-   const prior=JSON.parse(prev.body)
+   check(prev.intent===intent)
+   const {serverAnchor,proof,...submitted}=prior
+   if(JSON.stringify(submitted)===JSON.stringify(body))return reply({version:prev.version,intentHash:intent,duplicate:true})
+   check(prev.version===version&&prev.guard===owned)
    check(!prior.nonce||prior.nonce===body.nonce)
    check(!prior.transferId||prior.transferId===body.transferId)
-   if(prior.hash&&prior.hash!==body.hash)check(prior.nonce&&body.hash&&body.state==='Finalized')
-  }else check(version===0)
+   check(!prior.hash||prior.hash===body.hash||prior.nonce&&body.hash&&body.state==='Finalized')
+   body.serverAnchor=serverAnchor
+  }else{
+   check(version===0&&['Deposit requested','Signature requested','Approval requested'].includes(body.state))
+   check(!body.hash&&!body.transferId&&!body.nonce)
+   const c=Registry.get(key),call=Registry.rpc(c,AbortSignal.timeout(12000))
+   const anchor=await Registry.block(c,call)
+   body.serverAnchor={height:anchor.height,hash:anchor.hash}
+  }
+  if(['Finalized','Failed definitively'].includes(body.state)){
+   check(prior&&prior.serverAnchor&& (prior.hash||prior.transferId))
+   const signal=AbortSignal.timeout(20000),c=Registry.get(key),call=Registry.rpc(c,signal)
+   const b=await call('eth_getBlockByNumber',['0x'+prior.serverAnchor.height.toString(16),false])
+   check(b.hash===prior.serverAnchor.hash)
+   if(prior.hash&&body.hash&&prior.hash!==body.hash){
+    const original=await call('eth_getTransactionByHash',[prior.hash])
+    check(original&&original.hash.toLowerCase()===prior.hash.toLowerCase()&&original.from.toLowerCase()===owner&&original.nonce===prior.nonce)
+   }
+   const result=await Settlement.reconcile(prior,signal,body.hash,body.stage==='transfer'?body.transferId:body.hash)
+   check(result.state===body.state&&result.source&&BigInt(result.source.height)>BigInt(prior.serverAnchor.height))
+   if(body.stage==='transfer')check(result.destination&&result.transferId===body.transferId)
+   body.proof=result.source.hash.toLowerCase()
+   guard=null
+  }
+  // A client may claim a wallet rejection, but that is not chain evidence.
+  if(body.state==='Rejected')body.state='Recovery required'
+  const record=JSON.stringify(body)
   const out=prev?await sql('UPDATE OR IGNORE operations SET body=?,guard=?,version=version+1,changed=? WHERE scope=? AND id=? AND version=? AND intent=?',record,guard,now,scope,row.id,version,intent).run():
    await sql('INSERT OR IGNORE INTO operations VALUES(?,?,?,?,1,?,?)',scope,row.id,intent,guard,record,now).run()
   if(!(out.meta.changes>0))return reply({error:'Unresolved or concurrent operation. Sync before proceeding.'},409)

@@ -57,7 +57,9 @@ async function verify(data,c,call,pin,block){
   const values={}
   await Promise.all(names.map(async(k,j)=>{
    const [v]=await read(k)
-   check(typeof v==='bigint'?v===BigInt(args[j]):same(v,args[j]),'Immutable mismatch: '+k)
+   const rotating=pin.revision==='9aaba131267ef8c6dd2ab2a25eb0438cf19d53c8'&&['treasury','guardian','reporter','verifier','reconciler'].includes(k)
+   if(rotating)check(getAddress(v)!==ZeroAddress,'Empty current role')
+   else check(typeof v==='bigint'?v===BigInt(args[j]):same(v,args[j]),'Immutable mismatch: '+k)
    values[k]=v
   }))
   if(name==='BalancaAMM'){

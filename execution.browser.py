@@ -21,6 +21,7 @@ with sync_playwright() as p:
             page.click('[data-env='+key.split('-')[-1]+']')
             page.select_option('#netSelect',key)
             page.click('#readTab')
+            page.click('#paperMode > summary')
             page.click('#readCustody')
             page.locator('#readCustody:enabled').wait_for()
             print(key,page.inner_text('#custody'))

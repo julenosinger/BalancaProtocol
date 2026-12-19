@@ -1,32 +1,375 @@
-// Rebuild with node vault/bundle-reader.cjs. No signer, private RPC URL or executable input.
+// Rebuild with node vault/bundle-reader.cjs. All contract data originates in a pinned build.
 const {verify,inspect,prepare}=require('./manifest.cjs')
-const pin=require('./forge-build.json')
-const $=id=>document.getElementById(id)
-const panel=$('forgePanel'),status=$('forgeStatus'),view=$('forgeView')
-let epoch=0
-function reset(){
- epoch++;view.textContent='';status.textContent='Select a deployment manifest for this network.'
- $('forgeManifest').value=''
+const current=require('./forge-build.json'),legacy=require('./forge-v1.json')
+const {formatUnits,parseUnits,getAddress,keccak256,randomBytes,Interface,ZeroHash,toUtf8Bytes}=require('ethers')
+const H=require('./hypercore.cjs')
+const $=id=>document.getElementById(id),put=(id,s)=>$(id).textContent=s
+const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+const json=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v,2)
+const titles={homeTab:'Protocol overview',balanceTab:'Unified Balance · Protocol accounts',readTab:'Liquidity · Proprietary reserves',
+ tradeTab:'Trading · PropAMM',riskTab:'Risk · Inventory and hedging',eventsTab:'Activity · Contract events'}
+let tab='homeTab',epoch=0,source,live,archive,controller,older,working=false
+const element=(tag,parent,value)=>{const e=document.createElement(tag);e.textContent=value??'';parent.append(e);return e}
+function metrics(target,data){
+ const node=$(target);node.replaceChildren()
+ for(const [name,v] of Object.entries(data))element('strong',element('span',node,name),v??'—')
 }
-window.addEventListener('balanca-network',reset)
-$('forgeManifest').onchange=()=>{epoch++;view.textContent='';status.textContent='Verify against the selected RPC before use.'}
-async function refresh(swap){
- const current=++epoch,key=$('netSelect').value
- view.textContent='';status.textContent='Checking canonical receipts and runtime…'
+function renderSeries(label,points,decimals){
+ if(points.length<2)return
+ const parent=$('chartArea'),ns='http://www.w3.org/2000/svg'
+ const svg=document.createElementNS(ns,'svg'),line=document.createElementNS(ns,'polyline')
+ const vs=points.map(x=>BigInt(x.value)),lo=vs.reduce((a,b)=>a<b?a:b),hi=vs.reduce((a,b)=>a>b?a:b)
+ const start=points[0].height,end=points.at(-1).height
+ if(end<=start)return
+ element('small',parent,label+' · blocks '+start+' – '+end+' · '+formatUnits(lo,decimals)+' to '+formatUnits(hi,decimals))
+ svg.setAttribute('viewBox','0 0 600 120');svg.setAttribute('preserveAspectRatio','none')
+ svg.setAttribute('role','img');svg.setAttribute('aria-label',label)
+ line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','2.5')
+ line.setAttribute('points',points.map((p,i)=>(600*(p.height-start)/(end-start))+','+(hi===lo?60:114-Number((vs[i]-lo)*108n/(hi-lo)))).join(' '))
+ svg.append(line);parent.append(svg)
+}
+function render(){
+ put('protocolTitle',titles[tab])
+ $('swapPreview').hidden=tab!=='tradeTab'
+ for(const id of ['protocolMetrics','coreMetrics','protocolHistory','chartArea','forgeView','coreStatus'])put(id,'')
+ const name=$('netSelect').value
+ if(!name||name==='simulation')return
+ const c=ChainRegistry.get(name)
+ put('executionRoute',c.family==='HyperEVM'?'HyperEVM · L1Read comparison in Market intelligence · CoreWriter IOC with the dedicated wallet.':
+   c.family==='Elysium'?'EL1Read and ElysiumCoreWriter await a verified interface. External Hyperliquid data is labeled separately.':'Arc · external Hyperliquid observations only. No local CoreWriter.')
+ put('protocolSource',live?c.family+' · '+c.name+' · #'+live.block.height:'No verified deployment selected')
+ if(!live){put('protocolHistory','Import a manifest or recover a public pool to load on-chain data.');return}
+ const {summary:s,dp,mark,core,coreError,limits}=live
+ const base=x=>formatUnits(x,dp),usd=x=>formatUnits(x,6)+' USDC'
+ const nav=mark?usd(s.base.reserves*mark/live.unit+s.quote.reserves):'No fresh reference'
+ const risk={'Inventory vs target':base(s.exposure),'Gross base exposure':base(s.base.reserves),'Inventory target':base(s.rolesAndLimits.target),
+  'Max swap':base(s.rolesAndLimits.maxSize),'Residual after exchange fills':'Unverified','Hedge ratio':'Unverified'}
+ if(core){
+  const r=H.exposure(s.base.reserves,core.position)
+  risk['Residual after exchange fills']=base(r.residual)+' '+core.coin
+  risk['Hedge ratio']=r.ratio
+  metrics('coreMetrics',core.metrics)
+ }
+ const funds={'Base reserve':base(s.base.reserves),'Quote reserve':usd(s.quote.reserves),'Pool value':nav,
+  'Base fees':base(s.base.fees),'Quote fees':usd(s.quote.fees)}
+ const custody={'Available base':base(s.base.available),'Available quote':usd(s.quote.available),
+   'Committed base':base(s.base.committed),'Committed quote':usd(s.quote.committed),
+   'Hedge reserve · base':base(s.base.hedge),'Hedge reserve · quote':usd(s.quote.hedge)}
+ const details=tab==='balanceTab'||tab==='readTab'?{...funds,...custody}:tab==='riskTab'?{...risk,...limits}:
+  tab==='tradeTab'?{...custody,'Max swap':risk['Max swap']}:tab==='eventsTab'?{}:{...funds,...risk}
+ metrics('protocolMetrics',{'Market':s.paused?'Paused':'Open',...details})
+ put('forgeView',json({...s,limits,reportedByMandate:live.reported}))
+ put('coreStatus',core?'Hyperliquid Info · '+core.user+' · '+new Date(core.observedAt).toISOString()+' · recent fills only. Contract reports are excluded.':coreError)
+ const area=$('protocolHistory')
+ if(tab==='balanceTab')element('p',area,'Protocol custody is separate. Personal wallet, Gateway, posted collateral and vault balances are never added here.')
+ if(tab==='riskTab'||tab==='homeTab'){
+  element('small',area,core?'Hyperliquid Info · '+core.coin+' position '+core.metrics['Perp position']+' · margin used USD '+core.metrics['Margin used USD']+' · unrealized P&L USD '+core.metrics['Unrealized P&L USD']+' · funding USD '+core.metrics['Funding · last 24 h USD']:coreError)
+  if(live.reported)element('small',area,'Attested only · position '+base(live.reported.position)+' · funding '+usd(live.reported.funding)+' · costs '+usd(live.reported.costs)+' · margin '+usd(live.reported.margin))
+ }
+ const rows=archive?.history||[]
+ if(['homeTab','riskTab','readTab'].includes(tab)){
+  for(const [key,label,p] of [['nav','Pool value · USDC (includes capital flows)',6],['exposure','Inventory relative to target',dp],['fees','Accumulated quote fees · USDC',6]]){
+   const points=[]
+   for(const row of [...rows].reverse()){
+    const d=JSON.parse(row.body),v=key==='fees'?d.quote.fees:d[key]
+    if(v!=null)points.push({height:row.height,value:v})
+   }
+   renderSeries(label,points,p)
+  }
+  if(!$('chartArea').childElementCount)element('small',area,'Waiting for historical snapshots.')
+ }
+ if(tab==='eventsTab'||tab==='tradeTab'||tab==='riskTab'){
+  const events=archive?.events?.length?archive.events:s.recentEvents.map(e=>({kind:e.name,tx:e.transaction,body:json(e.args)}))
+  const table=element('table',area)
+  for(const e of [...events].sort((a,b)=>b.height-a.height||b.idx-a.idx)){
+   if(tab==='tradeTab'&&e.kind!=='Swap')continue
+   const tr=table.insertRow()
+   tr.insertCell().textContent=e.height??'Recent'
+   tr.insertCell().textContent=e.kind
+   const link=element('a',tr.insertCell(),e.tx.slice(0,14)+'…')
+   if(/^0x[0-9a-f]{64}$/i.test(e.tx))link.href=c.explorer+'/tx/'+e.tx
+   tr.insertCell().textContent=e.body
+  }
+  if(!table.rows.length)element('p',area,'No matching events in this interval.')
+  if(core&&tab==='eventsTab')element('pre',area,json({exchangeFills:core.rows.slice(0,20),orders:core.history}))
+ }
+ if(archive)element('small',area,'D1 · indexed through '+archive.cursors.map(x=>x.height).join(' / ')+' · '+rows.length+' snapshots')
+}
+function invalidate(clear){
+ epoch++;controller?.abort();live=archive=older=null
+ if(clear){source=null;$('forgeManifest').value='';$('openAddress').value='';$('poolList').replaceChildren()
+  for(const id of ['forgeSize','forgeTrader','hedgeSize','hedgePrice','fillFunding','fillMargin','feedReference','feedOracle','feedMark','feedDepth','feedSpread','feedVolatility','feedSlippage','feedFunding'])$(id).value=''}
+ put('orderView','');put('protocolAction','');render()
+}
+window.addEventListener('balanca-tab',e=>{tab=e.detail;render()})
+window.addEventListener('balanca-network',()=>{tab='homeTab';invalidate(true);$('liveHedge').open=false
+ put('forgeStatus','No deployment loaded. Import a manifest or discover public markets.')})
+$('forgeManifest').onchange=()=>{invalidate(false);source=null;put('forgeStatus','Verify the selected file against this network.')}
+async function api(c,address,data,before){
+ const url=new URL('/api/protocol',location.origin)
+ url.searchParams.set('network',c.key)
+ if(address)url.searchParams.set('address',getAddress(address))
+ if(before)url.searchParams.set('before',before)
+ const res=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',...(data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{})})
+ const body=await res.json();check(res.ok,body.error||'Index unavailable');return body
+}
+const same=(id,c)=>check(epoch===id&&c.key===$('netSelect').value,'Network or market changed')
+async function load(c,id,manifest){
+ const pin=[current,legacy].find(x=>x.info.projectId===manifest.contracts?.[0]?.projectId)
+ check(pin,'Unexpected project or compiler')
+ const signal=controller.signal,call=ChainRegistry.rpc(c,signal),block=await ChainRegistry.block(c,call)
+ const contracts=await verify(manifest,c,call,pin,block)
+ const a=contracts.BalancaAMM,h=contracts.HedgeMandate
+ const read=async(x,k)=>(await x.read(k))[0]
+ const summary=await inspect(contracts,block,call)
+ const [unit,price,time,revision]=await Promise.all(['unit','referencePrice','referenceTime','revision'].map(k=>read(a,k)))
+ const dp=unit.toString().length-1,limits={},guard={},reported={}
+ const mark=price>0n&&time<=BigInt(block.time/1000)&&BigInt(block.time/1000)-time<=30n?price:null
+ if(pin===current){
+  await Promise.all(['minInventory','maxInventory','maxGrossExposure','maxSkew','dailyVolumeLimit','dailyVolume'].map(async k=>limits[k]=formatUnits(await read(a,k),dp)))
+  if(h)await Promise.all(['active','pending','epoch','riskBreach','maxPosition','maxResidual','minMargin','dailyLimit','dailyUsed','day','sequence','witness'].map(async k=>guard[k]=await read(h,k)))
+  guard.roleEpoch=await read(a,'roleEpoch')
+ }
+ if(h)await Promise.all(['position','funding','costs','margin'].map(async k=>reported[k]=await read(h,k)))
+ const coin=H.coinFor(c,a.values.base,unit)
+ let core,coreError=!h?'No hedge mandate registered.':'No verified exchange mapping for this base.'
+ if(coin&&h)try{core=await H.observe(c,BalanceData.post,h.values.account,coin,signal)}catch(e){coreError='Hyperliquid unavailable · '+e.message}
+ same(id,c)
+ check((await call('eth_getBlockByNumber',[block.tag,false])).hash===block.hash,'Reorg during observation')
+ return {c,id,pin,contracts,summary,unit,dp,mark,revision,block,call,core,coreError,limits,guard,reported:h?reported:null}
+}
+async function refresh(mode){
+ const c=ChainRegistry.get($('netSelect').value),id=++epoch
+ controller?.abort();controller=new AbortController()
+ const file=$('forgeManifest').files[0],address=$('openAddress').value.trim()
+ let manifest=source,history
+ live=archive=null;render()
+ put('forgeStatus','Checking chain, receipts, token identities and deployed code…')
+ if(mode==='openMarket'){
+  history=await api(c,getAddress(address));manifest=history.manifest
+ }else if(!manifest){
+  check(file&&file.size<=1024*1024,'Choose a deployment manifest up to 1 MiB')
+  manifest=JSON.parse(await file.text())
+ }
+ same(id,c)
+ const snapshot=await load(c,id,manifest),amm=snapshot.summary.address
+ same(id,c)
+ if(mode==='openMarket')check(getAddress(address)===amm,'Unexpected market')
+ if(mode==='publishMarket'){
+  check(confirm('Register '+amm+' and its verified public deployment metadata on '+c.family+' '+c.name+'?'),'Cancelled')
+  same(id,c);await api(c,null,manifest)
+ }
+ if(mode==='syncMarket'){same(id,c);await api(c,amm,{})}
+ let note=''
  try{
-  const file=$('forgeManifest').files[0]
-  if(!file||file.size>1024*1024)throw Error('Choose a manifest up to 1 MiB')
-  const c=ChainRegistry.get(key),call=ChainRegistry.rpc(c),block=await ChainRegistry.block(c,call)
-  const known=await verify(JSON.parse(await file.text()),c,call,pin,block)
-  const summary=await inspect(known,block,call)
-  if(swap)summary.unsigned=await prepare(known,block,$('forgeDirection').value==='buy',$('forgeSize').value,$('forgeTrader').value)
-  if((await call('eth_getBlockByNumber',[block.tag,false])).hash!==block.hash)throw Error('Reorg. Refresh observations.')
-  if(swap&&Date.now()-block.time>15000)throw Error('Expired quote. Refresh.')
-  if(current!==epoch||key!==$('netSelect').value)return
-  view.textContent=JSON.stringify(summary,(_,v)=>typeof v==='bigint'?v.toString():v,2)
-  status.textContent=c.family+' '+c.name+' · verified at block '+block.height+' · '+new Date(block.time).toISOString()+' · snapshot only'
- }catch(e){if(current===epoch)status.textContent='Not verified · '+e.message}
+  history=history||await api(c,amm,null,mode==='nextEvents'?older:null)
+  if(history.history.length){
+   const b=history.history[0]
+   check((await snapshot.call('eth_getBlockByNumber',['0x'+b.height.toString(16),false])).hash===b.hash,'Index reorganization')
+  }
+  for(const row of history.cursors)if(row.hash)check((await snapshot.call('eth_getBlockByNumber',['0x'+row.height.toString(16),false])).hash===row.hash,'Reorg in indexed history')
+ }catch(e){history=null;note=' · '+e.message}
+ same(id,c)
+ live=snapshot;source=manifest;archive=history;older=history?.events.at(-1)?.cursor;$('openAddress').value=amm
+ render()
+ put('forgeStatus','Verified at '+new Date(snapshot.block.time).toISOString()+' · snapshot only · '+amm+note)
+ return snapshot
 }
-$('forgeVerify').onclick=()=>refresh(false)
-$('forgeQuote').onclick=()=>refresh(true)
-panel.hidden=false
+
+const abs=x=>x<0n?-x:x
+const amount=(id,dp)=>{const v=$(id).value.trim().replace(',','.');check(/^\d+(\.\d+)?$/.test(v)&&v.length<70,'Enter a positive decimal amount')
+ const n=parseUnits(v,dp);check(n>0n,'Amount must be positive');return n}
+const erc=new Interface(['function approve(address,uint256) returns(bool)','function allowance(address,address) view returns(uint256)'])
+async function resultOf(call,hash){
+ const receipt=await call('eth_getTransactionReceipt',[hash])
+ if(!receipt)return null
+ const [b,f]=await Promise.all([call('eth_getBlockByNumber',[receipt.blockNumber,false]),call('eth_getBlockByNumber',['finalized',false])])
+ check(b?.hash===receipt.blockHash&&receipt.transactionHash===hash,'Transaction reorganization')
+ if(!f||BigInt(f.number)<BigInt(receipt.blockNumber))return null
+ check(['0x0','0x1'].includes(receipt.status),'Invalid receipt')
+ return receipt.status
+}
+async function request(s,from,to,data,title,detail,key,writer=false){
+ const {c,id,call,block}=s
+ check(window.ethereum?.request&&navigator.locks,'Use a connected wallet in a secure browser')
+ const rpc=(method,params=[])=>window.ethereum.request({method,params})
+ const tx={from:getAddress(from),to:getAddress(to),data,value:'0x0'}
+ const guard=async()=>{
+  same(id,c)
+  check(getAddress((await rpc('eth_accounts'))[0])===tx.from&&BigInt(await rpc('eth_chainId'))===BigInt(c.chain),'Switch to the required signer and network')
+  check((await call('eth_getBlockByNumber',[block.tag,false])).hash===block.hash,'Reorg. Refresh.')
+  check(Math.abs(Date.now()-block.time)<15000&&(!writer||Date.now()-s.core.observedAt<15000),'Review expired. Refresh.')
+  same(id,c)
+ }
+ const ref=['balanca:v2',c.chain,tx.from,tx.to,key].join(':')
+ return navigator.locks.request(ref,async()=>{
+  const old=localStorage.getItem(ref)
+  if(old){
+   check(/^0x[\da-f]{64}$/i.test(old),'Previous submission uncertain. Check wallet history before recovery.')
+   const receipt=await resultOf(call,old)
+   check(receipt,'Prior transaction pending · '+old)
+   check(receipt!=='0x1','Already finalized · '+old+' · refresh state')
+  }
+  await guard()
+  const gas=await call('eth_estimateGas',[tx])
+  const result=await call('eth_call',[tx,'latest'])
+  if(title==='Approve exact input')check(result==='0x'||BigInt(result)===1n,'Token declined allowance')
+  const review={network:c.family+' '+c.name,chain:c.chain,action:title,from:tx.from,to:tx.to,gas:BigInt(gas),detail,data}
+  put('protocolAction',json(review))
+  same(id,c)
+  check(confirm('Review in wallet?\n'+json(review)),'Cancelled before signing')
+  await guard()
+  if(writer){
+   const h=s.contracts.HedgeMandate
+   const raw=await call('eth_call',[{to:h.address,data:h.iface.encodeFunctionData('active')},'latest'])
+   check(raw===s.guard.active,'Proposal changed')
+   const orders=await s.core.query('openOrders',{user:tx.from})
+   check(orders.length===0,'Outstanding orders. Reconcile first.')
+   await guard()
+  }
+  localStorage.setItem(ref,'uncertain')
+  let hash
+  try{hash=await rpc('eth_sendTransaction',[{...tx,chainId:'0x'+c.chain.toString(16)}])}
+  catch(e){if(e.code===4001)localStorage.removeItem(ref);throw e}
+  check(/^0x[\da-f]{64}$/i.test(hash),'Unknown transaction hash')
+  localStorage.setItem(ref,hash)
+  same(id,c);put('protocolAction','Submitted · '+hash+' · awaiting finality')
+  for(let i=0;i<10;i++){
+   await new Promise(f=>setTimeout(f,1800));same(id,c)
+   const status=await resultOf(call,hash)
+   if(!status)continue
+   same(id,c);check(status==='0x1','Reverted · '+hash)
+   put('protocolAction','Finalized · '+hash+(writer?' · reconcile exchange fills separately':''))
+   await refresh();return
+  }
+  put('protocolAction','Pending finality · '+hash+' · verify and refresh before continuing.')
+ })
+}
+async function swap(s,mode){
+ const buy=$('forgeDirection').value==='buy',size=amount('forgeSize',s.dp)
+ const q=await prepare(s.contracts,s.block,buy,String(size),$('forgeTrader').value.trim())
+ const token=buy?s.summary.quote.token:s.summary.base.token
+ const detail={maxInput:formatUnits(q.maxInput,buy?6:s.dp),minOutput:formatUnits(q.minOutput,buy?s.dp:6),token,deadline:q.deadline}
+ if(mode==='forgeQuote'){put('protocolAction',json({detail,unsigned:q}));return}
+ const result=await s.call('eth_call',[{to:token,data:erc.encodeFunctionData('allowance',[q.from,q.to])},'latest'])
+ const [allowance]=erc.decodeFunctionResult('allowance',result)
+ if(mode==='approveSwap'){
+  check(allowance<q.maxInput,'Allowance already sufficient')
+  const value=allowance===0n?q.maxInput:0n
+  return request(s,q.from,token,erc.encodeFunctionData('approve',[q.to,value]),value?'Approve exact input':'Reset allowance',{spender:q.to,amount:formatUnits(value,buy?6:s.dp)},'approve:'+q.to+':'+s.revision+':'+value)
+ }
+ check(allowance>=q.maxInput,'Review token allowance first')
+ return request(s,q.from,q.to,q.data,buy?'Buy base':'Sell base',detail,'swap:'+q.data.slice(-64))
+}
+async function hedge(s,mode){
+ const {core,c,contracts,guard,summary,reported}=s,h=contracts.HedgeMandate
+ check(h&&core&&s.pin===current,'Requires a hardened mandate and freshly verified Hyperliquid account')
+ const m=summary.mandate,account=m.account
+ if(['readFills','endorseFill','reportFill'].includes(mode)){
+  const ref=localStorage.getItem('balanca:last:'+c.chain+':'+h.address)
+  const cloid=guard.active!==ZeroHash?H.orderId(c.chain,h.address,guard.active):ref
+  check(cloid,'No active order. Activity lists recent exchange fills.')
+  const result=await core.query('orderStatus',{user:account,oid:cloid})
+  const order=result.order?.order
+  check(result.status==='order'&&order?.cloid===cloid&&order.coin===core.coin,'No matching Hyperliquid order yet. Keep exposure unchanged.')
+  const observed=H.reconcileFills(core.rows,order,core.coin)
+  same(s.id,c);put('orderView',json({cloid,exchangeStatus:result.order.status,observed,position:formatUnits(core.position,s.dp)}))
+  if(mode==='readFills')return
+  check(guard.active!==ZeroHash&&['filled','canceled','iocCancel','rejected','iocCancelRejected'].includes(result.order.status),'Require a matching terminal IOC')
+  const original=parseUnits(observed.expected,s.dp)*(order.side==='A'?-1n:1n)
+  const fill=parseUnits(observed.observed,s.dp)*(order.side==='A'?-1n:1n)
+  check(original===guard.pending&&core.position===reported.position+fill,'Position and trade size do not reconcile')
+  check(order.side==='A'||order.side==='B','Invalid exchange side')
+  check(decimal6('fillMargin')<=core.margin/10n**12n,'Reported free margin exceeds observed equity less used margin')
+  const proof={chain:c.chain,mandate:h.address,account,cloid,oid:order.oid,ids:observed.trades.sort(),fill}
+  const evidence=keccak256(toUtf8Bytes(json(proof)))
+  const args=[guard.active,evidence,fill,parseUnits(observed.fees,6),decimal6('fillFunding',true),decimal6('fillMargin'),true]
+  const witness=mode==='endorseFill',method=witness?'attestReport':'report'
+  const from=witness?guard.witness:h.values.reconciler
+  return request(s,from,h.address,h.iface.encodeFunctionData(method,args),method,{proof,observed,args},method+':'+evidence+':'+guard.sequence)
+ }
+ check(!summary.paused&&guard.epoch===guard.roleEpoch&&m.expiry>BigInt(Math.floor(Date.now()/1000)),'Paused, rotated or expired mandate')
+ check(reported.position===core.position,'Reconcile the attested position with exchange fills before another order')
+ const proposing=mode==='newProposal'
+ check(proposing?guard.active===ZeroHash:guard.active!==ZeroHash,proposing?'Reconcile active order first':'Propose and finalize a mandate order first')
+ const qty=proposing?amount('hedgeSize',s.dp):abs(guard.pending)
+ const order=H.decision(core,summary.base.reserves,qty,guard.minMargin)
+ check(qty<=m.maxOrder&&abs(core.position+order)<=guard.maxPosition&&abs(summary.base.reserves+core.position+order)<=guard.maxResidual,'Mandate limits exceeded')
+ check(!guard.riskBreach||abs(core.position+order)<abs(core.position),'Risk breach. Reduce the open position first.')
+ if(proposing){
+  const id=keccak256(randomBytes(32))
+  return request(s,m.operator,h.address,h.iface.encodeFunctionData('propose',[id,s.revision,order]),'Propose hedge',{id,revision:s.revision,order:formatUnits(order,s.dp),asset:core.coin},'propose:'+s.revision+':'+guard.sequence)
+ }
+ check(order===guard.pending,'Pending order no longer reduces live residual')
+ const t=H.ticket(core,order,amount('hedgePrice',18),h.address,guard.active,c.chain,HedgeOrders.preview)
+ const preview={account,coin:core.coin,cloid:t.cloid,exchangeAPI:t.exchange}
+ if(c.family==='HyperEVM')preview.hyperEVM={to:t.target,data:t.data}
+ put('orderView',json(preview))
+ if(mode==='buildOrder')return
+ check(c.family==='HyperEVM','CoreWriter requires HyperEVM. See the unsigned Exchange API preview.')
+ const status=await core.query('orderStatus',{user:account,oid:t.cloid})
+ check(status.status==='unknownOid','Existing exchange order. Reconcile fills first.')
+ check(/^0x[0-9a-f]{4,}$/i.test(await s.call('eth_getCode',[t.target,s.block.tag])),'CoreWriter unavailable')
+ same(s.id,c);localStorage.setItem('balanca:last:'+c.chain+':'+h.address,t.cloid)
+ return request(s,account,t.target,t.data,'Submit HyperEVM IOC',preview,'writer:'+t.cloid,true)
+}
+function decimal6(id,signed=false){
+ const v=$(id).value.trim().replace(',','.')
+ check(/^-?\d{1,38}(\.\d{1,6})?$/.test(v)&&(signed||!v.startsWith('-')),'Check '+id+' · up to six decimals')
+ return parseUnits(v,6)
+}
+async function pricing(s,mode){
+ const a=s.contracts.BalancaAMM,t=s.block.time/1000
+ const onHyper=s.c.l1Read&&H.coinFor(s.c,a.values.base,s.unit)==='HYPE'
+ if(mode==='loadPrices'){
+  check(onHyper,'L1Read requires the registered WHYPE pair on HyperEVM')
+  const r=await ChainRegistry.l1(s.c,'HYPE',controller.signal)
+  same(s.id,s.c)
+  $('feedOracle').value=formatUnits(r.oracle/10n**12n,6)
+  $('feedMark').value=formatUnits(r.mark/10n**12n,6)
+  put('protocolAction','HyperEVM L1Read · block '+r.height+' · verify depth and basis points separately')
+  return
+ }
+ const reference=mode==='sendReference'
+ function bps(id,signed=false){
+  const v=$(id).value.trim()
+  check(/^-?\d{1,5}$/.test(v)&&Number(v)>=(signed?-32768:0)&&Number(v)<=(signed?32767:65535),'Invalid '+id)
+  return Number(v)
+ }
+ const args=reference?[amount('feedReference',6),t]:[[amount('feedOracle',6),amount('feedMark',6),amount('feedDepth',s.dp),t,
+  bps('feedSpread'),bps('feedVolatility'),bps('feedSlippage'),bps('feedFunding',true)]]
+ if(onHyper&&!reference){
+  const r=await ChainRegistry.l1(s.c,'HYPE',controller.signal)
+  for(const [v,p] of [[args[0][0],r.oracle],[args[0][1],r.mark]])check(abs(v*10n**12n-p)*100n<=p,'Sample diverges from current L1Read by over 1%')
+ }
+ const method=reference?'attest':'observe'
+ const from=reference?a.values.verifier:a.values.reporter
+ return request(s,from,a.address,a.iface.encodeFunctionData(method,args),method,{args,base:a.values.base,priceDecimals:6},method+':'+t)
+}
+for(const mode of ['loadPrices','sendReference','sendObservation','forgeVerify','openMarket','publishMarket','syncMarket','listMarkets','nextEvents','forgeQuote','approveSwap','sendSwap','newProposal','buildOrder','sendOrder','readFills','endorseFill','reportFill']){
+ $(mode).onclick=async()=>{
+  if(working)return
+  const c=ChainRegistry.get($('netSelect').value)
+  working=true
+  put('protocolAction','');put('orderView','')
+  try{
+   if(mode==='listMarkets'){
+    const id=epoch,entries=(await api(c)).markets
+    same(id,c);$('poolList').replaceChildren(...entries.map(r=>new Option(r.address,r.address)))
+    if(entries.length)$('openAddress').value=entries[0].address
+    put('protocolAction',entries.length?entries.length+' registered markets. Select a pool address to recover.':'No registered market on this network.');return
+   }
+   if(mode==='nextEvents')check(older,'No older index page available')
+   const s=await refresh(mode)
+   if(['loadPrices','sendReference','sendObservation'].includes(mode))await pricing(s,mode)
+   if(['forgeQuote','approveSwap','sendSwap'].includes(mode))await swap(s,mode)
+   if(['newProposal','buildOrder','sendOrder','readFills','endorseFill','reportFill'].includes(mode))await hedge(s,mode)
+  }catch(e){
+   if(c.key===$('netSelect').value){
+    if(!live)put('forgeStatus','Not verified · '+e.message)
+    put('protocolAction',e.message)
+   }
+  }finally{working=false}
+ }
+}
+render()

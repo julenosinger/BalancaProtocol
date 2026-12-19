@@ -63,9 +63,6 @@ def check(browser, width, theme):
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.select_option('#pair','BTC')
     page.click('#buy')
-    page.evaluate('window.delay=true')
-    enter('testnet')
-    page.wait_for_function('()=>!!window.release')
     assert page.inner_text('#modelRatio')=='80%'
     assert page.inner_text('#modelExposure')=='2.00 HYPE'
     assert page.locator('#poolMini text').count()==0
@@ -78,10 +75,18 @@ def check(browser, width, theme):
     page.click('#modelReview')
     assert page.is_visible('#swapDialog')
     page.keyboard.press('Escape')
-    page.click('#riskTab')
+    page.click('#decisionMore')
     assert page.is_visible('#decisionDetail')
-    page.click('#eventsTab')
+    assert page.is_visible('#modelActivity')
     assert page.locator('#modelEvents tr').count()==12
+    page.evaluate('window.delay=true')
+    enter('testnet')
+    page.wait_for_function('()=>!!window.release')
+    assert page.is_hidden('#strategy') and page.is_visible('#protocolData')
+    page.click('#riskTab')
+    assert 'Risk' in page.inner_text('#protocolTitle')
+    page.click('#eventsTab')
+    assert 'Activity' in page.inner_text('#protocolTitle')
     page.click('#readTab')
     page.check('#autoRead')
     enter('mainnet')

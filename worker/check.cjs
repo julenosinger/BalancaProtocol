@@ -2,11 +2,11 @@
 const {Wallet}=require('../vault/node_modules/ethers')
 const assert=require('node:assert/strict')
 const host='balanca-vault-preview.julenosinger.workers.dev',origin='https://'+host
-async function test(){
+async function test(transport=fetch){
  const w=Wallet.createRandom(),owner=w.address.toLowerCase(),key='arc-testnet'
  async function api(action,params={},token=''){
   const body=JSON.stringify({action,key,owner,...params})
-  const res=await fetch(origin+'/api/journal',{method:'POST',headers:{origin,'content-type':'application/json',authorization:token},body,redirect:'error'})
+  const res=await transport(origin+'/api/journal',{method:'POST',headers:{origin,'content-type':'application/json',authorization:token},body,redirect:'error'})
   return {status:res.status,...await res.json()}
  }
  async function login(){
@@ -34,6 +34,15 @@ async function test(){
  assert.equal((await api('audit',{id:row.id},one)).rows.length,2)
  assert.equal((await api('list',{key:'arc-mainnet'},two)).status,401)
  assert.equal((await api('list',{owner:Wallet.createRandom().address.toLowerCase()},two)).status,401)
+ for(const state of ['Finalized','Failed definitively']){
+  const fake={...row,state,proof:'0x'+'af'.repeat(32),serverAnchor:{height:0},hash:'0x'+'ac'.repeat(32)}
+  assert.equal((await api('write',{row:fake,version:2},one)).status,400)
+  assert.equal((await api('write',{row:{...fake,id:crypto.randomUUID()},version:0},one)).status,400)
+ }
+ assert.equal((await api('write',{row:{...row,state:'Rejected'},version:2},one)).version,3)
+ assert.equal((await api('list',{},two)).rows[0].row.state,'Recovery required')
+ assert.equal((await api('write',{row:{...row,id:crypto.randomUUID(),state:'Deposit requested'},version:0},two)).status,409)
  console.log('PASS D1 two independent logins, replay, simultaneous intent exclusion, recovery, immutable amount, version audit, owner and environment isolation')
 }
-test().catch(e=>{console.error(e.message);process.exitCode=1})
+module.exports=test
+if(require.main===module)test().catch(e=>{console.error(e.message);process.exitCode=1})

@@ -415,6 +415,7 @@ const MultiView=(()=>{
  }
  $('openRouter').onclick=()=>{
   $('readTab').click()
+  $('paperMode').open=true
   $('router').open=true
   $('router').scrollIntoView({block:'center'})
  }

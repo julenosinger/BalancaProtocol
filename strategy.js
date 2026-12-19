@@ -126,5 +126,6 @@ const Strategy=(()=>{
  }
  $('decisionMore').onclick=()=>details($('decisionDetail').hidden)
  new ResizeObserver(plot).observe($('strategyPlot'))
+ reset()
  return {reset,details}
 })()

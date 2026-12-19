@@ -10,9 +10,11 @@ const headers={
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'
 }
 const code=buildSync({stdin:{contents:`import {journal} from './worker/journal.mjs'
+import {protocol,tick} from './worker/protocol.mjs'
 const files=${JSON.stringify(files)}
-export default {async fetch(req,env){
+export default {async scheduled(event,env){await tick(env)},async fetch(req,env){
  const path=new URL(req.url).pathname
+ if(path==='/api/protocol'||path==='/api/protocol/health')return protocol(req,env)
  if(path==='/api/journal')return journal(req,env)
  const key=path==='/'?'/index.html':path
  if(!['GET','HEAD'].includes(req.method)||!Object.hasOwn(files,key))return new Response(null,{status:404})

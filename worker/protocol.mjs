@@ -1,0 +1,150 @@
+import C from '../multi/registry.js'
+import V from '../vault/manifest.cjs'
+import current from '../vault/forge-build.json' with {type:'json'}
+import legacy from '../vault/forge-v1.json' with {type:'json'}
+import {Interface,getAddress,keccak256} from '../vault/node_modules/ethers/lib.esm/index.js'
+const json=x=>JSON.stringify(x,(_,n)=>typeof n==='bigint'?String(n):n)
+const check=(x,msg)=>{if(!x)throw Error(msg)}
+const tag=i=>'0x'+Number(i).toString(16)
+const pinFor=data=>[current,legacy].find(x=>x.info.projectId===data.contracts?.[0]?.projectId)
+const sql=(db,s,...p)=>db.prepare(s).bind(...p)
+const rows=async q=>(await q.all()).results
+const canonical=async(call,h,hash)=>(await call('eth_getBlockByNumber',[tag(h),false]))?.hash===hash
+async function checkpoint(c,call){
+ check(BigInt(await call('eth_chainId'))===BigInt(c.chain),'Wrong chain')
+ const b=await call('eth_getBlockByNumber',['finalized',false])
+ check(/^0x[0-9a-f]{64}$/i.test(b?.hash)&&BigInt(b.number)>0n,'Finality unavailable')
+ check(await canonical(call,Number(BigInt(b.number)),b.hash),'Finality block changed')
+ return {tag:b.number,height:Number(BigInt(b.number)),time:Number(BigInt(b.timestamp))*1000,hash:b.hash,chain:c.chain}
+}
+export async function advance(db,id,row,call,block,abi){
+ const address=row.address,q=(s,...a)=>sql(db,s,...a)
+ const cas='market=? AND address=? AND version=?',guard='EXISTS(SELECT 1 FROM cursors WHERE '+cas+')',args=[id,address,row.version]
+ if(row.height>=row.start&&!await canonical(call,row.height,row.hash)){
+  await db.batch([q('DELETE FROM protocol_events WHERE market=? AND address=? AND '+guard,id,address,...args),
+    q('DELETE FROM observations WHERE market=? AND '+guard,id,...args),
+    q("UPDATE cursors SET height=start-1,hash='',version=version+1 WHERE "+cas,...args)])
+  return 'Reorg · replay pending'
+ }
+ const from=row.height+1
+ let to=Math.min(block.height,from+1999)
+ if(from>to)return 'Caught up'
+ let end,logs
+ // Limit each page by block range and event count. A provider can enforce a smaller range.
+ for(;;){
+  end=await call('eth_getBlockByNumber',[tag(to),false])
+  try{
+   logs=await call('eth_getLogs',[{address,fromBlock:tag(from),toBlock:tag(to)}])
+   if(logs.length<=80||from===to)break
+  }catch(e){if(to-from<16)throw e}
+  to=from+Math.floor((to-from)/2)
+ }
+ const writes=[]
+ for(const l of logs){
+   const height=Number(BigInt(l.blockNumber))
+   check(!l.removed&&l.address.toLowerCase()===address.toLowerCase()&&height>=from&&height<=to&&
+    /^0x[a-f0-9]{64}$/i.test(l.transactionHash)&&/^0x[a-f0-9]{64}$/i.test(l.blockHash),'Invalid log')
+   const parsed=abi.parseLog(l)
+   if(!parsed)continue
+   writes.push(q('INSERT OR IGNORE INTO protocol_events SELECT ?,?,?,?,?,?,?,? WHERE '+guard,
+    id,address,height,l.blockHash,l.transactionHash,Number(BigInt(l.logIndex)),parsed.name,json(parsed.args.toArray(true)),...args))
+ }
+ check(await canonical(call,to,end.hash)&&await canonical(call,block.height,block.hash),'Reorg during backfill')
+ writes.push(q('UPDATE cursors SET height=?,hash=?,version=version+1 WHERE '+cas,to,end.hash,...args))
+ const out=await db.batch(writes)
+ check(out.at(-1).meta.changes===1,'Concurrent refresh')
+ return {from,to,events:writes.length-1}
+}
+export async function register(db,c,data,call){
+ const pin=pinFor(data);check(pin,'Unknown build')
+ const verified=await V.verify(data,c,call,pin,await checkpoint(c,call))
+ const id=c.chain+'-'+verified.BalancaAMM.address.toLowerCase()
+ const q=(s,...a)=>sql(db,s,...a)
+ const old=await q('SELECT manifest FROM markets WHERE id=?',id).first()
+ if(old)check(JSON.parse(old.manifest).contracts.every(r=>data.contracts.some(x=>x.transactionHash===r.transactionHash)),'Conflicting manifest')
+ const writes=[q('INSERT INTO markets VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET manifest=excluded.manifest,updated=excluded.updated WHERE markets.manifest=?',
+ id,c.key,verified.BalancaAMM.address,json(data),Date.now(),old?.manifest||'')]
+ for(const a of Object.values(verified))writes.push(q("INSERT OR IGNORE INTO cursors(market,address,start,height,hash) SELECT ?,?,?,?,'' WHERE EXISTS(SELECT 1 FROM markets WHERE id=? AND manifest=?)",id,a.address,a.block,a.block-1,id,json(data)))
+ check((await db.batch(writes))[0].meta.changes===1,'Concurrent registration')
+ return id
+}
+export async function sync(db,m,call,c=C.get(m.network)){
+ const data=JSON.parse(m.manifest),pin=pinFor(data),b=await checkpoint(c,call)
+ const results=[]
+ for(const r of await rows(sql(db,'SELECT * FROM cursors WHERE market=?',m.id))){
+   const a=data.contracts.find(x=>x.address===r.address)
+   const progress=await advance(db,m.id,r,call,b,new Interface(pin.contracts[a.contract].abi))
+   results.push(progress)
+   if(typeof progress==='string'&&progress.startsWith('Reorg'))return {results,replay:true}
+ }
+ // Registration verified the signed creation, arguments and entire pinned build.
+ // Recheck canonical creation and runtime on each pass before taking a snapshot.
+ const instances={}
+ for(const r of data.contracts){
+  check(await canonical(call,r.deploymentBlock,r.blockHash),'Deployment reorganized')
+  check(keccak256(await call('eth_getCode',[r.address,b.tag]))===r.runtimeBytecodeHash,'Runtime changed')
+  const abi=new Interface(pin.contracts[r.contract].abi)
+  instances[r.contractName]={read:async(name,args=[])=>{
+    const out=await call('eth_call',[{to:r.address,data:abi.encodeFunctionData(name,args)},b.tag])
+    return abi.decodeFunctionResult(name,out)
+  }}
+ }
+ const amm=instances.BalancaAMM
+ async function balance(name){
+  const [token]=await amm.read(name),[actual,tracked]=await amm.read('reconcile',[token])
+  const [reserves,committed,hedge,fees]=await amm.read('ledger',[token])
+  check(actual>=tracked&&tracked===reserves+fees&&reserves>=committed+hedge,'Insolvent snapshot')
+  return {token,reserves,committed,hedge,fees,actual,tracked}
+ }
+ const state={base:await balance('base'),quote:await balance('usd'),exposure:(await amm.read('exposure'))[0],paused:(await amm.read('paused'))[0]}
+ const [referencePrice]=await amm.read('referencePrice'),[referenceTime]=await amm.read('referenceTime'),[unit]=await amm.read('unit')
+ const mark=referenceTime<=BigInt(b.time/1000)&&BigInt(b.time/1000)-referenceTime<=30n&&referencePrice>0n?referencePrice:null
+ const nav=mark==null?null:state.base.reserves*mark/unit+state.quote.reserves
+ const snapshot={base:state.base,quote:state.quote,exposure:state.exposure,target:(await amm.read('target'))[0],paused:state.paused,nav,mark,unit}
+ if(instances.HedgeMandate)for(const k of ['position','margin','funding','costs'])snapshot['reported_'+k]=(await instances.HedgeMandate.read(k))[0]
+ check(await canonical(call,b.height,b.hash),'Reorg before snapshot')
+ await sql(db,'INSERT OR REPLACE INTO observations VALUES(?,?,?,?,?)',m.id,b.height,b.hash,b.time,json(snapshot)).run()
+ await sql(db,'UPDATE markets SET updated=? WHERE id=?',Date.now(),m.id).run()
+ return {results,height:b.height}
+}
+export async function tick(env){
+ const m=await env.DB.prepare('SELECT * FROM markets ORDER BY updated LIMIT 1').first()
+ if(m){
+  try{await sync(env.DB,m,C.rpc(C.get(m.network),AbortSignal.timeout(45000)))}
+  finally{await sql(env.DB,'UPDATE markets SET updated=? WHERE id=?',Date.now(),m.id).run()}
+ }
+}
+export async function protocol(req,env){
+ const reply=(v,status=200)=>new Response(json(v),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
+ try{
+  const db=env.DB,url=new URL(req.url),key=url.searchParams.get('network')
+  if(url.pathname==='/api/protocol/health'){
+   const tables=await rows(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('markets','cursors','observations','protocol_events')"))
+   return reply({ready:tables.length===4,build:current.revision,identity:current.info.projectId})
+  }
+  const c=C.get(key),a=url.searchParams.get('address'),id=a&&c.chain+'-'+getAddress(a).toLowerCase()
+  const q=(s,...p)=>sql(db,s,...p)
+  if(req.method==='GET'){
+   if(!id)return reply({markets:await rows(q('SELECT address,updated FROM markets WHERE network=? ORDER BY updated DESC LIMIT 100',key))})
+   const m=await q('SELECT * FROM markets WHERE id=?',id).first()
+   if(!m)return reply({error:'No verified market'},404)
+   const before=Number(url.searchParams.get('before')||Number.MAX_SAFE_INTEGER)
+   check(Number.isSafeInteger(before),'Invalid cursor')
+   const [logs,history,cursors]=await Promise.all([
+    rows(q('SELECT rowid AS cursor,* FROM protocol_events WHERE market=? AND rowid<? ORDER BY rowid DESC LIMIT 200',id,before)),
+    rows(q('SELECT * FROM observations WHERE market=? ORDER BY height DESC LIMIT 180',id)),
+    rows(q('SELECT * FROM cursors WHERE market=?',id))])
+   return reply({manifest:JSON.parse(m.manifest),cursors,events:logs,history})
+  }
+  check(req.method==='POST'&&req.headers.get('origin')===url.origin&&req.headers.get('content-type')==='application/json','Origin mismatch')
+  const call=C.rpc(c,AbortSignal.timeout(40000))
+  if(id){
+   const m=await q('SELECT * FROM markets WHERE id=?',id).first()
+   check(m&&Date.now()-m.updated>12000,'Please wait before the next sync')
+   return reply(await sync(db,m,call))
+  }
+  check(Number(req.headers.get('content-length'))>0&&Number(req.headers.get('content-length'))<=262144,'Manifest size')
+  const raw=await req.text();check(raw.length<=262144,'Manifest too large')
+  return reply({id:await register(db,c,JSON.parse(raw),call)})
+ }catch(e){return reply({error:String(e.message).slice(0,160)},400)}
+}
