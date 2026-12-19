@@ -363,6 +363,19 @@
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "consumed",
+    "outputs": [
+      {
+        "internalType": "uint128",
+        "name": "",
+        "type": "uint128"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",

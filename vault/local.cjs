@@ -78,9 +78,31 @@ async function run(){
  assert.equal(sent.actualResidual,verified.exposure)
  const done=executor.update(id,verified.key,{id:'local-test',qty:-plan.order,price:plan.fillPrice,fee:plan.cost})
  assert.equal(done.actualResidual,0n)
+ if(process.env.WRITE_LOCAL_EVIDENCE==='1'){
+  const record={source:'Historical Anvil run · Mock tokens · No live order',proof,receipt:receipt.toJSON(),verified,
+   scenario:{requested:plan.order,filled:done.filled,residual:done.actualResidual}}
+  require('fs').writeFileSync(__dirname+'/sample.json',JSON.stringify(record,(_,v)=>typeof v==='bigint'?String(v):v,2)+'\n')
+ }
  console.log('LOCAL swap proof',verified.key,'PAPER only',sent.status,done.status,'residual',String(done.actualResidual))
  await assert.rejects(trader.swap.staticCall(...args))
  await assert.rejects(trader.swap.staticCall(...conflict))
+ const h=await deploy('HedgeMandate',v.target,A.target,b.address)
+ const until=await time()+60
+ await send(h.configure(a.address,until,q))
+ const version=await v.revision(),order=e.id('order'),fill=e.id('first')
+ await assert.rejects(h.connect(u).propose.staticCall(order,version,-q))
+ await assert.rejects(h.connect(a).propose.staticCall(order,version,-2n*q))
+ await send(h.connect(a).propose(order,version,-q))
+ assert.equal(await h.position(),0n)
+ await assert.rejects(h.connect(a).report.staticCall(order,fill,-q,0,0,0,true))
+ await send(h.connect(b).report(order,fill,-q/2n,1,-2,100,false))
+ await assert.rejects(h.connect(b).report.staticCall(order,fill,-q/2n,1,-2,100,false))
+ assert.equal(await h.pending(),-q/2n)
+ await send(h.configure(e.ZeroAddress,0,0))
+ await send(h.connect(b).report(order,e.id('cancel'),0,0,0,100,true))
+ assert.equal(await h.position(),-q/2n)
+ await assert.rejects(h.connect(a).propose.staticCall(e.id('new'),version,-q))
+ console.log('PASS local mandate permissions, partial fill, duplicate evidence, revocation and cancellation')
  let seed=314159n
  for(let i=0;i<32;i++){
   if(i%8===0)await feed()
