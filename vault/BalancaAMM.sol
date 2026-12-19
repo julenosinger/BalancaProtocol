@@ -10,11 +10,48 @@ contract BalancaAMM is ReserveVault {
         uint16 spread; uint16 volatility; uint16 slippage; int16 funding;
     }
     struct Quote { uint128 input; uint128 output; uint128 fee; uint128 price; int256 exposure; uint256 version; }
-    address public immutable reporter;
-    address public immutable verifier;
+    address public reporter;
+    address public verifier;
     uint128 public immutable target;
     uint128 public immutable maxSize;
     uint256 public constant FEE=10;
+    uint128 public minInventory;
+    uint128 public maxInventory;
+    uint128 public maxGrossExposure;
+    uint128 public maxSkew;
+    uint256 public dailyVolumeLimit;
+    uint256 public dailyVolume;
+    uint256 public volumeDay;
+    event Risk(uint128 floor,uint128 ceiling,uint128 gross,uint128 skew,uint256 daily);
+    function _distinct(address a) internal view override returns(bool){
+        return super._distinct(a)&&a!=reporter&&a!=verifier;
+    }
+    function setSources(address feed,address independent) external onlyTreasury whenPaused {
+        require((feed==reporter||_distinct(feed))&&(independent==verifier||_distinct(independent))&&feed!=independent,"separation");
+        reporter=feed;verifier=independent;delete market;referenceTime=0;referencePrice=0;
+        _changed("reporter",feed);emit Permission("verifier",independent,roleEpoch);
+    }
+    function setLimits(uint128 floor,uint128 ceiling,uint128 gross,uint128 skew,uint256 daily) external onlyTreasury whenPaused {
+        require(floor<=target&&target<=ceiling&&ceiling<=gross&&skew>0&&daily>=maxSize,"invalid limits");
+        minInventory=floor;maxInventory=ceiling;maxGrossExposure=gross;maxSkew=skew;dailyVolumeLimit=daily;
+        uint256 current=ledger[base].reserves;
+        if(current>0)_inventory(current,true);
+        emit Risk(floor,ceiling,gross,skew,daily);revision++;
+    }
+    // Base units held, without credit for a trader's claim about an external position.
+    function economicExposure() public view returns(uint256){return ledger[base].reserves;}
+    function _inventory(uint256 next,bool reducing) internal view override {
+        require(next<=maxInventory&&next<=maxGrossExposure,"inventory ceiling");
+        if(reducing)require(next>=minInventory,"inventory floor");
+    }
+    function _risk(bool buy,uint128 size) internal view {
+        uint256 current=economicExposure();
+        require(!buy||size<=current,"liquidity");
+        uint256 next=buy?current-size:current+size;
+        _inventory(next,true);
+        require((next>target?next-target:target-next)<=maxSkew,"inventory skew");
+        require((volumeDay==block.timestamp/1 days?dailyVolume:0)+size<=dailyVolumeLimit,"daily limit");
+    }
     Market public market;
     uint128 public consumed;
     uint128 public referencePrice;
@@ -28,6 +65,9 @@ contract BalancaAMM is ReserveVault {
                 uint128 goal,uint128 bound) ReserveVault(a,b,owner,stop) {
         require(feed!=independent&&feed!=address(0)&&independent!=address(0)&&bound>0,"roles");
         require(feed!=owner&&independent!=owner&&stop!=feed&&stop!=independent,"separation");
+        require(_distinct(feed)&&_distinct(independent),"source identity");
+        uint256 ceiling=Math.min(type(uint128).max,uint256(goal)*2+uint256(bound)*2);
+        maxInventory=uint128(ceiling);maxGrossExposure=maxInventory;maxSkew=maxInventory;dailyVolumeLimit=uint256(bound)*100;
         reporter=feed;verifier=independent;target=goal;maxSize=bound;
         _pause();
     }
@@ -52,6 +92,7 @@ contract BalancaAMM is ReserveVault {
             block.timestamp<=uint256(referenceTime)+30,"stale");
         require(_close(m.oracle,referencePrice)&&_close(m.mark,m.oracle),"divergence");
         require(size>0&&size<=maxSize&&size<=m.depth-consumed,"size");
+        _risk(buy,size);
         int256 change=int256(uint256(size));
         q.exposure=exposure()+(buy?-change:change);
         uint256 skew=Math.min(100,uint256(q.exposure<0?-q.exposure:q.exposure)*50/maxSize);
@@ -76,6 +117,9 @@ contract BalancaAMM is ReserveVault {
         require(version==revision&&nonce==nonces[msg.sender]++,"replay");
         Quote memory q=quote(buy,size);
         require(q.input<=maxIn&&q.output>=minOut,"slippage");
+        uint256 day=block.timestamp/1 days;
+        if(volumeDay!=day){volumeDay=day;dailyVolume=0;}
+        dailyVolume+=size;
         consumed+=size;
         id=keccak256(abi.encode(block.chainid,address(this),msg.sender,nonce));
         _move(buy?usd:base,msg.sender,q.input,true);
