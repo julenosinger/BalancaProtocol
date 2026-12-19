@@ -1,0 +1,108 @@
+18 Dec 2026 BRT · historical public RPC reads · block samples and raw balances of 0x000000000000000000000000000000000000dead. Code response hex lengths include 0x.
+hyperevm-mainnet 999 54256386 0xc8645be28d13be0b18a51b826c51e398cada3ce040b67188568843777076bf26
+testnet 99801 36936666 0xc13ee23cbeda79c6c4dc10304e6653b9740e7ebf2a1a9029ff4821bf7fd6b51c
+arc-mainnet 5042 37061921 0xc002a3c4a51f7af325f6e7f3acc4d20fe50e03370810437f5ae93920202109d1
+hyperevm-testnet 998 72608919 0x41a97a71999f638bae96aad100f6c43f0534213f9f9398b5362b30ce9c2f47cc
+arc-testnet 5042002 78032432 0x1c9a44f6f40a7e618bdf6178b95c7d1e763b0b75cae57aaf1f231026bd45e841
+mainnet 99901 27365873 0x162a34768a46bebec628cff489daa814cd954d98fae6227234c454430a57ad0b
+arc-testnet 0x0077777d7EBA4688BDeF3E311b846F25870A19B9 328
+arc-mainnet 0x77777777Dcc4d5A8B6E418Fd04D8997ef11000eE 328
+hyperevm-mainnet 0x2222222d7164433c4C09B0b0D809a9b52C04C205 328
+hyperevm-mainnet RPC rejected eth_getBlockByNumber
+hyperevm-mainnet 0x77777777Dcc4d5A8B6E418Fd04D8997ef11000eE 328
+arc-testnet 0x0022222ABE238Cc2C7Bb1f21003F0a260052475B 328
+arc-mainnet 0x2222222d7164433c4C09B0b0D809a9b52C04C205 328
+hyperevm-testnet 0x0077777d7EBA4688BDeF3E311b846F25870A19B9 328
+hyperevm-testnet 0x0022222ABE238Cc2C7Bb1f21003F0a260052475B 328
+testnet 7565315809881969333n 0n 0n
+arc-testnet 13997320079970904394377n 13997320079n null
+hyperevm-testnet 892506623050928687n 38802n null
+mainnet 505832186780755762n 1000000n 1027000n
+arc-mainnet 188429444002453296406n 188429444n null
+hyperevm-mainnet HyperEVM L1Read 54256395 159 65247000000000000000n 65239000000000000000n
+hyperevm-testnet HyperEVM L1Read 72608929 135 111997000000000000000n 63295700000000000000n
+Retry on HyperEVM mainnet, then Elysium Testnet custody (independent reads)
+{
+  time: 1797639423000,
+  height: 54271951,
+  tag: '0x33c1fcf',
+  hash: '0x6e1755fd357d5e1f0ab537b2ccfe92df8f5991271daed755060a19871b52553c',
+  chain: 999,
+  native: 4313222746301584704n,
+  usdc: 38184388n,
+  wrapped: null
+}
+{
+  chain: 99801,
+  treasury: null,
+  pool: null,
+  hedge: null,
+  escrow: {
+    address: '0x75F07B1b21389D51cD2b357107c1C79DE7b1180f',
+    source: 'trading.js @ 2545f36',
+    abi: [
+      'ordersLength() returns (uint256)',
+      'orders(uint256) returns (address,uint256,uint256)'
+    ]
+  },
+  time: 1797639422000,
+  height: 36968745,
+  tag: '0x2341929',
+  hash: '0xb22c9f02543f8b17b49fb693c05c100b26d69b614371705091f2857fef6a70fd',
+  count: 0n,
+  open: 0,
+  committed: 0n,
+  wrapped: 0n,
+  usdc: 0n,
+  status: 'Order custody only'
+}
+Read-only Elysium testnet Anvil fork · chain ID, height and order count
+Fork verified 0x185d9 0x2341929 0
+Remote preview with public market data. Order, margin and fill below simulated.
+ETH · Mainnet · Hyperliquid API · degraded · oracle-mark gap exceeds inside spread · Book 9:24:54 PM · HyperEVM block 54272431 · Asynchronous samples · comparison only · Sell estimate excludes fees · no execution · Hyperliquid.metaAndAssetCtxs · 6366 ms · age at read 8841 ms · Hyperliquid.l2Book · 6308 ms · age at read 2915 ms · HyperEVM.RPC · 7997 ms · age at read 1764 ms
+Open interest · ETH
+788,181.4896000007
+Oracle · USD
+1,520.10
+Mark · USD
+1,519.80
+Bid / ask
+1,519.80 / 1,519.90
+Spread · bps
+1
+Mark basis · bps
+-2
+Funding · hourly
+0.00125%
+Bid / ask depth · ETH
+3,856.6891 / 3,805.8564
+Sell impact · bps
+0
+Impact cost · USD
+0.00
+Filled / open
+2.00 / 0.00
+Historical RMS · 1m bps
+10
+L1Read · oracle / mark
+1,520.20 / 1,519.80
+HyperEVM block
+54272431
+Oracle gap · L1 − REST
+0.10
+ETH · Hyperliquid API · Margin limited Prepared · 0xf76647d89d8344eb8639a33ccc4fcbba · Requested -5.3367 · Filled 0.00 · Avg — · Fees $0.00 · Actual paper residual 8.00
+Filled · 0xf76647d89d8344eb8639a33ccc4fcbba · Requested -5.3367 · Filled 5.3367 · Avg 1,519.80 · Fees $2.838750831 · Actual paper residual 2.6633
+Remote paper scenarios including read-only custody checks
+PASS simulation
+testnet Elysium Testnet · Order custody only · Block 36969613 · 0.00 WHYPE · 0.00 USDC · Committed 0.00 WHYPE · Open 0 · Maker assets excluded from protocol reserves
+PASS testnet
+hyperevm-testnet HyperEVM Testnet · No verified deployment · Use simulated inventory
+PASS hyperevm-testnet
+arc-testnet Arc Testnet · No verified deployment · Use simulated inventory
+PASS arc-testnet
+mainnet Elysium Mainnet · No verified deployment · Use simulated inventory
+PASS mainnet
+hyperevm-mainnet HyperEVM Mainnet · No verified deployment · Use simulated inventory
+PASS hyperevm-mainnet
+arc-mainnet Arc Mainnet · No verified deployment · Use simulated inventory
+PASS arc-mainnet
