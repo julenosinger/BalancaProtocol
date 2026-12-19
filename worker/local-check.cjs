@@ -50,7 +50,7 @@ async function test(){
 }
 if(require.main===module)test().catch(e=>{console.error(e);process.exitCode=1})
 
-module.exports.indexCycle=async function(data,c,call){
+module.exports.indexCycle=async function(data,c,call,options={}){
  assert.equal(c.chain,31337)
  assert.match(await call('web3_clientVersion'),/anvil/i)
  const {register,sync}=await import('./protocol.mjs')
@@ -62,6 +62,12 @@ module.exports.indexCycle=async function(data,c,call){
  assert(first.includes('Swap')&&first.includes('Capital')&&first.includes('HedgeRequested')&&first.includes('Observation'),first.join(','))
  const row=db.prepare('SELECT * FROM observations WHERE market=?').get(id)
  assert.equal(BigInt(JSON.parse(row.body).base.reserves),49n*10n**18n)
+ if(options.hedge){
+  for(const event of ['Mandate','Proposed','Report'])assert(first.includes(event),event)
+  assert.equal(BigInt(JSON.parse(row.body).reported_residual),48n*10n**18n)
+  assert.equal(BigInt(JSON.parse(row.body).reported_pending),0n)
+  console.log('PASS indexed mandate, proposal, partial fill and separate attested residual snapshot')
+ }
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM cursors WHERE market=?').get(id).n,2)
  await sync(DB,m,call,c)
  assert.equal(events.all(id).length,first.length)

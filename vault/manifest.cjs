@@ -57,7 +57,7 @@ async function verify(data,c,call,pin,block){
   const values={}
   await Promise.all(names.map(async(k,j)=>{
    const [v]=await read(k)
-   const rotating=pin.revision==='9aaba131267ef8c6dd2ab2a25eb0438cf19d53c8'&&['treasury','guardian','reporter','verifier','reconciler'].includes(k)
+   const rotating=['9aaba131267ef8c6dd2ab2a25eb0438cf19d53c8','4af7813430bcc9413463030f21e81d4b379d7a01'].includes(pin.revision)&&['treasury','guardian','reporter','verifier','reconciler'].includes(k)
    if(rotating)check(getAddress(v)!==ZeroAddress,'Empty current role')
    else check(typeof v==='bigint'?v===BigInt(args[j]):same(v,args[j]),'Immutable mismatch: '+k)
    values[k]=v
@@ -76,6 +76,12 @@ async function verify(data,c,call,pin,block){
  }
  const amm=known.BalancaAMM,hedge=known.HedgeMandate
  check(amm&&(!hedge||same(hedge.values.vault,amm.address)),'Missing AMM or foreign mandate')
+ if(amm.iface.hasFunction('hedgeMandate')){
+  const [bound]=await amm.read('hedgeMandate')
+  if(bound===ZeroAddress)check((await amm.read('paused'))[0],'Unbound live market')
+  else if(hedge)check(same(bound,hedge.address),'Mandate differs from AMM risk guard')
+  amm.values.hedgeMandate=bound
+ }
  check(same((await call('eth_getBlockByNumber',[block.tag,false])).hash,block.hash),'Observation reorg')
  return known
 }

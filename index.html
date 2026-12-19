@@ -275,6 +275,15 @@ body[data-env="testnet"]{--accent:var(--blue)}
  </details>
  <details id="liveHedge">
   <summary>Hyperliquid · Market, hedge and fills</summary>
+  <details><summary>Owner checklist · Testnet</summary>
+   <ol><li>Select the same Testnet and verified pair in ContractForge. Compile, run Test Lab and simulate. Sign both creations separately.</li>
+   <li>Set guardians, inventory and hedge limits. Bind the mandate once and authorize the operator. Resume, then approve and deposit each reserve separately.</li>
+   <li>Import the verified manifest here. Check balances, roles and limits. Register it to recover the pool from D1 on another device.</li>
+   <li>Attest the reference and publish a fresh observation. Quote, approve and sign the swap. Refresh the pool.</li>
+   <li>Check the dedicated account, live position, lot size and margin. Propose a reducing hedge. Prepare and review one IOC on HyperEVM.</li>
+   <li>After a disconnect recover the proposal first. Compare exchange execution, fees and margin. Witness and reconcile matching evidence, then refresh before the next reduction.</li></ol>
+   <small>Each real action needs its designated wallet. Simulation uses separate data. Testnet and Mainnet accounts, balances and order history are separate.</small>
+  </details>
   <p id="executionRoute"></p><p id="coreStatus"></p>
   <div id="coreMetrics" class="figures"></div>
   <div class="row"><label>Hedge size in base units <input autocomplete="off" id="hedgeSize" inputmode="decimal"></label>
@@ -286,6 +295,15 @@ body[data-env="testnet"]{--accent:var(--blue)}
   <label>Free margin · USD <input id="fillMargin" inputmode="decimal" autocomplete="off"></label>
   <button id="endorseFill">Witness · review fill</button><button id="reportFill">Reconciler · review report</button></div>
   <small>A closed IOC can include partial fills. Both signers must verify the same trade IDs, funding and margin. Confirm the evidence independently before signing.</small>
+  <div class="row"><label>Writer transaction hash · optional <input id="writerHash" autocomplete="off" maxlength="66"></label>
+  <button id="recoverHedge">Recover interrupted hedge</button></div>
+  <small>Recovery only reads evidence. An unknown order or a timeout keeps exposure open. After restoring margin with no active order, enter free margin above. Both signers must review the same amount within five minutes.</small>
+  <div class="row"><button id="witnessMargin">Witness · review margin</button>
+  <button id="confirmMargin">Reconciler · update margin</button></div>
+  <details><summary>Close a reverted HyperEVM submission</summary>
+   <p>Pause the market in ContractForge. Enter the failed writer hash above. Verify the dedicated account and exchange history independently. Both roles must confirm the same canonical revert and free margin. This closes the proposal with zero execution, fees and funding.</p>
+   <div class="row"><button id="witnessFailure">Witness · review revert</button><button id="reportFailure">Reconciler · close failed order</button></div>
+  </details>
   <pre id="orderView"></pre>
  </details>
  <pre id="protocolAction" role="status"></pre>

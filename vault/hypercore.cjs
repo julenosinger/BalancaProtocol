@@ -44,8 +44,8 @@ async function observe(c,post,user,coin,signal){
  const pos=account.assetPositions.map(x=>x.position).filter(p=>p.coin===coin)
  check(pos.length<=1&&Array.isArray(orders)&&Array.isArray(fills),'Ambiguous position or history')
  const position=decimal(pos[0]?.szi||'0'), margin=account.marginSummary
- const [bid,ask]=book.levels.map(x=>decimal(x[0].px)), mark=decimal(ctx.markPx),oracle=decimal(ctx.oraclePx)
- check(ask>bid&&bid>0n&&mark>0n&&oracle>0n,'Invalid price')
+ const [bid,ask]=book.levels.map(x=>x.length?decimal(x[0].px):null), mark=decimal(ctx.markPx),oracle=decimal(ctx.oraclePx)
+ check(mark>0n&&oracle>0n&&book.levels.length===2&&[bid,ask].every(x=>x===null||x>0n)&&(bid===null||ask===null||ask>bid),'Invalid price')
  const trades=new Map()
  for(const f of fills.filter(x=>x.coin===coin)){
   check(/^\d+$/.test(f.tid)&&(!trades.has(f.tid)||JSON.stringify(trades.get(f.tid))===JSON.stringify(f)),'Invalid trade id')
@@ -55,7 +55,7 @@ async function observe(c,post,user,coin,signal){
  const rows=[...trades.values()],funds=funding?.filter(r=>r.delta?.coin===coin)
  return {query,user,coin,index,lot,bid,ask,position,mark,oracle,orders,rows,observedAt:Math.min(book.time,account.time),
   margin:decimal(margin.accountValue)-decimal(margin.totalMarginUsed),
-  metrics:{'Oracle / mark USD':ctx.oraclePx+' / '+ctx.markPx,'Bid / ask USD':human(bid)+' / '+human(ask),'Funding rate':ctx.funding,
+  metrics:{'Oracle / mark USD':ctx.oraclePx+' / '+ctx.markPx,'Bid / ask USD':(bid?human(bid):'no bid')+' / '+(ask?human(ask):'no ask'),'Funding rate':ctx.funding,
   'Perp position':human(position)+' '+coin,'Margin used USD':margin.totalMarginUsed,'Account value USD':margin.accountValue,
   'Unrealized P&L USD':pos[0]?.unrealizedPnl??'—','Realized P&L · recent fills USD':sum(rows,r=>r.closedPnl),
   'Funding · last 24 h USD':funds?sum(funds,r=>r.delta.usdc):'—','Open orders':orders.filter(r=>r.coin===coin).length,
@@ -65,7 +65,9 @@ async function observe(c,post,user,coin,signal){
 function decision(market,base,qty,floor){
  const {residual}=exposure(base,market.position)
  check(abs(residual)>0n&&qty>0n&&qty<=abs(residual)&&qty%market.lot===0n,'Use whole lots within the verified residual')
- check(market.orders.length===0&&market.margin>=floor*10n**12n,'Resolve open orders or margin first')
+ check(market.orders.length===0,'Resolve open orders first')
+ check((residual>0n?market.bid:market.ask)>0n,'No executable liquidity on this side')
+ check(market.margin>=floor*10n**12n||abs(market.position+(residual>0n?-qty:qty))<abs(market.position),'Restore margin or reduce the position')
  check(abs(market.mark-market.oracle)*100n<=market.oracle,'Mark deviates from oracle by over 1%')
  const order=residual>0n?-qty:qty
  check(market.position*order>=0n||qty<=abs(market.position),'Close the existing position first')

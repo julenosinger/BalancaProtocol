@@ -41,6 +41,9 @@ with sync_playwright() as p:
  page.set_viewport_size({'width':375,'height':840})
  page.click('#tradeTab')
  page.click('#liveHedge summary')
+ for control in ('recoverHedge','witnessMargin','confirmMargin','writerHash'):
+  assert page.is_visible('#'+control),control
+ assert not page.evaluate('window.ethereum?.selectedAddress')
  page.click('#livePricing summary')
  assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
  page.select_option('#netSelect','simulation')
