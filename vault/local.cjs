@@ -1,0 +1,89 @@
+// Local-only Anvil integration harness. No external signer.
+const {ethers:e}=require('ethers'),assert=require('node:assert/strict'),contracts=require('./compile.cjs')
+const url='http://127.0.0.1:18914',p=new e.JsonRpcProvider(url,undefined,{cacheTimeout:-1,batchMaxCount:1})
+p.pollingInterval=20
+async function run(){
+ assert.match(await p.send('web3_clientVersion',[]),/anvil/i)
+ const [t,g,a,b,u]=process.env.LOCAL_ACTORS?process.env.LOCAL_ACTORS.split(',').map(addr=>new e.JsonRpcSigner(p,addr)):await p.listAccounts()
+ const deploy=async(name,...args)=>{const c=await new e.ContractFactory(contracts[name].abi,contracts[name].bytecode,t).deploy(...args);await c.waitForDeployment();return c}
+ const send=async f=>(await f).wait()
+ const time=async()=>Number((await p.getBlock('latest')).timestamp)
+ const A=await deploy('Mock',18),B=await deploy('Mock',6),q=10n**18n
+ const v=await deploy('BalancaAMM',A.target,B.target,t.address,g.address,a.address,b.address,50n*q,5n*q)
+ await send(v.resume())
+ const before=async token=>{const [actual,tracked]=await v.reconcile(token.target);assert.equal(actual,tracked)}
+ const trader=v.connect(u)
+ for(const [token,n] of [[A,100n*q],[B,20000000000n]]){
+  await send(token.approve(v.target,n))
+  await send(v.deposit(token.target,n))
+  await send(token.transfer(u.address,n))
+  await send(token.connect(u).approve(v.target,n))
+  await before(token)
+ }
+ await assert.rejects(trader.deposit.staticCall(B.target,1))
+ await assert.rejects(trader.withdraw.staticCall(B.target,1,false))
+ await assert.rejects(v.connect(a).resume.staticCall())
+ await assert.rejects(trader.attest.staticCall(1,1))
+ await send(v.earmark(B.target,1000000000n,1000000000n))
+ assert.equal(await v.available(B.target),18000000000n)
+ await assert.rejects(v.withdraw.staticCall(B.target,19000000000n,false))
+ await send(v.withdraw(B.target,1,false));await before(B)
+ async function feed(mark=100000000n){
+  await p.send('evm_increaseTime',[2]);await p.send('evm_mine',[])
+  const now=await time()
+  await send(v.connect(b).attest(100000000n,now))
+  await send(v.connect(a).observe([100000000n,mark,100n*q,now,10,4,2,-1]))
+ }
+ await feed(120000000n)
+ await assert.rejects(v.quote(true,q))
+ await feed()
+ await assert.rejects(v.quote(true,6n*q))
+ await assert.rejects(v.quote(false,1n))
+ await send(v.earmark(A.target,100n*q,0))
+ await assert.rejects(v.quote(true,q))
+ await send(v.earmark(A.target,0,0))
+ const make=async(buy,size)=>{
+  const x=await v.quote(buy,size)
+  return [buy,size,x.input,x.output,await time()+25,x.version,await v.nonces(u.address)]
+ }
+ const args=await make(true,q)
+ await assert.rejects(trader.swap.staticCall(...args.with(3,args[3]+1n)))
+ await assert.rejects(trader.swap.staticCall(...args.with(2,args[2]-1n)))
+ await assert.rejects(trader.swap.staticCall(...args.with(4,1)))
+ await send(B.setHook(v.target,v.interface.encodeFunctionData('swap',args)))
+ await assert.rejects(trader.swap.staticCall(...args))
+ await send(B.setHook(e.ZeroAddress,'0x'))
+ const conflict=await make(false,q)
+ const receipt=await send(trader.swap(...args))
+ const events=receipt.logs.map(l=>v.interface.parseLog(l)).filter(Boolean)
+ const swap=events.find(x=>x.name==='Swap'),hedge=events.find(x=>x.name==='HedgeRequested')
+ assert.equal(swap.args.id,hedge.args.id)
+ assert.equal(hedge.args.exposure,await v.exposure())
+ console.log('LOCAL',receipt.hash,swap.args.id,String(hedge.args.exposure))
+ await assert.rejects(trader.swap.staticCall(...args))
+ await assert.rejects(trader.swap.staticCall(...conflict))
+ let seed=314159n
+ for(let i=0;i<32;i++){
+  if(i%8===0)await feed()
+  seed=seed*48271n%2147483647n
+  const size=(seed%2000n+1n)*10n**15n,buy=!!(seed%2n)
+  const start=await v.exposure(),amount=await B.balanceOf(u.address)
+  const next=await make(buy,size)
+  await send(trader.swap(...next))
+  assert.equal(await v.exposure(),start+(buy?-size:size))
+  assert.equal(await B.balanceOf(u.address),amount+(buy?-next[2]:next[3]))
+  await before(A);await before(B)
+ }
+ const fees=(await v.ledger(B.target)).fees
+ assert(fees>0n);await send(v.withdraw(B.target,fees,true));await before(B)
+ await send(v.connect(g).pause())
+ await assert.rejects(trader.swap.staticCall(...await make(true,q)))
+ await send(v.resume())
+ await p.send('evm_increaseTime',[40]);await p.send('evm_mine',[])
+ await assert.rejects(v.quote(true,q))
+ await send(A.connect(u).transfer(v.target,77))
+ const [actual,tracked]=await v.reconcile(A.target)
+ assert.equal(actual-tracked,77n)
+ console.log('PASS 32 seeded swap invariants, conflicting quotes, segregated deposits, fees, replay, hostile callback, limits, pause and stale feed')
+}
+run().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>p.destroy())

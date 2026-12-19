@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@openzeppelin/contracts": "5.4.0",
+    "esbuild": "0.25.12",
+    "ethers": "6.16.0",
+    "solc": "0.8.30"
+  }
+}
