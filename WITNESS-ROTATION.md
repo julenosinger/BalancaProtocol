@@ -1,6 +1,10 @@
 # Revisão administrativa do Witness · Elysium Testnet
 
-## Estado da autorização
+## Revisão de 20/12/2026 · operação suspensa
+
+A simulação de atualização retornou 0x sem reversão no bloco 37.318.332, com estimativa de 110.204 unidades. A Treasury foi simulada, sem assinatura, transmissão ou alteração de papel. As consultas do AMM e mandato se confirmaram mutuamente. O diagnóstico de chaves já passou. A auditoria de permissões administrativas e das rotas por zona permanece incompleta. A ficha abaixo registra a simulação anterior e não libera assinatura.
+
+## Estado da autorização anterior
 
 **Aguardar a recuperação do monitor antes de assinar.** A rotação foi simulada. A Treasury ainda não a assinou por este procedimento. O código publicado não transmite transações. O roteiro operacional único está em [AUTOMATION-SETUP.md](AUTOMATION-SETUP.md). Esta ficha especifica a revisão dos passos administrativos. Uma simulação antiga não autoriza envio.
 

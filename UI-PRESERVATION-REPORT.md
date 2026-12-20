@@ -40,3 +40,9 @@ automation/status.mjs, exclusivo do painel | Exibir a etapa da última leitura e
 automation/build.cjs, empacotador isolado | Rejeitar código de verificação de Secret no coordenador. Não modifica tokens nem a origem manual.
 
 A comparação binária via HTTPS verificou novamente 43 caminhos por origem. Os Workers manuais das duas origens possuem SHA-256 idêntico ao registrado acima. A revisão das telas e dos estados controlados foi local. O Chromium de laboratório aceitou o certificado do proxy nos ensaios públicos com LAB_IGNORE_TLS. As comparações dos assets e dos módulos na API ocorreram em verificações separadas. A interface de assinatura administrativa do Remix, de terceiros, não foi exercitada com uma carteira real.
+
+## Revalidação de 20/12/2026 · correções após 2a3a151
+
+Não houve alteração de frontend, painel, aplicação manual, estilos ou contratos neste incremento. A comparação de c93fac8 com 2a3a151 e depois com 49ffc5e obteve exatamente 128 capturas por versão. Em cada comparação, 32 imagens por tamanho e os arquivos geometry.json ficaram idênticos inclusive por conteúdo binário. Não houve tolerância nem máscaras. As dez suítes de navegador passaram nos dois marcos. O painel remoto isolado passou em mais doze combinações de tamanho e tema, incluindo System.
+
+O laboratório usou Chromium 143, estados controlados, resposta de mercado capturada no bloco 37.316.912, relógio fixo e provider de carteira de teste. O teste do painel público encontrou um erro de confiança no certificado do proxy. A repetição aceitou esse certificado apenas no navegador de laboratório. As consultas HTTPS de status e a verificação de módulos na API foram independentes. As duas origens manuais seguem com os mesmos 2.544.345 bytes e SHA-256 indicado no início. Não se extrapola esta comparação para Safari, outras GPUs ou extensões reais.

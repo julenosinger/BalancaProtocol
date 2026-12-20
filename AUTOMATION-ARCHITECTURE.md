@@ -1,5 +1,16 @@
 # Balança Protocol · Automação V4
 
+## Correções da Fase 1.1 em 20/12/2026
+
+O commit de execução é [49ffc5e](https://github.com/julenosinger/BalancaProtocol/commit/49ffc5e951bc00e3c6127b85e3b27d030d55e1e3). A referência anterior é 2a3a151. Os resultados desta revisão estão em [AUTOMATION-TEST-REPORT.md](AUTOMATION-TEST-REPORT.md). As seções históricas abaixo registram o ponto de partida.
+
+- Os endereços são constantes distintas. O mercado vincula o AMM 0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8 ao HedgeMandate 0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC. A identidade exige bytecode, token, papéis, marketId e getters recíprocos. O erro identificado na página 7 do PDF estava na linha do AMM.
+- O coordenador e a política fazem verificações separadas e sequenciais. Em cada execução o pool Elysium limita grupos a três itens antes do transporte, elimina duplicatas concorrentes e mantém uma única requisição em curso por origem RPC. O espaçamento mínimo é 1.050 ms. Uma resposta parcial só permite repetir leituras transitórias recusadas. Contabilizamos a pressão por envelope para temporização e por item para telemetria. A espera aumenta a partir de 1.250 ms após recusa, com teto local de 4.000 ms e respeito adicional ao Retry-After. O maior prazo informado pelo provedor acompanha o próximo alarme no Durable Object. Uma amostra expirada nunca volta à fila.
+- A chamada e a estimativa compartilham o transporte JSON-RPC com IDs independentes. Ambas mantêm o remetente, valor zero e calldata validados. A chamada é fixada ao bloco e a estimativa é verificada separadamente. Nenhuma entra no Multicall3. O estado é validado nos dois serviços e a canonicidade é conferida novamente no final.
+- O prazo da evidência externa continua estritamente abaixo de 15.000 ms e o adiantamento permitido continua em até 1.500 ms. A janela em cadeia termina 300 segundos após a primeira observação. A política interrompe a operação se faltar prazo inclusive depois de receber a resposta. Para orçar a próxima decisão, o coordenador retém a duração observada em segundos, com piso de 6 s, teto de 120 s e redução máxima de 1 s após sucesso. O seletor ainda segue a janela contratual e as verificações de margem.
+- A verificação privada offline devolve apenas papel, correspondência e proibição de assinar. O resultado é conservado por versão no Durable Object. Os diagnósticos por origem e as autorizações em cadeia são separados no D1 e ficam fora das respostas HTTP. Trocar uma credencial invalida a utilização operacional de um diagnóstico anterior e exige nova versão de auditoria.
+- O perfil postRotation congela o novo Witness e o Operator nulo. Só o perfil anterior é aceito no monitor atual. Não há troca de perfil via HTTP ou variável. O monitor continua bloqueando papéis inesperados. O código de envio é exclusivo do laboratório em loopback e não entra nos bundles.
+
 ## Fase 0 · referência de 20 de dezembro de 2026
 
 A branch nasce de `c93fac8f428b2539e6a7e2fc7c410a5156b3c2be`. O módulo recuperado do preview aprovado tem 2.544.345 bytes e SHA-256 `9fc086112bbd48f414306d790c46448a4a3429ad88128f6c73896982ec959c20`, idêntico ao build local. Não há dependência de sessão do proprietário para o monitor. O aplicativo e o motor têm Workers e D1 distintos. O build de `worker/build.cjs` continua intacto.
