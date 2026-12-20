@@ -10,7 +10,8 @@ provider.pollingInterval=20
 const rpc=(method,args=[])=>provider.send(method,args)
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'balanca-session-')),file=path.join(dir,'sessions.db')
 const Q=10n**18n
-const recordOnly=process.argv[2]==='--zero-audit'
+const once=process.argv[2]==='--once'
+const recordOnly=once||process.argv[2]==='--zero-audit'
 const realtime=process.argv[2]==='--realtime'
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let store=S.open(file)
@@ -34,6 +35,8 @@ async function run(){
  await mined(m.setRisk(2n*Q,Q/5n,10000000,10n*Q))
  await mined(v.bindMandate(m.target))
  await mined(m.configure(operator.address,A.expiry,A.cap))
+ // Mirror the live next sequence without using any historical public credentials.
+ if(once)await mined(m.connect(guardian).invalidatePosition())
  const prior={...pins,market:await m.marketId(),amm:v.target,mandate:m.target,base:base.target,usd:usd.target,
   treasury:owner.address,guardian:guardian.address,recoveryAdmin:backup.address,reporter:reporter.address,verifier:verifier.address,
   account:user.address,operator:operator.address,reconciler:reconciler.address,witness:guardian.address,code:{}}
@@ -80,6 +83,7 @@ async function run(){
  console.log('PASS local rotation, invalidation and Mandate events, finality, Guardian unchanged, Operator revoked then separately restored',r.hash,restored.hash)
  }else console.log('PASS rotation with Operator still revoked',r.hash)
  const p={...prior,witness:witness.address,operator:recordOnly||realtime?e.ZeroAddress:prior.operator}
+ if(once)return require('./once-local.cjs').testOnce({provider,verified,p,witness,reconciler,advance,finalize,file})
  let free=12000000n,position=0n
  async function source(g){
   if(recordOnly)await advance(4) // simulated RPC delay, source time remains the original block
