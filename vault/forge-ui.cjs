@@ -191,24 +191,56 @@ function invalidate(clear){
  put('orderView','');put('protocolAction','');render()
 }
 window.addEventListener('balanca-tab',e=>{tab=e.detail;dashboard.tab(tab);render()})
+const storageKey=()=> 'balanca-pending-manifest:'+ $('netSelect').value
+function restore(){
+ try{
+  const saved=sessionStorage.getItem(storageKey())
+  if(saved&&!source&&saved.length<=1048576){
+   source=JSON.parse(saved)
+   put('forgeStatus','Manifest restored · verification pending · Verify & refresh')
+  }
+ }catch{}
+}
+window.addEventListener('balanca-wallet-change',()=>{
+ invalidate(false)
+ put('forgeStatus','Wallet changed · Verify & refresh')
+})
 window.addEventListener('balanca-network',()=>{tab='homeTab';dashboard.clear();invalidate(true);$('liveHedge').open=false
- put('forgeStatus','No deployment loaded. Import a manifest or discover public markets.')})
-$('forgeManifest').onchange=()=>{dashboard.resetQuote();invalidate(false);source=null;put('forgeStatus','Verify the selected file against this network.')}
-async function api(c,address,data,before){
+ put('forgeStatus','No deployment loaded. Import a manifest or discover public markets.');restore()})
+$('forgeManifest').onchange=()=>{dashboard.resetQuote();invalidate(false);source=null;try{sessionStorage.removeItem(storageKey())}catch{};put('forgeStatus','Manifest selected · Verify & refresh')}
+async function api(c,address,data,before,signal){
  const url=new URL('/api/protocol',location.origin)
  url.searchParams.set('network',c.key)
  if(address)url.searchParams.set('address',getAddress(address))
  if(before)url.searchParams.set('before',before)
- const res=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',...(data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{})})
+ const res=await fetch(url,{signal:signal?AbortSignal.any([signal,AbortSignal.timeout(12000)]):undefined,cache:'no-store',credentials:'omit',redirect:'error',...(data?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)}:{})})
  const body=await res.json();check(res.ok,body.error||'Index unavailable');return body
 }
 const same=(id,c)=>check(epoch===id&&c.key===$('netSelect').value,'Network or market changed')
 async function load(c,id,manifest){
- const pin=[current,prior,previous,legacy].find(x=>x.info.projectId===manifest.contracts?.[0]?.projectId)
- check(pin,'Unexpected project or compiler')
- const signal=controller.signal,call=ChainRegistry.rpc(c,signal),block=await ChainRegistry.block(c,call)
+ const pin=[current,prior,previous,legacy].find(x=>x.info.projectId===manifest?.contracts?.[0]?.projectId)
+ check(pin,'Incompatible manifest · unexpected project or compiler')
+ const signal=controller.signal
+ let partial=false,validated=false
+ const progress=text=>{
+  same(id,c)
+  if(!source&&$('forgeManifest').files.length){
+   source=manifest
+   try{sessionStorage.setItem(storageKey(),JSON.stringify(manifest))}catch{}
+  }
+  validated=true
+  partial=text.startsWith('Verifying runtime')
+  put('forgeStatus',text)
+ }
+ let session
+ try{
+ session=await require('./snapshot.cjs').snapshot(ChainRegistry,c,signal,manifest,pin,progress)
+ const {block,call}=session
  const contracts=await verify(manifest,c,call,pin,block)
+ session.accept()
+ put('forgeStatus','Identity verified · checking reserves and market state…')
  const a=contracts.BalancaAMM,h=contracts.HedgeMandate
+ if(pin===current&&a.values.hedgeMandate!==require('ethers').ZeroAddress)check(h,'Bound mandate missing from manifest')
  const read=async(x,k)=>(await x.read(k))[0]
  const summary=await inspect(contracts,block,call)
  const [unit,price,time,revision]=await Promise.all(['unit','referencePrice','referenceTime','revision'].map(k=>read(a,k)))
@@ -239,11 +271,19 @@ async function load(c,id,manifest){
  }
  if(h)await Promise.all(['position','funding','costs','margin'].map(async k=>reported[k]=await read(h,k)))
  const coin=H.coinFor(c,a.values.base,unit)
+ session.close()
  let core,coreError=!h?'No hedge mandate registered.':'No verified exchange mapping for this base.'
  if(coin&&h)try{core=await H.observe(c,BalanceData.post,h.values.account,coin,signal)}catch(e){coreError='Hyperliquid unavailable · '+e.message}
  same(id,c)
  check((await call('eth_getBlockByNumber',[block.tag,false])).hash===block.hash,'Reorg during observation')
  return {c,id,pin,contracts,summary,unit,dp,mark,priceUntil,depth,depthUntil,revision,block,call,core,coreError,limits,guard,reported:h?reported:null}
+ }catch(e){
+  if(!signal.aborted)controller.abort()
+  const unavailable=e.temporary||/stale block|unavailable|timed out/i.test(e.message)
+  const reason=unavailable?(partial?'Partial verification · ':'')+'Source temporarily unavailable':
+   !validated?'Incompatible manifest':'Security check failed'
+  throw Error(reason+' · '+e.message+(unavailable?' · Verify & refresh to retry':''))
+ }
 }
 async function refresh(mode){
  const c=ChainRegistry.get($('netSelect').value),id=++epoch
@@ -254,10 +294,10 @@ async function refresh(mode){
  put('forgeStatus','Checking chain, receipts, token identities and deployed code…')
  if(mode==='openMarket'){
   dashboard.resetQuote()
-  history=await api(c,getAddress(address));manifest=history.manifest
+  history=await api(c,getAddress(address),null,null,controller.signal);manifest=history.manifest
  }else if(!manifest){
   check(file&&file.size<=1024*1024,'Choose a deployment manifest up to 1 MiB')
-  manifest=JSON.parse(await file.text())
+  try{manifest=JSON.parse(await file.text())}catch{throw Error('Incompatible manifest · invalid JSON')}
  }
  same(id,c)
  const snapshot=await load(c,id,manifest),amm=snapshot.summary.address
@@ -270,17 +310,20 @@ async function refresh(mode){
  if(mode==='syncMarket'){same(id,c);await api(c,amm,{})}
  let note=''
  try{
-  history=history||await api(c,amm,null,mode==='nextEvents'?older:null)
+  history=history||await api(c,amm,null,mode==='nextEvents'?older:null,controller.signal)
   if(history.history.length){
    const b=history.history[0]
    check((await snapshot.call('eth_getBlockByNumber',['0x'+b.height.toString(16),false])).hash===b.hash,'Index reorganization')
   }
   for(const row of history.cursors)if(row.hash)check((await snapshot.call('eth_getBlockByNumber',['0x'+row.height.toString(16),false])).hash===row.hash,'Reorg in indexed history')
- }catch(e){history=null;note=' · '+e.message}
+ }catch(e){history=null;note=e.message==='No verified market'?' · Not registered in this index':' · History unavailable · '+(e instanceof SyntaxError?'No index':e.message)}
  same(id,c)
  live=snapshot;source=manifest;archive=history;older=history?.events.at(-1)?.cursor;$('openAddress').value=amm
  render()
- put('forgeStatus','Verified at '+new Date(snapshot.block.time).toISOString()+' · snapshot only · '+amm+note)
+ const status='Verified at '+new Date(snapshot.block.time).toISOString()
+ const stamp=()=>{if(live===snapshot)put('forgeStatus',status+(Date.now()-snapshot.block.time>=30000?' · Historical snapshot · refresh before use · ':' · snapshot only · ')+amm+note)}
+ stamp()
+ setTimeout(stamp,Math.max(0,snapshot.block.time+30001-Date.now()))
  return snapshot
 }
 
@@ -559,6 +602,7 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
   if(working)return
   const c=ChainRegistry.get($('netSelect').value)
   working=true
+  const initial=epoch
   put('protocolAction','');put('orderView','')
   try{
    if(mode==='listMarkets'){
@@ -574,7 +618,7 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
    if(['forgeQuote','approveSwap','sendSwap'].includes(mode))await swap(s,mode)
    if(['newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill'].includes(mode))await hedge(s,mode)
   }catch(e){
-   if(c.key===$('netSelect').value){
+   if(c.key===$('netSelect').value&&epoch===initial+(mode==='listMarkets'?0:1)){
     if(!live&&!$('settingsDialog').open&&['homeTab','balanceTab'].includes(tab))dashboard.settings()
     if(!live)put('forgeStatus','Not verified · '+e.message)
     put('protocolAction',e.message)
@@ -583,3 +627,5 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
  }
 }
 render()
+
+restore()

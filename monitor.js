@@ -72,6 +72,7 @@
    ready()
  }
  function walletChanged(info){
+   if(address&&address!==info.address)window.dispatchEvent(new Event("balanca-wallet-change"))
    put('walletState',info.status)
    put('address',info.address||'')
    $('unlink').hidden=['Disconnected','Request declined','Wallet unavailable'].includes(info.status)||info.status.startsWith('No injected')

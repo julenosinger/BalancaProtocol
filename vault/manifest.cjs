@@ -20,10 +20,9 @@ function runtime(artifact,observed){
  check(stripped===raw.object,'Unexpected runtime')
  return keccak256(observed)
 }
-async function verify(data,c,call,pin,block){
+async function validate(data,c,pin){
  check(Object.keys(data).sort().join(',')==='contracts,schema'&&data.schema==='contractforge.deployment/v1'&&Array.isArray(data.contracts)&&
   data.contracts.length>=1&&data.contracts.length<=2,'Select a Balança manifest with one market')
- check(BigInt(await call('eth_chainId'))===BigInt(c.chain)&&block.chain===c.chain,'Wrong chain')
  const known={}
  for(const r of data.contracts){
   check(r.chainId===c.chain&&Object.hasOwn(pin.contracts,r.contract),'Unrecognized network or contract')
@@ -35,6 +34,28 @@ async function verify(data,c,call,pin,block){
     creationBytecodeHash:keccak256(a.creation),initCodeHash:keccak256(payload)}
   const hash=r.transactionHash
   check(/^0x[0-9a-f]{64}$/i.test(hash),'Invalid transaction hash')
+
+  const address=getAddress(r.address)
+  check(Number.isSafeInteger(r.deploymentBlock)&&r.deploymentBlock>0&&/^0x[0-9a-f]{64}$/i.test(r.blockHash)&&
+   /^0x[0-9a-f]{64}$/i.test(r.runtimeBytecodeHash),'Invalid deployment identity')
+  const protocol=pin.revision==='23623ce7edf5c54ebf2587c28bdf163dfdbbb2ba'
+   ?{version:4,protocolRevision:pin.revision,...(name==='HedgeMandate'?{positionMaxAge:300}:{})}:{version:1}
+  const expected={...intent,deploymentId:await digest(intent),contractName:name,...protocol,network:c.family+' '+c.name,
+    environment:c.env,address,abi:a.abi,runtimeBytecodeHash:r.runtimeBytecodeHash,transactionHash:hash,
+    deploymentBlock:r.deploymentBlock,blockHash:r.blockHash,
+    explorerURL:c.explorer+'/address/'+address,verificationStatus:'receipt-and-runtime'}
+  check(canonical(expected)===canonical(r),'Unexpected manifest field, ABI, hash or identity')
+
+  known[name]={r,i,a,name,args,payload,intent,hash,expected}
+ }
+ check(known.BalancaAMM,'Missing AMM or foreign mandate')
+ return Object.values(known)
+}
+async function verify(data,c,call,pin,block){
+ const rows=await validate(data,c,pin)
+ check(BigInt(await call('eth_chainId'))===BigInt(c.chain)&&block.chain===c.chain,'Wrong chain')
+ const known={}
+ for(const {r,i,a,name,args,payload,intent,hash,expected} of rows){
   const [tx,receipt]=await Promise.all([call('eth_getTransactionByHash',[hash]),call('eth_getTransactionReceipt',[hash])])
   check(receipt&&tx&&BigInt(receipt.status)===1n&&same(tx.hash,hash)&&same(receipt.transactionHash,hash)&&
     tx.to===null&&BigInt(tx.value)===0n&&same(tx.from,intent.wallet)&&same(tx.input,payload)&&
@@ -44,13 +65,9 @@ async function verify(data,c,call,pin,block){
   const canonicalBlock=await call('eth_getBlockByNumber',[tx.blockNumber,false])
   check(same(receipt.contractAddress,address)&&same(canonicalBlock?.hash,tx.blockHash),'Reorg or address mismatch')
   const code=await call('eth_getCode',[address,block.tag])
-  const protocol=pin.revision==='23623ce7edf5c54ebf2587c28bdf163dfdbbb2ba'
-   ?{version:4,protocolRevision:pin.revision,...(name==='HedgeMandate'?{positionMaxAge:300}:{})}:{version:1}
-  const expected={...intent,deploymentId:await digest(intent),contractName:name,...protocol,network:c.family+' '+c.name,
-    environment:c.env,address,abi:a.abi,runtimeBytecodeHash:runtime(a,code),transactionHash:receipt.transactionHash,
-    deploymentBlock:Number(BigInt(receipt.blockNumber)),blockHash:receipt.blockHash,
-    explorerURL:c.explorer+'/address/'+address,verificationStatus:'receipt-and-runtime'}
-  check(canonical(expected)===canonical(r),'Unexpected manifest field, ABI, hash or identity')
+  check(address===expected.address&&runtime(a,code)===expected.runtimeBytecodeHash&&
+   receipt.transactionHash===hash&&Number(BigInt(receipt.blockNumber))===r.deploymentBlock&&receipt.blockHash===r.blockHash,
+   'Unexpected manifest field, ABI, hash or identity')
   async function read(method,params=[]){
    const result=await call('eth_call',[{to:address,data:i.encodeFunctionData(method,params)},block.tag])
    return i.decodeFunctionResult(method,result)
@@ -124,4 +141,4 @@ async function prepare(known,block,buy,size,from){
  const data=a.iface.encodeFunctionData('swap',[buy,size,q.input,q.output,deadline,q.version,nonce])
  return {chainId:block.chain,from:address,to:a.address,data,value:'0x0',maxInput:q.input,minOutput:q.output,deadline}
 }
-module.exports={verify,inspect,prepare}
+module.exports={validate,verify,inspect,prepare}
