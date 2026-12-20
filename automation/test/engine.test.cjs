@@ -5,7 +5,7 @@ const {ZeroHash,id,ZeroAddress}=require('../../vault/node_modules/ethers')
 const C=require('../chain.cjs'),W=require('../policy.cjs'),{inspect}=require('../receipts.cjs')
 const P=require('../../vault/positions.cjs')
 const now=()=>BigInt(Math.floor(Date.now()/1000))
-const state=()=>({...p,roleEpoch:1n,unit:10n**18n,hedgeMandate:p.mandate,vault:p.amm,marketId:p.market,paused:true,
+const state=()=>({...p,epoch:1n,roleEpoch:1n,unit:10n**18n,hedgeMandate:p.mandate,vault:p.amm,marketId:p.market,paused:true,
  MAX_AGE:300n,riskConfigured:true,first:{evidence:ZeroHash},sequence:1n,active:ZeroHash,pending:0n,
  lastObservation:now()-600n,positionAt:now()-650n,marginAt:now()-650n,position:0n,margin:0n,marginFresh:false,positionFresh:false})
 function samples(position=0n,free=0n){
@@ -19,7 +19,7 @@ function pending(size=0n){
 }
 for(const [field,bad] of Object.entries({hedgeMandate:ZeroAddress,vault:ZeroAddress,marketId:ZeroHash,guardian:p.treasury,account:p.operator,
  operator:p.account,reconciler:p.witness,reporter:p.verifier,verifier:p.treasury,witness:p.reconciler,base:p.usd,usd:p.base,
- minMargin:9999999n,unit:10n**6n,paused:false,MAX_AGE:301n,riskConfigured:false})){
+ minMargin:9999999n,unit:10n**6n,paused:false,MAX_AGE:301n,riskConfigured:false,epoch:2n})){
  test('pinned snapshot rejects changed '+field,()=>assert.throws(()=>C.verify({...state(),[field]:bad})))
 }
 test('wrong Elysium chain or stale head fails closed',async()=>{

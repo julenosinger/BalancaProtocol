@@ -8,7 +8,7 @@ const {verifyHistory,history}=require('./receipts.cjs')
 const P=require('../vault/positions.cjs')
 const stringify=value=>JSON.stringify(value,(_,x)=>typeof x==='bigint'?String(x):x)
 const key=String(pins.chain)+':'+pins.market
-const errors=new Set('BAD_QUANTITY BAD_RPC_RESPONSE PROOF_BUILD_FAILED HEAD_READ_FAILED STATE_READ_FAILED CALL_FAILED ESTIMATE_FAILED CANONICAL_READ_FAILED BAD_BATCH WINDOW_TOO_SHORT REDIRECT_DENIED RPC_FORBIDDEN RESPONSE_TOO_LARGE RPC_UNAVAILABLE RPC_REJECTED BAD_ABI WRONG_CHAIN WRONG_NETWORK SOURCE_IDENTITY BAD_OBSERVATION BAD_AMOUNT WRONG_ROLE_OR_ASSET STALE_OBSERVATION STALE_BLOCK RPC_THROTTLED TIMEOUT SOURCE_OR_VALIDATION_FAILED BAD_FUNCTION_OR_SIGNER DIVERGENT_MARGIN DIVERGENT_POSITION REORG STATE_CHANGED ORDER_UNSETTLED OPEN_ORDERS WITNESS_MISMATCH ROLE_COLLISION UNEXPECTED_SECRET BAD_FIRST INVALID_ENVIRONMENT MARKET_NOT_PAUSED RISK_CONFIGURATION WRONG_BINDING WRONG_MARKET BYTECODE_MISMATCH GAS_LIMIT INSUFFICIENT_GAS NONCE_BUSY SIMULATION_REJECTED SOURCE_AHEAD_OF_CHAIN'.split(' '))
+const errors=new Set('EPOCH_CHANGED BAD_QUANTITY BAD_RPC_RESPONSE PROOF_BUILD_FAILED HEAD_READ_FAILED STATE_READ_FAILED CALL_FAILED ESTIMATE_FAILED CANONICAL_READ_FAILED BAD_BATCH WINDOW_TOO_SHORT REDIRECT_DENIED RPC_FORBIDDEN RESPONSE_TOO_LARGE RPC_UNAVAILABLE RPC_REJECTED BAD_ABI WRONG_CHAIN WRONG_NETWORK SOURCE_IDENTITY BAD_OBSERVATION BAD_AMOUNT WRONG_ROLE_OR_ASSET STALE_OBSERVATION STALE_BLOCK RPC_THROTTLED TIMEOUT SOURCE_OR_VALIDATION_FAILED BAD_FUNCTION_OR_SIGNER DIVERGENT_MARGIN DIVERGENT_POSITION REORG STATE_CHANGED ORDER_UNSETTLED OPEN_ORDERS WITNESS_MISMATCH ROLE_COLLISION UNEXPECTED_SECRET BAD_FIRST INVALID_ENVIRONMENT MARKET_NOT_PAUSED RISK_CONFIGURATION WRONG_BINDING WRONG_MARKET BYTECODE_MISMATCH GAS_LIMIT INSUFFICIENT_GAS NONCE_BUSY SIMULATION_REJECTED SOURCE_AHEAD_OF_CHAIN'.split(' '))
 function safeCode(s){return errors.has(s)?s:'POLICY_FAILED'}
 async function control(db,generation){
  const row=await db.prepare('SELECT stopped,emergency_stop,generation FROM controls WHERE market=?').bind(pins.market).first()
@@ -34,6 +34,9 @@ async function probe(env,io,guard=async()=>{},audit={}){
  else{
   audit.move?.('COLLECTING_'+role.toUpperCase()+'_EVIDENCE')
   const policy=role==='witness'?env.WITNESS:env.RECONCILER
+  // Policy and coordinator have different fetch pools and must not burst across a handoff.
+  await io.handoff?.()
+  await guard()
   const answer=await policy.inspect({role,fingerprint:fingerprint(g)})
   if(answer?.stage==='simulation')audit.move?.('SIMULATING_'+role.toUpperCase())
   check(answer?.ok===true,safeCode(answer?.error))
@@ -44,9 +47,9 @@ async function probe(env,io,guard=async()=>{},audit={}){
    expected.evidence===result.evidence&&expected.selector===result.selector&&result.calldataHash===keccak256(expected.tx.data)&&
    P.digest(result.proof)===expected.evidence,'POLICY_MISMATCH')
   check(quantity(result.simulationBlock.number)>=quantity(g.block.number),'BACKWARDS_BLOCK')
-  await checked('CANONICAL_READ_FAILED',()=>canonical(io.call,result.simulationBlock))
+  await io.handoff?.()
  }
- await checked('COORDINATOR_READ_FAILED',()=>Promise.all([guard(),canonical(io.call,g.block)]))
+ await checked('COORDINATOR_READ_FAILED',()=>Promise.all([guard(),canonical(io.call,g.block),result&&canonical(io.call,result.simulationBlock)]))
  const available=compare(info,native)
  check(plan(g).action===role,'STATE_CHANGED')
  if(role==='reconciler')check(decision.firstUntil-Math.floor(Date.now()/1000)>timing.one,'WINDOW_TOO_SHORT')

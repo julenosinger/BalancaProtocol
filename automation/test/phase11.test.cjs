@@ -115,3 +115,70 @@ test('validation backoff is stage-aware and cannot truncate a provider cooldown 
  assert.equal(state.next,371000)
  assert.equal(state.breaker,'OPEN')
 })
+
+test('Elysium spaces all batches even on rate errors, keeping HyperEVM independent',async()=>{
+ let time=5000,active=0
+ const starts=[],ctrl=new AbortController()
+ const tx=C.paced(async(url,method)=>{
+  if(url===C.hyper.rpcURL)return 'external'
+  assert.equal(active++,0);starts.push(time)
+  await Promise.resolve()
+  time+=100;active--
+  if(method==='retry')throw {status:429}
+  return 'ok'
+ },ctrl.signal,()=>time,async ms=>{time+=ms})
+ const eg=m=>tx(C.network.rpcURL,m,ctrl.signal)
+ const jobs=Promise.allSettled([eg('code'),eg('retry'),eg('calls')])
+ assert.equal(await tx(C.hyper.rpcURL,'head',ctrl.signal),'external')
+ const results=await jobs
+ assert.equal(results[1].reason.status,429)
+ assert.equal(results[2].value,'ok')
+ assert.deepEqual(starts,[5000,5000+C.rpcGap,5000+2*C.rpcGap])
+})
+test('queued RPC is discarded on cancellation before or during the quiet interval',async()=>{
+ const ctrl=new AbortController()
+ let outgoing=0
+ const tx=C.paced(async()=>++outgoing,ctrl.signal,()=>5000,async()=>ctrl.abort())
+ const run=()=>tx(C.network.rpcURL,'test',ctrl.signal)
+ await run()
+ await assert.rejects(run(),/TIMEOUT/)
+ await assert.rejects(run(),/TIMEOUT/)
+ assert.equal(outgoing,1)
+})
+
+test('pre-sign reservation survives restart with no hash and cannot be signed twice',async()=>{
+ const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+ const {reserve,recover}=require('./local-session.cjs')
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'balanca-test-')),file=path.join(dir,'ledger.db')
+ const a=open(file)
+ let b
+ const sim={nonce:8n,calldataHash:e.id('test-operation')}
+ const tryReserve=(db,seq=1)=>reserve(db,'witness',seq,sim,1n,1200,500n,1000n)
+ try{
+  tryReserve(a)
+  b=open(file)
+  assert.throws(()=>tryReserve(b),/UNCERTAIN/)
+  assert.throws(()=>tryReserve(b,2),/UNCERTAIN/)
+  assert.equal(b.pending().tx,null)
+  let queries=0
+  assert.equal(await recover(b,()=>{queries++},p),'UNCERTAIN')
+  assert.equal(queries,0)
+  assert.equal(b.last().state,'RECOVERY_REQUIRED')
+  assert.equal(b.last().code,'MISSING_SUBMISSION_HASH')
+  assert.equal(a.db.prepare('SELECT COUNT(*) n FROM attempts').get().n,1)
+ }finally{a.db.close();b?.db.close();fs.rmSync(dir,{recursive:true,force:true})}
+})
+test('a stop or spent nonce prevents the local reservation itself',()=>{
+ const {reserve}=require('./local-session.cjs')
+ const s=open(':memory:'),sim={nonce:2n,calldataHash:e.id('test-operation')}
+ const attempt=(seq=1)=>reserve(s,'reconciler',seq,sim,1n,1200,500n,5000n)
+ attempt()
+ s.db.exec('UPDATE attempts SET final=1')
+ assert.throws(()=>attempt(2),/DUPLICATE_OPERATION/)
+ sim.nonce++
+ assert.throws(()=>attempt(),/DUPLICATE_OPERATION/)
+ s.db.exec('UPDATE stop SET flag=1')
+ assert.throws(()=>attempt(2),/EMERGENCY_STOP/)
+ assert.equal(s.pending(),undefined)
+ s.db.close()
+})

@@ -34,6 +34,22 @@ function feeBudget(db,role,amount,limit){
   .reduce((a,r)=>a+BigInt(r.cost),0n)
  check(amount>0n&&total+amount<=limit,'DAILY_GAS')
 }
+// Acquire a durable single-use slot before signing. A crash with a NULL hash is
+// ambiguous to the recovery loop. Only a human can release that quarantine.
+function reserve(store,role,seq,sim,epoch,expires,cost,limit){
+ const {db,pending,guard}=store
+ db.exec('BEGIN IMMEDIATE')
+ try{
+  guard()
+  check(!pending(),'UNCERTAIN')
+  feeBudget(db,role,cost,limit)
+  check(!db.prepare('SELECT 1 FROM attempts WHERE role=? AND (seq=? OR nonce=?)')
+   .get(role,seq,Number(sim.nonce)),'DUPLICATE_OPERATION')
+  db.prepare('INSERT INTO attempts(role,seq,nonce,calldataHash,epoch,expires,cost,day) VALUES(?,?,?,?,?,?,?,?)')
+   .run(role,seq,Number(sim.nonce),sim.calldataHash,Number(epoch),expires,String(cost),day())
+  db.exec('COMMIT')
+ }catch(e){db.exec('ROLLBACK');throw e}
+}
 // The coordinator may request only a pinned state fingerprint. No address or calldata parameter.
 function signer(role,ephemeral,provider,p,source,session){
  const env={...vars,[role.toUpperCase()+'_PRIVATE_KEY']:ephemeral.privateKey}
@@ -77,20 +93,16 @@ function signer(role,ephemeral,provider,p,source,session){
   const nonces=await Promise.all(['pending','latest'].map(k=>call('eth_getTransactionCount',[sender,k])))
   check(nonces.every(n=>C.quantity(n)===sim.nonce)&&!pending(),'NONCE_BUSY')
   guard()
+  reserve(store,role,Number(obs.next),sim,g.roleEpoch,expires,cost,session.daily)
   const raw=await new Wallet(key).signTransaction({type:0,chainId:p.chain,nonce:sim.nonce,gasLimit,gasPrice:sim.gasPrice,
    to:tx.to,data:tx.data,value:0n})
   const signed=Transaction.from(raw)
   check(signed.from===sender&&signed.to===p.mandate&&signed.data===tx.data&&signed.chainId===99801n&&signed.value===0n,'BAD_SIGNATURE')
   guard()
-  // Persist the deterministic public hash before transmission. Never persist raw bytes.
-  db.exec('BEGIN IMMEDIATE')
-  try{
-   check(!pending(),'UNCERTAIN')
-   feeBudget(db,role,cost,session.daily)
-   db.prepare('INSERT INTO attempts(role,seq,nonce,tx,calldataHash,epoch,expires,cost,day) VALUES(?,?,?,?,?,?,?,?,?)')
-    .run(role,Number(obs.next),Number(sim.nonce),signed.hash,sim.calldataHash,Number(g.roleEpoch),expires,String(cost),day())
-   db.exec('COMMIT')
-  }catch(e){db.exec('ROLLBACK');throw e}
+  // The signed bytes never enter SQLite or a log.
+  const saved=db.prepare('UPDATE attempts SET tx=? WHERE role=? AND seq=? AND nonce=? AND tx IS NULL AND final=0')
+   .run(signed.hash,role,Number(obs.next),Number(sim.nonce))
+  check(saved.changes===1,'RESERVATION_LOST')
   check(fault!=='before','PRE_SEND_LOSS')
   guard()
   const hash=await provider.send('eth_sendRawTransaction',[raw])
@@ -102,6 +114,10 @@ function signer(role,ephemeral,provider,p,source,session){
 async function recover(store,call,p){
  const {db,move,pending}=store,row=pending()
  check(row,'NOT_PENDING')
+ if(row.tx===null){
+  move('RECOVERY_REQUIRED','MISSING_SUBMISSION_HASH')
+  return 'UNCERTAIN'
+ }
  const expected={...row,nonce:BigInt(row.nonce)}
  try{
   const receipt=await R.inspect(call,expected,p)
@@ -151,4 +167,4 @@ async function dispatch(store,call,p,actors,role,fault){
   throw e
  }
 }
-module.exports={open,feeBudget,signer,url,dispatch,recover}
+module.exports={open,reserve,feeBudget,signer,url,dispatch,recover}

@@ -35,8 +35,29 @@ async function send(url,body,signal,timeout=10000){
   throw e
  }finally{clearTimeout(timer);signal.removeEventListener('abort',abort)}
 }
+// A bulk response can finish well before the next public RPC quota interval.
+// Pace every Elysium envelope, including header/bytecode lookups and retries.
+// Each invocation owns its timer and queue. No outstanding promise is shared between Workers.
+const rpcGap=1050
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+function paced(transport,outer,clock=Date.now,wait=sleep){
+ let next=0,tail=Promise.resolve()
+ return (url,body,signal,timeout)=>{
+  if(url!==network.rpcURL)return transport(url,body,signal,timeout)
+  const run=tail.then(async()=>{
+   check(!outer.aborted&&!signal.aborted,'TIMEOUT')
+   const delay=next-clock()
+   if(delay>0)await wait(delay)
+   check(!outer.aborted&&!signal.aborted,'TIMEOUT')
+   next=clock()+rpcGap
+   return transport(url,body,signal,timeout)
+  })
+  tail=run.then(()=>{},()=>{})
+  return run
+ }
+}
 function clients(signal){
- const pool=reads.create(send,{capacity:2,spacing:550,timeout:8500})
+ const pool=reads.create(paced(send,signal),{capacity:2,spacing:550,timeout:8500})
  const post=async(url,body,s)=>{
   for(let i=0;;i++){
    try{return await send(url,body,s,6500)}
@@ -50,7 +71,7 @@ function clients(signal){
   }
  }
  const direct=pool(network,signal,'position')
- return {direct,call:require('./group.cjs').grouped(direct,a,h),l1:pool(hyper,signal,'position'),post,signal}
+ return {handoff:async()=>{await sleep(rpcGap);check(!signal.aborted,'TIMEOUT')},direct,call:require('./group.cjs').grouped(direct,a,h),l1:pool(hyper,signal,'position'),post,signal}
 }
 async function canonical(call,b){
  const x=await call('eth_getBlockByNumber',[b.number,false])
@@ -77,6 +98,7 @@ function verify(g,p=pins){
  check(g.MAX_AGE===300n&&g.minMargin===p.minMargin&&g.riskConfigured===true,'RISK_CONFIGURATION')
  check(new Set([g.treasury,g.witness,g.reconciler,g.account,g.operator,ZeroAddress]).size===(p.operator===ZeroAddress?5:6),'ROLE_COLLISION')
  check(g.paused===true,'MARKET_NOT_PAUSED')
+ check(typeof g.epoch==='bigint'&&g.epoch===g.roleEpoch,'EPOCH_CHANGED')
  check(g.unit===10n**18n,'BAD_TOKEN_UNITS')
 }
 async function snapshot(call,p=pins){
@@ -119,4 +141,4 @@ function fingerprint(g){
  return P.digest([g.marketId,g.roleEpoch,g.epoch,g.revision,g.account,g.sequence,g.active,g.pending,g.first,g.lastObservation,
   g.witness,g.reconciler,g.operator,g.minMargin,g.paused,g.positionAt,g.marginAt,g.position,g.margin])
 }
-module.exports={a,h,hash,quantity,head,read,send,clients,snapshot,readAt,verify,canonical,network,hyper,roles,plan,fingerprint}
+module.exports={paced,rpcGap,a,h,hash,quantity,head,read,send,clients,snapshot,readAt,verify,canonical,network,hyper,roles,plan,fingerprint}
