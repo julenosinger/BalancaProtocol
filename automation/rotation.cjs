@@ -6,6 +6,17 @@ const C=require('./chain.cjs'),{stringify}=require('./cycle.cjs')
 const P=require('../vault/positions.cjs')
 const cap=500000000000000000n,expiry=1801872000n
 const {nominated}=require('./config.cjs')
+// Exact scope of this one manual rotation. Nonces, fees and balances remain live.
+const unit=10n**18n
+const inventory=Object.freeze({target:unit,maxSize:unit/10n,minInventory:0n,maxInventory:2n*unit,
+ maxGrossExposure:2n*unit,maxSkew:unit,dailyVolumeLimit:10n*unit,dailyVolume:0n})
+const afterRotation=Object.freeze({...inventory,epoch:1n,roleEpoch:1n,sequence:2n,revision:7n,maxOrder:cap,expiry,
+ maxPosition:2000000000000000000n,maxResidual:200000000000000000n,dailyLimit:10000000000000000000n,
+ dailyUsed:0n,position:0n,margin:0n,minMargin:10000000n,MAX_AGE:300n})
+const beforeRotation=Object.freeze({...afterRotation,sequence:1n,revision:6n})
+function checkProfile(g,expected){
+ for(const [name,value] of Object.entries(expected))check(g[name]===value,'ROTATION_PROFILE_DRIFT')
+}
 function candidate(input,p=pins){
  check(typeof input==='string'&&/^0x[0-9a-fA-F]{40}$/.test(input),'WITNESS_ADDRESS')
  const address=getAddress(input)
@@ -19,7 +30,10 @@ function clean(g){
 }
 async function details(call,g,p=pins){
  const names='expiry maxOrder maxPosition maxResidual dailyLimit dailyUsed attestation'.split(' ')
- await Promise.all(names.map(async k=>{g[k]=await C.read(call,p.mandate,C.h,k,g.block.number)}))
+ await Promise.all([
+  ...names.map(async k=>{g[k]=await C.read(call,p.mandate,C.h,k,g.block.number)}),
+  ...Object.keys(inventory).map(async k=>{g[k]=await C.read(call,p.amm,C.a,k,g.block.number)})
+ ])
  await C.canonical(call,g.block)
  return g
 }
@@ -39,6 +53,7 @@ async function simulate(io,address,p=pins,operator=false){
  const witness=candidate(address,p)
  const current=operator?{...p,witness,operator:ZeroAddress}:p
  const g=await details(io.call,await C.snapshot(io.call,current),current)
+ if(p===pins)checkProfile(g,operator?afterRotation:beforeRotation)
  const review=request(g,witness,p,operator),tx=review.transaction,tag=g.block.number
  const [info,code,confirmed,pending,sim,estimate,price,balance,witnessBalance,witnessNonce]=await Promise.all([
   P.capture(C.network,io.post,p.account,io.signal),io.call('eth_getCode',[witness,tag]),
@@ -55,8 +70,9 @@ async function simulate(io,address,p=pins,operator=false){
   witnessBalance:C.quantity(witnessBalance),witnessNonce:C.quantity(witnessNonce),witnessCode:code,
   nonce:C.quantity(confirmed),pendingNonce:C.quantity(pending),balance:C.quantity(balance),returnData:sim,signed:false}
 }
-const unchanged='treasury guardian recoveryAdmin reconciler roleEpoch account marketId vault hedgeMandate base usd paused minMargin MAX_AGE maxPosition maxResidual dailyLimit dailyUsed maxOrder expiry epoch position margin lastObservation reporter verifier'.split(' ')
+const unchanged='treasury guardian recoveryAdmin reconciler roleEpoch account marketId vault hedgeMandate base usd paused minMargin MAX_AGE maxPosition maxResidual dailyLimit dailyUsed maxOrder expiry epoch position margin lastObservation reporter verifier'.split(' ').concat(Object.keys(inventory))
 function verifyState(old,g,witness,p=pins){
+ if(p===pins)checkProfile(g,afterRotation)
  const address=candidate(witness,p)
  for(const name of unchanged)check(old[name]!=null&&String(old[name])===String(g[name]),'CHANGED_LIMIT_OR_ROLE')
  check(g.witness===address&&g.operator===ZeroAddress&&g.guardian===p.guardian&&g.reconciler===p.reconciler,'ROTATION_ROLES')
@@ -64,11 +80,21 @@ function verifyState(old,g,witness,p=pins){
  check(!g.positionFresh&&!g.marginFresh&&g.positionAt===0n&&g.marginAt===0n&&g.first.evidence===ZeroHash,'STALE_CREDIT')
  clean(g)
 }
+function checkReview(review,old,witness,p=pins){
+ const expected=request(old,witness,p)
+ const tx=review.transaction
+ check(review.signed===false&&review.calldataHash===expected.calldataHash&&
+  Array.isArray(review.decoded)&&review.decoded.length===2&&review.decoded.every((x,i)=>x===expected.decoded[i])&&
+  tx&&Object.keys(tx).length===4&&Object.entries(expected.transaction).every(([k,v])=>tx[k]===v)&&
+  String(review.pendingNonce)===String(review.nonce),'BAD_REVIEW')
+}
 async function verify(io,review,txHash,p=pins){
  const call=io.call,witness=candidate(review.witness,p)
  check(C.hash(txHash)&&review.method==='rotateObserver'&&review.chain===99801,'BAD_REVIEW')
  const old=await details(call,await C.readAt(call,review.before.block,p),p)
  clean(old)
+ if(p===pins)checkProfile(old,beforeRotation)
+ checkReview(review,old,witness,p)
  check(unchanged.concat(['operator','sequence','revision','witness']).every(k=>String(old[k])===String(review.before[k])),'BAD_REVIEW')
  const [t,r,f]=await Promise.all([call('eth_getTransactionByHash',[txHash]),call('eth_getTransactionReceipt',[txHash]),call('eth_getBlockByNumber',['finalized',false])])
  check(t&&r&&r.status==='0x1'&&t.hash===txHash&&r.transactionHash===txHash&&getAddress(t.from)===p.treasury&&getAddress(r.from)===p.treasury&&
@@ -105,4 +131,4 @@ async function main(){
  console.log(stringify(result))
 }
 if(require.main===module)main().catch(e=>{console.error(reason(e));process.exitCode=1})
-module.exports={candidate,details,request,simulate,verifyState,verify,cap,expiry,nominated}
+module.exports={beforeRotation,afterRotation,checkProfile,checkReview,candidate,details,request,simulate,verifyState,verify,cap,expiry,nominated}

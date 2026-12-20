@@ -4,9 +4,7 @@ const {pins,postRotation,check,vars,reason}=require('../config.cjs')
 const {ZeroAddress,ZeroHash}=require('../readonly-ethers.mjs')
 const A=require('../rotation.cjs'), C=require('../chain.cjs')
 const {stringify}=require('../cycle.cjs')
-const fixed=Object.freeze({epoch:1n,roleEpoch:1n,sequence:2n,revision:7n,maxOrder:A.cap,expiry:A.expiry,
- maxPosition:2000000000000000000n,maxResidual:200000000000000000n,dailyLimit:10000000000000000000n,
- dailyUsed:0n,position:0n,margin:0n,minMargin:10000000n,MAX_AGE:300n})
+const fixed=A.afterRotation
 function ready(g,p=postRotation){
  C.verify(g,p)
  check(p.operator===ZeroAddress&&g.operator===ZeroAddress&&g.witness!==g.guardian,'ROLE_COLLISION')
