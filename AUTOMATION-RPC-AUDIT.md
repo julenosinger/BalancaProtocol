@@ -1,5 +1,6 @@
 # Fase 1.1 · Verificação independente de RPC
 
+> Atualização 1.2 em [MULTICHAIN-1.2.md](MULTICHAIN-1.2.md). Usar aplicativos Alchemy separados. Na Mainnet o diagnóstico compara a rede e os tokens configurados. O perfil V4 continua exclusivo do deployment Testnet verificado.
 Base d88a22a953edfd7d3ba2c136a5548731400c7fe1. Ferramenta de terminal isolada. Nenhum Worker importa o diagnóstico. Sem alteração de bindings, banco, mercado ou signatários.
 
 ## Evidências em 20/12/2026
@@ -17,12 +18,14 @@ A mesma consulta no RPC público https://testnet-rpc.elysium.kinetiq.xyz retorno
 
 ```sh
 node automation/audit/rpc.cjs --public-only
-python3 automation/audit/compare.py
+python3 automation/audit/compare.py testnet
+node automation/audit/rpc.cjs --public-only mainnet
+python3 automation/audit/compare.py mainnet
 ```
 
 ## Política do ensaio
 
-Primário candidato Alchemy. Reserva pública Elysium Testnet. Cada um mantém fila própria. O segredo é entregue ao Node pela entrada padrão e só entra na URL na camada HTTP para o host fixo. Sem redirecionamento ou impressão da resposta bruta. Não compartilhar URLs com chave. O programa utiliza apenas eth_chainId, eth_getBlockByNumber, eth_getCode, eth_getBalance e eth_call. Mantém os controles de leitura do projeto, valida o código e os getters no mesmo bloco numérico e compara o estado completo, o hash canônico e a âncora finalizada comum. O bloco de estado não é declarado finalizado. A idade continua abaixo de 15 segundos e o adiantamento máximo é 1,5 segundo. O contrato mantém 300 segundos.
+Primário candidato Alchemy. Reserva pública Elysium Testnet. Cada um mantém fila própria. O segredo é entregue ao Node pela entrada padrão e só entra na URL na camada HTTP para o host fixo. Sem redirecionamento ou impressão da resposta bruta. Não compartilhar URLs com chave. O programa utiliza apenas eth_chainId, eth_getBlockByNumber, eth_getCode, eth_getBalance, eth_call, eth_estimateGas, eth_getTransactionCount e eth_gasPrice. Mantém os controles de leitura do projeto, valida o código e os getters no mesmo bloco numérico e compara o estado completo, o hash canônico e a âncora finalizada comum. O bloco de estado não é declarado finalizado. A idade continua abaixo de 15 segundos e o adiantamento máximo é 1,5 segundo. O contrato mantém 300 segundos.
 
 A comparação de admissão deve passar integralmente. Só depois, numa segunda consulta ao primário, HTTP 408, 502, 503 ou 504 após as tentativas do transporte permite uma leitura nova pelo secundário. Nunca completar partes da mesma evidência em outro provedor. Não alternar para contornar 429, falha de autenticação, cadeia errada, divergência ou expiração. Uma indisponibilidade antes da admissão mantém o diagnóstico bloqueado. Não há configuração persistente nem failover em produção. O monitor continua no endpoint público. Qualquer futura integração exige rever o allowlist de bindings, autenticação de cada serviço, retenção de URLs e isolamento das cotas. Não substituir os Secrets existentes.
 
