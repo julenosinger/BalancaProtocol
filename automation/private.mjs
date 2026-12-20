@@ -6,12 +6,17 @@ import policy from './policy.cjs'
 // ROLE is fixed at build time. Only service RPC can invoke this diagnostic.
 export default class extends WorkerEntrypoint {
   // No caller-supplied role or address. Identity readiness is never permission to sign.
+  // One offline comparison requested by the private coordinator. No signed challenge,
+  // caller-supplied address, chain call, or diagnostic error text.
+  async identityMatch(...args){
+    return {role:ROLE,matched:args.length===0&&identity.matches(this.env,ROLE),maySign:false}
+  }
   async readiness(...args){
     try{
       config.check(args.length===0,'DENIED_TASK')
       const value=identity.secretFor(this.env,ROLE)
       // Post-rotation checkpoint only. Operator must still be revoked. No signing is possible here.
-      const post={...config.pins,witness:config.nominated,operator:'0x0000000000000000000000000000000000000000'}
+      const post=config.postRotation
       const live=await chain.snapshot(chain.clients(AbortSignal.timeout(30000)).call,post)
       config.check(live.epoch===live.roleEpoch&&live.witness!==config.pins.operator,'ROLE_COLLISION')
       config.check(live.witness!==live.guardian,'GUARDIAN_KEY_FORBIDDEN')

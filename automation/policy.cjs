@@ -1,6 +1,7 @@
 'use strict'
 const {ZeroHash,keccak256}=require('./readonly-ethers.mjs')
 const P=require('../vault/positions.cjs')
+const telemetry=require('./telemetry.cjs')
 const {pins,check,validate,reason}=require('./config.cjs')
 const {a,h,head,read,quantity,hash,canonical,network,snapshot,plan,fingerprint,clients}=require('./chain.cjs')
 const functions={witness:'attestPosition',reconciler:'reconcilePosition'}
@@ -61,9 +62,13 @@ async function simulate(io,role,g,info,native,p=pins){
   call('eth_gasPrice'),call('eth_getBalance',[tx.from,b.number]),
   call('eth_getTransactionCount',[tx.from,'latest']),call('eth_getTransactionCount',[tx.from,'pending']),...checks
  ]))
- const raw=await checked('CALL_FAILED',()=>call('eth_call',[tx,b.number]))
+ // Both calls keep the original sender. They share a JSON-RPC envelope,
+ // never a Multicall. A failed member invalidates the entire decision.
+ const [raw,gas]=await Promise.all([
+  checked('CALL_FAILED',()=>call('eth_call',[tx,b.number])),
+  checked('ESTIMATE_FAILED',()=>call('eth_estimateGas',[tx]))
+ ])
  check(raw==='0x','SIMULATION_REJECTED')
- const gas=await checked('ESTIMATE_FAILED',()=>call('eth_estimateGas',[tx]))
  await checked('CANONICAL_READ_FAILED',()=>Promise.all([canonical(call,b),
   call('eth_chainId').then(x=>check(quantity(x)===99801n,'WRONG_CHAIN'))]))
  check(P.fresh(info.time)&&P.fresh(native.time)&&P.fresh(Number(b.timestamp)*1000)&&plan(g).action===role,'STALE_OBSERVATION')
@@ -75,7 +80,10 @@ async function simulate(io,role,g,info,native,p=pins){
   proof,simulated:true,maySign:false}
 }
 async function sources(io,p=pins){
- const [info,native]=await Promise.all([P.capture(network,io.post,p.account,io.signal),P.native(network,io.l1,p.account)])
+ const [info,native]=await Promise.all([
+  checked('INFO_FAILED',()=>P.capture(network,io.post,p.account,io.signal)),
+  checked('L1_FAILED',()=>P.native(network,io.l1,p.account))
+ ])
  compare(info,native,p)
  return {info,native}
 }
@@ -84,17 +92,18 @@ function parseTask(task,role){
   hash(task.fingerprint)&&task.role===role,'DENIED_TASK')
 }
 async function review(env,role,task){
- let stage
+ let stage,stats
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),42000)
  try{
   validate(env);parseTask(task,role)
-  const io=clients(ctrl.signal),g=await snapshot(io.call)
+  stats=telemetry.create()
+  const io=clients(ctrl.signal,stats),g=await snapshot(io.call)
   check(fingerprint(g)===task.fingerprint&&plan(g).action===role,'STATE_CHANGED')
   stage='sources'
   const {info,native}=await sources(io)
   stage='simulation'
   const result=await simulate(io,role,g,info,native)
-  return {ok:true,info,native,result,stage}
- }catch(e){return {ok:false,error:reason(e),...(stage?{stage}:{})}}finally{clearTimeout(timer);ctrl.abort()}
+  return {ok:true,info,native,result,stage,stats}
+ }catch(e){return {ok:false,error:reason(e),...(stats?{stats}:{}),...(stage?{stage}:{})}}finally{clearTimeout(timer);ctrl.abort()}
 }
 module.exports={checked,functions,selectors,compare,build,budget,simulate,review,sources,parseTask}

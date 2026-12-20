@@ -2,13 +2,24 @@
 // Private role check only. Never import in the coordinator or frontend.
 const {computeAddress,getAddress}=require('./identity-ethers.mjs')
 const {check,pins}=require('./config.cjs')
-function checkIdentity(role,value,live,expected=pins){
+function derive(role,value,expected){
  check(['witness','reconciler'].includes(role),'UNSUPPORTED_ROLE')
  check(typeof value==='string'&&/^0x[0-9a-f]{64}$/i.test(value),'MISSING_OR_INVALID_KEY')
- check(live[role]!==live.guardian,'GUARDIAN_KEY_FORBIDDEN')
  let who
  try{who=computeAddress(value)}catch{check(false,'INVALID_KEY')}
- check(who===getAddress(expected[role])&&who===getAddress(live[role]),'KEY_MISMATCH')
+ check(who===getAddress(expected[role]),'KEY_MISMATCH')
+ return who
+}
+// An exact match reveals only a Boolean. Never echo a mismatched address or an ethers error.
+function matches(env,role){
+ try{return derive(role,secretFor(env,role),require('./config.cjs').postRotation)!==undefined}
+ catch{return false}
+}
+function checkIdentity(role,value,live,expected=pins){
+ check(['witness','reconciler'].includes(role),'UNSUPPORTED_ROLE')
+ check(live[role]!==live.guardian,'GUARDIAN_KEY_FORBIDDEN')
+ const who=derive(role,value,expected)
+ check(who===getAddress(live[role]),'KEY_MISMATCH')
  for(const k of ['treasury','guardian','recoveryAdmin','account','operator','reporter','verifier','witness','reconciler']){
   if(k!==role)check(who!==getAddress(live[k]),'ROLE_COLLISION')
  }
@@ -31,4 +42,4 @@ function secretFor(env,role){
  check(typeof key==='string'&&/^0x[0-9a-f]{64}$/i.test(key),'MISSING_OR_INVALID_KEY')
  return key
 }
-module.exports={checkIdentity,secretFor,publicPolicy}
+module.exports={matches,checkIdentity,secretFor,publicPolicy}

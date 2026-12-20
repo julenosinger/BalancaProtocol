@@ -1,7 +1,7 @@
 'use strict'
 // Signing is confined to the disposable Anvil integration. No public transport or user keys.
 const {DatabaseSync}=require('node:sqlite')
-const {Wallet,Transaction,keccak256,ZeroHash}=require('../../vault/node_modules/ethers')
+const {Wallet,Transaction,keccak256,ZeroHash,ZeroAddress}=require('../../vault/node_modules/ethers')
 const {pins,vars,check,reason}=require('../config.cjs')
 const {secretFor,checkIdentity}=require('../key-preflight.cjs')
 const {transition,schedule}=require('../machine.cjs')
@@ -14,7 +14,7 @@ function open(file){
  const db=new DatabaseSync(file)
  db.exec(`CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY, state TEXT, at INTEGER, code TEXT);
  CREATE TABLE IF NOT EXISTS attempts(role TEXT, seq INTEGER, nonce INTEGER, tx TEXT UNIQUE, calldataHash TEXT,
- epoch INTEGER, expires INTEGER, cost TEXT, day INTEGER, final INTEGER DEFAULT 0, UNIQUE(role,seq), UNIQUE(role,nonce));
+ epoch INTEGER, expires INTEGER, recordOnly INTEGER NOT NULL DEFAULT 0, cost TEXT, day INTEGER, final INTEGER DEFAULT 0, UNIQUE(role,seq), UNIQUE(role,nonce));
  CREATE TABLE IF NOT EXISTS stop(flag INTEGER CHECK(flag IN (0,1)), generation INTEGER);
  INSERT INTO stop SELECT 0,1 WHERE NOT EXISTS (SELECT 1 FROM stop);`)
  const last=()=>db.prepare('SELECT * FROM journal ORDER BY id DESC LIMIT 1').get()
@@ -36,7 +36,12 @@ function feeBudget(db,role,amount,limit){
 }
 // Acquire a durable single-use slot before signing. A crash with a NULL hash is
 // ambiguous to the recovery loop. Only a human can release that quarantine.
-function reserve(store,role,seq,sim,epoch,expires,cost,limit){
+function allowance(db,role,cap){
+ check(['witness','reconciler'].includes(role)&&Number.isSafeInteger(cap)&&cap>0,'ROLE_CAP')
+ const count=db.prepare('SELECT count(*) AS n FROM attempts WHERE role=? AND day=?').get(role,day()).n
+ check(count<cap,'ROLE_CAP')
+}
+function reserve(store,role,seq,sim,epoch,expires,cost,limit,cap=1,recordOnly=false){
  const {db,pending,guard}=store
  db.exec('BEGIN IMMEDIATE')
  try{
@@ -45,13 +50,18 @@ function reserve(store,role,seq,sim,epoch,expires,cost,limit){
   feeBudget(db,role,cost,limit)
   check(!db.prepare('SELECT 1 FROM attempts WHERE role=? AND (seq=? OR nonce=?)')
    .get(role,seq,Number(sim.nonce)),'DUPLICATE_OPERATION')
-  db.prepare('INSERT INTO attempts(role,seq,nonce,calldataHash,epoch,expires,cost,day) VALUES(?,?,?,?,?,?,?,?)')
-   .run(role,seq,Number(sim.nonce),sim.calldataHash,Number(epoch),expires,String(cost),day())
+  allowance(db,role,cap)
+  db.prepare('INSERT INTO attempts(role,seq,nonce,calldataHash,epoch,expires,cost,day,recordOnly) VALUES(?,?,?,?,?,?,?,?,?)')
+   .run(role,seq,Number(sim.nonce),sim.calldataHash,Number(epoch),expires,String(cost),day(),Number(recordOnly))
   db.exec('COMMIT')
  }catch(e){db.exec('ROLLBACK');throw e}
 }
 // The coordinator may request only a pinned state fingerprint. No address or calldata parameter.
 function signer(role,ephemeral,provider,p,source,session){
+ // Freeze per-role authorization before handling any coordinator request.
+ const limits=Object.freeze({...session.limits[role]})
+ const recordOnly=session.recordOnly===true
+ const deadline=session.expires,firstSeq=session.next
  const env={...vars,[role.toUpperCase()+'_PRIVATE_KEY']:ephemeral.privateKey}
  return async function execute(task,store,fault){
   W.parseTask(task,role)
@@ -59,7 +69,7 @@ function signer(role,ephemeral,provider,p,source,session){
   guard()
   check(provider._getConnection().url===url&&/anvil/i.test(await provider.send('web3_clientVersion',[]))&&
    p.chain===99801&&p.mandate!==pins.mandate&&p.amm!==pins.amm,'LOCAL_ONLY')
-  check(session.enabled===true&&session.expires>now()&&!pending(),'NO_AUTHORIZATION')
+  check(session.enabled===true&&deadline>now()&&!pending(),'NO_AUTHORIZATION')
   const call=(m,args=[])=>provider.send(m,args)
   const g=await C.snapshot(call,p)
   check(C.fingerprint(g)===task.fingerprint&&C.plan(g).action===role&&g.epoch===g.roleEpoch&&
@@ -69,9 +79,12 @@ function signer(role,ephemeral,provider,p,source,session){
   const sender=checkIdentity(role,key,g,p)
   const window=schedule(g,now(),{gasReady:g.gas[role]>0n,session:true,need:true})
   check(window.renewal,'RENEWAL_DENIED')
+  if(recordOnly)check(g.paused&&g.operator===ZeroAddress&&g.sequence+1n===BigInt(firstSeq)&&limits.count===1,'RECORD_ONLY')
   const {info,native,io}=await source(g)
   W.compare(info,native,p)
-  check(info.free>=g.minMargin&&(role!=='reconciler'||g.first.freeMargin>=g.minMargin),'MARGIN_DEFICIT')
+  if(recordOnly)check(info.position===0n&&g.position===0n&&info.free<g.minMargin&&
+   (role==='witness'||g.first.size===0n&&g.first.freeMargin===info.free),'RECORD_ONLY')
+  else check(info.free>=g.minMargin&&(role!=='reconciler'||g.first.freeMargin>=g.minMargin),'MARGIN_DEFICIT')
   move('SIMULATING_'+role.toUpperCase())
   const expected=W.build(role,g,info,native,p)
   const sim=await W.simulate(io,role,g,info,native,p)
@@ -85,15 +98,15 @@ function signer(role,ephemeral,provider,p,source,session){
   const gasLimit=sim.gas*12n/10n
   W.budget(gasLimit,sim.gasPrice,sim.balance,sim.nonce,sim.pendingNonce)
   const cost=gasLimit*sim.gasPrice
-  feeBudget(db,role,cost,session.daily)
+  feeBudget(db,role,cost,limits.daily)
   const expires=Number(role==='witness'?obs.observedAt:g.first.observedAt)+300
   const latest=await C.snapshot(call,p)
   check(C.fingerprint(latest)===task.fingerprint&&latest.roleEpoch===g.roleEpoch&&P.fresh(native.time)&&P.fresh(info.time)&&
-   expires-now()>window.one&&now()<session.expires,'STALE_OBSERVATION')
+   expires-now()>window.one&&now()<deadline,'STALE_OBSERVATION')
   const nonces=await Promise.all(['pending','latest'].map(k=>call('eth_getTransactionCount',[sender,k])))
   check(nonces.every(n=>C.quantity(n)===sim.nonce)&&!pending(),'NONCE_BUSY')
   guard()
-  reserve(store,role,Number(obs.next),sim,g.roleEpoch,expires,cost,session.daily)
+  reserve(store,role,Number(obs.next),sim,g.roleEpoch,expires,cost,limits.daily,limits.count,recordOnly)
   const raw=await new Wallet(key).signTransaction({type:0,chainId:p.chain,nonce:sim.nonce,gasLimit,gasPrice:sim.gasPrice,
    to:tx.to,data:tx.data,value:0n})
   const signed=Transaction.from(raw)
@@ -105,6 +118,7 @@ function signer(role,ephemeral,provider,p,source,session){
   check(saved.changes===1,'RESERVATION_LOST')
   check(fault!=='before','PRE_SEND_LOSS')
   guard()
+  check(session.enabled===true&&now()<deadline&&expires-now()>window.one&&P.fresh(info.time)&&P.fresh(native.time),'STALE_BEFORE_SEND')
   const hash=await provider.send('eth_sendRawTransaction',[raw])
   check(hash===signed.hash&&fault!=='after','UNCERTAIN')
   move(role.toUpperCase()+'_SUBMITTED')
@@ -137,7 +151,11 @@ async function recover(store,call,p){
    const first=await R.inspect(call,{...prior,nonce:BigInt(prior.nonce)},p)
    check(first.finality==='FINALIZED'&&first.block<receipt.block&&first.fields.evidence===receipt.fields.sourceA&&
     first.fields.observedAt===receipt.fields.start&&g.positionAt===receipt.fields.start&&g.sequence===BigInt(row.seq)&&
-    g.first.evidence===ZeroHash&&g.positionFresh&&g.marginFresh&&g.margin>=g.minMargin,'MISSING_RECONCILIATION')
+    g.first.evidence===ZeroHash&&g.positionFresh&&g.marginFresh&&
+    g.margin===receipt.fields.freeMargin&&g.position===receipt.fields.size,'MISSING_RECONCILIATION')
+   if(row.recordOnly)check(prior.recordOnly&&g.position===0n&&g.margin<g.minMargin&&g.marginDeficit&&g.riskBreach&&
+    g.paused&&g.operator===ZeroAddress,'CREDIT_FORBIDDEN')
+   else check(!prior.recordOnly&&g.margin>=g.minMargin,'MARGIN_DEFICIT')
   }
   db.exec('BEGIN IMMEDIATE')
   try{
@@ -167,4 +185,4 @@ async function dispatch(store,call,p,actors,role,fault){
   throw e
  }
 }
-module.exports={open,reserve,feeBudget,signer,url,dispatch,recover}
+module.exports={allowance,open,reserve,feeBudget,signer,url,dispatch,recover}

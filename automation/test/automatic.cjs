@@ -10,6 +10,7 @@ provider.pollingInterval=20
 const rpc=(method,args=[])=>provider.send(method,args)
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'balanca-session-')),file=path.join(dir,'sessions.db')
 const Q=10n**18n
+const recordOnly=process.argv[2]==='--zero-audit'
 const realtime=process.argv[2]==='--realtime'
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let store=S.open(file)
@@ -68,6 +69,7 @@ async function run(){
  assert.equal(verified.status,'FINALIZED')
  assert.equal(verified.after.operator,e.ZeroAddress)
  assert.equal(verified.after.guardian,guardian.address)
+ if(!recordOnly&&!realtime){
  const restore=await A.simulate(io,witness.address,prior,true)
  assert.equal(restore.method,'configure')
  const restored=await mined(owner.sendTransaction(restore.transaction))
@@ -76,21 +78,49 @@ async function run(){
  assert.equal(await v.roleEpoch(),review.before.roleEpoch)
  assert.equal(await v.paused(),true)
  console.log('PASS local rotation, invalidation and Mandate events, finality, Guardian unchanged, Operator revoked then separately restored',r.hash,restored.hash)
- const p={...prior,witness:witness.address}
+ }else console.log('PASS rotation with Operator still revoked',r.hash)
+ const p={...prior,witness:witness.address,operator:recordOnly||realtime?e.ZeroAddress:prior.operator}
  let free=12000000n,position=0n
  async function source(g){
+  if(recordOnly)await advance(4) // simulated RPC delay, source time remains the original block
   const b=g.block,sample={user:p.account,coin:'HYPE',id:998,index:135,time:Number(b.timestamp)*1000,position,free}
   return {info:{...sample,source:'Hyperliquid Info',responseHash:e.id('local-info:'+b.number)},
    native:{...sample,source:'HyperEVM L1Read',hash:b.hash,height:b.number},
    io:{call:rpc,l1:(method,args)=>method==='eth_chainId'?Promise.resolve('0x3e6'):rpc(method,args)}}
  }
- const validation={enabled:true,expires:Math.floor(Date.now()/1000)+8000,daily:Q/10n,next:2}
+ const validation={enabled:true,expires:Math.floor(Date.now()/1000)+8000,recordOnly,next:2,limits:{
+  witness:{daily:Q/10n,count:recordOnly?1:8},reconciler:{daily:Q/20n,count:recordOnly?1:6}}}
  const actors={witness:S.signer('witness',witness,provider,p,source,validation),
   reconciler:S.signer('reconciler',reconciler,provider,p,source,validation)}
  const send=(role,fault)=>S.dispatch(store,rpc,p,actors,role,fault)
  const restart=()=>{store.db.close();store=S.open(file)}
  const progress=async()=>{await finalize();assert.equal(await S.recover(store,rpc,p),'FINALIZED')}
  await advance(2)
+ if(recordOnly){
+  free=0n
+  position=-Q/10n
+  await assert.rejects(send('witness'),/RECORD_ONLY/)
+  position=0n
+  const start=await current()
+  await send('witness');restart();await progress()
+  const first=await m.first()
+  await advance(20)
+  await send('reconciler');restart();await progress()
+  const after=await C.snapshot(rpc,p)
+  const elapsed=(await current())-Number(first.observedAt)
+  assert.equal(elapsed,(await current())-start)
+  assert(elapsed>150&&elapsed<300)
+  assert.equal(after.operator,e.ZeroAddress)
+  assert.equal(after.sequence,2n)
+  assert.equal(after.margin,0n)
+  assert.equal(after.position,0n)
+  assert(after.marginFresh&&after.marginDeficit&&after.riskBreach&&after.paused)
+  assert.equal(after.positionAt,first.observedAt)
+  assert.deepEqual(['witness','reconciler'].map(role=>store.db.prepare('SELECT count(*) n FROM attempts WHERE role=? AND recordOnly=1 AND final=1').get(role).n),[1,1])
+  console.log('PASS observation-only local, delayed reads, paused, operator revoked, position 0, margin 0, riskBreach, no renewal',elapsed,'seconds')
+  console.log(JSON.stringify(store.db.prepare('SELECT role,seq,nonce,tx,final FROM attempts').all()))
+  return
+ }
  free=9000000n
  await assert.rejects(send('witness'),/MARGIN_DEFICIT/)
  free=11000000n

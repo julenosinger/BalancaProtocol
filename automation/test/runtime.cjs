@@ -18,6 +18,9 @@ async function main(){
  for(const name of ['witness','reconciler']){
   const w=await mf.getWorker(name)
   assert.equal((await w.fetch('http://local/sign',{method:'POST',body:'{}'})).status,404)
+  for(const reply of [await w.identityMatch(),await w.identityMatch('denied')]){
+   assert.deepEqual({...reply},{role:name,matched:false,maySign:false})
+  }
   for(const reply of [await w.readiness(),await w.readiness('denied')]){
    assert.equal(reply.matched,false);assert.equal(reply.maySign,false)
   }

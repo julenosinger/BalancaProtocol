@@ -19,6 +19,9 @@ const pins=Object.freeze({
 })
 // Nominated for manual review. This does not change the approved live monitor pins.
 const nominated='0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4'
+// This is a candidate only. No runtime switch or remote flag selects it.
+const postRotation=Object.freeze({...pins,witness:nominated,operator:'0x0000000000000000000000000000000000000000'})
+const release='phase11-preflight-2'
 const vars=Object.freeze({ENVIRONMENT:'elysium-testnet-dry-run',CHAIN_ID:'99801',AMM_ADDRESS:pins.amm,
   HEDGE_MANDATE_ADDRESS:pins.mandate,MARKET_ID:pins.market,DEDICATED_ACCOUNT:pins.account,
   AUTOMATION_ENABLED:'false',DRY_RUN:'true',AUTO_HEDGE_ENABLED:'false',GAS_CEILING:'500000',MAX_DAILY_WRITES:'0'})
@@ -31,7 +34,10 @@ function validate(env){
 function reason(err){
   // Never reflect an upstream error, payload, calldata or credential.
   if(err instanceof SafetyError&&/^[A-Z_]{2,50}$/.test(err.message))return err.message
-  if([429,-32017].includes(err?.status)||/cooldown|rate limit/i.test(err?.message))return 'RPC_THROTTLED'
+  if(/Missing or stale account/i.test(err?.message))return 'INFO_INVALID_OR_STALE'
+  if(/Reorganized or stale HyperEVM/i.test(err?.message))return 'L1_REORG_OR_STALE'
+  if(/Malformed L1Read|Wrong HyperEVM|instrument or precision/i.test(err?.message))return 'L1_INVALID'
+  if([429,-32017,-32005].includes(err?.status)||/cooldown|rate limit/i.test(err?.message))return 'RPC_THROTTLED'
   if([401,403].includes(err?.status))return 'RPC_FORBIDDEN'
   if([500,502,503,504].includes(err?.status)||/network or cors|unavailable/i.test(err?.message))return 'RPC_UNAVAILABLE'
   if(/invalid RPC (identity|envelope|error)/i.test(err?.message))return 'BAD_RPC_RESPONSE'
@@ -41,4 +47,4 @@ function reason(err){
   if(/stale|expired|later observation/i.test(err?.message))return 'STALE_OBSERVATION'
   return 'SOURCE_OR_VALIDATION_FAILED'
 }
-module.exports={pins,nominated,vars,validate,check,reason,SafetyError}
+module.exports={postRotation,release,pins,nominated,vars,validate,check,reason,SafetyError}

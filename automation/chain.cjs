@@ -1,6 +1,7 @@
 'use strict'
 const {Interface,keccak256,ZeroHash,ZeroAddress,AbiCoder}=require('./readonly-ethers.mjs')
 const P=require('../vault/positions.cjs')
+const telemetry=require('./telemetry.cjs')
 const {schedule}=require('./machine.cjs')
 const reads=require('../multi/reads.js')
 const {pins,check}=require('./config.cjs')
@@ -19,7 +20,7 @@ async function send(url,body,signal,timeout=10000){
   check(!signal.aborted,'TIMEOUT')
   const res=await fetch(url,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify(body)})
   check(!res.redirected&&(res.status<300||res.status>=400),'REDIRECT_DENIED')
-  if(!res.ok)throw Object.assign(Error('HTTP'),{status:res.status,retryAfter:res.headers.get('Retry-After')})
+  if(!res.ok)throw Object.assign(Error(res.status===429?'RPC rate limit':res.status>=500?'RPC unavailable':'HTTP'),{status:res.status,retryAfter:res.headers.get('Retry-After')})
   const reader=res.body.getReader(),decode=new TextDecoder()
   let raw='',size=0
   for(;;){
@@ -41,27 +42,38 @@ async function send(url,body,signal,timeout=10000){
 // Each invocation owns its timer and queue. No outstanding promise is shared between Workers.
 const rpcGap=1050
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-function paced(transport,outer,clock=Date.now,wait=sleep){
+function paced(transport,outer,clock=Date.now,wait=sleep,stats=null){
  let next=0,tail=Promise.resolve()
  return (url,body,signal,timeout)=>{
   if(url!==network.rpcURL)return transport(url,body,signal,timeout)
   const run=tail.then(async()=>{
    check(!outer.aborted&&!signal.aborted,'TIMEOUT')
-   const delay=next-clock()
+   // Honor upstream pacing even when a failed batch yielded only a subset of results.
+   const delay=Math.max(next,stats?.retryAt||0)-clock()
+   if(delay>6000)throw Object.assign(Error('Cooldown'),{status:429,retryAfter:String(Math.ceil(delay/1000))})
    if(delay>0)await wait(delay)
    check(!outer.aborted&&!signal.aborted,'TIMEOUT')
    next=clock()+rpcGap
-   return transport(url,body,signal,timeout)
+   const prior=pressure(stats)
+   try{return await transport(url,body,signal,timeout)}finally{
+    const hits=pressure(stats)
+    if(hits>prior)next=Math.max(next,clock()+quiet(hits))
+   }
   })
   tail=run.then(()=>{},()=>{})
   return run
  }
 }
-function clients(signal){
- const pool=reads.create(paced(send,signal),{capacity:2,spacing:550,timeout:8500})
+function pressure(s){return s?s.http429+s.rpc32017+s.busy:0}
+function quiet(n){return n?Math.min(4600,1600+600*n):rpcGap}
+function clients(signal,stats=telemetry.create()){
+ const transport=telemetry.measured(send,stats,network)
+ // Only one envelope in flight per RPC. HyperEVM is a separate origin and
+ // never shares evidence or quotas with Elysium.
+ const pool=reads.create(paced(transport,signal,Date.now,sleep,stats.elysium),{capacity:1,spacing:550,timeout:8500})
  const post=async(url,body,s)=>{
   for(let i=0;;i++){
-   try{return await send(url,body,s,6500)}
+   try{return await transport(url,body,s,6500)}
    catch(e){
     if(i||s.aborted||![429,408,502,503,504].includes(e.status))throw e
     const after=e.retryAfter
@@ -72,7 +84,7 @@ function clients(signal){
   }
  }
  const direct=pool(network,signal,'position')
- return {handoff:async()=>{await sleep(rpcGap);check(!signal.aborted,'TIMEOUT')},direct,call:require('./group.cjs').grouped(direct,a,h),l1:pool(hyper,signal,'position'),post,signal}
+ return {stats,handoff:async(remote)=>{await sleep(quiet(Math.max(pressure(stats.elysium),pressure(remote?.elysium))));check(!signal.aborted,'TIMEOUT')},direct,call:require('./group.cjs').grouped(direct,a,h),l1:pool(hyper,signal,'position'),post,signal}
 }
 async function canonical(call,b){
  const x=await call('eth_getBlockByNumber',[b.number,false])
@@ -93,7 +105,7 @@ async function read(call,to,iface,name,tag){
 function verify(g,p=pins){
  for(const key of [...roles,'treasury','recoveryAdmin','guardian','account','base','usd'])
   check(g[key]===p[key],'WRONG_ROLE_OR_ASSET')
- check(g.hedgeMandate===p.mandate&&g.vault===p.amm,'WRONG_BINDING')
+ check(p.amm!==p.mandate&&g.hedgeMandate===p.mandate&&g.vault===p.amm,'WRONG_BINDING')
  check(g.marketId===p.market&&g.marketId===keccak256(AbiCoder.defaultAbiCoder().encode(
   ['string','uint256','address','address','address'],['Balanca.Position.v1',p.chain,p.amm,p.base,p.usd])),'WRONG_MARKET')
  check(g.MAX_AGE===300n&&g.minMargin===p.minMargin&&g.riskConfigured===true,'RISK_CONFIGURATION')
