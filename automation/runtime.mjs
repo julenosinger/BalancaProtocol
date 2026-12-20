@@ -1,9 +1,16 @@
 import {DurableObject} from 'cloudflare:workers'
+import observer from './observer.cjs'
 import logic from './cycle.cjs'
 import cfg from './config.cjs'
 import {serve} from './status.mjs'
 
 export class MarketCycle extends DurableObject {
+ async collect(key){
+  cfg.validate(this.env)
+  await logic.control(this.env.DB)
+  await observer.sample(this.ctx.storage.kv,key,this.env)
+ }
+ report(key){return observer.status(this.ctx.storage.kv,key)}
  async tick(){
   const now=Date.now()
   const result=await logic.run(this.ctx.storage.kv,this.env,Math.floor(now/30000))
@@ -21,12 +28,23 @@ export class MarketCycle extends DurableObject {
   return {next:eligible<next?Math.min(next,watchdog):next,breaker,lastError,lastOK,busy:lockUntil>Date.now(),auditPending:!!outbox}
  }
 }
+const scope=(env,key)=>env.CYCLES.getByName('observer13/'+key)
+async function reports(env){
+ const rows=await Promise.all(observer.keys.map(async key=>{
+  try{return await scope(env,key).report(key)}catch{return {key,unavailable:true}}
+ }))
+ return new Response(logic.stringify({version:'1.3',historical:true,maySign:false,writes:0,rows}),{
+  headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=30','X-Content-Type-Options':'nosniff'}})
+}
 export default {
  async scheduled(_,env){
   // Cron is a watchdog. The DO alarm and the cron share the same lease.
   await env.CYCLES.getByName(logic.key).tick()
+  // Scheduled observation only. HTTP readers cannot trigger a paid RPC.
+  await Promise.allSettled(observer.keys.map(key=>scope(env,key).collect(key)))
  },
  async fetch(request,env){
+  if(new URL(request.url).pathname==='/multichain'&&request.method==='GET')return reports(env)
   try{return await serve(request,env)}catch{return new Response('Status unavailable',{status:503,headers:{'Cache-Control':'no-store'}})}
  }
 }

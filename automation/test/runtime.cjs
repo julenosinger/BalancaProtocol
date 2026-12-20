@@ -15,6 +15,14 @@ async function main(){
  const db=await mf.getD1Database('DB','coordinator')
  for(const sql of fs.readFileSync(__dirname+'/../schema.sql','utf8').split(';'))if(sql.trim())await db.prepare(sql).run()
  const app=await mf.getWorker('coordinator')
+ for(let i=0;i<2;i++){
+  const view=await (await app.fetch('http://local/multichain?refresh=true')).json()
+  assert.equal(view.rows.length,6)
+  assert(view.rows.every(r=>r.waiting))
+  assert.equal(view.writes,0)
+  assert.equal(view.maySign,false)
+  assert.equal(external,0)
+ }
  for(const name of ['witness','reconciler']){
   const w=await mf.getWorker(name)
   assert.equal((await w.fetch('http://local/sign',{method:'POST',body:'{}'})).status,404)
@@ -31,7 +39,7 @@ async function main(){
   assert.equal(page.status,200,path)
   assert(!/PRIVATE_KEY|undefined|never-output/.test(await page.text()))
  }
- for(const path of ['/admin','/status','/sign','/enable','/automation']){
+ for(const path of ['/admin','/multichain','/status','/sign','/enable','/automation']){
   assert.equal((await app.fetch('http://local'+path,{method:'POST',body:'never-output'})).status,405)
  }
  await db.prepare('UPDATE controls SET emergency_stop=1,generation=generation+1').run()

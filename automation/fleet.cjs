@@ -61,9 +61,38 @@ async function inventory(call,g,p){
   residualVsTarget:valid?exposure+g.position:null,marginDeficit:g.marginDeficit,
   nextRead:C.plan(g).action,nextSeconds:C.plan(g).nextSeconds,tradeAuthorized:false}
 }
+// workerd rejects the browser's redirect:error before any I/O. Never follow a redirect.
+function edgeClient(c,signal,request=fetch){
+ check(c===registry.get(c.key)&&c.family!=='Elysium','WRONG_TARGET')
+ async function send(url,body,abort,timeout=8500){
+  const meta=url===c.infoURL&&c.l1Read&&body.type==='meta'
+  check(meta||url===c.rpcURL&&['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call'].includes(body.method),'RPC_DENIED')
+  const response=await request(url,{method:'POST',redirect:'manual',signal:AbortSignal.any([signal,abort,AbortSignal.timeout(timeout)]),
+    headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  if(!response.ok||response.redirected){
+   await response.body?.cancel()
+   throw Object.assign(Error('RPC unavailable'),{status:response.status,retryAfter:response.headers.get('Retry-After')})
+  }
+  let bytes=0,raw=''
+  const decoder=new TextDecoder()
+  for await(const part of response.body){
+   bytes+=part.length
+   check(bytes<=1048576,'RESPONSE_TOO_LARGE')
+   raw+=decoder.decode(part,{stream:true})
+  }
+  return JSON.parse(raw+decoder.decode())
+ }
+ const call=require('../multi/reads.js').create(send,{capacity:2,timeout:8500})(c,signal,'position')
+ async function post(url,q,abort){
+  if(url===c.infoURL)return send(url,q,abort)
+  check(url===c.rpcURL,'RPC_DENIED')
+  return {id:q.id,jsonrpc:'2.0',result:await call(q.method,q.params)}
+ }
+ return {call,post}
+}
 async function inspect(key,signal){
  const {c,deployment,scope,namespace}=context(key)
- const call=c.family==='Elysium'?C.clients(signal,undefined,c.env).call:registry.rpc(c,signal,undefined,'position')
+ const {call,post}=c.family==='Elysium'?C.clients(signal,undefined,c.env):edgeClient(c,signal)
  const result={key,namespace,chain:c.chain,source:'public RPC',writes:0,signing:false,
   domain:c.domain,protocol:null,market:null}
  const start=Date.now()
@@ -79,7 +108,7 @@ async function inspect(key,signal){
   return {block:g.block,...await inventory(call,g,deployment)}
  })
  if(c.l1Read)await section('market',async()=>{
-  const m=await registry.l1(c,'HYPE',signal)
+  const m=await registry.l1(c,'HYPE',signal,post)
   check(m.index===scope.index&&fresh(m.time),'STALE_OR_WRONG_INSTRUMENT')
   await C.canonical(call,{number:m.tag,hash:m.hash,timestamp:'0x'+(m.time/1000).toString(16)})
   check(fresh(m.time),'STALE_OBSERVATION')
@@ -111,4 +140,4 @@ if(require.main===module)(async()=>{
  const results=await Promise.allSettled(selected.map(k=>monitor().select(k)))
  results.forEach((v,i)=>console.log(stringify(v.status==='fulfilled'?v.value:{key:selected[i],unavailable:reason(v.reason)})))
 })().catch(e=>{console.error(reason(e));process.exitCode=1})
-module.exports={context,head,contracts,inventory,inspect,monitor}
+module.exports={edgeClient,context,head,contracts,inventory,inspect,monitor}
