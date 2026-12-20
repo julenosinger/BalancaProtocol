@@ -32,8 +32,8 @@ function instrument(net){
 // Hyperliquid L1Read.sol. For Elysium this is a separate HyperEVM observation.
 async function native(net,call,user){
  const {id,index}=instrument(net)
- const block=await call('eth_getBlockByNumber',['latest',false])
- check(BigInt(await call('eth_chainId',[]))===BigInt(id)&&/^0x[0-9a-f]{64}$/i.test(block?.hash)&&/^0x[0-9a-f]+$/i.test(block.number),'Wrong HyperEVM network or block')
+ const [block,chain]=await Promise.all([call('eth_getBlockByNumber',['latest',false]),call('eth_chainId',[])])
+ check(BigInt(chain)===BigInt(id)&&/^0x[0-9a-f]{64}$/i.test(block?.hash)&&/^0x[0-9a-f]+$/i.test(block.number),'Wrong HyperEVM network or block')
  const time=Number(BigInt(block.timestamp))*1000
  const read=async(address,types,args,output)=>{
   const to='0x'+address.padStart(40,'0'),data=coder.encode(types,args)
@@ -47,9 +47,9 @@ async function native(net,call,user){
   read('800',['address','uint16'],[user,index],['int64','uint64','int64','uint32','bool']),
   read('80f',['uint32','address'],[0,user],['int64','uint64','uint64','int64'])])
  check(instrumentInfo[0]==='HYPE'&&instrumentInfo[2]===2n,'HYPE instrument or precision changed')
- const verify=await call('eth_getBlockByNumber',[block.number,false])
+ const [verify,endChain]=await Promise.all([call('eth_getBlockByNumber',[block.number,false]),call('eth_chainId',[])])
  check(verify?.hash===block.hash&&verify.number===block.number&&verify.timestamp===block.timestamp&&fresh(time)&&
-  BigInt(await call('eth_chainId',[]))===BigInt(id),'Reorganized or stale HyperEVM observation')
+  BigInt(endChain)===BigInt(id),'Reorganized or stale HyperEVM observation')
  return {source:'HyperEVM L1Read',id,index,user:getAddress(user),coin:'HYPE',height:block.number,hash:block.hash,
   time,position:lots*10n**16n,free:max(0n,equity-used)}
 }
@@ -75,6 +75,7 @@ function observation({c,h,guard,info,l1,first}){
  if(l1){
   check(first?.evidence&&first.evidence!==ZeroHash&&first.next===next&&first.market===h.values.marketId&&first.user===source.user,'Witness a new observation first')
   check(BigInt(Math.floor(Date.now()/1000))<=first.observedAt+h.values.maxAge,'Witness window expired')
+  check(time>first.observedAt,'HyperEVM block must follow Witness')
   check(l1.position===info.position&&first.size===l1.position,'Position changed. Repeat independent observations.')
  }
  const free=l1&&info.free<l1.free?info.free:source.free
@@ -92,4 +93,4 @@ function status(guard,reported,core,now=Date.now()){
    (matches?'Matched':'Divergent')+' · '+formatUnits(delta,18)+' HYPE (exchange − contract)',
    protection:!valid?'Expired or unconfirmed · reconcile':!matches?'Unverified · compare observations':'Current at last check'}
 }
-module.exports={native,capture,observation,accountState,status,fresh}
+module.exports={digest,native,capture,observation,accountState,status,fresh}

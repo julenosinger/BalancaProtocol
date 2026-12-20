@@ -1,7 +1,7 @@
 // One browser pool per provider. Worker I/O must stay within its invocation.
 const RpcReads=(()=>{
  const allowed=new Set('eth_chainId eth_blockNumber eth_getBlockByNumber eth_getTransactionByHash eth_getTransactionReceipt eth_call eth_getCode eth_getBalance eth_getLogs eth_estimateGas eth_gasPrice eth_getTransactionCount eth_getStorageAt'.split(' '))
- const priority={verify:0,interactive:1,index:2}
+ const priority={position:-1,verify:0,interactive:1,index:2}
  const transient=e=>[408,429,502,503,504,-32005,-32002,-32016,-32017].includes(e.status)||/rate limit|too many requests|timed? ?out|network or cors/i.test(e.message)
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  function create(send,{now=Date.now,sleep=wait,random=Math.random,timeout=14000,capacity=2,spacing=650}={}){
@@ -15,7 +15,7 @@ const RpcReads=(()=>{
    function drain(){
     if(lane.active>=(lane.batch&&lane.verifying?1:capacity)||!lane.queue.length)return
     lane.queue.sort((a,b)=>priority[a.category]-priority[b.category])
-    if(lane.active&&lane.batch&&lane.queue[0].category==='verify')return
+    if(lane.active&&lane.batch&&priority[lane.queue[0].category]<=0)return
     const first=lane.queue.shift()
     if(!first.listeners.size){queueMicrotask(drain);return}
     first.run(first)
@@ -28,7 +28,7 @@ const RpcReads=(()=>{
    }
    async function run(first){
     let jobs=[first],controller=new AbortController()
-    if(category==='verify')lane.verifying=true
+    if(priority[category]<=0)lane.verifying=true
     if(lane.batch&&category!=='interactive'){
      while(jobs.length<5&&lane.queue[0]?.category===category){
       const next=lane.queue.shift()
@@ -86,7 +86,7 @@ const RpcReads=(()=>{
       }
      }
     }catch(e){for(const j of jobs)finish(j,e)}
-    finally{if(category==='verify')lane.verifying=false;lane.active--;queueMicrotask(drain)}
+    finally{if(priority[category]<=0)lane.verifying=false;lane.active--;queueMicrotask(drain)}
    }
    return (method,params=[])=>new Promise((resolve,reject)=>{
     if(!allowed.has(method))return reject(Error('Read-only RPC'))

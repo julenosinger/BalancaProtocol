@@ -1,6 +1,7 @@
 // Rebuild with node vault/bundle-reader.cjs. All contract data originates in a pinned build.
 const {verify,inspect,prepare}=require('./manifest.cjs')
 const Recovery=require('./recovery.cjs')
+const R=require('./reconciliation.cjs')
 const Position=require('./positions.cjs')
 const prior=require('./forge-v3.json')
 const current=require('./forge-build.json'),previous=require('./forge-v2.json'),legacy=require('./forge-v1.json')
@@ -33,9 +34,28 @@ function renderSeries(label,points,decimals){
  line.setAttribute('points',points.map((p,i)=>(600*(p.height-start)/(end-start))+','+(hi===lo?60:114-Number((vs[i]-lo)*108n/(hi-lo)))).join(' '))
  svg.append(line);parent.append(svg)
 }
-let expiryTimer
+let expiryTimer,positionTimer,historyReason='',observation,availability=''
+function historical(reason){
+ historyReason=reason
+ if(live)render()
+}
+function positionStatus(state){
+ clearTimeout(positionTimer)
+ const data=observation||live
+ if(!data?.guard.first)return
+ const {guard,contracts,block}=data,h=contracts.HedgeMandate
+ const update=()=>{
+  const p=R.pending(guard)
+  const text=p?'Witness #'+p.next+(p.seconds<0?' expired · obtain a new observation':' · '+p.seconds+'s left · Reconciler '+h.values.reconciler):
+   'No pending observation · Witness '+guard.witness
+  const expired=Date.now()-block.time>=30000
+  put('positionStatus',[availability,text,expired?'Historical snapshot · refresh position':state,'account '+h.values.account,'#'+block.height+' · '+new Date(block.time).toISOString()].filter(Boolean).join(' · '))
+  if(!expired||p&&p.seconds>=0)positionTimer=setTimeout(update,1000)
+ }
+ update()
+}
 function render(){
- clearTimeout(expiryTimer)
+ clearTimeout(expiryTimer);clearTimeout(positionTimer)
  put('positionStatus','Verify a current manifest to check the dedicated account.')
  put('protocolTitle',titles[tab])
  $('swapPreview').hidden=tab!=='tradeTab'
@@ -43,12 +63,15 @@ function render(){
  const name=$('netSelect').value
  if(!name||name==='simulation')return
  const c=ChainRegistry.get(name)
+ const historical=!!live&&(!!historyReason||Date.now()-live.block.time>=30000)
  dashboard.update(live,archive,c)
+ if(historical)put('marketState','Historical · '+(live.summary.paused?'Paused':'Refresh required'))
  put('executionRoute',c.family==='HyperEVM'?'HyperEVM · L1Read comparison in Market intelligence · CoreWriter IOC with the dedicated wallet.':
    c.family==='Elysium'?'EL1Read and ElysiumCoreWriter await a verified interface. External Hyperliquid data is labeled separately.':'Arc · external Hyperliquid observations only. No local CoreWriter.')
- put('protocolSource',live?c.family+' · '+c.name+' · #'+live.block.height:'No verified deployment selected')
+ put('protocolSource',live?c.family+' · '+c.name+' · #'+live.block.height+(historical?' · Historical snapshot · '+new Date(live.block.time).toISOString()+' · '+(historyReason||'Verification expired'):''):source?'Manifest selected · verification pending':'No verified deployment selected')
  $('summaryEmpty').hidden=!!live
  if(!live){
+  if(source)put('positionStatus',availability||'Market selected · verify to recover current observations.')
   if(tab==='riskTab')put('protocolNotes','Compare the exchange account and mandate below after loading a market.')
   put('custodyBalances','No verified market. Wallet balances remain separate.')
   if(['eventsTab','riskTab','tradeTab'].includes(tab)){
@@ -74,35 +97,46 @@ function render(){
  const v4=live.pin===current&&live.reported
  const state=v4?Position.status(live.guard,live.reported,core):null
  // Refresh both the overview and detailed metrics when a snapshot loses validity.
- const deadlines=[live.priceUntil+1,live.depthUntil+1,live.block.time+15001,core?.observedAt+15000]
+ const deadlines=[Number((observation?.guard.positionAt||0n)+301n)*1000,live.block.time+30001,(observation?.block.time||0)+30001,live.priceUntil+1,live.depthUntil+1,live.block.time+15001,core?.observedAt+15000]
  if(state)deadlines.push(Number(live.guard.positionAt+live.guard.maxAge+1n)*1000)
  const future=deadlines.filter(x=>x>=Date.now())
  if(future.length)expiryTimer=setTimeout(render,Math.max(0,Math.min(...future)-Date.now()+2))
  if(state){
-  const w=live.guard.first
+  const g=observation?.guard||live.guard
   risk['Reported position']=base(live.reported.position)
   risk['Reported free margin']=usd(live.reported.margin)
   if(state.observed)risk['Observed free margin']=formatUnits(core.margin,18)+' USD'
-  const pending=w?.evidence!==ZeroHash?'Witness submitted · sequence '+w.next+' · confirm by '+new Date(Number(w.observedAt+live.guard.maxAge)*1000).toISOString():'No pending observation'
-  const expiry=live.guard.positionAt>0n?new Date(Number(live.guard.positionAt+live.guard.maxAge)*1000).toISOString():'Awaiting both observations'
+  const expiry=g.positionAt>0n?new Date(Number(g.positionAt+g.maxAge)*1000).toISOString():'Awaiting both observations'
   risk['Position divergence']=state.label
   risk['Position and margin']=state.protection
   risk['Valid through UTC']=expiry
-  put('positionStatus',state.protection+' · '+state.label+' · '+pending+' · account '+live.reported.account)
+  if(observation){
+   risk['Reported position']=base(g.position)
+   risk['Reported free margin']=usd(g.margin)
+   risk['Position and margin']=Date.now()-observation.block.time>=30000?'Historical snapshot':g.marginFresh&&g.nativeAligned&&Math.floor(Date.now()/1000)<=Number(g.positionAt+g.maxAge)?'Confirmed at #'+observation.block.height:'Expired or unconfirmed · reconcile'
+   risk['Position divergence']='See independent observations'
+   risk['Mandate risk']=g.riskBreach?'Outside limits':'At last position check'
+   risk['Open hedge · unfilled']=base(g.pending)
+   risk['Residual limit']=base(live.guard.maxResidual)
+   risk['Attested residual']=risk['Position and margin'].startsWith('Confirmed')?base(g.residual):'No verified offset'
+   risk['Minimum margin']=usd(g.minMargin)
+   risk['Attested margin']=risk['Position and margin'].startsWith('Confirmed')?(g.marginDeficit?'Below floor':'At last check'):'Unconfirmed'
+  }
+  positionStatus(risk['Position and margin'])
  }else if(live.reported){
   risk['Position divergence']=Position.status({marginFresh:false},live.reported,core).label
   put('positionStatus','Earlier mandate · read and settle using its original controls. Absolute reconciliation requires the new deployment.')
  }
  if(core&&Position.fresh(core.observedAt)){
   const r=H.exposure(s.base.reserves,core.position)
-  if(!state||(state.valid&&state.matches)){
+  if(!historical&&!observation&&(!state||(state.valid&&state.matches))){
    risk['Residual after exchange fills']=base(r.residual)+' '+core.coin
    risk['Hedge ratio']=r.ratio
   }
   risk['Hyperliquid mark / oracle']=H.withinBand(core.oracle,core.mark)?'Within 1% at observation':'Outside 1% · check prices before trading'
   metrics('coreMetrics',core.metrics)
  }
- if(live.guard.maxResidual!==undefined){
+ if(live.guard.maxResidual!==undefined&&!observation){
   risk['Residual limit']=base(live.guard.maxResidual)
   risk['Open hedge · unfilled']=base(live.guard.pending)
   risk['Mandate risk']=state&&(!state.valid||!state.matches)?'Review position':live.guard.riskBreach?'Outside limits':'Within limits'
@@ -185,7 +219,7 @@ function render(){
  if(archive)element('small',area,'D1 · indexed through '+archive.cursors.map(x=>x.height).join(' / ')+' · '+rows.length+' snapshots')
 }
 function invalidate(clear){
- epoch++;controller?.abort();live=archive=older=null
+ epoch++;controller?.abort();live=archive=older=observation=null;availability=historyReason=''
  if(clear){source=null;$('forgeManifest').value='';$('openAddress').value='';$('poolList').replaceChildren()
   for(const id of ['forgeSize','forgeTrader','hedgeSize','hedgePrice','fillFunding','fillMargin','writerHash','feedReference','feedOracle','feedMark','feedDepth','feedSpread','feedVolatility','feedSlippage','feedFunding'])$(id).value=''}
  put('orderView','');put('protocolAction','');render()
@@ -202,8 +236,12 @@ function restore(){
  }catch{}
 }
 window.addEventListener('balanca-wallet-change',()=>{
- invalidate(false)
- put('forgeStatus','Wallet changed · Verify & refresh')
+ epoch++;controller?.abort();observation=null
+ dashboard.resetQuote()
+ availability='Wallet changed · compare to check current roles'
+ put('orderView','');put('protocolAction','')
+ historical('Wallet changed')
+ put('forgeStatus','Wallet changed · '+(live?'Historical snapshot · Compare sources or ':'')+'Verify & refresh')
 })
 window.addEventListener('balanca-network',()=>{tab='homeTab';dashboard.clear();invalidate(true);$('liveHedge').open=false
  put('forgeStatus','No deployment loaded. Import a manifest or discover public markets.');restore()})
@@ -282,7 +320,7 @@ async function load(c,id,manifest){
   const unavailable=e.temporary||/stale block|unavailable|timed out/i.test(e.message)
   const reason=unavailable?(partial?'Partial verification · ':'')+'Source temporarily unavailable':
    !validated?'Incompatible manifest':'Security check failed'
-  throw Error(reason+' · '+e.message+(unavailable?' · Verify & refresh to retry':''))
+  throw Object.assign(Error(reason+' · '+e.message+(unavailable?' · Verify & refresh to retry':'')),{security:!unavailable})
  }
 }
 async function refresh(mode){
@@ -290,7 +328,11 @@ async function refresh(mode){
  controller?.abort();controller=new AbortController()
  const file=$('forgeManifest').files[0],address=$('openAddress').value.trim()
  let manifest=source,history
- live=archive=null;render()
+ observation=null;availability='Refreshing'
+ if(mode==='openMarket'&&live?.summary.address.toLowerCase()!==address.toLowerCase()){
+  live=archive=source=null;$('forgeManifest').value=''
+ }
+ historical('Refreshing');render()
  put('forgeStatus','Checking chain, receipts, token identities and deployed code…')
  if(mode==='openMarket'){
   dashboard.resetQuote()
@@ -318,10 +360,14 @@ async function refresh(mode){
   for(const row of history.cursors)if(row.hash)check((await snapshot.call('eth_getBlockByNumber',['0x'+row.height.toString(16),false])).hash===row.hash,'Reorg in indexed history')
  }catch(e){history=null;note=e.message==='No verified market'?' · Not registered in this index':' · History unavailable · '+(e instanceof SyntaxError?'No index':e.message)}
  same(id,c)
- live=snapshot;source=manifest;archive=history;older=history?.events.at(-1)?.cursor;$('openAddress').value=amm
+ snapshot.identity=Object.fromEntries(manifest.contracts.map(r=>[r.address,r.runtimeBytecodeHash]))
+ historyReason=availability=''
+ live=snapshot;source=manifest;archive=history;
+ try{sessionStorage.setItem(storageKey(),JSON.stringify(manifest))}catch{}
+ older=history?.events.at(-1)?.cursor;$('openAddress').value=amm
  render()
  const status='Verified at '+new Date(snapshot.block.time).toISOString()
- const stamp=()=>{if(live===snapshot)put('forgeStatus',status+(Date.now()-snapshot.block.time>=30000?' · Historical snapshot · refresh before use · ':' · snapshot only · ')+amm+note)}
+ const stamp=()=>{if(live===snapshot&&!historyReason)put('forgeStatus',status+(Date.now()-snapshot.block.time>=30000?' · Historical snapshot · refresh before use · ':' · snapshot only · ')+amm+note)}
  stamp()
  setTimeout(stamp,Math.max(0,snapshot.block.time+30001-Date.now()))
  return snapshot
@@ -331,32 +377,53 @@ const abs=x=>x<0n?-x:x
 const amount=(id,dp)=>{const v=$(id).value.trim().replace(',','.');check(/^\d+(\.\d+)?$/.test(v)&&v.length<70,'Enter a positive decimal amount')
  const n=parseUnits(v,dp);check(n>0n,'Amount must be positive');return n}
 const erc=new Interface(['function approve(address,uint256) returns(bool)','function allowance(address,address) view returns(uint256)'])
-async function resultOf(call,hash){
+async function resultOf(call,hash,observation=false){
  const receipt=await call('eth_getTransactionReceipt',[hash])
  if(!receipt)return null
  const [b,f]=await Promise.all([call('eth_getBlockByNumber',[receipt.blockNumber,false]),call('eth_getBlockByNumber',['finalized',false])])
- check(b?.hash===receipt.blockHash&&receipt.transactionHash===hash,'Transaction reorganization')
- if(!f||BigInt(f.number)<BigInt(receipt.blockNumber))return null
+ check(receipt.blockHash&&b?.hash===receipt.blockHash&&b.number===receipt.blockNumber&&receipt.transactionHash===hash,'Transaction reorganization')
  check(['0x0','0x1'].includes(receipt.status),'Invalid receipt')
- return receipt.status
+ const finalized=!!f&&BigInt(f.number)>=BigInt(receipt.blockNumber)
+ if(finalized){
+  check(f.hash,'Incomplete finality evidence')
+  await R.canonical(call,{tag:f.number,hash:f.hash})
+ }
+ return observation?{receipt,finalized}:finalized?receipt.status:null
 }
 async function request(s,from,to,data,title,detail,key,writer=false){
  const {c,id,call,block}=s
  check(window.ethereum?.request&&navigator.locks,'Use a connected wallet in a secure browser')
  const rpc=(method,params=[])=>window.ethereum.request({method,params})
  const tx={from:getAddress(from),to:getAddress(to),data,value:'0x0'}
- const guard=async()=>{
+ const observed=title==='attestPosition'||title==='reconcilePosition'
+ const guard=async(final=false)=>{
   same(id,c)
+  if(observed){
+   if(final){
+    const proof=detail.proof
+    const [,latest]=await Promise.all([R.recheck(s,tx,proof,s.hyper),
+     Position.capture(c,s.post,proof.source.user,controller.signal)])
+    check(latest.position===proof.source.position&&latest.free>=proof.free,'Position or free margin changed · prepare a new review')
+   }
+   await R.signer(rpc,tx.from,c.chain)
+   same(id,c);R.fresh(s,detail.proof)
+   return
+  }
   check(getAddress((await rpc('eth_accounts'))[0])===tx.from&&BigInt(await rpc('eth_chainId'))===BigInt(c.chain),'Switch to the required signer and network')
   check((await call('eth_getBlockByNumber',[block.tag,false])).hash===block.hash,'Reorg. Refresh.')
   check(Math.abs(Date.now()-block.time)<15000&&(!writer||Position.fresh(s.core.observedAt)),'Review expired. Refresh.')
   if(s.pin===current){
+   if(['attestMargin','updateMargin'].includes(title)){
+    if(final){
+     const [epochNow]=await Promise.all([R.read(s.contracts.BalancaAMM,call,'latest','roleEpoch'),call('eth_call',[tx,'latest'])])
+     check(epochNow===s.guard.roleEpoch,'Roles changed · review again')
+     await R.signer(rpc,tx.from,c.chain)
+    }
+    check(Position.fresh(s.core.observedAt)&&Position.fresh(block.time),'Margin review expired · obtain fresh evidence')
+   }
    if(writer||['Propose hedge','Buy base','Sell base','Approve exact input'].includes(title)&&s.core){
     const state=Position.status(s.guard,s.reported,s.core)
     check(state.valid&&state.matches,'Account evidence expired. Verify and refresh.')
-   }
-   if(['attestPosition','reconcilePosition'].includes(title)){
-    check(Position.fresh(detail.proof.source.time)&&(!detail.proof.info||Position.fresh(detail.proof.info.time)),'Position evidence expired during review')
    }
   }
   same(id,c)
@@ -377,14 +444,21 @@ async function request(s,from,to,data,title,detail,key,writer=false){
    }
   }
   await guard()
-  const gas=await call('eth_estimateGas',[tx])
-  const result=await call('eth_call',[tx,'latest'])
+  const [gas,result]=await Promise.all([call('eth_estimateGas',[tx]),call('eth_call',[tx,'latest'])])
+  same(id,c)
+  if(observed||s.pin===current&&['attestMargin','updateMargin'].includes(title))await guard()
   if(title==='Approve exact input')check(result==='0x'||BigInt(result)===1n,'Token declined allowance')
   const review={network:c.family+' '+c.name,chain:c.chain,action:title,from:tx.from,to:tx.to,gas:BigInt(gas),detail,data}
+  if(observed){
+   const proof=detail.proof
+   review.validBeforeUTC=new Date(Math.min(block.time,proof.source.time,proof.info?.time??Infinity)+15000).toISOString()
+   review.block=block.height
+   put('orderView',json(review))
+  }
   put('protocolAction',json(review))
   same(id,c)
   check(confirm('Review in wallet?\n'+json(review)),'Cancelled before signing')
-  await guard()
+  await guard(true)
   if(writer){
    const h=s.contracts.HedgeMandate
    const raw=await call('eth_call',[{to:h.address,data:h.iface.encodeFunctionData('active')},'latest'])
@@ -409,6 +483,7 @@ async function request(s,from,to,data,title,detail,key,writer=false){
    attempt={...tx,chain:c.chain,nonce,height:anchor.number,anchor:anchor.hash}
    localStorage.setItem(evidence,json(attempt))
   }
+  same(id,c)
   localStorage.setItem(ref,'uncertain')
   let hash
   try{hash=await rpc('eth_sendTransaction',[{...tx,...(attempt?{nonce:attempt.nonce}:{}),chainId:'0x'+c.chain.toString(16)}])}
@@ -419,9 +494,30 @@ async function request(s,from,to,data,title,detail,key,writer=false){
   same(id,c);put('protocolAction','Submitted · '+hash+' · awaiting finality')
   for(let i=0;i<10;i++){
    await new Promise(f=>setTimeout(f,1800));same(id,c)
-   const status=await resultOf(call,hash)
-   if(!status)continue
-   same(id,c);check(status==='0x1','Reverted · '+hash)
+   const result=await resultOf(call,hash,observed)
+   if(!result)continue
+   same(id,c)
+   if(observed){
+    const {receipt,finalized}=result
+    if(receipt.status==='0x0'&&!finalized)continue
+    check(receipt.status==='0x1','Reverted · '+hash)
+    check(getAddress(receipt.from)===tx.from&&getAddress(receipt.to)===tx.to,'Receipt changed')
+    await R.canonical(call,{tag:receipt.blockNumber,hash:receipt.blockHash})
+    const h=s.contracts.HedgeMandate,proof=detail.proof
+    const event=R.confirmed(receipt,h,title,proof)
+    const at=k=>R.read(h,call,receipt.blockNumber,k)
+    if(proof.info){
+     const [seq,position,margin,positionAt]=await Promise.all(['sequence','position','margin','positionAt'].map(at))
+     check(seq===proof.next&&position===event.size&&margin===event.freeMargin&&positionAt===event.start,'Verify resulting position at receipt block')
+    }else check((await at('first')).evidence===event.evidence,'Witness changed · compare again')
+    await R.canonical(call,{tag:receipt.blockNumber,hash:receipt.blockHash})
+    same(id,c)
+    const label=finalized?'Finalized · event and state verified':'Included · event and state verified · awaiting finality'
+    put('protocolAction',label+' · '+hash)
+    const latest=await R.context(ChainRegistry,live,controller.signal,id)
+    same(id,c);observation=latest;availability=label+' · '+hash;render();return
+   }
+   check(result==='0x1','Reverted · '+hash)
    put('protocolAction','Finalized · '+hash+(writer?' · reconcile exchange fills separately':''))
    await refresh();return
   }
@@ -429,6 +525,7 @@ async function request(s,from,to,data,title,detail,key,writer=false){
  })
 }
 function checkQuote(s){
+ check(s===live&&!historyReason&&Position.fresh(s.block.time),'Refresh before quoting')
  if(s.pin===current&&H.coinFor(s.c,s.summary.base.token,s.unit)){
   check(s.reported,'Load the complete mandate before trading')
   const state=Position.status(s.guard,s.reported,s.core)
@@ -466,20 +563,47 @@ async function positionAction(s,mode){
  }
  check(H.coinFor(c,s.summary.base.token,s.unit)==='HYPE','No verified exchange identity for this pair')
  const signal=controller.signal
- const witness=mode==='witnessPosition'
- const hyper=ChainRegistry.get('hyperevm-'+c.env)
- const [info,l1]=await Promise.all([Position.capture(c,BalanceData.post,account,signal),
-  witness?null:Position.native(c,ChainRegistry.rpc(hyper,signal),account)])
+ const witness=mode==='witnessPosition',compare=mode==='readPosition'
+ const from=witness?guard.witness:h.values.reconciler
+ if(!compare){
+  R.ready(guard,witness)
+  check(window.ethereum?.request,'Connect '+from)
+  await R.signer(method=>window.ethereum.request({method}),from,c.chain)
+  same(id,c)
+ }
+ const hyper=ChainRegistry.rpc(ChainRegistry.get('hyperevm-'+c.env),signal,undefined,'position')
+ const post=R.infoReader(c,BalanceData.post)
+ const [sources,anchored]=await Promise.all([
+  witness?Position.capture(c,post,account,signal).then(value=>({info:{value}})):R.compare(c,post,account,signal,hyper),
+  compare?null:R.anchor(ChainRegistry,s)
+ ])
  same(id,c)
+ const info=sources.info.value,l1=sources.native?.value
  const display=x=>({source:x.source,network:x.id,account:x.user,positionHYPE:formatUnits(x.position,18),
   freeUSD:formatUnits(x.free,6),observedUTC:new Date(x.time).toISOString(),blockHash:x.hash})
- const review={storedHYPE:formatUnits(s.reported.position,18),info:display(info),native:l1&&display(l1),
-  driftHYPE:formatUnits(info.position-s.reported.position,18),sourcesAgree:l1?info.position===l1.position:null}
+ const review={storedHYPE:formatUnits(s.reported.position,18),info:info?display(info):sources.info.error,
+  native:witness?'Not requested · Witness uses Hyperliquid Info':l1?display(l1):sources.native.error,
+  driftHYPE:info?formatUnits(info.position-s.reported.position,18):'Unavailable',
+  sourcesAgree:witness?'Independent confirmation pending':info&&l1?info.position===l1.position:'Unavailable',
+  witness:guard.witness,reconciler:h.values.reconciler,sequence:guard.sequence,
+  minimumMarginUSDC:formatUnits(guard.minMargin,6)}
  put('orderView',json(review))
- if(mode==='readPosition')return
+ availability=witness?'Witness · Info only':[
+  info?'Info observed':'Info unavailable · '+sources.info.error,
+  l1?'HyperEVM L1Read observed':'HyperEVM unavailable · '+sources.native.error,
+  info&&l1?(review.sourcesAgree?'Positions match':'Positions differ'):'Comparison incomplete'
+ ].join(' · ')
+ render()
+ if(compare)return
+ check(info&&(witness||l1),'Required source unavailable · '+availability)
  const {proof,args}=Position.observation({c,h,guard,info,l1,first:guard.first})
- const method=witness?'attestPosition':'reconcilePosition',from=witness?guard.witness:h.values.reconciler
- return request(s,from,h.address,h.iface.encodeFunctionData(method,args),method,{review,proof},method+':'+args.at(-1)[6])
+ const method=witness?'attestPosition':'reconcilePosition'
+ anchored.hyper=hyper;anchored.post=post
+ const lower=witness||proof.free<guard.first.freeMargin?proof.free:guard.first.freeMargin
+ review.conservativeMarginUSD=formatUnits(lower,6)
+ review.marginStatus=lower<guard.minMargin?'Below minimum · no additional risk':'At or above floor'
+ const key=[method,proof.next,guard.first.evidence].join(':')
+ return request(anchored,from,h.address,h.iface.encodeFunctionData(method,args),method,{review,proof},key)
 }
 async function hedge(s,mode){
  const {core,c,contracts,guard,summary,reported}=s,h=contracts.HedgeMandate
@@ -612,13 +736,42 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
     put('protocolAction',entries.length?entries.length+' registered markets. Select a pool address to recover.':'No registered market on this network.');return
    }
    if(mode==='nextEvents')check(older,'No older index page available')
+   if(positionModes.includes(mode)||live?.pin===current&&['witnessMargin','confirmMargin'].includes(mode)){
+    let verified=live
+    if(!verified)verified=await refresh(mode)
+    else{epoch++;controller?.abort();controller=new AbortController()}
+    const id=epoch
+    same(id,c)
+    check(verified.pin===current&&verified.c===c&&verified.contracts.HedgeMandate,'Verify the bound V4 pair')
+    availability='Refreshing position and roles'
+    historical('Checking position · other metrics at last verification')
+    const s=await R.context(ChainRegistry,verified,controller.signal,id)
+    same(id,c)
+    observation=s;availability='Position snapshot · '+(c.family==='Elysium'?'HyperEVM is external':'Independent sources')
+    historical('Reserves at last verification')
+    if(positionModes.includes(mode))return await positionAction(s,mode)
+    check(s.guard.marginFresh,'Renew both position observations first')
+    const user=s.reported.account,post=R.infoReader(c,BalanceData.post)
+    const [account,fresh]=await Promise.all([Position.capture(c,post,user,controller.signal),R.anchor(ChainRegistry,s)])
+    same(id,c)
+    fresh.core={orders:[],position:account.position,margin:account.free*10n**12n,observedAt:account.time}
+    return await hedge(fresh,mode)
+   }
    const s=await refresh(mode)
-   if(positionModes.includes(mode))await positionAction(s,mode)
    if(['loadPrices','sendReference','sendObservation'].includes(mode))await pricing(s,mode)
    if(['forgeQuote','approveSwap','sendSwap'].includes(mode))await swap(s,mode)
    if(['newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill'].includes(mode))await hedge(s,mode)
   }catch(e){
    if(c.key===$('netSelect').value&&epoch===initial+(mode==='listMarkets'?0:1)){
+    if(e.security||e.message==='Wrong RPC network'){
+     controller?.abort();live=archive=observation=null
+     dashboard.clear();availability='Security mismatch · '+e.message;render()
+     put('protocolSource','Invalid deployment · verification required')
+    }else if(positionModes.includes(mode)||historyReason==='Refreshing'){
+     availability=e.temporary?'Temporarily unavailable · '+e.message:e.message
+     historical(e.temporary?'Temporarily unavailable':'Refresh required')
+     if(live)put('forgeStatus','Historical snapshot · '+availability)
+    }
     if(!live&&!$('settingsDialog').open&&['homeTab','balanceTab'].includes(tab))dashboard.settings()
     if(!live)put('forgeStatus','Not verified · '+e.message)
     put('protocolAction',e.message)
