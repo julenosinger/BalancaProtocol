@@ -86,3 +86,32 @@ for(const [input,result] of [[{status:429},'RPC_THROTTLED'],[{status:-32017},'RP
  [Error('Network or CORS error'),'RPC_UNAVAILABLE']]){
  test('source errors are sanitized '+(input.status||result),()=>assert.equal(reason(input),result))
 }
+
+test('private simulation fallback reports the failed step without upstream messages',async()=>{
+ const {checked}=require('../policy.cjs')
+ const refusal=async()=>{throw Error('sensitive response')}
+ for(const code of ['CALL_FAILED','ESTIMATE_FAILED','STATE_READ_FAILED','CANONICAL_READ_FAILED']){
+  await assert.rejects(checked(code,refusal),e=>reason(e)===code&&!String(e).includes('sensitive'))
+ }
+ await assert.rejects(checked('CALL_FAILED',async()=>{throw {status:429}}),e=>reason(e)==='RPC_THROTTLED')
+ assert.equal(reason(Error('Invalid RPC identity')),'BAD_RPC_RESPONSE')
+ assert.equal(reason({status:503}),'RPC_UNAVAILABLE')
+})
+test('validation backoff is stage-aware and cannot truncate a provider cooldown or a live lease',()=>{
+ const {due,acquire,finish}=require('../cycle.cjs')
+ let old={slot:3,next:1801000,failures:8,breaker:'OPEN',lastError:{at:1000,code:'RPC_THROTTLED',stage:'snapshot'}}
+ const kv={get:()=>old,put:(_,x)=>{old=x}}
+ for(const code of ['RPC_THROTTLED','RPC_UNAVAILABLE','TIMEOUT','BAD_RPC_RESPONSE']){
+  old.lastError.code=code
+  assert.equal(due(old),1801000)
+  assert.equal(acquire(kv,4,301000),null)
+ }
+ old.lastError.code='SOURCE_OR_VALIDATION_FAILED'
+ old.lockUntil=310000
+ assert.equal(acquire(kv,4,301000),null)
+ const job=acquire(kv,4,310000)
+ const state=finish(kv,job,{status:'ERROR',reason:'CALL_FAILED',stage:'SIMULATING_WITNESS'},311000)
+ assert.equal(state.failures,1)
+ assert.equal(state.next,371000)
+ assert.equal(state.breaker,'OPEN')
+})

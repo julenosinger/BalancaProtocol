@@ -16,7 +16,9 @@ export class MarketCycle extends DurableObject {
  async alarm(){await this.tick()}
  state(){
   const {next,breaker,lockUntil,lastError,lastOK,outbox}=this.ctx.storage.kv.get('cycle')||{}
-  return {next,breaker,lastError,lastOK,busy:lockUntil>Date.now(),auditPending:!!outbox}
+  const eligible=logic.due({next,breaker,lastError})
+  const watchdog=Math.ceil(eligible/300000)*300000
+  return {next:eligible<next?Math.min(next,watchdog):next,breaker,lastError,lastOK,busy:lockUntil>Date.now(),auditPending:!!outbox}
  }
 }
 export default {

@@ -32,13 +32,20 @@ function budget(gas,price,balance,latest,pending,ceiling=pins.gasCeiling){
  check(gas>0n&&price>0n&&gas<=ceiling,'GAS_LIMIT')
  check(balance>=gas*price,'INSUFFICIENT_GAS')
 }
+// Static operation names are the only fallback diagnostics crossing a service binding.
+async function checked(code,fn){
+ try{return await fn()}catch(err){
+  if(reason(err)==='SOURCE_OR_VALIDATION_FAILED')check(false,code)
+  throw err
+ }
+}
 async function simulate(io,role,g,info,native,p=pins){
- const {call,l1}=io,{tx,proof,method,evidence,selector}=build(role,g,info,native,p)
- let b=await head(call,p)
+ const {call,l1}=io,{tx,proof,method,evidence,selector}=await checked('PROOF_BUILD_FAILED',()=>build(role,g,info,native,p))
+ let b=await checked('HEAD_READ_FAILED',()=>head(call,p))
  const observed=Math.floor(proof.source.time/1000)
  if(Number(b.timestamp)<observed){
   await new Promise(r=>setTimeout(r,1100))
-  b=await head(call,p)
+  b=await checked('HEAD_READ_FAILED',()=>head(call,p))
  }
  check(quantity(b.number)>=quantity(g.block.number)&&Number(b.timestamp)>=observed,'SOURCE_AHEAD_OF_CHAIN')
  const fields=['sequence','epoch','first','lastObservation','minMargin','witness','reconciler','operator','active','pending']
@@ -49,13 +56,16 @@ async function simulate(io,role,g,info,native,p=pins){
   check(name==='first'?P.digest(g.first)===P.digest(v):g[name]===v,'STATE_CHANGED')
  }),canonical(call,g.block),canonical(l1,{number:native.height,hash:native.hash,timestamp:'0x'+Math.floor(native.time/1000).toString(16)}),
   l1('eth_chainId').then(x=>check(quantity(x)===998n,'WRONG_NETWORK'))]
- const [raw,gas,price,balance,confirmed,pending]=await Promise.all([
-  call('eth_call',[tx,b.number]),call('eth_estimateGas',[tx]),call('eth_gasPrice'),
-  call('eth_getBalance',[tx.from,b.number]),call('eth_getTransactionCount',[tx.from,'latest']),call('eth_getTransactionCount',[tx.from,'pending']),...checks
- ])
+ // Keep the two sender-specific operations out of mixed transport batches.
+ const [price,balance,confirmed,pending]=await checked('STATE_READ_FAILED',()=>Promise.all([
+  call('eth_gasPrice'),call('eth_getBalance',[tx.from,b.number]),
+  call('eth_getTransactionCount',[tx.from,'latest']),call('eth_getTransactionCount',[tx.from,'pending']),...checks
+ ]))
+ const raw=await checked('CALL_FAILED',()=>call('eth_call',[tx,b.number]))
  check(raw==='0x','SIMULATION_REJECTED')
- await Promise.all([canonical(call,b),
-  call('eth_chainId').then(x=>check(quantity(x)===99801n,'WRONG_CHAIN'))])
+ const gas=await checked('ESTIMATE_FAILED',()=>call('eth_estimateGas',[tx]))
+ await checked('CANONICAL_READ_FAILED',()=>Promise.all([canonical(call,b),
+  call('eth_chainId').then(x=>check(quantity(x)===99801n,'WRONG_CHAIN'))]))
  check(P.fresh(info.time)&&P.fresh(native.time)&&P.fresh(Number(b.timestamp)*1000)&&plan(g).action===role,'STALE_OBSERVATION')
  const values=[gas,price,balance,confirmed,pending].map(quantity)
  let blocked=null
@@ -87,4 +97,4 @@ async function review(env,role,task){
   return {ok:true,info,native,result,stage}
  }catch(e){return {ok:false,error:reason(e),...(stage?{stage}:{})}}finally{clearTimeout(timer);ctrl.abort()}
 }
-module.exports={functions,selectors,compare,build,budget,simulate,review,sources,parseTask}
+module.exports={checked,functions,selectors,compare,build,budget,simulate,review,sources,parseTask}

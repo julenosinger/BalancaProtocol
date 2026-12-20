@@ -33,7 +33,8 @@ function reason(err){
   if(err instanceof SafetyError&&/^[A-Z_]{2,50}$/.test(err.message))return err.message
   if([429,-32017].includes(err?.status)||/cooldown|rate limit/i.test(err?.message))return 'RPC_THROTTLED'
   if([401,403].includes(err?.status))return 'RPC_FORBIDDEN'
-  if(/network or cors|unavailable/i.test(err?.message))return 'RPC_UNAVAILABLE'
+  if([500,502,503,504].includes(err?.status)||/network or cors|unavailable/i.test(err?.message))return 'RPC_UNAVAILABLE'
+  if(/invalid RPC (identity|envelope|error)/i.test(err?.message))return 'BAD_RPC_RESPONSE'
   if(/RPC rejected/i.test(err?.message))return 'RPC_REJECTED'
   if(/timed? ?out|abort/i.test(err?.message))return 'TIMEOUT'
   if(/open orders|outstanding exchange/i.test(err?.message))return 'OPEN_ORDERS'
