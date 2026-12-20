@@ -1,76 +1,63 @@
-# Revisão administrativa do Witness · Elysium Testnet
+# Fase 1.1 · revisão da rotação manual do Witness
 
-## Revisão de 20/12/2026 · operação suspensa
+**Operação ainda não autorizada.** Este é o procedimento único para revisão. Não há transação transmitida, autorização para gastar ou ativação de signatários. A decisão sobre a rotação cabe exclusivamente ao proprietário. A revisão de custódia da conta e das rotas em [AUTOMATION-CLOUDFLARE-AUDIT.md](AUTOMATION-CLOUDFLARE-AUDIT.md) ainda está incompleta.
 
-A simulação de atualização retornou 0x sem reversão no bloco 37.318.332, com estimativa de 110.204 unidades. A Treasury foi simulada, sem assinatura, transmissão ou alteração de papel. As consultas do AMM e mandato se confirmaram mutuamente. O diagnóstico de chaves já passou. A auditoria de permissões administrativas e das rotas por zona permanece incompleta. A ficha abaixo registra a simulação anterior e não libera assinatura.
+## Conferência independente de 20/12/2026
 
-## Estado da autorização anterior
+Simulação por leitura no bloco 37.322.873 da Elysium Testnet, 16:49:01 BRT. O bloco tinha hash `0x9dffabc4873d9edeeaf4f74af0e7dbfd76fb09310fddf59af2a5a06e5f53a212`. A ABI decodificou os dois endereços na ordem abaixo. O bytecode e os getters recíprocos conferiram.
 
-**Aguardar a recuperação do monitor antes de assinar.** A rotação foi simulada. A Treasury ainda não a assinou por este procedimento. O código publicado não transmite transações. O roteiro operacional único está em [AUTOMATION-SETUP.md](AUTOMATION-SETUP.md). Esta ficha especifica a revisão dos passos administrativos. Uma simulação antiga não autoriza envio.
-
-## Conferência de 20/12/2026
-
-| Campo | Valor |
+| Campo | Valor esperado |
 |---|---|
-| Chain ID | 99801 |
-| Bloco | 37306027 em 17h46min29s UTC, 14h46min29s em Brasília |
-| Hash | `0xa936fd490a6c6fbb15a326fe459ff95f30549cf2878b8768696d7ff2b7f70679` |
-| Treasury autorizada | `0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d` |
-| Contrato de destino | HedgeMandate V4 `0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC` |
-| Contrato vinculado | BalancaAMM V4 `0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8` |
-| Método e seletor | `rotateObserver(address,address)` · `0x7ac45a13` |
-| Primeiro argumento, observer | `0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383` |
-| Segundo argumento, second | `0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4` |
-| Valor | 0 HYPE |
-| Simulação | eth_call sem reversão, retorno `0x` |
-| Estimativa | 110.214 unidades, preço observado 100.000.000 wei, produto 0,0000110214 HYPE |
-| Nonce da Treasury | 10 confirmado e 10 pendente |
-| Saldo da Treasury | 0,01309589025119 HYPE |
-| Novo Witness | Saldo 0,001 HYPE, nonce 0, sem bytecode. O controle da carteira ainda precisa ser confirmado pelo proprietário. |
-| Reconciler | Saldo 0,0004811422 HYPE |
-| Posição e margem | 0 HYPE e 0 USDC, mínimo 10 USDC. Proteção expirada |
-| Ordens e observações | active e pending zerados, first vazia, atestação vazia e openOrders vazio |
-| Limites do mandato | 2 HYPE de posição, 0,2 HYPE residual, 10 HYPE diários, uso 0 |
-| Keccak-256 do calldata | `0x033cc25e00f0392712b1e77db53c051e14a121a484a8999421c4c9a39bc26eca` |
+| Rede | Elysium Testnet, 99801 |
+| Remetente Treasury | `0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d` |
+| Destinatário HedgeMandate V4 | `0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC` |
+| AMM vinculado | `0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8` |
+| Valor enviado | 0 HYPE |
+| Função | `rotateObserver(address,address)` |
+| Seletor | `0x7ac45a13` |
+| 1. observer, Reconciler mantido | `0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383` |
+| 2. second, Witness dedicado | `0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4` |
+| Resultado eth_call | `0x`, sem reversão |
+| Gas estimado | 110.200 unidades a 100.000.000 wei por unidade, estimativa de 0,00001102 HYPE |
+| Treasury | 0,01309589025119 HYPE, nonce confirmado e pendente 10 |
+| Witness dedicado | 0,001 HYPE, nonce 0 e código vazio |
+| Reconciler | 0,0004811422 HYPE na consulta do mandato |
+| Estado | Pausado, posição e margem zero. Sem first, active, pending, attestation ou ordem aberta. Piso de 10 USDC preservado. |
 
-Os ensaios anteriores com o mesmo destinatário retornaram 110.210 unidades no bloco 37292726, 110.205 no bloco 37299142, 110.208 nos blocos 37300478 e 37301681 e 110.209 no bloco 37302584. O custo é estimativo e varia com o bloco. Não fixar o nonce ou o preço de um ensaio na carteira. Usar exclusivamente os dois endereços decodificados e na ordem da ficha.
-
-## Dados para comparação na carteira
+O calldata deve corresponder a este valor, com Keccak-256 `0x033cc25e00f0392712b1e77db53c051e14a121a484a8999421c4c9a39bc26eca`.
 
 ```text
 0x7ac45a130000000000000000000000001f10cc82f0007430d6c9dddfabad0cab54cde383000000000000000000000000ca54803244eb16ad50e5c1dbeeef5bad2ec8f8c4
 ```
 
-A função aceita dois endereços. A ordem é Reconciler e depois Witness. O destinatário da transação é o contrato. Não enviar fundos para o novo Witness como parte desta operação.
+## Procedimento condicionado à autorização do proprietário
 
-## Efeitos exigidos após a inclusão
+1. **Antes de assinar**, concluir a conferência administrativa e de rotas. Preservar os dois Secrets e os quatro bloqueios. Confirmar que o proprietário autorizou exclusivamente a rotação. Não prosseguir com autorização genérica, falha de RPC, divergência de endereço ou operação incerta.
+2. **Atualizar a simulação** imediatamente antes da assinatura usando o comando de leitura abaixo em uma cópia confiável do commit entregue, com Node 24 e dependências do lock de vault. Guardar o JSON localmente. Conferir rede 99801, papéis, pausa, ausência de ordens e observações, nonce pendente igual ao confirmado, sequência 1, revisão 6, epochs 1 e os limites. Os custos e o nonce da tabela são medições históricas. Não os fixar na carteira. Se o estado mudou, interromper e revisar.
+3. **Conectar apenas a Treasury** na rede Elysium Testnet. O aplicativo manual não oferece essa função. Abrir o [Remix oficial](https://remix.ethereum.org/), criar um arquivo chamado rotateObserver.abi e copiar o conteúdo integral da [ABI mínima](automation/controlled/rotateObserver.abi), derivada da [ABI V4](vault/HedgeMandate.abi.json). Manter o arquivo ativo. Em Deploy & Run, escolher Browser Extension e conferir a rede e a conta na carteira. Não importar nenhuma chave no Remix.
+4. **Carregar o contrato existente** em Deployed Contracts → Add Contract, anteriormente At Address. Colar somente o HedgeMandate da tabela. Não clicar em Deploy. Conferir o endereço carregado. Abrir rotateObserver. Colar primeiro o Reconciler em observer e depois o novo Witness em second. Deixar Value em 0.
+5. **Conferir a prévia da carteira** antes de qualquer confirmação. A operação deve ser uma chamada única àquele mandato, com valor zero, seletor e dois parâmetros idênticos à ficha. Comparar os dados hexadecimais se a extensão não decodificar a função. Se não for possível conferir, rejeitar. Não aprovar outros métodos. Só com todas as condições satisfeitas, o proprietário poderá confirmar a rotação uma única vez. Há custo de gas. Guardar o hash público. Se o resultado for incerto, consultar esse hash e o nonce antes de qualquer nova decisão.
+6. **Exigir finalidade e estado.** Verificar no [explorador](https://testnet.elysium.kinetiq.xyz/) e no segundo comando abaixo. Conferir os eventos, o bloco canônico e os getters. Aguardar FINALIZED. Se o provedor não servir o histórico, manter tudo suspenso. Não assinar novamente.
+7. **Manter a pausa e o Operator revogado.** Só depois da verificação, preparar a revisão do monitor pós-rotação em modo de leitura. O monitor atual deve bloquear a troca inesperada de papéis. A rotação não autoriza publicação de uma versão com assinatura, nenhum ciclo público ou restauração do Operator.
 
-Conferir [HedgeMandate.sol](vault/HedgeMandate.sol#L189-L197), [a invalidação](vault/HedgeMandate.sol#L69-L73), [o vínculo do AMM](vault/BalancaAMM.sol#L41-L44) e [a ABI](vault/HedgeMandate.abi.json). O vínculo é permanente. Os hashes de runtime e os papéis estão fixados em [config.cjs](automation/config.cjs).
-
-- Guardian permanece `0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12`. O novo Witness não recebe o papel de Guardian. O Reconciler permanece inalterado. A conta dedicada, a Treasury e os demais administradores não mudam.
-- O mandato emite PositionInvalidated com o remetente Treasury e sequência anterior 1. O evento Mandate tem endereço nulo, prazo 0 e limite 0. Não existe evento específico com o endereço do novo Witness. É imprescindível consultar os getters.
-- A sequência vai de 1 para 2, a revisão do AMM de 6 para 7 e os dois epochs permanecem 1, se o estado anterior ainda for o mesmo. A rotação atualiza changedAt, zera positionAt, marginAt e attestation e apaga first. Os valores contábeis armazenados de position e margin não são apagados pela rotação. O crédito expira. O histórico lastObservation é conservado.
-- operator passa a zero. Os getters expiry e maxOrder conservam os valores anteriores, apesar do evento de revogação. A ausência do endereço bloqueia a permissão. O mercado segue pausado e a rotação não liquida ordens.
-
-## Evidência e interrupção
-
-Na raiz da branch validada, usar Node 24 e `npm ci --prefix vault`. A preparação só usa leitura e simulação. Um operador técnico pode executar os comandos e entregar a saída ao proprietário.
+Antes da assinatura, apenas simulação e gravação local da ficha de revisão.
 
 ```sh
-node automation/rotation.cjs --simulate-testnet > /tmp/balanca-review.json
-node automation/rotation.cjs --verify-testnet /tmp/balanca-review.json 0xHASH_DA_ROTACAO
+node automation/rotation.cjs --simulate-testnet > review.json
 ```
 
-Executar o segundo comando apenas após confirmação manual, com o hash real. Ele confere novamente o bloco anterior, remetente, destino, calldata, nonce, valor, recibo, inclusão, eventos, finalidade e estado no bloco e no momento da consulta. Um nó sem histórico suficiente ou sem finalidade impede a aprovação. Em dúvida, consultar o mesmo hash e nunca repetir a assinatura. Se ocorrer outra alteração antes da verificação, é necessária nova análise.
-
-## Operator em procedimento separado
-
-Só após um resultado FINALIZED da rotação, com outra autorização do proprietário, pode ser preparada a revisão de `configure(address,uint64,uint128)` com seletor `0x51d1ee34`.
+Após eventual inclusão, usar a ficha gerada imediatamente antes da operação e substituir o marcador pelo hash público efetivo.
 
 ```sh
-node automation/rotation.cjs --operator-review /tmp/balanca-review.json 0xHASH_DA_ROTACAO
+node automation/controlled/profile.cjs review.json 0xHASH_DA_ROTACAO
 ```
 
-Os parâmetros exclusivos são `0x39fFB37776Ca2B8B9AE9642221F88B673c0F066f`, `1801872000` e `500000000000000000`. Correspondem a 06/02/2027 às 00h UTC e 0,5 HYPE. Não prolongar a validade, aumentar o limite ou incluir a reautorização na rotação. A assinatura de configure não é necessária para observar uma posição. Uma autorização expirada requer nova decisão. Se uma restauração for aprovada e assinada em separado, conferir o evento Mandate, o Operator, o prazo, o limite, o epoch e a pausa. O ensaio desta restauração aconteceu somente no Anvil.
+## Efeitos e critérios de parada
 
-A recuperação de papéis exige outra transação manual autorizada, conforme [AUTOMATION-ROLLBACK.md](AUTOMATION-ROLLBACK.md).
+- [HedgeMandate V4](vault/HedgeMandate.sol#L189-L197) mantém o Reconciler e muda o Witness. O Guardian continua `0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12`. A Treasury, a conta dedicada, o Backup, o Reporter e o Verifier permanecem iguais.
+- Exigir PositionInvalidated com Treasury e sequência anterior 1, e Mandate com endereço e valores nulos. Não existe evento com o novo Witness. Conferir os getters no bloco do recibo e na leitura atual.
+- Sequência 1 → 2, revisão do AMM 6 → 7, epoch e roleEpoch continuam 1. A rotação zera positionAt, marginAt e attestation, apaga first, atualiza changedAt e elimina o crédito das observações. Os valores contábeis anteriores não são apagados.
+- O endereço do Operator passa a zero. maxOrder e expiry conservam 0,5 HYPE e 06/02/2027 às 00:00 UTC sem autorização efetiva. Não executar configure. O limite de posição é 2 HYPE, o residual é 0,2 HYPE e o diário é 10 HYPE. O mercado fica pausado.
+- Divergência, reversão ou reorganização exigem interrupção e revisão do mesmo hash. [Rollback](AUTOMATION-ROLLBACK.md) do software não desfaz uma rotação. Uma eventual correção administrativa exige outra autorização expressa, outra simulação e assinatura manual separada. Nunca automatizar a chave Guardian.
+
+Referência da interface externa em [Remix, Deploy & Run](https://remix-ide.readthedocs.io/en/latest/run.html). A carteira real não foi conectada neste ensaio.

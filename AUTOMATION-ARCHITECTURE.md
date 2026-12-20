@@ -1,4 +1,15 @@
 # Balança Protocol · Automação V4
+## Fase 1.1 · preparação da janela controlada
+
+A partir de cb59316 há dois perfis somente de leitura, ambos sem assinatura. O perfil padrão continua produzindo exatamente os três módulos já publicados. O segundo é uma compilação local com papéis após rotação. O empacotador seleciona a configuração no build e preserva a identidade antiga na verificação dos dois recibos históricos. O CLI em [profile.cjs](automation/controlled/profile.cjs) ancora a mudança na transação finalizada, valida limites e recusa divergências de sequência, epoch e revisão.
+
+O candidato em [one-cycle.cjs](automation/controlled/one-cycle.cjs) e [testnet.cjs](automation/controlled/testnet.cjs) fica fora dos dois builds. Não possui rota, endpoint administrativo ou acionamento por cron. A autorização de release e o digest fixado são nulos. O D1 publicado mantém CHECK(stopped=1). Uma troca de flags ou a rotação não basta para transmitir. A versão candidata carece de uma futura publicação específica e da integração autorizada do controle de sessão com os armazenamentos privados, nunca do banco atual liberado por improviso.
+
+Uma sessão é limitada ao mesmo mercado, mesma rotação finalizada, dois papéis independentes, geração de parada, epoch, sequência, prazo de até 300 segundos e reserva máxima de gas por papel. Só admite posição e margem zero em pausa. A operação não concede crédito de risco. Os dois serviços precisam validar a rotação antes da primeira ação. Cada um conserva seu próprio plano e valida a identidade por derivação local. O coordenador recebe estado e hash, nunca chave ou bytes assinados. Cada passo reserva a vaga antes da assinatura e fixa o hash antes do envio. Uma reserva sem hash exige investigação. Um hash incerto permite apenas consulta. O Reconciler exige a primeira prova do mesmo ciclo e finalidade, evento e bloco posterior. COMPLETE é terminal.
+
+A simulação de fontes controladas no Anvil verifica essa lógica de avanço e persistência. Não constitui ensaio de transmissão pública. O adaptador da Elysium é recusado antes da leitura de Secrets na versão candidata. Atrasos reais, finalização das duas novas transações, custo e a integração distribuída da versão de envio ainda não foram validados. O transporte publicado não foi alterado. Ver [métricas](AUTOMATION-TEST-REPORT.md), [autorização administrativa](AUTOMATION-CLOUDFLARE-AUDIT.md) e [rotação](WITNESS-ROTATION.md).
+
+## Histórico preservado
 
 ## Correções da Fase 1.1 em 20/12/2026
 
