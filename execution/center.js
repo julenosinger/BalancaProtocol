@@ -247,18 +247,22 @@ function HedgeCenter({lab,value,put,fmt,figures,num,hedge,getChain,getMarket,set
   }
   if(!revoked&&$('hcMode').selectedIndex===1&&active){send();fill(false)}
  })
- lab.addEventListener('input',e=>{
+ lab.addEventListener('input',async e=>{
   if(e.target.id==='labAsset'){reset();refresh();return}
   if(e.target.id==='hcMode'&&revoked&&e.target.selectedIndex===1){
-   if(confirm('Clear the paper revocation? Select Auto again to enable it.'))revoked=false
    e.target.selectedIndex=0
+   if(await TxReview.confirm('Clear the paper revocation? Select Auto again to enable it.'))revoked=false
   }
   refresh()
   if(pending()&&e.target.id.startsWith('lab')&&e.target.id!=='labposition'){
    log(engine.update(active.id,scope,{status:'Cancelled'}));saveCycle()
    put('hcOrder','Paper remainder cancelled after changing inventory inputs')
   }
-  if(e.target.id==='hcMode'&&e.target.selectedIndex===1&&!confirm('Allow automatic paper fills after each simulated swap? No wallet access.'))e.target.selectedIndex=0
+  if(e.target.id==='hcMode'&&e.target.selectedIndex===1){
+   e.target.selectedIndex=0
+   const before=scope
+   if(await TxReview.confirm('Allow automatic paper fills after each simulated swap? No wallet access.')&&before===scope&&!revoked)e.target.selectedIndex=1
+  }
   if(pending()&&e.target.id==='labposition'){
    set('labposition',active.position+(active.order>0n?active.filled:-active.filled))
    hedge()

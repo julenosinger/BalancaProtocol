@@ -94,8 +94,16 @@
  }
  $('switchChain').onclick=async()=>{
    const original=adapter
-   try{await ChainRegistry.switchChain(ChainRegistry.get(original.key),window.ethereum)}
-   catch(e){if(original===adapter)put('walletState',e.message)}
+   const c=ChainRegistry.get(original.key),provider=window.ethereum
+   const valid=()=>original===adapter&&provider===window.ethereum
+   if(!await TxReview.ask({title:'Review network change',rows:{Action:'Switch or add network',Network:c.family+' '+c.name,Chain:c.chain,RPC:c.rpcURL},
+    valid,label:'Continue in wallet',notice:'Check the network in your extension. No transaction.'}))return
+   try{
+    if(!valid())throw Error('Provider changed')
+    await ChainRegistry.switchChain(c,provider)
+    TxReview.close()
+   }
+   catch(e){TxReview.failure(e);if(original===adapter)put('walletState',e.message)}
  }
  $('connect').onclick=()=>wallet.connect(window.ethereum)
  $('unlink').onclick=()=>{

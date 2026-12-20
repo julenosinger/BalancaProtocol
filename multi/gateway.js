@@ -83,7 +83,7 @@ const CapitalGateway=(()=>{
   check(typeof result==='string'&&/^0x([\da-f]{2})*$/i.test(result)&&uint(gas)>0n,'Simulation failed')
   return {...base,tx,stage,gas:uint(gas),gasCost:uint(gas)*uint(price),ready:kind==='deposit'}
  }
- async function authorize(plan,provider,signal,save){
+ async function authorize(plan,provider,signal,save,send=(wallet,request)=>wallet.request(request)){
   const c=C.get(plan.key)
   check(plan.ready&&plan.kind!=='gas'&&D.fresh(plan.time,Date.now()),'Refresh preview')
   const call=C.rpc(c,signal)
@@ -99,7 +99,7 @@ const CapitalGateway=(()=>{
    check(next.stage===plan.stage&&JSON.stringify(next.tx)===JSON.stringify(plan.tx),'Allowance changed · refresh')
    await verify()
    check(D.fresh(plan.time,Date.now()),'Expired preview')
-   const hash=await provider.request({method:'eth_sendTransaction',params:[next.tx]})
+   const hash=await send(provider,{method:'eth_sendTransaction',params:[next.tx]})
    check(goodHash(hash),'Invalid transaction hash')
    const saved=await save({...common,hash})
    try{
@@ -115,7 +115,7 @@ const CapitalGateway=(()=>{
    rowBalance.depositor.toLowerCase()===plan.owner.toLowerCase()&&decimal(rowBalance.balance)>=plan.amount+plan.fee,'Recheck Gateway funds')
   await verify()
   check(D.fresh(plan.time,Date.now()),'Expired preview')
-  const signature=await provider.request({method:'eth_signTypedData_v4',params:[plan.owner,JSON.stringify({domain:plan.typed.domain,types:plan.typed.types,primaryType:plan.typed.primaryType,message:plan.typed.message})]})
+  const signature=await send(provider,{method:'eth_signTypedData_v4',params:[plan.owner,JSON.stringify({domain:plan.typed.domain,types:plan.typed.types,primaryType:plan.typed.primaryType,message:plan.typed.message})]})
   await verify()
   check(/^0x[0-9a-f]{130}$/i.test(signature)&&D.fresh(plan.time,Date.now()),'Invalid or expired signature')
   // Save the intent reference before submission. Never retry a submission automatically.

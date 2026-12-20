@@ -260,6 +260,7 @@ const Trading=(()=>{
              ['0x0','0x1'].includes(receipt.status),'Unexpected receipt')
            const ok=receipt.status==='0x1'
            valid(s)
+           if(record.key&&localStorage.getItem(record.key)===record.hash)localStorage.removeItem(record.key)
            pending.delete(s.address)
            line.append(ok?' · Confirmed':' · Reverted')
            put('tradeStatus',ok?(record.approval?'Approval confirmed. Review the order again.':'Transaction confirmed.'):'Transaction reverted. Refresh before retrying.')
@@ -297,11 +298,43 @@ const Trading=(()=>{
      check(BigInt(await wallet.request({method:'eth_chainId'}))===99801n,'Switch to Elysium Testnet.')
      valid(s)
      check(window.ethereum===wallet&&s.review===intent&&Date.now()<intent.expires,'Review expired. Check details again.')
-     discard(s)
-     put('tradeStatus','Waiting for your wallet…')
-     const hash=await wallet.request({method:'eth_sendTransaction',params:[{...request,chainId:'0x185d9'}]})
+     const payload={...request,chainId:'0x185d9'}
+     const key='balanca:trade:99801:'+s.address+':'+request.to+':'+(tx.data??[kind,id,tx.amount,tx.gross].join(':'))
+     const label=tx.approval?'Approval':{sell:'Sell',buy:'Buy',cancel:'Cancel'}[kind]
+     const prior=localStorage.getItem(key)
+     if(prior){
+      discard(s)
+      check(/^0x[0-9a-f]{64}$/i.test(prior),'Previous submission uncertain · check wallet history. No retry.')
+      const record={hash:prior,key,to:tx.to,approval:tx.approval,label}
+      pending.set(s.address,record)
+      return watch(s,record)
+     }
+     const context=()=>s===current&&s.review===intent&&window.ethereum===wallet
+     if(!await TxReview.ask({title:'Review transaction',rows:{Action:tx.approval?'Approval':kind,Network:'Elysium Testnet · 99801',Signer:s.address,
+      Destination:tx.to,Terms:tx.summary,Value:0,Simulation:'Passed'},data:payload,valid:context,expires:intent.expires})){
+      discard(s);put('tradeStatus','Cancelled');return
+     }
+     let hash
+     try{
+      const [identity,network]=await Promise.all(['eth_accounts','eth_chainId'].map(method=>wallet.request({method})))
+      valid(s)
+      check(context()&&identity[0]?.toLowerCase()===s.address&&BigInt(network)===99801n&&Date.now()<intent.expires,'Review expired or wallet changed')
+      discard(s)
+      put('tradeStatus','Waiting for your wallet…')
+      hash=await navigator.locks.request(key,{ifAvailable:true},async lock=>{
+       check(lock,"Wallet request pending")
+       check(!localStorage.getItem(key),'Previous submission uncertain · check wallet history')
+       valid(s)
+       check(wallet===window.ethereum&&Date.now()<intent.expires,'Review expired or wallet changed')
+       localStorage.setItem(key,'uncertain')
+       try{return await TxReview.handoff(wallet,{method:'eth_sendTransaction',params:[payload]})}
+       catch(e){if(e.code===4001)localStorage.removeItem(key);throw e}
+      })
+      localStorage.setItem(key,hash)
+      TxReview.finish('Submitted · '+hash+' · monitor order history')
+     }catch(e){TxReview.failure(e);throw e}
      check(/^0x[0-9a-f]{64}$/i.test(hash),'No transaction hash. Check your wallet before retrying.')
-     const record={hash,to:tx.to,approval:tx.approval,label:tx.approval?'Approval':{sell:'Sell',buy:'Buy',cancel:'Cancel'}[kind]}
+     const record={hash,key,to:tx.to,approval:tx.approval,label}
      pending.set(s.address,record)
      if(current?.address===s.address){
        watch(current,record)

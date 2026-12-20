@@ -195,20 +195,27 @@ const MultiView=(()=>{
  }
  $('opReview').onclick=async()=>{
   const p=plan,a=operation
-  if(signing||!p||scope?.mode!=='wallet'||!confirm(p.text+'\n\n'+(p.typed?'Signing authorizes Circle to burn Gateway USDC and forward to the recipient.':'This requests a real wallet transaction. Review the contract and gas.')+' Continue?'))return
+  if(signing||!p||scope?.mode!=='wallet')return
+  const provider=window.ethereum
+  const valid=()=>p===plan&&!a.signal.aborted&&provider===window.ethereum
+  if(!await TxReview.ask({title:'Review transaction',rows:{Action:p.stage,Chain:chain.chain,Signer:p.owner,Destination:p.tx?.to,
+   Terms:p.text},data:p.typed||p.tx,valid,expires:p.time+30000,
+   notice:p.typed?'Signing authorizes Circle to burn Gateway USDC and forward to the recipient.':'Real wallet transaction · review the contract and gas.'}))return
+  if(!valid()){TxReview.finish('Cancelled · context changed',true);return}
   signing=true
   plan=null
   $('opReview').hidden=true;$('opPreview').disabled=true
   try{
    check(!entries(p.key,p.owner).some(r=>r.salt&&!r.transferId&&r.recipient.toLowerCase()===p.recipient.toLowerCase()&&r.amount===String(p.amount)),'Unresolved legacy transfer · verify with Circle')
    check(JournalCloud.active(p.key,p.owner),'Sign in to Owner journal before authorizing')
-   const row=await journal(true).submit(p.record,save=>G.authorize(p,window.ethereum,a.signal,save))
+   const row=await journal(true).submit(p.record,save=>G.authorize(p,provider,a.signal,save,TxReview.handoff))
+   TxReview.finish('Submitted · '+(row.hash||row.transferId)+' · verify settlement in history')
    if(!a.signal.aborted)selectedRow=row
    if(a.signal.aborted)return
    put('opResult','Submitted · Verify status before any further action')
    $('txId').value=row.hash||row.transferId
    $('trackTx').click()
-  }catch(e){if(!a.signal.aborted)put('opResult',e.message+' · Check wallet and history before retrying')}
+  }catch(e){TxReview.failure(e);if(!a.signal.aborted)put('opResult',e.message+' · Check wallet and history before retrying')}
   finally{signing=false;history();if(!a.signal.aborted)$('opPreview').disabled=false}
  }
  $('recoverOp').onclick=async()=>{

@@ -346,7 +346,7 @@ async function refresh(mode){
  same(id,c)
  if(mode==='openMarket')check(getAddress(address)===amm,'Unexpected market')
  if(mode==='publishMarket'){
-  check(confirm('Register '+amm+' and its verified public deployment metadata on '+c.family+' '+c.name+'?'),'Cancelled')
+  check(await TxReview.confirm('Register '+amm+' and its verified public deployment metadata on '+c.family+' '+c.name+'?'),'Cancelled')
   same(id,c);await api(c,null,manifest)
  }
  if(mode==='syncMarket'){same(id,c);await api(c,amm,{})}
@@ -393,7 +393,11 @@ async function resultOf(call,hash,observation=false){
 async function request(s,from,to,data,title,detail,key,writer=false){
  const {c,id,call,block}=s
  check(window.ethereum?.request&&navigator.locks,'Use a connected wallet in a secure browser')
- const rpc=(method,params=[])=>window.ethereum.request({method,params})
+ const provider=window.ethereum
+ const rpc=(method,params=[])=>{
+  check(window.ethereum===provider,'Wallet provider changed · reconnect')
+  return provider.request({method,params})
+ }
  const tx={from:getAddress(from),to:getAddress(to),data,value:'0x0'}
  const observed=title==='attestPosition'||title==='reconcilePosition'
  const guard=async(final=false)=>{
@@ -431,7 +435,21 @@ async function request(s,from,to,data,title,detail,key,writer=false){
  const ref=['balanca:v2',c.chain,tx.from,tx.to,key].join(':')
  const evidence=ref+':attempt'
  return navigator.locks.request(ref,async()=>{
-  const old=localStorage.getItem(ref)
+  let old=localStorage.getItem(ref)
+  if(old==='uncertain'&&!writer&&localStorage.getItem(evidence)){
+   const previous=JSON.parse(localStorage.getItem(evidence))
+   const hash=await TxReview.ask({prepared:true,rows:{Action:'Recover by hash',Signer:tx.from,Destination:tx.to,Network:c.chain},
+    data:previous,input:true,label:'Check receipt',notice:'Previous submission uncertain · check wallet history. Read only. No resend.'})
+   check(hash,'Previous submission uncertain · check wallet history')
+   check(/^0x[0-9a-f]{64}$/i.test(hash),'Invalid transaction hash')
+   const candidate=await call('eth_getTransactionByHash',[hash])
+   same(id,c)
+   check(candidate?.hash===hash&&getAddress(candidate.from)===tx.from&&getAddress(candidate.to)===tx.to&&
+    previous.from===tx.from&&previous.to===tx.to&&candidate.input===previous.data&&
+    BigInt(candidate.value)===0n&&BigInt(candidate.chainId)===BigInt(c.chain)&&
+    BigInt(candidate.nonce)===BigInt(previous.nonce),'Transaction does not match the recorded intent')
+   old=hash;localStorage.setItem(ref,hash)
+  }
   if(old){
    if(writer&&localStorage.getItem(evidence)){
     const result=await Recovery.recoverWriter(call,JSON.parse(localStorage.getItem(evidence)),$('writerHash').value.trim())
@@ -440,25 +458,56 @@ async function request(s,from,to,data,title,detail,key,writer=false){
      check(/^0x[\da-f]{64}$/i.test(old),'Previous submission uncertain. Check wallet history before recovery.')
      const receipt=await resultOf(call,old)
      check(receipt,'Prior transaction pending · '+old)
+     if(receipt==='0x0')localStorage.removeItem(ref)
      check(receipt!=='0x1','Already finalized · '+old+' · refresh state')
+   }
+   if(old!=='uncertain'&&!writer){
+    TxReview.finish('Reverted · '+old+' · prepare a separate new review',true)
+    return
    }
   }
   await guard()
-  const [gas,result]=await Promise.all([call('eth_estimateGas',[tx]),call('eth_call',[tx,'latest'])])
+  TxReview.stage('Simulating · checking gas and contract result')
+  const [gas,result,nonceHint]=await Promise.all([call('eth_estimateGas',[tx]),call('eth_call',[tx,'latest']),
+   writer?null:call('eth_getTransactionCount',[tx.from,'pending'])])
+  if(!writer)check(typeof nonceHint==='string'&&/^0x[0-9a-f]+$/i.test(nonceHint),'Invalid pending nonce')
   same(id,c)
   if(observed||s.pin===current&&['attestMargin','updateMargin'].includes(title))await guard()
   if(title==='Approve exact input')check(result==='0x'||BigInt(result)===1n,'Token declined allowance')
-  const review={network:c.family+' '+c.name,chain:c.chain,action:title,from:tx.from,to:tx.to,gas:BigInt(gas),detail,data}
+  const review={pendingNonce:nonceHint,network:c.family+' '+c.name,chain:c.chain,action:title,from:tx.from,to:tx.to,gas:BigInt(gas),detail,data}
+  const deadline=Math.min(block.time,detail.proof?.source?.time??Infinity,detail.proof?.info?.time??Infinity,
+   writer||['attestMargin','updateMargin'].includes(title)?s.core?.observedAt??Infinity:Infinity)+15000
+  const until=observed&&detail.proof.info?Number(s.guard.first.observedAt+s.guard.maxAge+1n)*1000:undefined
+  review.value=tx.value
+  review.validBeforeUTC=new Date(Math.min(deadline,until??Infinity)).toISOString()
   if(observed){
-   const proof=detail.proof
-   review.validBeforeUTC=new Date(Math.min(block.time,proof.source.time,proof.info?.time??Infinity)+15000).toISOString()
    review.block=block.height
    put('orderView',json(review))
   }
   put('protocolAction',json(review))
   same(id,c)
-  check(confirm('Review in wallet?\n'+json(review)),'Cancelled before signing')
-  await guard(true)
+  const r=detail.review
+  const rows={Action:title,Network:review.network+' · '+c.chain,Signer:tx.from,Destination:tx.to,
+   ...(r?{'Hedge account':r.info.account,'Position':r.info.positionHYPE+' HYPE','Free margin':r.conservativeMarginUSD+' USD · '+r.marginStatus,
+    Source:detail.proof.info?'Hyperliquid Info + HyperEVM L1Read (external on Elysium)':'Hyperliquid Info · Witness',
+    Reconciler:r.reconciler,Sequence:detail.proof.next}: {Parameters:detail}),
+   'Native value':'0','Estimated gas':review.gas,Simulation:'Passed · eth_call'}
+  const valid=()=>id===epoch&&c.key===$('netSelect').value&&provider===window.ethereum
+  const options={prepared:true,rows,data:review,expires:Math.min(deadline,until??Infinity),until,valid,renewable:true}
+  const decide=async opts=>{
+   const answer=await TxReview.ask(opts)
+   if(answer===TxReview.refresh)throw TxReview.refresh
+   check(answer,'Cancelled before signing')
+  }
+  await decide(options)
+  try{
+   await guard(true)
+   if(observed)R.fresh(s,detail.proof)
+   check(Date.now()<options.expires,'Review expired during checks')
+  }catch(e){
+   if(/expired/i.test(e.message)&&valid())await decide({...options,expires:0,notice:'Review expired during final checks · wallet not requested. Refresh and review again.'})
+   throw e
+  }
   if(writer){
    const h=s.contracts.HedgeMandate
    const raw=await call('eth_call',[{to:h.address,data:h.iface.encodeFunctionData('active')},'latest'])
@@ -484,9 +533,11 @@ async function request(s,from,to,data,title,detail,key,writer=false){
    localStorage.setItem(evidence,json(attempt))
   }
   same(id,c)
+  check(valid()&&Date.now()<options.expires,'Review expired or wallet changed · wallet not requested')
+  if(!writer)localStorage.setItem(evidence,json({...tx,nonce:nonceHint}))
   localStorage.setItem(ref,'uncertain')
   let hash
-  try{hash=await rpc('eth_sendTransaction',[{...tx,...(attempt?{nonce:attempt.nonce}:{}),chainId:'0x'+c.chain.toString(16)}])}
+  try{hash=await TxReview.handoff(provider,{method:'eth_sendTransaction',params:[{...tx,...(attempt?{nonce:attempt.nonce}:{}),chainId:'0x'+c.chain.toString(16)}]})}
   catch(e){if(e.code===4001){localStorage.removeItem(ref);localStorage.removeItem(evidence)}throw e}
   check(/^0x[\da-f]{64}$/i.test(hash),'Unknown transaction hash')
   if(attempt)localStorage.setItem(evidence,json({...attempt,hash}))
@@ -513,14 +564,17 @@ async function request(s,from,to,data,title,detail,key,writer=false){
     await R.canonical(call,{tag:receipt.blockNumber,hash:receipt.blockHash})
     same(id,c)
     const label=finalized?'Finalized · event and state verified':'Included · event and state verified · awaiting finality'
+    TxReview.stage(label+' · '+hash)
     put('protocolAction',label+' · '+hash)
     const latest=await R.context(ChainRegistry,live,controller.signal,id)
-    same(id,c);observation=latest;availability=label+' · '+hash;render();return
+    same(id,c);observation=latest;availability=label+' · '+hash;render();TxReview.finish(availability);return
    }
    check(result==='0x1','Reverted · '+hash)
+   TxReview.stage('Finalized · '+hash)
    put('protocolAction','Finalized · '+hash+(writer?' · reconcile exchange fills separately':''))
-   await refresh();return
+   await refresh();TxReview.finish('Finalized · '+hash);return
   }
+  TxReview.finish('Submitted · finality pending · '+hash+' · verify before continuing')
   put('protocolAction','Pending finality · '+hash+' · verify and refresh before continuing.')
  })
 }
@@ -722,10 +776,13 @@ async function pricing(s,mode){
 }
 const positionModes=['readPosition','witnessPosition','confirmPosition','invalidatePosition']
 for(const mode of [...positionModes,'loadPrices','sendReference','sendObservation','forgeVerify','openMarket','publishMarket','syncMarket','listMarkets','nextEvents','forgeQuote','approveSwap','sendSwap','newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill']){
- $(mode).onclick=async()=>{
+ $(mode).onclick=async(event)=>{
+  const financial=['witnessPosition','confirmPosition','invalidatePosition','witnessMargin','confirmMargin','approveSwap','sendSwap','sendReference','sendObservation','newProposal','sendOrder','witnessFailure','reportFailure','endorseFill','reportFill'].includes(mode)
   if(working)return
   const c=ChainRegistry.get($('netSelect').value)
+  if(financial)TxReview.start('Review transaction',event===TxReview.refresh)
   working=true
+  let restarting=false
   const initial=epoch
   put('protocolAction','');put('orderView','')
   try{
@@ -749,6 +806,7 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
     same(id,c)
     observation=s;availability='Position snapshot · '+(c.family==='Elysium'?'HyperEVM is external':'Independent sources')
     historical('Reserves at last verification')
+    if(financial)TxReview.stage('Fetching evidence · checking dedicated account')
     if(positionModes.includes(mode))return await positionAction(s,mode)
     check(s.guard.marginFresh,'Renew both position observations first')
     const user=s.reported.account,post=R.infoReader(c,BalanceData.post)
@@ -762,6 +820,11 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
    if(['forgeQuote','approveSwap','sendSwap'].includes(mode))await swap(s,mode)
    if(['newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill'].includes(mode))await hedge(s,mode)
   }catch(e){
+   if(e===TxReview.refresh){
+    restarting=true;working=false
+    return $(mode).onclick(TxReview.refresh)
+   }
+   if(financial)TxReview.failure(e)
    if(c.key===$('netSelect').value&&epoch===initial+(mode==='listMarkets'?0:1)){
     if(e.security||e.message==='Wrong RPC network'){
      controller?.abort();live=archive=observation=null
@@ -776,7 +839,7 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
     if(!live)put('forgeStatus','Not verified · '+e.message)
     put('protocolAction',e.message)
    }
-  }finally{working=false}
+  }finally{if(!restarting)working=false}
  }
 }
 render()

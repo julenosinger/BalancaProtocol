@@ -84,3 +84,21 @@
  #deskStrategy .segment button{padding-inline:6px}
  #deskStrategy .pairBar .demo{max-width:none}
 }
+
+#txReview{width:min(650px,94vw);max-height:90dvh;padding:0;margin:auto;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);overflow-wrap:anywhere}
+#txReview::backdrop{background:#03070bb0}
+#txReview h2{font-size:21px}
+#txReview>div{padding:18px 22px}
+#txReview .txInfo{padding-top:0;padding-bottom:0}
+#txReview dl{display:grid;grid-template-columns:34% minmax(0,1fr);margin:0;line-height:1.45}
+#txReview :is(dt,dd){margin:0;padding:6px 0;border-bottom:1px solid var(--line)}
+#txReview dt{color:var(--dim)}
+#txReview summary{cursor:pointer;margin:14px 0;color:var(--accent)}
+#txReview pre{white-space:pre-wrap;max-height:210px;overflow:auto;font-size:12px}
+#txReview .txFoot{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line)}
+#txReview .txFoot p{line-height:1.5;margin:0 0 10px}
+#txReview [data-warn=true]{color:var(--red)}
+#txReview button:disabled{opacity:.5;cursor:not-allowed}
+#txReview .primary{background:var(--accent)}
+#txReview [hidden]{display:none}
+@media(max-width:530px){#txReview>div{padding:12px}#txReview button{padding:9px}#txReview .row{gap:6px}}

@@ -59,7 +59,15 @@ const JournalCloud=(()=>{
    const wallet=window.ethereum
    check(BigInt(await wallet.request({method:'eth_chainId'}))===BigInt(c.chain)&&getScope().scope===scope,'Wrong network')
    const data='0x'+Array.from(new TextEncoder().encode(message),b=>b.toString(16).padStart(2,'0')).join('')
-   const signature=await wallet.request({method:'personal_sign',params:[data,owner]})
+   const valid=()=>getScope().scope===scope&&wallet===window.ethereum
+   if(!await TxReview.ask({title:'Review sign-in',rows:{Action:'Owner journal',Chain:c.chain,Signer:owner,Message:message},data:{message},valid}))return
+   let signature
+   try{
+    const [accounts,id]=await Promise.all(['eth_accounts','eth_chainId'].map(method=>wallet.request({method})))
+    check(valid()&&accounts[0]?.toLowerCase()===owner&&BigInt(id)===BigInt(c.chain),'Account or network changed')
+    signature=await TxReview.handoff(wallet,{method:'personal_sign',params:[data,owner]})
+    TxReview.finish('Wallet responded · check journal status for login result')
+   }catch(e){TxReview.failure(e);throw e}
    s.token=(await call(s,'login',{nonce,signature})).token
    check(getScope().scope===scope&&wallet===window.ethereum,'Account changed')
    session=s
