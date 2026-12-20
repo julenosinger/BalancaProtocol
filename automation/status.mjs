@@ -13,9 +13,10 @@ const time=x=>Number.isFinite(x)?new Date(x).toISOString().replace('T',' ').repl
 function summary(row){
  const data=JSON.parse(row.details)
  return {at:row.finished,status:row.status,reason:data.reason,action:data.decision?.action,block:data.block?.number,
-  paused:data.paused,validUntil:data.decision?.validUntil,firstUntil:data.decision?.firstUntil,gas:data.gas,
+  paused:data.paused,current:data.decision?.current,validUntil:data.decision?.validUntil,firstUntil:data.decision?.firstUntil,gas:data.gas,
   available:data.available,position:data.position,belowMinimum:data.belowMinimum,infoAt:data.info?.at,nativeAt:data.native?.at,
   sequence:data.sequence,nonce:data.simulation?.nonce,pendingNonce:data.simulation?.pendingNonce,
+  simulationBlock:data.simulation?.block?.number,infoPosition:data.info?.position,nativePosition:data.native?.position,
   estimatedGas:data.simulation?.gas,method:data.simulation?.method,firstTime:data.first?.observedAt}
 }
 async function inspect(env){
@@ -33,7 +34,7 @@ function page(s){
  const x=s.cycles[0]||{},now=Date.now()
  const line=(k,v)=>'<div class="row item"><span class="dim">'+display(k)+'</span><span>'+display(v)+'</span></div>'
  const card=(title,val,sub)=>'<article><small>'+title+'</small><b>'+display(val)+'</b><small>'+display(sub)+'</small></article>'
- const validity=x.validUntil?x.validUntil*1000>=now?'Within window':'Expired':x.block?'No credit':'Unavailable'
+ const validity=x.validUntil?x.validUntil*1000<now?'Expired':x.current?'Within window':'No credit':x.block?'No credit':'Unavailable'
  const addr=a=>'<a href="https://testnet.elysium.kinetiq.xyz/address/'+a+'">'+a.slice(0,6)+'…'+a.slice(-4)+'</a>'
  const history=s.cycles.map(c=>'<tr><td>'+time(c.at)+'</td><td>'+display(c.method||c.action)+'</td><td>'+display(c.status)+'</td><td>'+display(c.reason||c.estimatedGas)+'</td></tr>').join('')
  const gas=k=>x.gas?.[k]==null?'—':units(x.gas[k],18)+' HYPE'
@@ -61,6 +62,8 @@ function page(s){
  ${line('Local audit',s.auditPending?'Waiting for D1':s.busy?'Reading':'Idle')}${line('Emergency stop',s.emergency?'Stopped':'Monitoring permitted')}</section></div>
  <div class="grid"><section><h2>Position evidence</h2>${line('Contract sequence',x.sequence)}${line('Recorded position',x.position==null?'—':units(x.position,18)+' HYPE')}
  ${line('Hyperliquid Info',time(x.infoAt))}${line('External HyperEVM L1Read',time(x.nativeAt))}${line('Pending Witness deadline',time(x.firstUntil?x.firstUntil*1000:null))}
+ ${line('Info position',x.infoPosition==null?'—':units(x.infoPosition,18)+' HYPE')}${line('L1Read position',x.nativePosition==null?'—':units(x.nativePosition,18)+' HYPE')}
+ ${line('Simulation block',x.simulationBlock?Number(x.simulationBlock):'—')}${line('Confirmed / pending nonce',x.nonce==null?'—':x.nonce+' / '+x.pendingNonce)}
  ${line('Gas ceiling per simulation','500,000')}${line('Daily write allowance','0')}${line('Engine submissions','None · dry run only')}
  <p>AMM ${addr(pins.amm)} · HedgeMandate ${addr(pins.mandate)}</p></section>
  <section><h2>Historical receipts</h2>${s.receipts.map(r=>/^0x[0-9a-f]{64}$/.test(r.tx)?'<p><a href="https://testnet.elysium.kinetiq.xyz/tx/'+r.tx+'">'+r.tx.slice(0,12)+'…</a> · '+display(r.finality)+'</p>':'').join('')||'<p>Awaiting verification</p>'}

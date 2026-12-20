@@ -69,7 +69,7 @@ test('adaptive monitor never requests protective renewal when paused',()=>{
  const g={...state(),positionAt:now()-100n,positionFresh:true,marginFresh:true}
  const d=C.plan(g)
  assert.equal(d.renewal,false);assert.equal(d.action,'observe')
- assert(d.nextSeconds<=140&&d.nextSeconds>130)
+ assert.equal(d.nextSeconds,120)
  assert.equal(C.plan(pending()).nextSeconds,30)
 })
 test('gas, operational ceiling and pending nonce guards',()=>{
@@ -108,4 +108,20 @@ test('no signing transport or secret reader is bundled',()=>{
  for(const f of ['chain.cjs','cycle.cjs','runtime.mjs','policy.cjs','private.mjs','receipts.cjs','status.mjs']){
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),/eth_send|eth_sign|new Wallet|\.signTransaction|key-preflight|process\.env|\.PRIVATE_KEY/)
  }
+})
+test('Worker fetch rejects redirection without following the Location header',async t=>{
+ let n=0
+ t.mock.method(globalThis,'fetch',async (url,options)=>{
+  n++
+  assert.equal(options.redirect,'manual')
+  assert.equal(url,C.network.rpcURL)
+  return new Response(null,{status:307,headers:{Location:'https://invalid.example/'}})
+ })
+ await assert.rejects(C.send(C.network.rpcURL,{method:'eth_chainId'},new AbortController().signal),/REDIRECT_DENIED/)
+ assert.equal(n,1)
+})
+test('paused polling leaves time to detect a manual first inside MAX_AGE',()=>{
+ const d=C.plan(state())
+ assert.equal(d.renewal,false)
+ assert.equal(d.nextSeconds,120)
 })

@@ -16,7 +16,8 @@ async function send(url,body,signal,timeout=10000){
  signal.addEventListener('abort',abort,{once:true})
  try{
   check(!signal.aborted,'TIMEOUT')
-  const res=await fetch(url,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify(body)})
+  const res=await fetch(url,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json'},signal:ctrl.signal,body:JSON.stringify(body)})
+  check(!res.redirected&&(res.status<300||res.status>=400),'REDIRECT_DENIED')
   if(!res.ok)throw Object.assign(Error('HTTP'),{status:res.status,retryAfter:res.headers.get('Retry-After')})
   const reader=res.body.getReader(),decode=new TextDecoder()
   let raw='',size=0
@@ -105,9 +106,9 @@ function plan(g,now=Date.now()){
  if(open)check(first.user===g.account&&first.market===g.marketId&&first.next===g.sequence+1n&&
    first.observedAt===g.lastObservation&&first.observedAt<=at,'BAD_FIRST')
  const action=open?'reconciler':current&&g.positionAt+300n-at>60n?'observe':'witness'
- // A paused market never requests renewed operational credit. Probe more often only for a live first.
+ // A paused market never requests renewed operational credit. Stay inside the 300 s window even when a manual first arrives between checks.
  return {action,current,validUntil,firstUntil:open?Number(first.observedAt+300n):null,
-  renewal:false,nextSeconds:open?30:current?Math.max(30,Math.min(300,validUntil-Number(at)-60)):300}
+  renewal:false,nextSeconds:open?30:current?Math.max(30,Math.min(120,validUntil-Number(at)-60)):120}
 }
 function fingerprint(g){
  return P.digest([g.marketId,g.roleEpoch,g.account,g.sequence,g.active,g.pending,g.first,g.lastObservation,

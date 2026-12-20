@@ -1,0 +1,30 @@
+# Preservação da interface
+
+## Escopo verificado
+
+O baseline é o commit `c93fac8f428b2539e6a7e2fc7c410a5156b3c2be`. A comparação começou antes da implementação. O [preview aprovado](https://balanca-wallet-review-preview.julenosinger.workers.dev/) e o [novo preview manual](https://balanca-automation-preview.julenosinger.workers.dev/) devolveram os mesmos 43 arquivos do build, verificados individualmente por conteúdo binário. Os módulos empacotados medem 2.544.345 bytes. O SHA-256 é `9fc086112bbd48f414306d790c46448a4a3429ad88128f6c73896982ec959c20`. Nenhum componente, estilo ou dependência do aplicativo manual foi editado.
+
+## Componentes e estilos
+
+O cabeçalho, o seletor de ambiente e o de tema ficam em index.html. Os seis destinos do deskNav são homeTab, balanceTab, readTab, tradeTab, riskTab e eventsTab. Protocol Settings usa settingsDialog. Os demais diálogos são swapDialog, ubDialog e txReview. O último é criado por review.js. A estrutura de mercado usa monitor.js, strategy.js e vault/forge-reader.js. Os estilos protegidos incluem o bloco inline, dashboard.css, strategy.css, balances/view.css e multi/view.css. O baseline inclui a geometria dos componentes visíveis, suas cores, fontes, sombras, bordas, padding e espaçamento.
+
+O painel é uma rota isolada do coordenador, sem links a partir do app manual. O novo arquivo `automation/status.mjs` apresenta leituras e histórico em inglês. O novo `automation/build.cjs` extrai o SVG aprovado, o estilo base e os tokens dark e light do HTML original sem sobrescrevê-lo. A interface usa os tokens bg, card, line, ink, dim, green, red, blue e soft, tipografia Arial e os padrões row, grid, article, metrics e section. Os estilos adicionais existem somente no documento do painel. `automation/test/visual.py` e `automation/test/center.py` são instrumentos de teste. Nenhuma aba foi adicionada.
+
+## Comparação de imagens
+
+| Viewport | Referência | Depois da Fase 0 | Depois da Fase 1 | Diferenças finais |
+|---|---:|---:|---:|---:|
+| 1920 × 1080 | 32 | 32 | 32 | 0 |
+| 1440 × 900 | 32 | 32 | 32 | 0 |
+| 768 × 1024 | 32 | 32 | 32 | 0 |
+| 390 × 844 | 32 | 32 | 32 | 0 |
+
+Por tamanho foram capturados os seis destinos com o mercado importado, quatro diálogos, leitura em andamento, falha de provedor, mercado não verificado e carteira conectada, em Dark e Light. Também foram comparados Overview verificado e não verificado em System com os dois esquemas do sistema. A página inicial usa carteira desconectada e a carteira conectada é um provider descartável. A largura do documento não excedeu o viewport nos quatro tamanhos. As páginas usam screenshot de conteúdo completo e os modais usam a área visível. O painel novo passou pelos quatro tamanhos em Dark, Light e System, mais atualização e abertura do procedimento de emergência. Seu design está em preview e não foi incorporado ao produto.
+
+Houve variações preliminares. Um diálogo com cantos arredondados apresentou diferenças de antialiasing de um nível de cor, inicialmente em 51 pixels. Uma captura móvel de Liquidity alternou entre erro de bloco expirado e erro de método RPC. O teste fixou o estado de erro após validar o mercado, desabilitou rasterização parcial, estabilizou a camada de diálogo e verificou duas imagens consecutivas. A referência foi novamente capturada no checkout original intacto. Os arquivos da aplicação permaneceram idênticos. Não foram aplicados máscaras, cortes de áreas divergentes ou tolerância de pixels. A comparação final considera cada pixel RGB e todos os registros de geometria.
+
+## Como reproduzir e limites
+
+Usar Chromium 143 com Playwright Python, Pillow, CHROME apontando ao executável, BALANCA_MANIFEST apontando para o export validado e RPC_CAPTURE para o replay gravado por verify.browser.py. Criar um checkout separado do commit original. Executar o mesmo script da branch nova em ambos os diretórios. No original, `python /caminho/da/branch/automation/test/visual.py /tmp/antes`. Na branch isolada, `python automation/test/visual.py /tmp/depois /tmp/antes`. Para o painel, executar `python automation/test/center.py /tmp/painel`. Os scripts falham se a renderização do modal não estabilizar.
+
+O relógio virtual usa o bloco capturado. A fixture de rede local controla sucesso, carregamento e erro. As imagens exercitam a UI e não constituem evidência financeira. O teste de página usa Chromium, sem extensão real e sem Safari ou dispositivos físicos. Não houve comparação quadro a quadro de animações. O resultado sustenta a preservação das condições testadas, sem garantia sobre outros navegadores.
