@@ -1,7 +1,6 @@
 'use strict'
-// Offline, address-only preflight for a future separately approved signer.
-// Never import this file into the coordinator or Phase 1 deployments.
-const {computeAddress,getAddress}=require('../vault/node_modules/ethers')
+// Private role check only. Never import in the coordinator or frontend.
+const {computeAddress,getAddress}=require('./identity-ethers.mjs')
 const {check,pins}=require('./config.cjs')
 function checkIdentity(role,value,live,expected=pins){
  check(['witness','reconciler'].includes(role),'UNSUPPORTED_ROLE')
@@ -15,4 +14,21 @@ function checkIdentity(role,value,live,expected=pins){
  }
  return who
 }
-module.exports={checkIdentity}
+const names={witness:'WITNESS_PRIVATE_KEY',reconciler:'RECONCILER_PRIVATE_KEY'}
+function publicPolicy(env,role){
+ check(Object.hasOwn(names,role),'UNSUPPORTED_ROLE')
+ const {vars,validate}=require('./config.cjs')
+ const fields=Object.keys(vars)
+ check(Object.keys(env).every(k=>fields.includes(k)||k===names[role]),'UNEXPECTED_SECRET')
+ // Inspecting a dry run must never load the secret, even if provisioned early.
+ const plain=Object.fromEntries(fields.map(k=>[k,env[k]]))
+ validate(plain)
+ return plain
+}
+function secretFor(env,role){
+ publicPolicy(env,role)
+ const key=env[names[role]]
+ check(typeof key==='string'&&/^0x[0-9a-f]{64}$/i.test(key),'MISSING_OR_INVALID_KEY')
+ return key
+}
+module.exports={checkIdentity,secretFor,publicPolicy}

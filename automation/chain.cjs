@@ -49,7 +49,8 @@ function clients(signal){
    }
   }
  }
- return {call:pool(network,signal,'position'),l1:pool(hyper,signal,'position'),post,signal}
+ const direct=pool(network,signal,'position')
+ return {direct,call:require('./group.cjs').grouped(direct,a,h),l1:pool(hyper,signal,'position'),post,signal}
 }
 async function canonical(call,b){
  const x=await call('eth_getBlockByNumber',[b.number,false])
@@ -74,14 +75,19 @@ function verify(g,p=pins){
  check(g.marketId===p.market&&g.marketId===keccak256(AbiCoder.defaultAbiCoder().encode(
   ['string','uint256','address','address','address'],['Balanca.Position.v1',p.chain,p.amm,p.base,p.usd])),'WRONG_MARKET')
  check(g.MAX_AGE===300n&&g.minMargin===p.minMargin&&g.riskConfigured===true,'RISK_CONFIGURATION')
- check(new Set([g.treasury,g.witness,g.reconciler,g.account,g.operator,ZeroAddress]).size===6,'ROLE_COLLISION')
+ check(new Set([g.treasury,g.witness,g.reconciler,g.account,g.operator,ZeroAddress]).size===(p.operator===ZeroAddress?5:6),'ROLE_COLLISION')
  check(g.paused===true,'MARKET_NOT_PAUSED')
  check(g.unit===10n**18n,'BAD_TOKEN_UNITS')
 }
 async function snapshot(call,p=pins){
- const b=await head(call,p),g={block:b,gas:{}}
- const fields=[[p.amm,a,'treasury guardian recoveryAdmin reporter verifier base usd unit roleEpoch hedgeMandate paused'],
- [p.mandate,h,'vault account marketId MAX_AGE minMargin riskConfigured witness reconciler operator sequence active pending first position margin positionAt marginAt lastObservation marginFresh positionFresh marginDeficit riskBreach']]
+ const b=await head(call,p),g=await readAt(call,b,p)
+ check(P.fresh(Number(quantity(b.timestamp))*1000),'STALE_BLOCK')
+ return g
+}
+async function readAt(call,b,p=pins){
+ const g={block:b,gas:{}}
+ const fields=[[p.amm,a,'treasury guardian recoveryAdmin reporter verifier base usd unit roleEpoch hedgeMandate paused revision'],
+ [p.mandate,h,'vault account marketId MAX_AGE minMargin riskConfigured witness reconciler operator epoch sequence active pending first position margin positionAt marginAt lastObservation marginFresh positionFresh marginDeficit riskBreach']]
  const jobs=fields.flatMap(([to,i,names])=>names.split(' ').map(async k=>{g[k]=await read(call,to,i,k,b.number)}))
  for(const k of ['amm','mandate','base','usd'])jobs.push((async()=>{
   const code=await call('eth_getCode',[p[k],b.number])
@@ -94,7 +100,6 @@ async function snapshot(call,p=pins){
  for(const k of roles)jobs.push((async()=>{g.gas[k]=quantity(await call('eth_getBalance',[p[k],b.number]))})())
  await Promise.all(jobs)
  verify(g,p);await canonical(call,b)
- check(P.fresh(Number(quantity(b.timestamp))*1000),'STALE_BLOCK')
  return g
 }
 function plan(g,now=Date.now()){
@@ -111,7 +116,7 @@ function plan(g,now=Date.now()){
   renewal:false,nextSeconds:open?30:current?Math.max(30,Math.min(120,validUntil-Number(at)-60)):120}
 }
 function fingerprint(g){
- return P.digest([g.marketId,g.roleEpoch,g.account,g.sequence,g.active,g.pending,g.first,g.lastObservation,
+ return P.digest([g.marketId,g.roleEpoch,g.epoch,g.revision,g.account,g.sequence,g.active,g.pending,g.first,g.lastObservation,
   g.witness,g.reconciler,g.operator,g.minMargin,g.paused,g.positionAt,g.marginAt,g.position,g.margin])
 }
-module.exports={a,h,hash,quantity,head,read,send,clients,snapshot,verify,canonical,network,hyper,roles,plan,fingerprint}
+module.exports={a,h,hash,quantity,head,read,send,clients,snapshot,readAt,verify,canonical,network,hyper,roles,plan,fingerprint}

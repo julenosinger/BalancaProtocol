@@ -1,12 +1,14 @@
 'use strict'
+const {journal,schedule}=require('./machine.cjs')
+const {keccak256}=require('./readonly-ethers.mjs')
 const {pins,validate,check,reason}=require('./config.cjs')
 const {clients,plan,snapshot,canonical,fingerprint,hash,quantity}=require('./chain.cjs')
 const {build,compare,sources}=require('./policy.cjs')
-const {verifyHistory}=require('./receipts.cjs')
+const {verifyHistory,history}=require('./receipts.cjs')
 const P=require('../vault/positions.cjs')
 const stringify=value=>JSON.stringify(value,(_,x)=>typeof x==='bigint'?String(x):x)
 const key=String(pins.chain)+':'+pins.market
-const errors=new Set('WRONG_CHAIN WRONG_NETWORK SOURCE_IDENTITY BAD_OBSERVATION BAD_AMOUNT WRONG_ROLE_OR_ASSET STALE_OBSERVATION STALE_BLOCK RPC_THROTTLED TIMEOUT SOURCE_OR_VALIDATION_FAILED BAD_FUNCTION_OR_SIGNER DIVERGENT_MARGIN DIVERGENT_POSITION REORG STATE_CHANGED ORDER_UNSETTLED OPEN_ORDERS WITNESS_MISMATCH ROLE_COLLISION UNEXPECTED_SECRET BAD_FIRST INVALID_ENVIRONMENT MARKET_NOT_PAUSED RISK_CONFIGURATION WRONG_BINDING WRONG_MARKET BYTECODE_MISMATCH GAS_LIMIT INSUFFICIENT_GAS NONCE_BUSY SIMULATION_REJECTED SOURCE_AHEAD_OF_CHAIN'.split(' '))
+const errors=new Set('BAD_BATCH WINDOW_TOO_SHORT REDIRECT_DENIED RPC_FORBIDDEN RESPONSE_TOO_LARGE RPC_UNAVAILABLE RPC_REJECTED BAD_ABI WRONG_CHAIN WRONG_NETWORK SOURCE_IDENTITY BAD_OBSERVATION BAD_AMOUNT WRONG_ROLE_OR_ASSET STALE_OBSERVATION STALE_BLOCK RPC_THROTTLED TIMEOUT SOURCE_OR_VALIDATION_FAILED BAD_FUNCTION_OR_SIGNER DIVERGENT_MARGIN DIVERGENT_POSITION REORG STATE_CHANGED ORDER_UNSETTLED OPEN_ORDERS WITNESS_MISMATCH ROLE_COLLISION UNEXPECTED_SECRET BAD_FIRST INVALID_ENVIRONMENT MARKET_NOT_PAUSED RISK_CONFIGURATION WRONG_BINDING WRONG_MARKET BYTECODE_MISMATCH GAS_LIMIT INSUFFICIENT_GAS NONCE_BUSY SIMULATION_REJECTED SOURCE_AHEAD_OF_CHAIN'.split(' '))
 function safeCode(s){return errors.has(s)?s:'POLICY_FAILED'}
 async function control(db,generation){
  const row=await db.prepare('SELECT stopped,emergency_stop,generation FROM controls WHERE market=?').bind(pins.market).first()
@@ -17,21 +19,29 @@ async function control(db,generation){
 function sourceSummary(o){
  return {source:o.source,at:o.time,position:o.position,free:o.free,hash:o.hash||o.responseHash,height:o.height}
 }
-async function probe(env,io,guard=async()=>{}){
+async function probe(env,io,guard=async()=>{},audit={}){
  // The coordinator re-derives the intended method. Neither caller nor service supplies a transaction.
  const g=await snapshot(io.call),decision=plan(g)
  const role=decision.action
+ const timing=schedule(g,Math.floor(Date.now()/1000),{rpc:audit.latency||6})
+ decision.nextSeconds=timing.nextSeconds
+ decision.secondsPerStep=timing.one
+ decision.remaining=timing.remaining
+ if(role==='reconciler')check(timing.viable,'WINDOW_TOO_SHORT')
  await guard()
  let result,info,native
  if(role==='observe')({info,native}=await sources(io))
  else{
+  audit.move?.('COLLECTING_'+role.toUpperCase()+'_EVIDENCE')
   const policy=role==='witness'?env.WITNESS:env.RECONCILER
   const answer=await policy.inspect({role,fingerprint:fingerprint(g)})
+  if(answer?.stage==='simulation')audit.move?.('SIMULATING_'+role.toUpperCase())
   check(answer?.ok===true,safeCode(answer?.error))
+  check(answer.stage==='simulation','POLICY_MISMATCH')
   ;({info,native,result}=answer)
   const expected=build(role,g,info,native)
   check(result?.simulated===true&&result.maySign===false&&expected.method===result.method&&
-   expected.evidence===result.evidence&&expected.selector===result.selector&&hash(result.calldataHash)&&
+   expected.evidence===result.evidence&&expected.selector===result.selector&&result.calldataHash===keccak256(expected.tx.data)&&
    P.digest(result.proof)===expected.evidence,'POLICY_MISMATCH')
   check(quantity(result.simulationBlock.number)>=quantity(g.block.number),'BACKWARDS_BLOCK')
   await canonical(io.call,result.simulationBlock)
@@ -39,6 +49,7 @@ async function probe(env,io,guard=async()=>{}){
  await Promise.all([guard(),canonical(io.call,g.block)])
  const available=compare(info,native)
  check(plan(g).action===role,'STATE_CHANGED')
+ if(role==='reconciler')check(decision.firstUntil-Math.floor(Date.now()/1000)>timing.one,'WINDOW_TOO_SHORT')
  const margin=role==='reconciler'&&g.first.freeMargin<available?g.first.freeMargin:available
  const status=result?.blocked?'BLOCKED':result?'SIMULATED':'OBSERVED'
  return {status,reason:result?.blocked?safeCode(result.blocked):null,decision,block:g.block,paused:g.paused,
@@ -49,20 +60,31 @@ async function probe(env,io,guard=async()=>{}){
    block:result.simulationBlock,calldataHash:result.calldataHash,gas:result.gas,price:result.gasPrice,
    nonce:result.nonce,pendingNonce:result.pendingNonce,proof:result.proof}:null,writes:0}
 }
-async function cycle(env,historyDue){
+async function cycle(env,historyDue,audit={}){
  validate(env)
  const generation=await control(env.DB),guard=()=>control(env.DB,generation)
  const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),87000)
  try{
   const io=clients(abort.signal)
   if(historyDue){
-   const receipts=await verifyHistory(io.call)
-   await guard()
-   await env.DB.batch(receipts.map(row=>env.DB.prepare(
-    'INSERT OR IGNORE INTO checkpoints (market,tx,block_hash,finality,observed,event) VALUES(?,?,?,?,?,?)'
-   ).bind(pins.market,row.tx,row.blockHash,row.finality,Date.now(),stringify(row))))
+   audit.stage='receipts'
+   const recent=await env.DB.prepare('SELECT tx,block_hash,observed FROM checkpoints WHERE market=? AND finality=? AND observed>?')
+    .bind(pins.market,'FINALIZED',Date.now()-86400000).all()
+   // Only reuse pinned historical checkpoints. Current state must always come from the chain.
+   const cached=history.map(h=>recent.results.find(r=>r.tx===h.tx&&r.block_hash===h.blockHash&&r.observed<=Date.now()))
+   if(cached.every(Boolean))audit.historyAt=Math.min(...cached.map(r=>r.observed))
+   else{
+    const receipts=await verifyHistory(io.direct)
+    await guard()
+    await env.DB.batch(receipts.map(row=>env.DB.prepare(
+     'INSERT OR IGNORE INTO checkpoints (market,tx,block_hash,finality,observed,event) VALUES(?,?,?,?,?,?)'
+    ).bind(pins.market,row.tx,row.blockHash,row.finality,Date.now(),stringify(row))))
+    audit.historyAt=Date.now()
+    await new Promise(r=>setTimeout(r,1500))
+   }
   }
-  const outcome=await probe(env,io,guard)
+  audit.stage='snapshot'
+  const outcome=await probe(env,io,guard,audit)
   await guard()
   return outcome
  }finally{clearTimeout(timer);abort.abort()}
@@ -87,8 +109,11 @@ function finish(kv,ticket,outcome,now){
   lastError:fail?{at:now,code:outcome.reason}:ticket.lastError||null}
  // A successful cycle without receipt revalidation cannot push the next receipt check into the future.
  if(!ticket.historyDue)state.lastHistory=ticket.lastHistory||0
+ if(ticket.historyAt)state.lastHistory=ticket.historyAt
+ state.latency=fail?(ticket.latency||6):Math.min(45,Math.max(2,Math.ceil((now-(ticket.lockUntil-120000))/2000)))
  const row={slot:ticket.slot,finished:now,status:outcome.status,details:stringify({...outcome,next,breaker:state.breaker})}
  kv.put('cycle',{...state,outbox:row})
+ kv.delete?.('progress')
  return state
 }
 async function flush(kv,db){
@@ -106,9 +131,16 @@ async function run(kv,env,slot,clock=Date.now,execute=cycle){
  if(!ticket)return 'DEFERRED'
  await flush(kv,env.DB)
  ticket.historyDue=!ticket.lastHistory||now-ticket.lastHistory>=86400000
+ const audit={...journal(kv,ticket,clock),latency:ticket.latency}
  let outcome
- try{outcome=await execute(env,ticket.historyDue)}
+ try{outcome=await execute(env,ticket.historyDue,audit)}
  catch(err){outcome={status:'ERROR',reason:reason(err),writes:0}}
+ if(kv.get('cycle')?.lease!==ticket.lease)return 'DEFERRED'
+ ticket.historyAt=audit.historyAt
+ outcome.stage=audit.steps.length>2?audit.steps.at(-1).state:audit.stage||'controls'
+ audit.move(['ERROR','BLOCKED'].includes(outcome.status)?'BLOCKED':'WAITING_RENEWAL')
+ outcome.steps=audit.steps
+ outcome.mode='DRY_RUN'
  const state=finish(kv,ticket,outcome,clock())
  await flush(kv,env.DB)
  return {status:outcome.status,next:state.next}

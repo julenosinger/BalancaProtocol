@@ -12,7 +12,7 @@ function units(raw,decimals){
 const time=x=>Number.isFinite(x)?new Date(x).toISOString().replace('T',' ').replace(/\.\d+Z$/,' UTC'):'—'
 function summary(row){
  const data=JSON.parse(row.details)
- return {at:row.finished,status:row.status,reason:data.reason,action:data.decision?.action,block:data.block?.number,
+ return {at:row.finished,status:row.status,stage:data.stage,state:data.steps?.at(-1)?.state,reason:data.reason,action:data.decision?.action,block:data.block?.number,
   paused:data.paused,current:data.decision?.current,validUntil:data.decision?.validUntil,firstUntil:data.decision?.firstUntil,gas:data.gas,
   available:data.available,position:data.position,belowMinimum:data.belowMinimum,infoAt:data.info?.at,nativeAt:data.native?.at,
   sequence:data.sequence,nonce:data.simulation?.nonce,pendingNonce:data.simulation?.pendingNonce,
@@ -56,9 +56,9 @@ function page(s){
  <div class="metrics">${card('Automation','Disabled','Dry run · No signing')}${card('Market',x.paused?'Paused':'Unverified',x.block?'Block '+Number(x.block):'Awaiting a verified read')}
  ${card('Protection',validity,time(x.validUntil?x.validUntil*1000:null))}${card('Free margin',x.available!=null?units(x.available,6)+' USDC':'—','Minimum 10 USDC')}</div>
  <div class="grid"><section><h2>Signer policies</h2><div class="scroll"><table><thead><tr><th>Role</th><th>Mode</th><th>Gas at last check</th></tr></thead>
- <tbody>${roleRows}</tbody></table></div><p class="dim">The Witness still holds Guardian privileges. No signing keys are configured.</p></section>
+ <tbody>${roleRows}</tbody></table></div><p class="dim">The pinned Witness is also the Guardian. Signing and broadcasting are disabled.</p></section>
  <section><h2>Read-only monitoring</h2>${line('Last successful cycle',time(s.lastOK))}${line('Next check',time(s.next))}
- ${line('Circuit breaker',s.breaker||'Not evaluated')}${line('Last error',s.lastError?s.lastError.code+' · '+time(s.lastError.at):'—')}
+ ${line('Last read state',x.state)}${line('Circuit breaker',s.breaker||'Not evaluated')}${line('Last error',s.lastError?s.lastError.code+' · '+time(s.lastError.at):'—')}
  ${line('Local audit',s.auditPending?'Waiting for D1':s.busy?'Reading':'Idle')}${line('Emergency stop',s.emergency?'Stopped':'Monitoring permitted')}</section></div>
  <div class="grid"><section><h2>Position evidence</h2>${line('Contract sequence',x.sequence)}${line('Recorded position',x.position==null?'—':units(x.position,18)+' HYPE')}
  ${line('Hyperliquid Info',time(x.infoAt))}${line('External HyperEVM L1Read',time(x.nativeAt))}${line('Pending Witness deadline',time(x.firstUntil?x.firstUntil*1000:null))}

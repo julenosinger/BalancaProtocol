@@ -103,10 +103,12 @@ test('reverted receipt cannot imply a confirmed position',async()=>{
  r.status='0x1';r.logs=[]
  await assert.rejects(inspect(call,{role:'witness',tx}),/EVENT_MISSING/)
 })
-test('no signing transport or secret reader is bundled',()=>{
+test('no signing transport and no private identity verifier outside private workers',()=>{
  const fs=require('node:fs'),path=require('node:path')
  for(const f of ['chain.cjs','cycle.cjs','runtime.mjs','policy.cjs','private.mjs','receipts.cjs','status.mjs']){
-  assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'..',f),'utf8'),/eth_send|eth_sign|new Wallet|\.signTransaction|key-preflight|process\.env|\.PRIVATE_KEY/)
+  const source=fs.readFileSync(path.join(__dirname,'..',f),'utf8')
+  assert.doesNotMatch(source,/eth_send|eth_sign|new Wallet|\.signTransaction|process\.env|\.PRIVATE_KEY/)
+  if(f!=='private.mjs')assert.doesNotMatch(source,/key-preflight|secretFor/)
  }
 })
 test('Worker fetch rejects redirection without following the Location header',async t=>{

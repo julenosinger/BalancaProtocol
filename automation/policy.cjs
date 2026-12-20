@@ -41,8 +41,8 @@ async function simulate(io,role,g,info,native,p=pins){
   b=await head(call,p)
  }
  check(quantity(b.number)>=quantity(g.block.number)&&Number(b.timestamp)>=observed,'SOURCE_AHEAD_OF_CHAIN')
- const fields=['sequence','first','lastObservation','minMargin','witness','reconciler','operator','active','pending']
- const jobs=[...fields.map(k=>[k,p.mandate,h]),...['roleEpoch','paused','hedgeMandate'].map(k=>[k,p.amm,a])]
+ const fields=['sequence','epoch','first','lastObservation','minMargin','witness','reconciler','operator','active','pending']
+ const jobs=[...fields.map(k=>[k,p.mandate,h]),...['roleEpoch','revision','paused','hedgeMandate'].map(k=>[k,p.amm,a])]
  check(plan(g).action===role&&P.fresh(info.time)&&P.fresh(native.time),'STALE_OBSERVATION')
  const checks=[...jobs.map(async ([name,to,iface])=>{
   const v=await read(call,to,iface,name,b.number)
@@ -74,14 +74,17 @@ function parseTask(task,role){
   hash(task.fingerprint)&&task.role===role,'DENIED_TASK')
 }
 async function review(env,role,task){
+ let stage
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),42000)
  try{
   validate(env);parseTask(task,role)
   const io=clients(ctrl.signal),g=await snapshot(io.call)
   check(fingerprint(g)===task.fingerprint&&plan(g).action===role,'STATE_CHANGED')
+  stage='sources'
   const {info,native}=await sources(io)
+  stage='simulation'
   const result=await simulate(io,role,g,info,native)
-  return {ok:true,info,native,result}
- }catch(e){return {ok:false,error:reason(e)}}finally{clearTimeout(timer);ctrl.abort()}
+  return {ok:true,info,native,result,stage}
+ }catch(e){return {ok:false,error:reason(e),...(stage?{stage}:{})}}finally{clearTimeout(timer);ctrl.abort()}
 }
 module.exports={functions,selectors,compare,build,budget,simulate,review,sources,parseTask}

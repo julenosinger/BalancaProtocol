@@ -18,6 +18,7 @@ for(const role of names){
   alias:{ethers:path.join(__dirname,'readonly-ethers.mjs')}})
  const code=result.outputFiles[0].text
  if(/eth_send|eth_sign|wallet_send|sendRawTransaction|\.signTransaction\(/.test(code))throw Error('Unexpected signing or broadcast transport in bundle')
+ if(main&&/WITNESS_PRIVATE_KEY|RECONCILER_PRIVATE_KEY|MISSING_OR_INVALID_KEY/.test(code))throw Error('Identity code in coordinator')
  fs.writeFileSync(path.join(out,role+'.mjs'),code)
 }
 fs.writeFileSync(path.join(out,'vars.json'),JSON.stringify(vars,null,2))

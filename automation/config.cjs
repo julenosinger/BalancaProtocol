@@ -17,6 +17,8 @@ const pins=Object.freeze({
     usd:'0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694'
   })
 })
+// Nominated for manual review. This does not change the approved live monitor pins.
+const nominated='0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4'
 const vars=Object.freeze({ENVIRONMENT:'elysium-testnet-dry-run',CHAIN_ID:'99801',AMM_ADDRESS:pins.amm,
   HEDGE_MANDATE_ADDRESS:pins.mandate,MARKET_ID:pins.market,DEDICATED_ACCOUNT:pins.account,
   AUTOMATION_ENABLED:'false',DRY_RUN:'true',AUTO_HEDGE_ENABLED:'false',GAS_CEILING:'500000',MAX_DAILY_WRITES:'0'})
@@ -30,9 +32,12 @@ function reason(err){
   // Never reflect an upstream error, payload, calldata or credential.
   if(err instanceof SafetyError&&/^[A-Z_]{2,50}$/.test(err.message))return err.message
   if([429,-32017].includes(err?.status)||/cooldown|rate limit/i.test(err?.message))return 'RPC_THROTTLED'
+  if([401,403].includes(err?.status))return 'RPC_FORBIDDEN'
+  if(/network or cors|unavailable/i.test(err?.message))return 'RPC_UNAVAILABLE'
+  if(/RPC rejected/i.test(err?.message))return 'RPC_REJECTED'
   if(/timed? ?out|abort/i.test(err?.message))return 'TIMEOUT'
   if(/open orders|outstanding exchange/i.test(err?.message))return 'OPEN_ORDERS'
   if(/stale|expired|later observation/i.test(err?.message))return 'STALE_OBSERVATION'
   return 'SOURCE_OR_VALIDATION_FAILED'
 }
-module.exports={pins,vars,validate,check,reason,SafetyError}
+module.exports={pins,nominated,vars,validate,check,reason,SafetyError}

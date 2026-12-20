@@ -18,6 +18,9 @@ async function main(){
  for(const name of ['witness','reconciler']){
   const w=await mf.getWorker(name)
   assert.equal((await w.fetch('http://local/sign',{method:'POST',body:'{}'})).status,404)
+  for(const reply of [await w.readiness(),await w.readiness('denied')]){
+   assert.equal(reply.matched,false);assert.equal(reply.maySign,false)
+  }
   assert.equal((await w.inspect({role:name,to:pins.mandate,data:'0x',value:0})).ok,false)
  }
  for(const path of ['/','/automation','/status','/theme.js']){

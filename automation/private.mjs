@@ -1,7 +1,30 @@
 import {WorkerEntrypoint} from 'cloudflare:workers'
+import identity from './key-preflight.cjs'
+import chain from './chain.cjs'
+import config from './config.cjs'
 import policy from './policy.cjs'
 // ROLE is fixed at build time. Only service RPC can invoke this diagnostic.
 export default class extends WorkerEntrypoint {
-  async inspect(task){return policy.review(this.env,ROLE,task)}
+  // No caller-supplied role or address. Identity readiness is never permission to sign.
+  async readiness(...args){
+    try{
+      config.check(args.length===0,'DENIED_TASK')
+      const value=identity.secretFor(this.env,ROLE)
+      // Post-rotation checkpoint only. Operator must still be revoked. No signing is possible here.
+      const post={...config.pins,witness:config.nominated,operator:'0x0000000000000000000000000000000000000000'}
+      const live=await chain.snapshot(chain.clients(AbortSignal.timeout(30000)).call,post)
+      config.check(live.epoch===live.roleEpoch&&live.witness!==config.pins.operator,'ROLE_COLLISION')
+      config.check(live.witness!==live.guardian,'GUARDIAN_KEY_FORBIDDEN')
+      identity.checkIdentity(ROLE,value,live,post)
+      return {matched:true,maySign:false}
+    }catch(e){
+      console.log(JSON.stringify({role:ROLE,blocked:config.reason(e)}))
+      return {matched:false,maySign:false}
+    }
+  }
+  async inspect(task){
+    try{return await policy.review(identity.publicPolicy(this.env,ROLE),ROLE,task)}
+    catch(e){return {ok:false,error:config.reason(e)}}
+  }
   fetch(){return new Response(null,{status:404})}
 }
