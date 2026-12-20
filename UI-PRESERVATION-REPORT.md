@@ -1,4 +1,4 @@
-# Preservação da interface
+# Preservação da interface · Fase 1.1
 
 ## Escopo verificado
 
@@ -28,3 +28,15 @@ Houve variações preliminares. Um diálogo com cantos arredondados apresentou d
 Usar Chromium 143 com Playwright Python, Pillow, CHROME apontando ao executável, BALANCA_MANIFEST apontando para o export validado e RPC_CAPTURE para o replay gravado por verify.browser.py. Criar um checkout separado do commit original. Executar o mesmo script da branch nova em ambos os diretórios. No original, `python /caminho/da/branch/automation/test/visual.py /tmp/antes`. Na branch isolada, `python automation/test/visual.py /tmp/depois /tmp/antes`. Para o painel, executar `python automation/test/center.py /tmp/painel`. Os scripts falham se a renderização do modal não estabilizar.
 
 O relógio virtual usa o bloco capturado. A fixture de rede local controla sucesso, carregamento e erro. As imagens exercitam a UI e não constituem evidência financeira. O teste de página usa Chromium, sem extensão real e sem Safari ou dispositivos físicos. Não houve comparação quadro a quadro de animações. O resultado sustenta a preservação das condições testadas, sem garantia sobre outros navegadores.
+
+## Revalidação da Fase 1.1
+
+O checkout original c93fac8 foi novamente executado com replay da leitura do preview aprovado no bloco 37298403. As versões 81b822a, 08f5406, b34d408 e 982f628 repetiram as 128 capturas e registros de geometria. As 256 imagens do arquivo comparativo foram confrontadas com o resultado de 982f628 e coincidiram byte a byte. Nos quatro tamanhos da tabela, cada grupo de 32 comparações retornou zero diferenças. Os 128 pares de PNG também coincidiram por SHA-256. O pacote de evidências contém comparar.html, diretórios antes e depois, duas geometrias e sha256.csv. A matriz cobre os estados informados acima. Não representa um produto cartesiano de todos os estados em todas as páginas.
+
+Arquivos de frontend existentes modificados na Fase 1.1 | Motivo
+---|---
+Nenhum no app manual | O diff com a referência não contém index.html, CSS, componentes, contratos, módulos de carteira, revisão ou build manual.
+automation/status.mjs, exclusivo do painel | Exibir a etapa da última leitura e remover a afirmação incorreta de que não existem Secrets cadastrados. A mensagem agora se limita ao bloqueio de assinatura e transmissão.
+automation/build.cjs, empacotador isolado | Rejeitar código de verificação de Secret no coordenador. Não modifica tokens nem a origem manual.
+
+A comparação binária via HTTPS verificou novamente 43 caminhos por origem. Os Workers manuais das duas origens possuem SHA-256 idêntico ao registrado acima. A revisão das telas e dos estados controlados foi local. O Chromium de laboratório aceitou o certificado do proxy nos ensaios públicos com LAB_IGNORE_TLS. As comparações dos assets e dos módulos na API ocorreram em verificações separadas. A interface de assinatura administrativa do Remix, de terceiros, não foi exercitada com uma carteira real.

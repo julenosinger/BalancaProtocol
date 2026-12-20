@@ -23,3 +23,11 @@ Conferir uma única linha, stopped=1, emergency_stop=1 e geração incrementada.
 6. Para restaurar somente as leituras após revisão, reimplantar os mesmos artefatos e bindings isolados, confirmar os hashes, as flags e stopped=1, registrar nova geração com emergency_stop=0 apenas no banco dedicado e verificar o ciclo. O esquema impede habilitar escritas. Não retomar o mercado, transferir fundos ou repetir transações como parte de rollback.
 
 O procedimento de parada foi testado em D1 e workerd locais. A retirada e o rollback remotos não foram executados no ambiente entregue.
+
+## Recuperação administrativa depois de uma rotação
+
+O retorno de software não altera o estado de um contrato. Se o resultado da rotação divergir, manter o AMM pausado, confirmar o stop no D1, suspender a coleta de novas autorizações e guardar o hash e os blocos. Verificar novamente o mesmo recibo e o estado finalizado antes de considerar qualquer ação. Não repetir uma assinatura pendente ou incerta.
+
+Uma reversão de papéis requer nova simulação, concordância expressa do proprietário e outra transação manual da Treasury com o mercado pausado. A função é rotateObserver com o Reconciler preservado e o segundo endereço aprovado para recuperação. Se o proprietário considerar o Guardian anterior, a análise deve excluir qualquer automação da sua chave. O módulo de preparação desta versão recusa esse destinatário deliberadamente. Esta operação revoga novamente o Operator e invalida o crédito. Não restaura a sequência, as observações ou o prazo anterior. Exigir novo acompanhamento de eventos e finalidade. Qualquer configure posterior exige aprovação independente.
+
+Para retirar a versão 1.1, não usar um bundle que rejeite bindings existentes sem verificar a compatibilidade. A parada segura consiste em manter stopped=1 e emergency_stop=1 e preservar o D1 e os nomes de serviço. Se houver suspeita sobre um Secret, usar a administração autenticada do próprio Worker para revogar o acesso e realizar revisão de custódia. Não tentar extrair valores. O coordenador não recebe chaves. Nenhuma ação de rollback foi aplicada aos recursos entregues.
