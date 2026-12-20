@@ -125,7 +125,7 @@ export async function sync(db,m,call,c=C.get(m.network)){
 export async function tick(env){
  const m=await env.DB.prepare('SELECT * FROM markets ORDER BY updated LIMIT 1').first()
  if(m){
-  try{await sync(env.DB,m,C.rpc(C.get(m.network),AbortSignal.timeout(45000)))}
+  try{await sync(env.DB,m,C.rpc(C.get(m.network),AbortSignal.timeout(45000),undefined,'index'))}
   finally{await sql(env.DB,'UPDATE markets SET updated=? WHERE id=?',Date.now(),m.id).run()}
  }
 }
@@ -152,7 +152,7 @@ export async function protocol(req,env){
    return reply({manifest:JSON.parse(m.manifest),cursors,events:logs,history})
   }
   check(req.method==='POST'&&req.headers.get('origin')===url.origin&&req.headers.get('content-type')==='application/json','Origin mismatch')
-  const call=C.rpc(c,AbortSignal.timeout(40000))
+  const call=C.rpc(c,AbortSignal.timeout(40000),undefined,'index')
   if(id){
    const m=await q('SELECT * FROM markets WHERE id=?',id).first()
    check(m&&Date.now()-m.updated>12000,'Please wait before the next sync')

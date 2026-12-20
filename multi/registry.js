@@ -22,8 +22,11 @@ const ChainRegistry=(()=>{
  Object.freeze(chains)
  const get=key=>{check(Object.hasOwn(chains,key),'Unknown network');return chains[key]}
  let id=0
- function rpc(c,signal,request=post){
+ const reads=typeof module==='object'?require('./reads'):RpcReads
+ const browser=reads.create(post)
+ function rpc(c,signal,request=post,category='interactive'){
   check(get(c.key)===c,'Unknown network')
+  if(request===post)return (typeof window==='undefined'?reads.create(post):browser)(c,signal,category)
   return async(method,params=[])=>{
    const n=++id
    const r=await request(c.rpcURL,{id:n,jsonrpc:'2.0',method,params},signal)

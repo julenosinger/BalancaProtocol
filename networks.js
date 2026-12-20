@@ -24,6 +24,7 @@ const Networks=(()=>{
   }
   let id=0
   async function rpc(method,params=[],signal){
+    if(typeof window!=='undefined')return registry.rpc(registry.get(key),signal)(method,params)
     const request=++id
     const data=await post(rpcURL,{jsonrpc:'2.0',method,params,id:request},signal)
     if(data?.error?.code===-32017)throw Error('RPC busy · retry shortly')

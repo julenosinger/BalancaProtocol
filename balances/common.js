@@ -22,13 +22,13 @@ const BalanceData=(()=>{
   const negative=value<0n, digits=(negative?-value:value).toString().padStart(places+1,'0')
   return (negative?'-':'')+digits.slice(0,-places).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+digits.slice(-places)
  }
- async function post(url,body,signal){
-  const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,14000)
+ async function post(url,body,signal,timeout=14000){
+  const c=new AbortController(),abort=()=>c.abort(),timer=setTimeout(abort,timeout)
   if(signal?.aborted)abort()
   signal?.addEventListener('abort',abort,{once:true})
   try{
    const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',redirect:'error',cache:'no-store',signal:c.signal,body:JSON.stringify(body)})
-   check(res.ok,'Source unavailable · HTTP '+res.status)
+   if(!res.ok)throw Object.assign(Error('Source unavailable · HTTP '+res.status),{status:res.status,retryAfter:res.headers?.get?.('Retry-After')})
    const data=await res.json()
    if(c.signal.aborted)throw Error('Timeout')
    return data

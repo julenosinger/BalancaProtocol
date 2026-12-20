@@ -767,7 +767,7 @@ el('pair').onchange=()=>{
 }
 reset(120);window.onresize=plot
 setInterval(()=>{if(playing){for(let i=0;playing&&i<Number(el('speed').value);i++){m.step();if(replaying)replayTick();if(m.halted)pause()}draw()}},650)
-</script><script src="balances/common.js"></script><script src="multi/registry.js"></script><script src="networks.js"></script><script src="trading.js"></script><script src="strategy.js"></script>
+</script><script src="balances/common.js"></script><script src="multi/reads.js"></script><script src="multi/registry.js"></script><script src="networks.js"></script><script src="trading.js"></script><script src="strategy.js"></script>
 <script src="balances/reconciliation.js"></script>
 <script src="balances/evm.js"></script>
 <script src="balances/elysium.js"></script>

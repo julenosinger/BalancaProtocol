@@ -64,7 +64,7 @@ const Trading=(()=>{
        try{result=await network.rpc(method,params,s.stop.signal)}
        catch(e){
          valid(s)
-         if(e.name!=='AbortError'&&!/HTTP 429|RPC busy/.test(e.message))throw e
+         if(e.temporary||e.name!=='AbortError'&&!/HTTP 429|RPC busy/.test(e.message))throw e
          await new Promise(resolve=>setTimeout(resolve,1500))
          valid(s)
          result=await network.rpc(method,params,s.stop.signal)
