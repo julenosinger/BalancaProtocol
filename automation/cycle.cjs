@@ -1,0 +1,116 @@
+'use strict'
+const {pins,validate,check,reason}=require('./config.cjs')
+const {clients,plan,snapshot,canonical,fingerprint,hash,quantity}=require('./chain.cjs')
+const {build,compare,sources}=require('./policy.cjs')
+const {verifyHistory}=require('./receipts.cjs')
+const P=require('../vault/positions.cjs')
+const stringify=value=>JSON.stringify(value,(_,x)=>typeof x==='bigint'?String(x):x)
+const key=String(pins.chain)+':'+pins.market
+const errors=new Set('WRONG_CHAIN WRONG_NETWORK SOURCE_IDENTITY BAD_OBSERVATION BAD_AMOUNT WRONG_ROLE_OR_ASSET STALE_OBSERVATION STALE_BLOCK RPC_THROTTLED TIMEOUT SOURCE_OR_VALIDATION_FAILED BAD_FUNCTION_OR_SIGNER DIVERGENT_MARGIN DIVERGENT_POSITION REORG STATE_CHANGED ORDER_UNSETTLED OPEN_ORDERS WITNESS_MISMATCH ROLE_COLLISION UNEXPECTED_SECRET BAD_FIRST INVALID_ENVIRONMENT MARKET_NOT_PAUSED RISK_CONFIGURATION WRONG_BINDING WRONG_MARKET BYTECODE_MISMATCH GAS_LIMIT INSUFFICIENT_GAS NONCE_BUSY SIMULATION_REJECTED SOURCE_AHEAD_OF_CHAIN'.split(' '))
+function safeCode(s){return errors.has(s)?s:'POLICY_FAILED'}
+async function control(db,generation){
+ const row=await db.prepare('SELECT stopped,emergency_stop,generation FROM controls WHERE market=?').bind(pins.market).first()
+ check(row?.stopped===1&&row.emergency_stop===0&&Number.isSafeInteger(row.generation)&&row.generation>0,'EMERGENCY_STOP')
+ check(generation===undefined||row.generation===generation,'CONTROL_CHANGED')
+ return row.generation
+}
+function sourceSummary(o){
+ return {source:o.source,at:o.time,position:o.position,free:o.free,hash:o.hash||o.responseHash,height:o.height}
+}
+async function probe(env,io,guard=async()=>{}){
+ // The coordinator re-derives the intended method. Neither caller nor service supplies a transaction.
+ const g=await snapshot(io.call),decision=plan(g)
+ const role=decision.action
+ await guard()
+ let result,info,native
+ if(role==='observe')({info,native}=await sources(io))
+ else{
+  const policy=role==='witness'?env.WITNESS:env.RECONCILER
+  const answer=await policy.inspect({role,fingerprint:fingerprint(g)})
+  check(answer?.ok===true,safeCode(answer?.error))
+  ;({info,native,result}=answer)
+  const expected=build(role,g,info,native)
+  check(result?.simulated===true&&result.maySign===false&&expected.method===result.method&&
+   expected.evidence===result.evidence&&expected.selector===result.selector&&hash(result.calldataHash)&&
+   P.digest(result.proof)===expected.evidence,'POLICY_MISMATCH')
+  check(quantity(result.simulationBlock.number)>=quantity(g.block.number),'BACKWARDS_BLOCK')
+  await canonical(io.call,result.simulationBlock)
+ }
+ await Promise.all([guard(),canonical(io.call,g.block)])
+ const available=compare(info,native)
+ check(plan(g).action===role,'STATE_CHANGED')
+ const margin=role==='reconciler'&&g.first.freeMargin<available?g.first.freeMargin:available
+ const status=result?.blocked?'BLOCKED':result?'SIMULATED':'OBSERVED'
+ return {status,reason:result?.blocked?safeCode(result.blocked):null,decision,block:g.block,paused:g.paused,
+  sequence:g.sequence,roleEpoch:g.roleEpoch,first:g.first,position:g.position,margin:g.margin,marginFresh:g.marginFresh,
+  riskBreach:g.riskBreach,minMargin:g.minMargin,positionAt:g.positionAt,marginAt:g.marginAt,
+  belowMinimum:margin<g.minMargin,available:margin,gas:g.gas,info:sourceSummary(info),native:sourceSummary(native),
+  observedOrders:0,simulation:result?{method:result.method,selector:result.selector,evidence:result.evidence,
+   block:result.simulationBlock,calldataHash:result.calldataHash,gas:result.gas,price:result.gasPrice,
+   nonce:result.nonce,pendingNonce:result.pendingNonce,proof:result.proof}:null,writes:0}
+}
+async function cycle(env,historyDue){
+ validate(env)
+ const generation=await control(env.DB),guard=()=>control(env.DB,generation)
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),87000)
+ try{
+  const io=clients(abort.signal)
+  if(historyDue){
+   const receipts=await verifyHistory(io.call)
+   await guard()
+   await env.DB.batch(receipts.map(row=>env.DB.prepare(
+    'INSERT OR IGNORE INTO checkpoints (market,tx,block_hash,finality,observed,event) VALUES(?,?,?,?,?,?)'
+   ).bind(pins.market,row.tx,row.blockHash,row.finality,Date.now(),stringify(row))))
+  }
+  const outcome=await probe(env,io,guard)
+  await guard()
+  return outcome
+ }finally{clearTimeout(timer);abort.abort()}
+}
+// All coordination writes use the same SQLite-backed DO. The lock is persisted before the first await.
+// A crash during read-only work can lose a sample, never a signed transaction. An unflushed result is kept for replay.
+function acquire(kv,slot,now){
+ const old=kv.get('cycle')||{}
+ if(old.lockUntil>now||old.next>now||old.slot>=slot)return null
+ const entry={...old,slot,lockUntil:now+120000,lease:crypto.randomUUID()}
+ kv.put('cycle',entry)
+ return entry
+}
+function finish(kv,ticket,outcome,now){
+ check(kv.get('cycle')?.lease===ticket.lease,'LEASE_LOST')
+ const fail=['ERROR','BLOCKED'].includes(outcome.status)
+ const failures=fail?Math.min(8,(ticket.failures||0)+1):0
+ const delay=fail?Math.min(1800,60*2**(failures-1)):outcome.decision.nextSeconds
+ const next=now+delay*1000
+ const state={slot:ticket.slot,lockUntil:0,next,failures,breaker:fail?'OPEN':'CLOSED',
+  lastHistory:fail?ticket.lastHistory||0:now,lastOK:fail?ticket.lastOK||null:now,
+  lastError:fail?{at:now,code:outcome.reason}:ticket.lastError||null}
+ // A successful cycle without receipt revalidation cannot push the next receipt check into the future.
+ if(!ticket.historyDue)state.lastHistory=ticket.lastHistory||0
+ const row={slot:ticket.slot,finished:now,status:outcome.status,details:stringify({...outcome,next,breaker:state.breaker})}
+ kv.put('cycle',{...state,outbox:row})
+ return state
+}
+async function flush(kv,db){
+ const prior=kv.get('cycle')
+ if(!prior?.outbox)return
+ const {slot,finished,status,details}=prior.outbox
+ const r=await db.prepare('INSERT OR IGNORE INTO cycles(market,slot,finished,status,details) VALUES(?,?,?,?,?)')
+  .bind(pins.market,slot,finished,status,details).run()
+ check(r.success===true,'D1_WRITE_FAILED')
+ const latest=kv.get('cycle')
+ if(latest?.outbox?.slot===slot){delete latest.outbox;kv.put('cycle',latest)}
+}
+async function run(kv,env,slot,clock=Date.now,execute=cycle){
+ const now=clock(),ticket=acquire(kv,slot,now)
+ if(!ticket)return 'DEFERRED'
+ await flush(kv,env.DB)
+ ticket.historyDue=!ticket.lastHistory||now-ticket.lastHistory>=86400000
+ let outcome
+ try{outcome=await execute(env,ticket.historyDue)}
+ catch(err){outcome={status:'ERROR',reason:reason(err),writes:0}}
+ const state=finish(kv,ticket,outcome,clock())
+ await flush(kv,env.DB)
+ return {status:outcome.status,next:state.next}
+}
+module.exports={control,cycle,acquire,finish,flush,run,probe,stringify,key}

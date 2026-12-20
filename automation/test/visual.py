@@ -41,7 +41,14 @@ def capture(browser,w,h,out):
    assert page.evaluate("document.body.classList.contains('light')") == (theme in ('Light','SystemLight')),theme
    page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
    key=f'{w}x{h}-{theme}-{label}'
-   page.screenshot(path=str(out/(key+'.png')),animations='disabled',full_page=not page.evaluate('!!document.querySelector("dialog[open]")'),caret='hide')
+   modal=page.evaluate('!!document.querySelector("dialog[open]")')
+   if modal:
+    # Force a complete raster of the new top layer before comparing the dialog.
+    page.screenshot(animations='disabled',caret='hide')
+    page.wait_for_timeout(120)
+    previous=page.screenshot(animations='disabled',caret='hide')
+   shot=page.screenshot(path=str(out/(key+'.png')),animations='disabled',full_page=not modal,caret='hide')
+   if modal:assert shot==previous,('unstable dialog',key)
    geo[key]=page.evaluate("""()=>({width:document.documentElement.scrollWidth, height:document.documentElement.scrollHeight,
    components:Array.from(document.querySelectorAll('header,nav,main,section,article,dialog,button,input,select,h1,h2,canvas,svg,table,[role=status],.card')).filter(e=>e.getClientRects().length).map(e=>{
     const s=getComputedStyle(e),r=e.getBoundingClientRect()
@@ -73,6 +80,7 @@ def capture(browser,w,h,out):
   if page.text_content('#forgeStatus').startswith(('Verified at','Not verified')):break
  assert page.text_content('#forgeStatus').startswith('Verified at'),page.text_content('#forgeStatus')
  click('closeSettings')
+ page.evaluate("modeTest='error'")
  for tab in ['home','balance','read','trade','risk','events']:
   click(tab+'Tab');page.clock.run_for(220)
   assert page.get_attribute('#'+tab+'Tab','aria-pressed')=='true'
@@ -85,7 +93,7 @@ def capture(browser,w,h,out):
 out=Path(sys.argv[1]);out.mkdir(exist_ok=True,parents=True)
 geo={}
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path=os.getenv('CHROME'),args=['--disable-gpu','--disable-threaded-animation','--disable-threaded-scrolling','--run-all-compositor-stages-before-draw','--num-raster-threads=1'])
+ browser=p.chromium.launch(executable_path=os.getenv('CHROME'),args=['--disable-gpu','--disable-partial-raster','--disable-threaded-animation','--disable-threaded-scrolling','--run-all-compositor-stages-before-draw','--num-raster-threads=1'])
  for w,h in [(1920,1080),(1440,900),(768,1024),(390,844)]:capture(browser,w,h,out)
  browser.close()
 (out/'geometry.json').write_text(json.dumps(geo,sort_keys=True))
