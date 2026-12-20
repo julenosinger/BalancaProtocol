@@ -130,7 +130,7 @@ test('partial JSON-RPC throttling increases spacing before another Elysium reque
  },stats,C.network,()=>time),signal,()=>time,async ms=>{time+=ms},stats.elysium)
  await tx(C.network.rpcURL,[{},{}],signal)
  await tx(C.network.rpcURL,{},signal)
- assert.equal(seen[1]-seen[0],2200)
+ assert.equal(seen[1]-seen[0],1250)
  assert.equal(stats.elysium.rpc32017,1)
 })
 test('an exhausted 429 remains classified after transport wrapping',async t=>{
@@ -139,4 +139,28 @@ test('an exhausted 429 remains classified after transport wrapping',async t=>{
  await assert.rejects(c.direct('eth_chainId'),e=>reason(e)==='RPC_THROTTLED')
  assert.equal(c.stats.elysium.http429,1)
  assert(c.stats.elysium.retryAt>Date.now()+88000)
+})
+
+test('RPC grouping is capped before dispatch, with overlap deduplicated',async()=>{
+ let active=0,max=0,calls=0
+ const r=C.bounded(async(_,args)=>{
+  calls++;active++;max=Math.max(max,active)
+  await new Promise(resolve=>setImmediate(resolve));active--
+  return {value:args[0]}
+ },new AbortController().signal)
+ const rows=await Promise.all([0,1,2,3,4,5,0,3,6,7].map(x=>r('eth_getCode',[x])))
+ assert.equal(calls,8);assert.equal(max,3)
+ assert.deepEqual(rows.map(x=>x.value),[0,1,2,3,4,5,0,3,6,7])
+ assert.notEqual(rows[0],rows[6])
+})
+test('mixed rate errors have one delay per envelope and reset on a clean response',async()=>{
+ let time=0
+ const starts=[],signal=new AbortController().signal,t=create()
+ const send=C.paced(measured(async()=>{
+  starts.push(time)
+  return starts.length<3?Array(3).fill({error:{code:-32017}}):[{result:'ok'}]
+ },t,C.network,()=>time),signal,()=>time,async ms=>{time+=ms},t.elysium)
+ for(let i=0;i<4;i++)await send(C.network.rpcURL,[{},{},{}],signal)
+ assert.deepEqual(starts,[0,1250,3750,4800])
+ assert.equal(t.elysium.rpc32017,6)
 })

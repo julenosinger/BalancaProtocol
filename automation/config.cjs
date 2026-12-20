@@ -21,7 +21,7 @@ const pins=Object.freeze({
 const nominated='0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4'
 // This is a candidate only. No runtime switch or remote flag selects it.
 const postRotation=Object.freeze({...pins,witness:nominated,operator:'0x0000000000000000000000000000000000000000'})
-const release='phase11-preflight-2'
+const release='phase11-preflight-3'
 const vars=Object.freeze({ENVIRONMENT:'elysium-testnet-dry-run',CHAIN_ID:'99801',AMM_ADDRESS:pins.amm,
   HEDGE_MANDATE_ADDRESS:pins.mandate,MARKET_ID:pins.market,DEDICATED_ACCOUNT:pins.account,
   AUTOMATION_ENABLED:'false',DRY_RUN:'true',AUTO_HEDGE_ENABLED:'false',GAS_CEILING:'500000',MAX_DAILY_WRITES:'0'})

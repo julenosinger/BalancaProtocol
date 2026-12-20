@@ -43,7 +43,7 @@ async function send(url,body,signal,timeout=10000){
 const rpcGap=1050
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 function paced(transport,outer,clock=Date.now,wait=sleep,stats=null){
- let next=0,tail=Promise.resolve()
+ let next=0,streak=0,tail=Promise.resolve()
  return (url,body,signal,timeout)=>{
   if(url!==network.rpcURL)return transport(url,body,signal,timeout)
   const run=tail.then(async()=>{
@@ -57,7 +57,8 @@ function paced(transport,outer,clock=Date.now,wait=sleep,stats=null){
    const prior=pressure(stats)
    try{return await transport(url,body,signal,timeout)}finally{
     const hits=pressure(stats)
-    if(hits>prior)next=Math.max(next,clock()+quiet(hits))
+    streak=hits>prior?streak+1:0
+    if(streak)next=Math.max(next,clock()+quiet(streak))
    }
   })
   tail=run.then(()=>{},()=>{})
@@ -65,7 +66,40 @@ function paced(transport,outer,clock=Date.now,wait=sleep,stats=null){
  }
 }
 function pressure(s){return s?s.http429+s.rpc32017+s.busy:0}
-function quiet(n){return n?Math.min(4600,1600+600*n):rpcGap}
+// A batch with three refused members is a single backoff event. A successful
+// envelope resets that streak. Retry-After always takes precedence.
+function quiet(n){return n?Math.min(4000,1250*2**(n-1)):rpcGap}
+// Split before the shared pool, never inside a response. Only a failed member
+// can be retried. Retain deduplication across the entire per-invocation queue.
+function bounded(read,signal){
+ const queue=[],pending=new Map()
+ let busy=false
+ async function drain(){
+  if(busy)return
+  busy=true
+  try{
+   while(queue.length){
+    const batch=queue.splice(0,3)
+    await Promise.all(batch.map(async job=>{
+     try{
+      check(!signal.aborted,'TIMEOUT')
+      job.resolve(await read(job.method,job.params))
+     }catch(error){job.reject(error)}
+     finally{pending.delete(job.key)}
+    }))
+   }
+  }finally{busy=false}
+ }
+ return (method,params=[])=>{
+  const key=JSON.stringify([method,params])
+  if(!pending.has(key)){
+   const result=new Promise((resolve,reject)=>queue.push({key,method,params:structuredClone(params),resolve,reject}))
+   pending.set(key,result)
+   if(!busy)queueMicrotask(drain)
+  }
+  return pending.get(key).then(value=>structuredClone(value))
+ }
+}
 function clients(signal,stats=telemetry.create()){
  const transport=telemetry.measured(send,stats,network)
  // Only one envelope in flight per RPC. HyperEVM is a separate origin and
@@ -83,8 +117,8 @@ function clients(signal,stats=telemetry.create()){
    }
   }
  }
- const direct=pool(network,signal,'position')
- return {stats,handoff:async(remote)=>{await sleep(quiet(Math.max(pressure(stats.elysium),pressure(remote?.elysium))));check(!signal.aborted,'TIMEOUT')},direct,call:require('./group.cjs').grouped(direct,a,h),l1:pool(hyper,signal,'position'),post,signal}
+ const direct=bounded(pool(network,signal,'position'),signal)
+ return {stats,handoff:async(remote)=>{await sleep(Math.max(rpcGap,Math.max(stats.elysium.retryAt,remote?.elysium?.retryAt||0)-Date.now()));check(!signal.aborted,'TIMEOUT')},direct,call:require('./group.cjs').grouped(direct,a,h),l1:pool(hyper,signal,'position'),post,signal}
 }
 async function canonical(call,b){
  const x=await call('eth_getBlockByNumber',[b.number,false])
@@ -156,4 +190,4 @@ function fingerprint(g){
  return P.digest([g.marketId,g.roleEpoch,g.epoch,g.revision,g.account,g.sequence,g.active,g.pending,g.first,g.lastObservation,
   g.witness,g.reconciler,g.operator,g.minMargin,g.paused,g.positionAt,g.marginAt,g.position,g.margin])
 }
-module.exports={paced,rpcGap,a,h,hash,quantity,head,read,send,clients,snapshot,readAt,verify,canonical,network,hyper,roles,plan,fingerprint}
+module.exports={bounded,paced,rpcGap,a,h,hash,quantity,head,read,send,clients,snapshot,readAt,verify,canonical,network,hyper,roles,plan,fingerprint}
