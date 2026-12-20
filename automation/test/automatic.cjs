@@ -10,6 +10,8 @@ provider.pollingInterval=20
 const rpc=(method,args=[])=>provider.send(method,args)
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'balanca-session-')),file=path.join(dir,'sessions.db')
 const Q=10n**18n
+const realtime=process.argv[2]==='--realtime'
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let store=S.open(file)
 async function run(){
  assert.match(await rpc('web3_clientVersion'),/anvil/i)
@@ -40,14 +42,24 @@ async function run(){
  const review=await A.simulate(io,witness.address,prior)
  const r=await mined(owner.sendTransaction(review.transaction))
  const current=async()=>Number((await rpc('eth_getBlockByNumber',['latest',false])).timestamp)
- mock.timers.enable({apis:['Date'],now:(await current())*1000})
+ if(!realtime)mock.timers.enable({apis:['Date'],now:(await current())*1000})
  // Move the local clock only in lockstep with locally mined blocks. Never change a source timestamp.
  async function advance(seconds=0){
+  if(realtime){
+   await sleep(seconds*1000)
+   await rpc('evm_mine')
+   assert(Math.abs(Date.now()/1000-await current())<1.5)
+   return
+  }
   if(seconds>0)await rpc('evm_increaseTime',[seconds])
   await rpc('evm_mine')
   mock.timers.setTime((await current())*1000)
  }
  async function finalize(){
+  if(realtime){
+   for(let block=0;block<66;block++)await advance(1)
+   return
+  }
   await rpc('anvil_mine',['0x42','0x1'])
   mock.timers.setTime((await current())*1000)
  }
@@ -82,8 +94,9 @@ async function run(){
  free=9000000n
  await assert.rejects(send('witness'),/MARGIN_DEFICIT/)
  free=11000000n
- const started=await current()
- for(let i=0;i<6;i++){
+ const started=await current(),wall=Date.now()
+ const pairs=realtime?5:6
+ for(let i=0;i<pairs;i++){
   position=i%2?-Q/10n:0n
   validation.next=Number(await m.sequence())+1
   const before=await C.snapshot(rpc,p)
@@ -116,8 +129,21 @@ async function run(){
   const g=await C.snapshot(rpc,p)
   const next=schedule(g,await current(),{session:true,need:true,gasReady:true})
   assert(!next.renewal)
-  await advance(next.nextSeconds+20)
+  if(realtime){
+   const recorded=store.db.prepare('SELECT role,tx,seq,final FROM attempts WHERE seq=? ORDER BY rowid').all(validation.next)
+   assert.equal(recorded.length,2);assert(recorded.every(r=>r.final===1))
+   console.log('WALL',new Date().toISOString(),JSON.stringify(recorded))
+   if(i+1===pairs)break
+   await advance(next.nextSeconds+2)
+  }else await advance(next.nextSeconds+20)
   assert(schedule(await C.snapshot(rpc,p),await current(),{session:true,need:true,gasReady:true}).renewal)
+ }
+ if(realtime){
+  const elapsed=Math.floor((Date.now()-wall)/1000),chain=(await current())-started
+  assert(elapsed>=1000&&Math.abs(elapsed-chain)<=2)
+  assert(!store.pending())
+  console.log('PASS real-time, five consecutive local pairs, wall seconds',elapsed,'chain seconds',chain)
+  return
  }
  console.log('PASS six pairs, elapsed local chain seconds',(await current())-started,'including lost responses and reopened SQLite')
  validation.next++

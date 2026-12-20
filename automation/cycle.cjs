@@ -24,7 +24,8 @@ async function probe(env,io,guard=async()=>{},audit={}){
  const g=await snapshot(io.call),decision=plan(g)
  const role=decision.action
  const timing=schedule(g,Math.floor(Date.now()/1000),{rpc:audit.latency||6})
- decision.nextSeconds=timing.nextSeconds
+ // A custom latency estimate may move the early check, never skip the policy deadline.
+ decision.nextSeconds=Math.min(decision.nextSeconds,timing.nextSeconds)
  decision.secondsPerStep=timing.one
  decision.remaining=timing.remaining
  if(role==='reconciler')check(timing.viable,'WINDOW_TOO_SHORT')
@@ -116,7 +117,9 @@ function finish(kv,ticket,outcome,now){
  const failures=fail?Math.min(8,(same?ticket.failures||0:0)+1):0
  const cap=outcome.reason==='SOURCE_OR_VALIDATION_FAILED'?300:1800
  const delay=fail?Math.min(cap,60*2**(failures-1)):outcome.decision.nextSeconds
- const next=now+delay*1000
+ // An alarm in a completed slot would be dropped as a duplicate until the next cron.
+ const boundary=Math.floor(now/30000)===ticket.slot?(ticket.slot+1)*30000:now
+ const next=Math.max(boundary,now+delay*1000)
  const state={slot:ticket.slot,lockUntil:0,next,failures,breaker:fail?'OPEN':'CLOSED',
   lastHistory:fail?ticket.lastHistory||0:now,lastOK:fail?ticket.lastOK||null:now,
   lastError:fail?{at:now,code:outcome.reason,stage:outcome.stage}:ticket.lastError||null}

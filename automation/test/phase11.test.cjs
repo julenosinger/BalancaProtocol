@@ -182,3 +182,28 @@ test('a stop or spent nonce prevents the local reservation itself',()=>{
  assert.equal(s.pending(),undefined)
  s.db.close()
 })
+test('a due renewal and the private method selector agree throughout the 300 s window',()=>{
+ const g={...old(),positionAt:5000n,positionFresh:true,marginFresh:true,first:{evidence:e.ZeroHash,observedAt:0n}}
+ for(let elapsed=0;elapsed<=301;elapsed++){
+  const now=Number(g.positionAt)+elapsed
+  const need=S.schedule(g,now,{need:true,gasReady:true,session:true})
+  const plan=C.plan(g,now*1000)
+  assert.equal(plan.action,need.renewal?'witness':'observe')
+  assert.equal(plan.nextSeconds,need.nextSeconds)
+  assert.equal(plan.renewal,false)
+ }
+ assert.equal(C.plan(g,5229000).action,'observe')
+ assert.equal(C.plan(g,5230000).action,'witness')
+ assert.equal(C.plan(g,5232000).action,'witness')
+})
+
+test('short deadlines wake in the next admissible slot without relying on the five-minute cron',()=>{
+ const {acquire,finish}=require('../cycle.cjs')
+ let state
+ const kv={get:()=>state,put:(_,s)=>{state=s}}
+ const ticket=acquire(kv,2,60001)
+ const decision={nextSeconds:5}
+ assert.equal(finish(kv,ticket,{status:'SIMULATED',decision},60100).next,90000)
+ assert.equal(acquire(kv,2,89999),null)
+ assert.ok(acquire(kv,3,90000))
+})

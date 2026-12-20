@@ -1,6 +1,7 @@
 'use strict'
 const {Interface,keccak256,ZeroHash,ZeroAddress,AbiCoder}=require('./readonly-ethers.mjs')
 const P=require('../vault/positions.cjs')
+const {schedule}=require('./machine.cjs')
 const reads=require('../multi/reads.js')
 const {pins,check}=require('./config.cjs')
 const a=new Interface(require('../vault/BalancaAMM.abi.json')),h=new Interface(require('../vault/HedgeMandate.abi.json'))
@@ -132,10 +133,12 @@ function plan(g,now=Date.now()){
  const open=first.evidence!==ZeroHash&&first.observedAt+300n>=at
  if(open)check(first.user===g.account&&first.market===g.marketId&&first.next===g.sequence+1n&&
    first.observedAt===g.lastObservation&&first.observedAt<=at,'BAD_FIRST')
- const action=open?'reconciler':current&&g.positionAt+300n-at>60n?'observe':'witness'
+ // Method selection and renewal must agree at the two-step safety boundary.
+ const timing=schedule(g,Number(at))
+ const action=open?'reconciler':current&&!timing.due?'observe':'witness'
  // A paused market never requests renewed operational credit. Stay inside the 300 s window even when a manual first arrives between checks.
  return {action,current,validUntil,firstUntil:open?Number(first.observedAt+300n):null,
-  renewal:false,nextSeconds:open?30:current?Math.max(30,Math.min(120,validUntil-Number(at)-60)):120}
+  renewal:false,nextSeconds:timing.nextSeconds}
 }
 function fingerprint(g){
  return P.digest([g.marketId,g.roleEpoch,g.epoch,g.revision,g.account,g.sequence,g.active,g.pending,g.first,g.lastObservation,
