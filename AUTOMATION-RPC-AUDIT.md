@@ -1,4 +1,6 @@
 # Fase 1.1 · Verificação independente de RPC
+> Histórico. Em 1.3 o coordenador isolado passou a usar o Secret da Alchemy Testnet por referência. Consulte [validação e limitações atuais](MULTICHAIN-1.3.md) antes de executar qualquer procedimento abaixo.
+
 
 > Atualização 1.2 em [MULTICHAIN-1.2.md](MULTICHAIN-1.2.md). Usar aplicativos Alchemy separados. Na Mainnet o diagnóstico compara a rede e os tokens configurados. O perfil V4 continua exclusivo do deployment Testnet verificado.
 Base d88a22a953edfd7d3ba2c136a5548731400c7fe1. Ferramenta de terminal isolada. Nenhum Worker importa o diagnóstico. Sem alteração de bindings, banco, mercado ou signatários.

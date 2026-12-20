@@ -1,0 +1,1119 @@
+{
+  "historical": true,
+  "code": "9d00a8e0eee9066b8e50f8e7b076e6de106d939a",
+  "worker": "balanca-automation-testnet",
+  "coordinatorSha256": "f685dc5223803effa29deb027521917acbf91db9798b462c3973baa5019ad2ee",
+  "firstRelease": {
+    "version": "1.3",
+    "historical": true,
+    "maySign": false,
+    "writes": 0,
+    "rows": [
+      {
+        "day": 20807,
+        "used": 622,
+        "next": 1797810924758,
+        "failures": 0,
+        "attempts": 1,
+        "successes": 1,
+        "result": {
+          "key": "testnet",
+          "chain": 99801,
+          "at": "2026-12-20T23:50:24.758Z",
+          "elapsedMs": 16318,
+          "historical": true,
+          "mode": "DUAL_AUDIT",
+          "signing": false,
+          "writes": 0,
+          "metrics": {
+            "websocket": "NEW_HEAD",
+            "alchemyStateMs": 619,
+            "publicStateMs": 9853
+          },
+          "cost": {
+            "requests": 17,
+            "methods": {
+              "eth_chainId": 2,
+              "eth_getBlockByNumber": 11,
+              "eth_getCode": 11,
+              "eth_call": 7
+            },
+            "estimatedCU": 622,
+            "headersMs": 1540,
+            "successHTTP": 17,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "evidence": {
+              "result": "MATCH",
+              "block": {
+                "hash": "0x6afc239a4304393f3caa07a2fce5f48fa3d19a7a3f18f80824551ad60e0a715a",
+                "number": "0x239f620",
+                "timestamp": "0x6b2869c1"
+              },
+              "commonFinalized": "0x239f4cf",
+              "chain": 99801,
+              "scope": "V4",
+              "paused": true,
+              "writes": 0
+            },
+            "source": "Alchemy",
+            "snapshot": {
+              "block": {
+                "hash": "0xa400e132ef5cd29f6c687eed35d2dd1c75c87301afaab7b43739db8dfe7234b9",
+                "number": "0x239f64d",
+                "timestamp": "0x6b2869cf"
+              },
+              "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+              "paused": true,
+              "sequence": "1",
+              "revision": "6",
+              "rows": [
+                {
+                  "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+                  "reserves": "0",
+                  "available": "0",
+                  "committed": "0",
+                  "hedge": "0",
+                  "fees": "0"
+                },
+                {
+                  "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+                  "reserves": "0",
+                  "available": "0",
+                  "committed": "0",
+                  "hedge": "0",
+                  "fees": "0"
+                }
+              ],
+              "target": "1000000000000000000",
+              "inventoryDeviation": "-1000000000000000000",
+              "attestedPosition": null,
+              "attestedMargin": null,
+              "residualVsTarget": null,
+              "marginDeficit": true,
+              "nextRead": "witness",
+              "nextSeconds": 120,
+              "tradeAuthorized": false
+            }
+          },
+          "error": null
+        }
+      },
+      {
+        "day": 20807,
+        "used": 0,
+        "next": 1797810924825,
+        "failures": 1,
+        "attempts": 1,
+        "successes": 0,
+        "result": {
+          "key": "hyperevm-testnet",
+          "chain": 998,
+          "at": "2026-12-20T23:50:24.825Z",
+          "elapsedMs": 1738,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "hyperevm-testnet",
+            "namespace": "balanca/v4/testnet/99801/998/network",
+            "chain": 998,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": 19,
+            "protocol": null,
+            "market": {
+              "unavailable": "RPC_UNAVAILABLE"
+            },
+            "network": {
+              "unavailable": "RPC_UNAVAILABLE"
+            },
+            "elapsedMs": 1738,
+            "recordedAt": "2026-12-20T23:50:26.563Z",
+            "historical": true
+          },
+          "error": "RPC_UNAVAILABLE"
+        }
+      },
+      {
+        "day": 20807,
+        "used": 0,
+        "next": 1797810924780,
+        "failures": 1,
+        "attempts": 1,
+        "successes": 0,
+        "result": {
+          "key": "arc-testnet",
+          "chain": 5042002,
+          "at": "2026-12-20T23:50:24.780Z",
+          "elapsedMs": 1883,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "arc-testnet",
+            "namespace": "balanca/v4/testnet/99801/5042002/network",
+            "chain": 5042002,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": 26,
+            "protocol": null,
+            "market": null,
+            "network": {
+              "unavailable": "RPC_UNAVAILABLE"
+            },
+            "elapsedMs": 1883,
+            "recordedAt": "2026-12-20T23:50:26.663Z",
+            "historical": true
+          },
+          "error": "RPC_UNAVAILABLE"
+        }
+      },
+      {
+        "day": 20807,
+        "used": 0,
+        "next": 1797810924785,
+        "failures": 1,
+        "attempts": 1,
+        "successes": 0,
+        "result": {
+          "key": "mainnet",
+          "chain": 99901,
+          "at": "2026-12-20T23:50:24.785Z",
+          "elapsedMs": 4570,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "mainnet",
+            "namespace": "balanca/v4/mainnet/99901/99901/network",
+            "chain": 99901,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": null,
+            "protocol": null,
+            "market": null,
+            "network": {
+              "unavailable": "RPC_THROTTLED"
+            },
+            "elapsedMs": 4570,
+            "recordedAt": "2026-12-20T23:50:29.355Z",
+            "historical": true
+          },
+          "error": "RPC_THROTTLED"
+        }
+      },
+      {
+        "day": 20807,
+        "used": 0,
+        "next": 1797810924800,
+        "failures": 1,
+        "attempts": 1,
+        "successes": 0,
+        "result": {
+          "key": "hyperevm-mainnet",
+          "chain": 999,
+          "at": "2026-12-20T23:50:24.800Z",
+          "elapsedMs": 1909,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "hyperevm-mainnet",
+            "namespace": "balanca/v4/mainnet/99901/999/network",
+            "chain": 999,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": 19,
+            "protocol": null,
+            "market": {
+              "unavailable": "RPC_UNAVAILABLE"
+            },
+            "network": {
+              "unavailable": "RPC_UNAVAILABLE"
+            },
+            "elapsedMs": 1909,
+            "recordedAt": "2026-12-20T23:50:26.709Z",
+            "historical": true
+          },
+          "error": "RPC_UNAVAILABLE"
+        }
+      },
+      {
+        "day": 20807,
+        "used": 0,
+        "next": 1797810924757,
+        "failures": 1,
+        "attempts": 1,
+        "successes": 0,
+        "result": {
+          "key": "arc-mainnet",
+          "chain": 5042,
+          "at": "2026-12-20T23:50:24.757Z",
+          "elapsedMs": 1665,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "arc-mainnet",
+            "namespace": "balanca/v4/mainnet/99901/5042/network",
+            "chain": 5042,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": 26,
+            "protocol": null,
+            "market": null,
+            "network": {
+              "unavailable": "RPC_UNAVAILABLE"
+            },
+            "elapsedMs": 1665,
+            "recordedAt": "2026-12-20T23:50:26.422Z",
+            "historical": true
+          },
+          "error": "RPC_UNAVAILABLE"
+        }
+      }
+    ]
+  },
+  "updatedRelease": {
+    "version": "1.3",
+    "historical": true,
+    "maySign": false,
+    "writes": 0,
+    "rows": [
+      {
+        "key": "testnet",
+        "completed": true,
+        "slot": 5992703,
+        "retryUntil": 1797811015245,
+        "day": 20807,
+        "used": 1244,
+        "next": 1797811200000,
+        "failures": 0,
+        "attempts": 2,
+        "successes": 2,
+        "result": {
+          "key": "testnet",
+          "chain": 99801,
+          "at": "2026-12-20T23:55:25.245Z",
+          "elapsedMs": 15878,
+          "historical": true,
+          "mode": "DUAL_AUDIT",
+          "signing": false,
+          "writes": 0,
+          "metrics": {
+            "alchemyStateMs": 266,
+            "publicStateMs": 9768
+          },
+          "cost": {
+            "requests": 17,
+            "methods": {
+              "eth_chainId": 2,
+              "eth_getBlockByNumber": 11,
+              "eth_getCode": 11,
+              "eth_call": 7
+            },
+            "estimatedCU": 622,
+            "headersMs": 941,
+            "successHTTP": 17,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "evidence": {
+              "result": "MATCH",
+              "block": {
+                "hash": "0x417644b8b9180217e8ea76f7863fa59c7c7236d0f01f234175d92ca6c7aa91d7",
+                "number": "0x239f8a3",
+                "timestamp": "0x6b286aed"
+              },
+              "commonFinalized": "0x239f4cf",
+              "chain": 99801,
+              "scope": "V4",
+              "paused": true,
+              "writes": 0
+            },
+            "source": "Alchemy",
+            "snapshot": {
+              "block": {
+                "hash": "0xeb9d828269fffa689653ba65c117a75f668d36b29d59a6f7dd916023608a3c0f",
+                "number": "0x239f8c0",
+                "timestamp": "0x6b286afa"
+              },
+              "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+              "paused": true,
+              "sequence": "1",
+              "revision": "6",
+              "rows": [
+                {
+                  "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+                  "reserves": "0",
+                  "available": "0",
+                  "committed": "0",
+                  "hedge": "0",
+                  "fees": "0"
+                },
+                {
+                  "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+                  "reserves": "0",
+                  "available": "0",
+                  "committed": "0",
+                  "hedge": "0",
+                  "fees": "0"
+                }
+              ],
+              "target": "1000000000000000000",
+              "inventoryDeviation": "-1000000000000000000",
+              "attestedPosition": null,
+              "attestedMargin": null,
+              "residualVsTarget": null,
+              "marginDeficit": true,
+              "nextRead": "witness",
+              "nextSeconds": 120,
+              "tradeAuthorized": false
+            }
+          },
+          "error": null
+        }
+      },
+      {
+        "key": "hyperevm-testnet",
+        "completed": true,
+        "slot": 5992703,
+        "retryUntil": 1797811015236,
+        "day": 20807,
+        "used": 0,
+        "next": 1797811200000,
+        "failures": 0,
+        "attempts": 2,
+        "successes": 1,
+        "result": {
+          "key": "hyperevm-testnet",
+          "chain": 998,
+          "at": "2026-12-20T23:55:25.236Z",
+          "elapsedMs": 1368,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "hyperevm-testnet",
+            "namespace": "balanca/v4/testnet/99801/998/network",
+            "chain": 998,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": 19,
+            "protocol": null,
+            "market": {
+              "source": "HyperEVM L1Read",
+              "index": 135,
+              "block": "0x456d1be",
+              "hash": "0x9b06949b73bc2b6161868494e146bec2c280ab24e658108d26d76d1e54e6cf71",
+              "mark": "67150500000000000000",
+              "oracle": "131500000000000000000",
+              "scale": 18,
+              "outsideOnePercent": true
+            },
+            "network": {
+              "block": {
+                "number": "0x456d1be",
+                "hash": "0x9b06949b73bc2b6161868494e146bec2c280ab24e658108d26d76d1e54e6cf71",
+                "timestamp": "0x6b286aed"
+              },
+              "codeHashes": {
+                "wallet": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+                "usdc": "0x6da4aa9904515e9c7a4f4f5815c6532dd28a27c403310a1ac96869ec4a8ea516",
+                "minter": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187"
+              }
+            },
+            "elapsedMs": 1368,
+            "recordedAt": "2026-12-20T23:55:26.604Z",
+            "historical": true
+          },
+          "error": null
+        }
+      },
+      {
+        "key": "arc-testnet",
+        "completed": true,
+        "slot": 5992703,
+        "retryUntil": 1797811015276,
+        "day": 20807,
+        "used": 0,
+        "next": 1797811200000,
+        "failures": 0,
+        "attempts": 2,
+        "successes": 1,
+        "result": {
+          "key": "arc-testnet",
+          "chain": 5042002,
+          "at": "2026-12-20T23:55:25.276Z",
+          "elapsedMs": 489,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "arc-testnet",
+            "namespace": "balanca/v4/testnet/99801/5042002/network",
+            "chain": 5042002,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": 26,
+            "protocol": null,
+            "market": null,
+            "network": {
+              "block": {
+                "number": "0x4ac616f",
+                "hash": "0x5c1dfe5f564fcd0cc6231e8551431833105719562af138c4d29b8717fc0cbf3f",
+                "timestamp": "0x6b286aec"
+              },
+              "codeHashes": {
+                "wallet": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+                "usdc": "0xc9987bd3af6b26a030951faa7eacc017b68343aeedf3ce5fe68f821c4b93939d",
+                "minter": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187"
+              }
+            },
+            "elapsedMs": 489,
+            "recordedAt": "2026-12-20T23:55:25.765Z",
+            "historical": true
+          },
+          "error": null
+        }
+      },
+      {
+        "key": "mainnet",
+        "completed": true,
+        "slot": 5992703,
+        "retryUntil": 1797811525290,
+        "day": 20807,
+        "used": 0,
+        "next": 1797811525290,
+        "failures": 2,
+        "attempts": 2,
+        "successes": 0,
+        "result": {
+          "key": "mainnet",
+          "chain": 99901,
+          "at": "2026-12-20T23:55:25.290Z",
+          "elapsedMs": 4716,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "mainnet",
+            "namespace": "balanca/v4/mainnet/99901/99901/network",
+            "chain": 99901,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": null,
+            "protocol": null,
+            "market": null,
+            "network": {
+              "unavailable": "RPC_THROTTLED"
+            },
+            "elapsedMs": 4716,
+            "recordedAt": "2026-12-20T23:55:30.006Z",
+            "historical": true
+          },
+          "error": "RPC_THROTTLED"
+        }
+      },
+      {
+        "key": "hyperevm-mainnet",
+        "completed": true,
+        "slot": 5992703,
+        "retryUntil": 1797811525200,
+        "day": 20807,
+        "used": 0,
+        "next": 1797811525200,
+        "failures": 2,
+        "attempts": 2,
+        "successes": 0,
+        "result": {
+          "key": "hyperevm-mainnet",
+          "chain": 999,
+          "at": "2026-12-20T23:55:25.200Z",
+          "elapsedMs": 1011,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "hyperevm-mainnet",
+            "namespace": "balanca/v4/mainnet/99901/999/network",
+            "chain": 999,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": 19,
+            "protocol": null,
+            "market": {
+              "unavailable": "RPC_THROTTLED"
+            },
+            "network": {
+              "block": {
+                "number": "0x33ec8b2",
+                "hash": "0x9ae9abf4d7f6c05301913943266a18c06b54272107bda2627e8c50402a367121",
+                "timestamp": "0x6b286aed"
+              },
+              "codeHashes": {
+                "wallet": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+                "minter": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+                "usdc": "0xa119f674d44072e257f162aee49c7aba9b7a04fe2e8c84fcefddb366ab6d40cd"
+              }
+            },
+            "elapsedMs": 1011,
+            "recordedAt": "2026-12-20T23:55:26.211Z",
+            "historical": true
+          },
+          "error": "RPC_THROTTLED"
+        }
+      },
+      {
+        "key": "arc-mainnet",
+        "completed": true,
+        "slot": 5992703,
+        "retryUntil": 1797811015239,
+        "day": 20807,
+        "used": 0,
+        "next": 1797811200000,
+        "failures": 0,
+        "attempts": 2,
+        "successes": 1,
+        "result": {
+          "key": "arc-mainnet",
+          "chain": 5042,
+          "at": "2026-12-20T23:55:25.239Z",
+          "elapsedMs": 429,
+          "historical": true,
+          "mode": "PUBLIC_ONLY",
+          "signing": false,
+          "writes": 0,
+          "metrics": {},
+          "cost": {
+            "requests": 0,
+            "methods": {},
+            "estimatedCU": 0,
+            "headersMs": 0,
+            "successHTTP": 0,
+            "rateLimits": 0,
+            "retryAt": 0
+          },
+          "data": {
+            "key": "arc-mainnet",
+            "namespace": "balanca/v4/mainnet/99901/5042/network",
+            "chain": 5042,
+            "source": "public RPC",
+            "writes": 0,
+            "signing": false,
+            "domain": 26,
+            "protocol": null,
+            "market": null,
+            "network": {
+              "block": {
+                "number": "0x23b3894",
+                "hash": "0xe28ad4acec7380ceb6a16ab02c73a2837eb8c57cb7ff8fa34918f64d6a72d569",
+                "timestamp": "0x6b286aed"
+              },
+              "codeHashes": {
+                "wallet": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+                "minter": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+                "usdc": "0xc9987bd3af6b26a030951faa7eacc017b68343aeedf3ce5fe68f821c4b93939d"
+              }
+            },
+            "elapsedMs": 429,
+            "recordedAt": "2026-12-20T23:55:25.668Z",
+            "historical": true
+          },
+          "error": null
+        }
+      }
+    ]
+  },
+  "independentPublicRPC": [
+    {
+      "key": "testnet",
+      "namespace": "balanca/v4/testnet/99801/99801/0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "chain": 99801,
+      "source": "public RPC",
+      "writes": 0,
+      "signing": false,
+      "domain": null,
+      "protocol": {
+        "block": {
+          "hash": "0xf9f116fb3e223f1ca60bde42154504d42cce9667e8f3829f0f3a1e841e3ba1b4",
+          "number": "0x239f729",
+          "timestamp": "0x6b286a28"
+        },
+        "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "paused": true,
+        "rows": [
+          {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserves": "0",
+            "available": "0",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserves": "0",
+            "available": "0",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          }
+        ],
+        "target": "1000000000000000000",
+        "inventoryDeviation": "-1000000000000000000",
+        "attestedPosition": null,
+        "attestedMargin": null,
+        "residualVsTarget": null,
+        "marginDeficit": true,
+        "nextRead": "witness",
+        "nextSeconds": 120,
+        "tradeAuthorized": false
+      },
+      "market": null,
+      "network": {
+        "block": {
+          "number": "0x239f71f",
+          "hash": "0x022d8ca59535d1c5cf4cabf991beaf811d982468ba2dd3463c844f4f332bc477",
+          "timestamp": "0x6b286a25"
+        },
+        "codeHashes": {
+          "usdc": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+          "wrapped": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+        }
+      },
+      "elapsedMs": 15359,
+      "recordedAt": "2026-12-20T23:52:17.332Z",
+      "historical": true
+    },
+    {
+      "key": "hyperevm-testnet",
+      "namespace": "balanca/v4/testnet/99801/998/network",
+      "chain": 998,
+      "source": "public RPC",
+      "writes": 0,
+      "signing": false,
+      "domain": 19,
+      "protocol": null,
+      "market": {
+        "source": "HyperEVM L1Read",
+        "index": 135,
+        "block": "0x456d0ff",
+        "hash": "0xe2532eb2665d40c1327710c83c9b5d41aa81103f2562bbd1c7401196ab02328a",
+        "mark": "67019000000000000000",
+        "oracle": "131500000000000000000",
+        "scale": 18,
+        "outsideOnePercent": true
+      },
+      "network": {
+        "block": {
+          "number": "0x456d0f3",
+          "hash": "0x904e83db1f219a1cf1acb3ffaff70a03ac37b6a79204da061c9e375ce20ae3f5",
+          "timestamp": "0x6b286a25"
+        },
+        "codeHashes": {
+          "minter": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+          "usdc": "0x6da4aa9904515e9c7a4f4f5815c6532dd28a27c403310a1ac96869ec4a8ea516",
+          "wallet": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187"
+        }
+      },
+      "elapsedMs": 18734,
+      "recordedAt": "2026-12-20T23:52:20.708Z",
+      "historical": true
+    },
+    {
+      "key": "arc-testnet",
+      "namespace": "balanca/v4/testnet/99801/5042002/network",
+      "chain": 5042002,
+      "source": "public RPC",
+      "writes": 0,
+      "signing": false,
+      "domain": 26,
+      "protocol": null,
+      "market": null,
+      "network": {
+        "block": {
+          "number": "0x4ac5fe0",
+          "hash": "0x905011a281c0243179cfd09b3bfc2de6a7e671454594dd326a30e7c550059854",
+          "timestamp": "0x6b286a25"
+        },
+        "codeHashes": {
+          "wallet": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+          "minter": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+          "usdc": "0xc9987bd3af6b26a030951faa7eacc017b68343aeedf3ce5fe68f821c4b93939d"
+        }
+      },
+      "elapsedMs": 4225,
+      "recordedAt": "2026-12-20T23:52:06.200Z",
+      "historical": true
+    },
+    {
+      "key": "mainnet",
+      "namespace": "balanca/v4/mainnet/99901/99901/network",
+      "chain": 99901,
+      "source": "public RPC",
+      "writes": 0,
+      "signing": false,
+      "domain": null,
+      "protocol": null,
+      "market": null,
+      "network": {
+        "block": {
+          "number": "0x1b4a6db",
+          "hash": "0x114738ce527f92fc3531dcc0bce2aa3b86d55e298211a6d08f1e4fd308401a4f",
+          "timestamp": "0x6b286a24"
+        },
+        "codeHashes": {
+          "usdc": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+          "wrapped": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+        }
+      },
+      "elapsedMs": 5799,
+      "recordedAt": "2026-12-20T23:52:07.774Z",
+      "historical": true
+    },
+    {
+      "key": "hyperevm-mainnet",
+      "namespace": "balanca/v4/mainnet/99901/999/network",
+      "chain": 999,
+      "source": "public RPC",
+      "writes": 0,
+      "signing": false,
+      "domain": 19,
+      "protocol": null,
+      "market": {
+        "source": "HyperEVM L1Read",
+        "index": 159,
+        "block": "0x33ec7f2",
+        "hash": "0x1762f43ed495b6dbf05059b234dd139e21352d86ffffd231ba4104e6ddc512be",
+        "mark": "67034000000000000000",
+        "oracle": "67069000000000000000",
+        "scale": 18,
+        "outsideOnePercent": false
+      },
+      "network": {
+        "block": {
+          "number": "0x33ec7e7",
+          "hash": "0xbe1efcba78210d1f028ae51807fc47e9c3c67ee18a03cc0a396543a757fa62f6",
+          "timestamp": "0x6b286a25"
+        },
+        "codeHashes": {
+          "minter": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+          "usdc": "0xa119f674d44072e257f162aee49c7aba9b7a04fe2e8c84fcefddb366ab6d40cd",
+          "wallet": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187"
+        }
+      },
+      "elapsedMs": 18643,
+      "recordedAt": "2026-12-20T23:52:20.618Z",
+      "historical": true
+    },
+    {
+      "key": "arc-mainnet",
+      "namespace": "balanca/v4/mainnet/99901/5042/network",
+      "chain": 5042,
+      "source": "public RPC",
+      "writes": 0,
+      "signing": false,
+      "domain": 26,
+      "protocol": null,
+      "market": null,
+      "network": {
+        "block": {
+          "number": "0x23b3705",
+          "hash": "0x58203181e0e9a1a4b8abd93e48ff360a27c895280912dfff8edf439763bc5e17",
+          "timestamp": "0x6b286a25"
+        },
+        "codeHashes": {
+          "wallet": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+          "minter": "0x874a21508289bf01ee9802032607ae53ba0a4f47f28143a8493921b8db102187",
+          "usdc": "0xc9987bd3af6b26a030951faa7eacc017b68343aeedf3ce5fe68f821c4b93939d"
+        }
+      },
+      "elapsedMs": 4604,
+      "recordedAt": "2026-12-20T23:52:06.579Z",
+      "historical": true
+    }
+  ],
+  "rotation": {
+    "method": "rotateObserver",
+    "decoded": [
+      "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+      "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4"
+    ],
+    "calldataHash": "0x033cc25e00f0392712b1e77db53c051e14a121a484a8999421c4c9a39bc26eca",
+    "transaction": {
+      "to": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+      "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+      "value": "0x0",
+      "data": "0x7ac45a130000000000000000000000001f10cc82f0007430d6c9dddfabad0cab54cde383000000000000000000000000ca54803244eb16ad50e5c1dbeeef5bad2ec8f8c4"
+    },
+    "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+    "chain": 99801,
+    "before": {
+      "block": {
+        "hash": "0xaa8d310a6edb71bda64366bc97c82e8ddf1735bb42da274dc6eb66e5c29d7a63",
+        "number": "0x239f679",
+        "timestamp": "0x6b2869df"
+      },
+      "gas": {
+        "witness": "4461240100000000",
+        "reconciler": "481142200000000",
+        "reporter": "0",
+        "verifier": "0",
+        "operator": "0"
+      },
+      "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+      "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+      "recoveryAdmin": "0x698717129dDD6Ea853802a8927E4a590710655D6",
+      "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+      "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+      "base": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+      "usd": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+      "unit": "1000000000000000000",
+      "roleEpoch": "1",
+      "hedgeMandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+      "paused": true,
+      "revision": "6",
+      "vault": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "marketId": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "MAX_AGE": "300",
+      "minMargin": "10000000",
+      "riskConfigured": true,
+      "witness": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+      "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+      "operator": "0x39fFB37776Ca2B8B9AE9642221F88B673c0F066f",
+      "epoch": "1",
+      "sequence": "1",
+      "active": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "pending": "0",
+      "first": {
+        "user": "0x0000000000000000000000000000000000000000",
+        "market": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "next": "0",
+        "size": "0",
+        "freeMargin": "0",
+        "observedAt": "0",
+        "evidence": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "position": "0",
+      "margin": "0",
+      "positionAt": "1797773087",
+      "marginAt": "1797773087",
+      "lastObservation": "1797773269",
+      "marginFresh": false,
+      "positionFresh": false,
+      "marginDeficit": true,
+      "riskBreach": true,
+      "expiry": "1801872000",
+      "maxOrder": "500000000000000000",
+      "maxPosition": "2000000000000000000",
+      "maxResidual": "200000000000000000",
+      "dailyLimit": "10000000000000000000",
+      "dailyUsed": "0",
+      "attestation": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "target": "1000000000000000000",
+      "maxSize": "100000000000000000",
+      "minInventory": "0",
+      "maxInventory": "2000000000000000000",
+      "maxGrossExposure": "2000000000000000000",
+      "maxSkew": "1000000000000000000",
+      "dailyVolumeLimit": "10000000000000000000",
+      "dailyVolume": "0"
+    },
+    "bytecodeHashes": {
+      "amm": "0x548d3743ab3ea55c605ea4cd3f7c2b6000ee8817662511f582147d3e18cb2e8b",
+      "mandate": "0x9fc5034bcd2822900998a873e1727dfdeb759a80a889b502f83128499e6e2145",
+      "base": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+      "usd": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+    },
+    "info": {
+      "source": "Hyperliquid Info",
+      "id": 998,
+      "index": 135,
+      "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "coin": "HYPE",
+      "time": 1797810664799,
+      "position": "0",
+      "free": "0",
+      "responseHash": "0x92fa548b1ffd3291c5fefe12218cf3a64f06da556af376108617c8da3aed3894"
+    },
+    "openOrders": 0,
+    "gas": "110221",
+    "gasPrice": "100000000",
+    "cost": "11022100000000",
+    "witnessBalance": "1000000000000000",
+    "witnessNonce": "0",
+    "witnessCode": "0x",
+    "nonce": "10",
+    "pendingNonce": "10",
+    "balance": "13095890251190000",
+    "returnData": "0x",
+    "signed": false
+  },
+  "anvilOnlySyntheticFeeds": {
+    "99801": {
+      "elapsed": 140,
+      "submissions": {
+        "witness": 1,
+        "reconciler": 1
+      },
+      "seq": "3",
+      "first": "0x8f2bf86ff9e71d01a9dfd317bcfd0e3bb25e0cf8bdf1f8393b1951406d2db714",
+      "second": "0xe34d8d9cb319acd1418772bd35baea1fd0181073667bcc7ca3e2ade4a599f2cc",
+      "state": "COMPLETE"
+    },
+    "99901": {
+      "elapsed": 140,
+      "submissions": {
+        "witness": 1,
+        "reconciler": 1
+      },
+      "seq": "3",
+      "first": "0x5cae9c3b26cda44ad816084bf9273489b421715f2f43bf8c4bb6b2ad1142a883",
+      "second": "0x21e1d15da9696bff79befa3ac097c3c70a1d3938717774d37ad5757952db940d",
+      "state": "COMPLETE"
+    }
+  },
+  "node": [
+    "ℹ tests 413",
+    "ℹ suites 0",
+    "ℹ pass 413",
+    "ℹ fail 0",
+    "ℹ cancelled 0",
+    "ℹ skipped 0",
+    "ℹ todo 0",
+    "ℹ duration_ms 2188.721706"
+  ],
+  "browserExitCodes": [
+    "environments.browser.py 0",
+    "execution.browser.py 0",
+    "hardening.browser.py 0",
+    "live.browser.py 0",
+    "multi.browser.py 0",
+    "position.browser.py 0",
+    "reserve.browser.py 0",
+    "review.browser.py 0",
+    "unified.browser.py 0",
+    "verify.browser.py 0"
+  ],
+  "visual": [
+    "1920 1080 captured 32",
+    "1440 900 captured 64",
+    "768 1024 captured 96",
+    "390 844 captured 128",
+    "Images 128 differences 0 []"
+  ]
+}
