@@ -77,6 +77,9 @@ with sync_playwright() as p:
  for control in ('readPosition','witnessPosition','confirmPosition','invalidatePosition'):
   assert page.is_visible('#'+control),control
   page.click('#'+control)
+  if control!='readPosition':
+   page.click('#txCancel')
+   assert page.is_hidden('#txReview')
   page.wait_for_function("()=>document.querySelector('#forgeStatus').textContent.includes('Not verified')")
   assert not page.inner_text('#protocolMetrics')
  page.click('#readTab')

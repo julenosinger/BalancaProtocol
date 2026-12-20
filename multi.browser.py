@@ -63,6 +63,7 @@ def run(browser,key,width,theme):
    assert '99.00' in page.inner_text('#intelData')
    page.click('#connect')
    page.click('#switchChain')
+   page.click('#txConfirm')
    page.locator('#connect').wait_for(state='hidden')
    assert page.evaluate('chain')==chains[key]
   page.click('#balanceTab')

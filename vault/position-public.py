@@ -10,7 +10,7 @@ live = os.getenv('LIVE_READ') == '1'
 assert live and url.startswith('https://'), 'Opt in with LIVE_READ=1 and PREVIEW=https://...'
 rpc = 'testnet-rpc.elysium.kinetiq.xyz'
 allowed = {'eth_chainId','eth_getBlockByNumber','eth_getCode','eth_getLogs',
-           'eth_estimateGas','eth_call','eth_getTransactionByHash','eth_getTransactionReceipt'}
+           'eth_estimateGas','eth_getTransactionCount','eth_call','eth_getTransactionByHash','eth_getTransactionReceipt'}
 violations, requests, faults = [], [], []
 def network(route):
     req = route.request
@@ -58,7 +58,7 @@ with sync_playwright() as p:
             print(round(time.monotonic()-start,2),r.status,round(r.request.timing['responseStart']),urlparse(r.url).hostname,[x.get('method',x.get('type')) for x in (q if isinstance(q,list) else [q])])
     page.on('response',response)
     page.on('requestfailed',lambda r: print('FAIL',r.url,r.failure))
-    page.on('dialog',lambda d:(print('DIALOG',d.message[:90]),d.dismiss()))
+    page.on('dialog',lambda d:(violations.append(d.message),d.dismiss()))
     page.goto(url)
     enter()
     start=time.monotonic()
@@ -83,7 +83,19 @@ with sync_playwright() as p:
     page.evaluate("""window.ethereum={request:async({method})=>{if(method==='eth_accounts')return ['0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12'];if(method==='eth_chainId')return '0x185d9';throw Error('forbidden')}}""")
     for mode in ['readPosition','witnessPosition']:
         print(mode);start=time.monotonic()
-        page.evaluate("mode=>document.getElementById(mode).onclick()",mode)
+        if mode=='readPosition':
+            page.evaluate("mode=>document.getElementById(mode).onclick()",mode)
+        else:
+            page.evaluate("()=>{window.done=false;witnessPosition.onclick().finally(()=>window.done=true)}")
+            page.locator("#txConfirm:visible, #txCancel:visible").first.wait_for()
+            print('MODAL',page.inner_text('#txReview'))
+            assert 'attestPosition' in page.inner_text('#txReview') and page.is_enabled('#txConfirm')
+            if os.getenv('SHOTS'):
+                for theme in ['dark','light']:
+                    page.evaluate("light=>document.body.classList.toggle('light',light)",theme=='light')
+                    page.locator('#txReview').screenshot(path=os.environ['SHOTS']+'/'+theme+'.png')
+            page.click('#txCancel')
+            page.wait_for_function("()=>window.done")
         print('END',round(time.monotonic()-start,2),page.text_content('#protocolAction')[:180],page.text_content('#orderView')[:960])
         if mode=='readPosition':
             assert json.loads(page.text_content('#orderView'))['sourcesAgree'] is True

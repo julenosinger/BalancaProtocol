@@ -13,7 +13,7 @@ with sync_playwright() as p:
         page=browser.new_page(viewport={'width':[360,820,1366][i%3],'height':930},ignore_https_errors=live)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.on('dialog',lambda d:d.accept())
+        page.on('dialog',lambda d:(errors.append(d.message),d.dismiss()))
         page.goto(url,timeout=75000)
         page.set_default_timeout(25000 if live else 8000)
         page.get_by_role('radio',name=['Dark','Light','System'][i%3]).check()
@@ -35,6 +35,7 @@ with sync_playwright() as p:
         page.click('#hcFill')
         assert order().startswith('Filled')
         page.select_option('#hcMode',index=1)
+        page.click('#txConfirm')
         page.fill('#hcSwap','2')
         page.click('#hcApply')
         assert order().startswith('Filled'),page.inner_text('#hcState')

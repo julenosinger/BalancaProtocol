@@ -77,7 +77,7 @@ async function main(){
  const ready=()=>page.locator('#sellReview:enabled').waitFor()
  const submit=async id=>{
    await click(id)
-   await click('signTrade')
+   await click('signTrade');await click('txConfirm');await click('txCancel')
    await page.locator('#tradeHistory p:first-child').filter({hasText:'Confirmed'}).waitFor()
    await ready()
  }
@@ -113,7 +113,7 @@ async function main(){
  assert((await a.balanceOf(buyer)).eq(E.constants.WeiPerEther.div(2)))
  await switchTo(maker)
  await page.click('#chainOrders button')
- await click('signTrade');await ready()
+ await click('signTrade');await click('txConfirm');await click('txCancel');await ready()
  assert((await a.balanceOf(book)).isZero())
  assert((await a.balanceOf(maker)).eq(E.utils.parseEther('1.5')))
  assert.equal(sent.length,5)

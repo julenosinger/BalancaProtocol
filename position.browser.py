@@ -23,12 +23,14 @@ faults=[]
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.getenv('CHROME'))
     page=browser.new_page()
+    page.on('dialog',lambda d:(faults.append(d.message),d.dismiss()))
     page.on('pageerror',lambda e:faults.append(str(e)))
     page.route('https://**/*',lambda r:r.abort())
     page.add_init_script("""window.account='%s';window.sent=0;window.events={};window.choice='reject'
     window.ethereum={on:(k,f)=>events[k]=f,removeListener:k=>delete events[k],request:async({method})=>{
       if(method==='eth_accounts'||method==='eth_requestAccounts')return [window.account]
       if(method==='eth_chainId')return '0x185d9'
+      if(method==='eth_getTransactionCount')return '0x2'
       if(method==='eth_sendTransaction'){
         window.sent++
         if(choice==='pending')return '%s'
@@ -36,7 +38,7 @@ with sync_playwright() as p:
       }
       throw Error(method)
     }}
-    window.confirm=()=>{if(choice==='expire')window.offset+=17000;return true}
+
     window.offset=0;const clock=Date.now;Date.now=()=>clock()+window.offset
     window.fetch=async(url,config)=>{
       if(!config?.body)return Response.json({error:'No index'},{status:404})
@@ -51,6 +53,7 @@ with sync_playwright() as p:
         let v=window.replay[k]
         if(t.method==='eth_call'&&t.params[1]==='latest')v=window.replay[JSON.stringify([t.method,[t.params[0],window.replay[JSON.stringify(['eth_getBlockByNumber',['latest',false]])].number]])]
         if(t.method==='eth_getBlockByNumber'&&t.params[0]==='latest')v={...v,timestamp:'0x'+Math.floor(Date.now()/1000).toString(16)}
+        if(t.method==='eth_getTransactionCount')v='0x2'
         if(t.method==='eth_getBalance')v='0x0'
         if(t.method==='eth_estimateGas')v='0x12345'
         if(t.method==='eth_getTransactionReceipt'&&t.params[0]==='%s')v=null
@@ -61,7 +64,31 @@ with sync_playwright() as p:
       return Response.json(Array.isArray(x)?x.map(one):one(x))
     }"""%(owner,hash_,hash_))
     def act(id):
-        page.evaluate('id=>document.getElementById(id).onclick()',id)
+        if id not in ('witnessPosition','confirmPosition'):
+            page.evaluate('id=>document.getElementById(id).onclick()',id)
+        else:
+            page.evaluate('id=>{window.done=false;document.getElementById(id).onclick().finally(()=>window.done=true)}',id)
+            page.wait_for_function('window.done||!txConfirm.hidden',timeout=60000)
+            if not page.evaluate('window.done'):
+                if page.is_visible('#txReview input'):
+                    page.click('#txCancel')
+                else:
+                    assert 'attestPosition' in page.inner_text('#txReview')
+                    if page.evaluate("choice==='expire'"):
+                        page.evaluate('offset+=17000')
+                        page.wait_for_function('txConfirm.disabled')
+                        assert 'expired' in page.inner_text('#txClock')
+                        assert page.evaluate('sent')==0
+                        page.click('#txRenew')
+                        page.wait_for_function('!txConfirm.hidden&&!txConfirm.disabled',timeout=60000)
+                        assert page.evaluate('sent')==0
+                        page.keyboard.press('Escape')
+                    else:
+                        page.click('#txConfirm')
+            page.wait_for_function('window.done',timeout=60000)
+            if page.is_visible('#txReview'):
+                print(page.inner_text('#txReview [role=status]')[:140])
+                page.click('#txCancel')
         return page.text_content('#protocolAction')
     def switch(address):
         page.evaluate('async a=>{window.account=a;await events.accountsChanged([a])}',address)
@@ -80,7 +107,7 @@ with sync_playwright() as p:
     assert 'Required signer' in act('witnessPosition'),page.text_content('#protocolAction')
     switch(witness)
     page.evaluate("choice='expire'")
-    assert 'expired' in act('witnessPosition'),page.text_content('#protocolAction')
+    assert 'Cancelled' in act('witnessPosition'),page.text_content('#protocolAction')
     assert page.evaluate('sent')==0
     page.evaluate("choice='reject'")
     assert 'reject' in act('witnessPosition'),page.text_content('#protocolAction')
