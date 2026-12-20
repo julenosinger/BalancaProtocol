@@ -10,6 +10,8 @@ provider.pollingInterval=20
 const rpc=(method,args=[])=>provider.send(method,args)
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'balanca-session-')),file=path.join(dir,'sessions.db')
 const Q=10n**18n
+const chain=process.argv.includes('--mainnet-lab')?99901:99801
+const {network,hyper,index}=require('../networks.cjs').profiles[chain===99801?'testnet':'mainnet']
 const once=process.argv[2]==='--once'
 const recordOnly=once||process.argv[2]==='--zero-audit'
 const realtime=process.argv[2]==='--realtime'
@@ -17,7 +19,7 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let store=S.open(file)
 async function run(){
  assert.match(await rpc('web3_clientVersion'),/anvil/i)
- assert.equal(Number(await rpc('eth_chainId')),99801)
+ assert.equal(Number(await rpc('eth_chainId')),chain)
  assert.equal(Number(await rpc('eth_blockNumber')),0)
  const artifact=require('../../vault/compile.cjs')
  const [owner,guardian,reporter,verifier,user,,operator,backup]=await provider.listAccounts()
@@ -37,7 +39,7 @@ async function run(){
  await mined(m.configure(operator.address,A.expiry,A.cap))
  // Mirror the live next sequence without using any historical public credentials.
  if(once)await mined(m.connect(guardian).invalidatePosition())
- const prior={...pins,market:await m.marketId(),amm:v.target,mandate:m.target,base:base.target,usd:usd.target,
+ const prior={...pins,chain,hyper:hyper.chain,market:await m.marketId(),amm:v.target,mandate:m.target,base:base.target,usd:usd.target,
   treasury:owner.address,guardian:guardian.address,recoveryAdmin:backup.address,reporter:reporter.address,verifier:verifier.address,
   account:user.address,operator:operator.address,reconciler:reconciler.address,witness:guardian.address,code:{}}
  for(const k of ['amm','mandate','base','usd'])prior.code[k]=e.keccak256(await provider.getCode(prior[k]))
@@ -87,10 +89,10 @@ async function run(){
  let free=12000000n,position=0n
  async function source(g){
   if(recordOnly)await advance(4) // simulated RPC delay, source time remains the original block
-  const b=g.block,sample={user:p.account,coin:'HYPE',id:998,index:135,time:Number(b.timestamp)*1000,position,free}
+  const b=g.block,sample={user:p.account,coin:'HYPE',id:hyper.chain,index,time:Number(b.timestamp)*1000,position,free}
   return {info:{...sample,source:'Hyperliquid Info',responseHash:e.id('local-info:'+b.number)},
    native:{...sample,source:'HyperEVM L1Read',hash:b.hash,height:b.number},
-   io:{call:rpc,l1:(method,args)=>method==='eth_chainId'?Promise.resolve('0x3e6'):rpc(method,args)}}
+   io:{call:rpc,l1:(method,args)=>method==='eth_chainId'?Promise.resolve(e.toQuantity(hyper.chain)):rpc(method,args)}}
  }
  const validation={enabled:true,expires:Math.floor(Date.now()/1000)+8000,recordOnly,next:2,limits:{
   witness:{daily:Q/10n,count:recordOnly?1:8},reconciler:{daily:Q/20n,count:recordOnly?1:6}}}

@@ -68,7 +68,7 @@ function signer(role,ephemeral,provider,p,source,session){
   const {db,move,pending,guard}=store
   guard()
   check(provider._getConnection().url===url&&/anvil/i.test(await provider.send('web3_clientVersion',[]))&&
-   p.chain===99801&&p.mandate!==pins.mandate&&p.amm!==pins.amm,'LOCAL_ONLY')
+   [99801,99901].includes(p.chain)&&p.mandate!==pins.mandate&&p.amm!==pins.amm,'LOCAL_ONLY')
   check(session.enabled===true&&deadline>now()&&!pending(),'NO_AUTHORIZATION')
   const call=(m,args=[])=>provider.send(m,args)
   const g=await C.snapshot(call,p)
@@ -110,7 +110,7 @@ function signer(role,ephemeral,provider,p,source,session){
   const raw=await new Wallet(key).signTransaction({type:0,chainId:p.chain,nonce:sim.nonce,gasLimit,gasPrice:sim.gasPrice,
    to:tx.to,data:tx.data,value:0n})
   const signed=Transaction.from(raw)
-  check(signed.from===sender&&signed.to===p.mandate&&signed.data===tx.data&&signed.chainId===99801n&&signed.value===0n,'BAD_SIGNATURE')
+  check(signed.from===sender&&signed.to===p.mandate&&signed.data===tx.data&&signed.chainId===BigInt(p.chain)&&signed.value===0n,'BAD_SIGNATURE')
   guard()
   // The signed bytes never enter SQLite or a log.
   const saved=db.prepare('UPDATE attempts SET tx=? WHERE role=? AND seq=? AND nonce=? AND tx IS NULL AND final=0')

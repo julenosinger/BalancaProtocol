@@ -2,13 +2,14 @@
 // Candidate only. Excluded from both Worker builds. One permanent slot per role and
 // market, in separate single-writer stores. A coordinator can only advance a step.
 // Release authorization is NOT an environment variable, HTTP field or D1 flag.
-const {Wallet,Transaction,ZeroHash,ZeroAddress,keccak256}=require('../../vault/node_modules/ethers')
+const {JsonRpcProvider,Wallet,Transaction,ZeroHash,ZeroAddress,keccak256}=require('../../vault/node_modules/ethers')
 const {check,pins,postRotation}=require('../config.cjs')
 const C=require('../chain.cjs'),W=require('../policy.cjs'),A=require('../rotation.cjs')
 const R=require('../receipts.cjs'),P=require('../../vault/positions.cjs')
 const {checkIdentity}=require('../key-preflight.cjs')
 const {ready,fixed}=require('./profile.cjs')
 const {schedule}=require('../machine.cjs')
+const {profile}=require('../networks.cjs')
 const APPROVED_TESTNET_DIGEST=null
 const now=()=>Math.floor(Date.now()/1000)
 const purpose='Balança.V4.ObservationOnly.Once.v1'
@@ -25,7 +26,7 @@ function makePlan(rotation,p,expires,generation,budgets){
   check(typeof cap==='bigint'&&cap>0n&&cap<=g.gas[role],'SESSION_BUDGET')
   limits[role]=String(cap)
  }
- const grant={purpose,chain:99801,amm:p.amm,mandate:p.mandate,market:p.market,account:p.account,
+ const grant={purpose,chain:p.chain,hyper:p.hyper,gasCeiling:String(p.gasCeiling),methods:Object.freeze({...W.selectors}),amm:p.amm,mandate:p.mandate,market:p.market,account:p.account,
   guardian:p.guardian,witness:p.witness,reconciler:p.reconciler,operator:ZeroAddress,
   rotation:rotation.txHash,block:rotation.block,epoch:String(g.roleEpoch),revision:String(g.revision),
   seq:String(g.sequence+1n),generation,expires,perRole:1,limits:Object.freeze(limits)}
@@ -33,8 +34,9 @@ function makePlan(rotation,p,expires,generation,budgets){
 }
 function checkGrant(grant,p){
  const {id,...fields}=grant
- check(id===P.digest(fields)&&grant.purpose===purpose&&grant.chain===99801&&p.chain===99801&&
-  grant.perRole===1&&C.hash(grant.rotation)&&p.operator===ZeroAddress,'INVALID_GRANT')
+ check(id===P.digest(fields)&&grant.purpose===purpose&&grant.chain===p.chain&&profile(p).network.chain===p.chain&&
+  grant.hyper===p.hyper&&grant.gasCeiling===String(p.gasCeiling)&&
+  roles.every(role=>grant.methods?.[role]===W.selectors[role])&&grant.perRole===1&&C.hash(grant.rotation)&&p.operator===ZeroAddress,'INVALID_GRANT')
  for(const k of ['amm','mandate','market','account','guardian','witness','reconciler','operator'])
   check(p[k]===grant[k],'WRONG_TARGET')
  check(grant.expires>now()&&grant.expires<=now()+300,'SESSION_EXPIRED')
@@ -106,7 +108,8 @@ function privateRole(role,a,p,port){
   }
   if(p!==postRotation){
    check(/anvil/i.test(await call('web3_clientVersion'))&&p.amm.toLowerCase()!==pins.amm.toLowerCase()&&
-    p.mandate.toLowerCase()!==pins.mandate.toLowerCase()&&p.market.toLowerCase()!==pins.market.toLowerCase(),'LOCAL_ONLY')
+    p.mandate.toLowerCase()!==pins.mandate.toLowerCase()&&p.market.toLowerCase()!==pins.market.toLowerCase()&&
+    port.localProvider instanceof JsonRpcProvider&&port.localProvider._getConnection().url==='http://127.0.0.1:18676','LOCAL_ONLY')
   }
   const g=await A.details(call,await C.snapshot(call,p),p)
   assertStage(g,p,a,index)
@@ -142,10 +145,10 @@ function privateRole(role,a,p,port){
   checkIdentity(role,key,latest,p)
   const record={grant:a.id,role,nonce:String(simulated.nonce),calldataHash:simulated.calldataHash,until,cost:String(cost)}
   reserve(kv,slot,{...record,state:'RESERVED'})
-  const raw=await new Wallet(key).signTransaction({chainId:99801,type:0,to:p.mandate,data:tx.data,value:0n,
+  const raw=await new Wallet(key).signTransaction({chainId:p.chain,type:0,to:p.mandate,data:tx.data,value:0n,
    nonce:simulated.nonce,gasLimit,gasPrice:simulated.gasPrice})
   const signed=Transaction.from(raw)
-  check(signed.from===p[role]&&signed.to===p.mandate&&signed.value===0n&&signed.chainId===99801n&&
+  check(signed.from===p[role]&&signed.to===p.mandate&&signed.value===0n&&signed.chainId===BigInt(p.chain)&&
    signed.data===tx.data&&BigInt(signed.nonce)===simulated.nonce&&signed.gasLimit===gasLimit&&signed.gasPrice===simulated.gasPrice,'SIGNATURE_MISMATCH')
   kv.put(slot,{...record,tx:signed.hash,state:'RECOVERY_REQUIRED'})
   await guard();timely()

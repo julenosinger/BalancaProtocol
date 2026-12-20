@@ -6,14 +6,17 @@ const {schedule}=require('./machine.cjs')
 const reads=require('../multi/reads.js')
 const {pins,check}=require('./config.cjs')
 const a=new Interface(require('../vault/BalancaAMM.abi.json')),h=new Interface(require('../vault/HedgeMandate.abi.json'))
-const network=Object.freeze({chain:99801,env:'testnet',family:'Elysium',rpcURL:'https://testnet-rpc.elysium.kinetiq.xyz',infoURL:'https://api.hyperliquid-testnet.xyz/info'})
-const hyper=Object.freeze({family:'HyperEVM',chain:998,rpcURL:'https://rpc.hyperliquid-testnet.xyz/evm'})
+const {profile,profiles}=require('./networks.cjs')
+const {network,hyper}=profiles.testnet
 const roles=['witness','reconciler','reporter','verifier','operator']
 const hash=x=>typeof x==='string'&&/^0x[0-9a-f]{64}$/i.test(x)&&x!==ZeroHash
 const quantity=x=>{check(typeof x==='string'&&/^0x(0|[1-9a-f][0-9a-f]{0,63})$/i.test(x),'BAD_QUANTITY');return BigInt(x)}
-async function send(url,body,signal,timeout=10000){
+async function send(url,body,signal,timeout=10000,env='testnet'){
+ check(Object.hasOwn(profiles,env),'INVALID_ENVIRONMENT')
+ const {network,hyper,deployment}=profiles[env]
  check([network.rpcURL,network.infoURL,hyper.rpcURL].includes(url),'ENDPOINT_DENIED')
- if(url===network.infoURL)check(['clearinghouseState','openOrders'].includes(body.type)&&body.user===pins.account,'INFO_DENIED')
+ if(url===network.infoURL)check(deployment&&['clearinghouseState','openOrders'].includes(body.type)&&body.user===deployment.account,'INFO_DENIED')
+ else check([].concat(body).every(q=>/^(?:eth_chainId|eth_getBlockByNumber|eth_getTransactionByHash|eth_getTransactionReceipt|eth_getBalance|eth_getCode|eth_call|eth_estimateGas|eth_getTransactionCount|eth_gasPrice)$/.test(q?.method)),'RPC_DENIED')
  const ctrl=new AbortController(),abort=()=>ctrl.abort(),timer=setTimeout(abort,timeout)
  signal.addEventListener('abort',abort,{once:true})
  try{
@@ -42,10 +45,10 @@ async function send(url,body,signal,timeout=10000){
 // Each invocation owns its timer and queue. No outstanding promise is shared between Workers.
 const rpcGap=1050
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-function paced(transport,outer,clock=Date.now,wait=sleep,stats=null){
+function paced(transport,outer,clock=Date.now,wait=sleep,stats=null,origin=network.rpcURL){
  let next=0,streak=0,tail=Promise.resolve()
  return (url,body,signal,timeout)=>{
-  if(url!==network.rpcURL)return transport(url,body,signal,timeout)
+  if(url!==origin)return transport(url,body,signal,timeout)
   const run=tail.then(async()=>{
    check(!outer.aborted&&!signal.aborted,'TIMEOUT')
    // Honor upstream pacing even when a failed batch yielded only a subset of results.
@@ -100,11 +103,13 @@ function bounded(read,signal){
   return pending.get(key).then(value=>structuredClone(value))
  }
 }
-function clients(signal,stats=telemetry.create()){
- const transport=telemetry.measured(send,stats,network)
+function clients(signal,stats=telemetry.create(),env='testnet'){
+ check(Object.hasOwn(profiles,env),'INVALID_ENVIRONMENT')
+ const {network,hyper,deployment}=profiles[env]
+ const transport=telemetry.measured((url,body,s,timeout)=>send(url,body,s,timeout,env),stats,network)
  // Only one envelope in flight per RPC. HyperEVM is a separate origin and
  // never shares evidence or quotas with Elysium.
- const pool=reads.create(paced(transport,signal,Date.now,sleep,stats.elysium),{capacity:1,spacing:550,timeout:8500})
+ const pool=reads.create(paced(transport,signal,Date.now,sleep,stats.elysium,network.rpcURL),{capacity:1,spacing:550,timeout:8500})
  const post=async(url,body,s)=>{
   for(let i=0;;i++){
    try{return await transport(url,body,s,6500)}
@@ -118,7 +123,7 @@ function clients(signal,stats=telemetry.create()){
   }
  }
  const direct=bounded(pool(network,signal,'position'),signal)
- return {stats,handoff:async(remote)=>{await sleep(Math.max(rpcGap,Math.max(stats.elysium.retryAt,remote?.elysium?.retryAt||0)-Date.now()));check(!signal.aborted,'TIMEOUT')},direct,call:require('./group.cjs').grouped(direct,a,h),l1:pool(hyper,signal,'position'),post,signal}
+ return {stats,handoff:async(remote)=>{await sleep(Math.max(rpcGap,Math.max(stats.elysium.retryAt,remote?.elysium?.retryAt||0)-Date.now()));check(!signal.aborted,'TIMEOUT')},direct,call:deployment?require('./group.cjs').grouped(direct,a,h):direct,l1:pool(hyper,signal,'position'),post,signal}
 }
 async function canonical(call,b){
  const x=await call('eth_getBlockByNumber',[b.number,false])
@@ -126,7 +131,7 @@ async function canonical(call,b){
 }
 async function head(call,expected=pins){
  const [id,b]=await Promise.all([call('eth_chainId'),call('eth_getBlockByNumber',['latest',false])])
- check(quantity(id)===BigInt(expected.chain)&&expected.chain===99801,'WRONG_CHAIN')
+ check(quantity(id)===BigInt(expected.chain)&&profile(expected).network.chain===expected.chain,'WRONG_CHAIN')
  check(hash(b?.hash)&&quantity(b.number)>0n&&P.fresh(Number(quantity(b.timestamp))*1000),'STALE_BLOCK')
  return {hash:b.hash,number:b.number,timestamp:b.timestamp}
 }
@@ -137,6 +142,7 @@ async function read(call,to,iface,name,tag){
  return name==='first'?result.toObject():result[0]
 }
 function verify(g,p=pins){
+ profile(p)
  for(const key of [...roles,'treasury','recoveryAdmin','guardian','account','base','usd'])
   check(g[key]===p[key],'WRONG_ROLE_OR_ASSET')
  check(p.amm!==p.mandate&&g.hedgeMandate===p.mandate&&g.vault===p.amm,'WRONG_BINDING')

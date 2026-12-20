@@ -56,7 +56,7 @@ async function simulate(io,address,p=pins,operator=false){
  if(p===pins)checkProfile(g,operator?afterRotation:beforeRotation)
  const review=request(g,witness,p,operator),tx=review.transaction,tag=g.block.number
  const [info,code,confirmed,pending,sim,estimate,price,balance,witnessBalance,witnessNonce]=await Promise.all([
-  P.capture(C.network,io.post,p.account,io.signal),io.call('eth_getCode',[witness,tag]),
+  P.capture(require("./networks.cjs").profile(p).network,io.post,p.account,io.signal),io.call('eth_getCode',[witness,tag]),
   io.call('eth_getTransactionCount',[p.treasury,'latest']),io.call('eth_getTransactionCount',[p.treasury,'pending']),
   io.call('eth_call',[tx,tag]),io.call('eth_estimateGas',[tx]),io.call('eth_gasPrice'),io.call('eth_getBalance',[p.treasury,tag]),
   io.call('eth_getBalance',[witness,tag]),io.call('eth_getTransactionCount',[witness,tag])
@@ -90,7 +90,7 @@ function checkReview(review,old,witness,p=pins){
 }
 async function verify(io,review,txHash,p=pins){
  const call=io.call,witness=candidate(review.witness,p)
- check(C.hash(txHash)&&review.method==='rotateObserver'&&review.chain===99801,'BAD_REVIEW')
+ check(C.hash(txHash)&&review.method==='rotateObserver'&&review.chain===p.chain,'BAD_REVIEW')
  const old=await details(call,await C.readAt(call,review.before.block,p),p)
  clean(old)
  if(p===pins)checkProfile(old,beforeRotation)

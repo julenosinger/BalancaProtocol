@@ -4,11 +4,12 @@ const P=require('../vault/positions.cjs')
 const telemetry=require('./telemetry.cjs')
 const {pins,check,validate,reason}=require('./config.cjs')
 const {a,h,head,read,quantity,hash,canonical,network,snapshot,plan,fingerprint,clients}=require('./chain.cjs')
+const {profile}=require('./networks.cjs')
 const functions={witness:'attestPosition',reconciler:'reconcilePosition'}
 const selectors={witness:'0xa68bc61c',reconciler:'0x6739b8c6'}
 function compare(info,native,p=pins){
  for(const o of [info,native]){
-  check(o?.user===p.account&&o.coin==='HYPE'&&o.id===998&&o.index===135&&P.fresh(o.time),'BAD_OBSERVATION')
+  check(o?.user===p.account&&o.coin==='HYPE'&&o.id===profile(p).hyper.chain&&o.index===profile(p).index&&P.fresh(o.time),'BAD_OBSERVATION')
   check(typeof o.position==='bigint'&&typeof o.free==='bigint'&&o.free>=0n&&o.position%10000000000000000n===0n,'BAD_AMOUNT')
  }
  check(info.source==='Hyperliquid Info'&&native.source==='HyperEVM L1Read'&&hash(info.responseHash)&&hash(native.hash)&&quantity(native.height)>0n,'SOURCE_IDENTITY')
@@ -22,7 +23,7 @@ function build(role,g,info,native,p=pins){
  compare(info,native,p)
  if(role==='reconciler')check(g.first.size===native.position&&g.first.observedAt<BigInt(Math.floor(native.time/1000)),'WITNESS_MISMATCH')
  const record={address:p.mandate,values:{maxAge:g.MAX_AGE,marketId:g.marketId,account:g.account}}
- const {proof,args}=P.observation({c:network,h:record,guard:g,info,l1:role==='reconciler'?native:undefined,first:g.first})
+ const {proof,args}=P.observation({c:profile(p).network,h:record,guard:g,info,l1:role==='reconciler'?native:undefined,first:g.first})
  const data=h.encodeFunctionData(functions[role],args)
  check(data.slice(0,10)===selectors[role]&&g[role]===p[role],'BAD_FUNCTION_OR_SIGNER')
  const tx={from:g[role],to:p.mandate,value:'0x0',data}
@@ -56,7 +57,7 @@ async function simulate(io,role,g,info,native,p=pins){
   const v=await read(call,to,iface,name,b.number)
   check(name==='first'?P.digest(g.first)===P.digest(v):g[name]===v,'STATE_CHANGED')
  }),canonical(call,g.block),canonical(l1,{number:native.height,hash:native.hash,timestamp:'0x'+Math.floor(native.time/1000).toString(16)}),
-  l1('eth_chainId').then(x=>check(quantity(x)===998n,'WRONG_NETWORK'))]
+  l1('eth_chainId').then(x=>check(quantity(x)===BigInt(p.hyper),'WRONG_NETWORK'))]
  // Keep the two sender-specific operations out of mixed transport batches.
  const [price,balance,confirmed,pending]=await checked('STATE_READ_FAILED',()=>Promise.all([
   call('eth_gasPrice'),call('eth_getBalance',[tx.from,b.number]),
@@ -70,7 +71,7 @@ async function simulate(io,role,g,info,native,p=pins){
  ])
  check(raw==='0x','SIMULATION_REJECTED')
  await checked('CANONICAL_READ_FAILED',()=>Promise.all([canonical(call,b),
-  call('eth_chainId').then(x=>check(quantity(x)===99801n,'WRONG_CHAIN'))]))
+  call('eth_chainId').then(x=>check(quantity(x)===BigInt(p.chain),'WRONG_CHAIN'))]))
  check(P.fresh(info.time)&&P.fresh(native.time)&&P.fresh(Number(b.timestamp)*1000)&&plan(g).action===role,'STALE_OBSERVATION')
  const values=[gas,price,balance,confirmed,pending].map(quantity)
  let blocked=null
@@ -80,6 +81,7 @@ async function simulate(io,role,g,info,native,p=pins){
   proof,simulated:true,maySign:false}
 }
 async function sources(io,p=pins){
+ const {network}=profile(p)
  const [info,native]=await Promise.all([
   checked('INFO_FAILED',()=>P.capture(network,io.post,p.account,io.signal)),
   checked('L1_FAILED',()=>P.native(network,io.l1,p.account))
