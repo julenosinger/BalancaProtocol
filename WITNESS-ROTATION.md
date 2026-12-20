@@ -2,7 +2,13 @@
 
 **Operação ainda não autorizada.** Este é o procedimento único para revisão. Não há transação transmitida, autorização para gastar ou ativação de signatários. A decisão sobre a rotação cabe exclusivamente ao proprietário. A revisão de custódia da conta e das rotas em [AUTOMATION-CLOUDFLARE-AUDIT.md](AUTOMATION-CLOUDFLARE-AUDIT.md) ainda está incompleta.
 
-## Conferência independente de 20/12/2026
+## Revalidação de 20/12/2026 às 17:40:29 BRT
+
+**Ficha histórica, sem assinatura.** Bloco 37.329.747, hash `0x3d1ceee41b54f7e05b3bb44031fb9778fee58a8f1ae8aa27886eb39beda732b0`. Simulação atualizada com o código 2257481 e os [limites verificados](AUTOMATION-HANDOVER.md). Conferidos os endereços, bytecodes, vínculos e argumentos da tabela abaixo. Mercado pausado. Guardian ainda é o Witness. Operator ainda configurado. Sequência 1, revisão 6, ambas as epochs 1, posição e margem zero, sem ordens abertas ou primeira observação pendente.
+
+Retorno eth_call `0x`, estimativa de 110.200 unidades a 100.000.000 wei, custo estimado 0,00001102 HYPE, nonce 10 tanto confirmado quanto pendente. Sem envio. Repetir a simulação quando a auditoria e a autorização forem concluídas. Não fixar nonce, preço ou gas. Usar um arquivo novo e preservar a ficha usada na eventual assinatura.
+
+## Conferência anterior de 20/12/2026
 
 Simulação por leitura no bloco 37.322.873 da Elysium Testnet, 16:49:01 BRT. O bloco tinha hash `0x9dffabc4873d9edeeaf4f74af0e7dbfd76fb09310fddf59af2a5a06e5f53a212`. A ABI decodificou os dois endereços na ordem abaixo. O bytecode e os getters recíprocos conferiram.
 

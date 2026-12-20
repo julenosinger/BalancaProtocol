@@ -1,6 +1,10 @@
 # Auditoria da Cloudflare · Fase 1.1
 
-## Escopo efetivamente verificado em 20/12/2026
+## Atualização da transferência de 20/12/2026
+
+A [nova auditoria](AUTOMATION-HANDOVER.md#cloudflare-e-custódia) obteve acesso a Workers Observability. A amostra teve 53 eventos do coordenador. O bloqueio das rotas de oito zonas e da auditoria administrativa persiste. A lista de conferência abaixo continua válida. Incluir também Logpush da conta e o intervalo de 18:19 a 20:41 UTC. Não enviar logs brutos ou valores de credenciais.
+
+## Escopo da auditoria anterior em 20/12/2026
 
 A conexão autenticada acessou as configurações e as referências dos serviços, os domínios personalizados, o D1 e o GraphQL Analytics. A API enumerou oito zonas. As oito consultas de rotas, as consultas de membros, papéis, grupos, tokens de conta e auditoria retornaram HTTP 403. A consulta de Workers Observability também retornou 403. Não houve alteração de permissão ou de configuração na Cloudflare. Uma recusa não é evidência de ausência de rotas ou privilégios.
 
