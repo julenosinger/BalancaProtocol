@@ -47,14 +47,22 @@ function plan(key,input){
 async function prepare(key,input,call){
  const p=plan(key,input),{c}=context(key)
  const b=await head(call,c)
- const codes=await contracts(call,c,b)
  const from=p.roles.treasury
- for(const tag of ['latest','pending'])check(C.quantity(await call('eth_getTransactionCount',[from,tag]))===p.limits.nonce,'NONCE_BUSY')
- for(const addr of [from,p.amm,p.mandate])check(await call('eth_getCode',[addr,b.number])==='0x','EXPECTED_EMPTY_CODE')
- for(const addr of [p.amm,p.mandate])check(C.quantity(await call('eth_getTransactionCount',[addr,b.number]))===0n,'ADDRESS_COLLISION')
+ // Keep metadata, CREATE collision checks and balance at one height.
+ const [codes,rawBalance]=await Promise.all([
+  contracts(call,c,b),call('eth_getBalance',[from,b.number]),
+  ...[from,p.amm,p.mandate].map(async addr=>check(await call('eth_getCode',[addr,b.number])==='0x','EXPECTED_EMPTY_CODE')),
+  ...[p.amm,p.mandate].map(async addr=>check(C.quantity(await call('eth_getTransactionCount',[addr,b.number]))===0n,'ADDRESS_COLLISION'))
+ ])
+ const balance=C.quantity(rawBalance)
+ const nonces=async()=>Promise.all(['latest','pending'].map(async tag=>
+  check(C.quantity(await call('eth_getTransactionCount',[from,tag]))===p.limits.nonce,'NONCE_BUSY')))
+ await nonces()
  const tx={from,data:p.actions[0].data,value:'0x0'}
- const gas=C.quantity(await call('eth_estimateGas',[tx])),price=C.quantity(await call('eth_gasPrice'))
- const balance=C.quantity(await call('eth_getBalance',[from,b.number]))
+ const gas=C.quantity(await call('eth_estimateGas',[tx]))
+ const [rawPrice]=await Promise.all([call('eth_gasPrice'),nonces()])
+ const price=C.quantity(rawPrice)
+ check(gas>0n&&price>0n,'INVALID_GAS')
  await C.canonical(call,b)
  check(require('../vault/positions.cjs').fresh(Number(C.quantity(b.timestamp))*1000),'STALE_BLOCK')
  return {...p,block:b,codes,firstCreation:{gas,price,balance,estimatedWei:gas*price},totalCost:null}
@@ -73,10 +81,22 @@ async function verify(key,input,manifest,call){
  await C.canonical(call,f)
  return {scope:'FINALIZED_PAUSED_CONFIGURATION',block:f,amm:p.amm,mandate:p.mandate,maySign:false}
 }
+// One paced transport per CLI invocation. Never put a block response or
+// a deployment estimate inside a JSON-RPC batch with another operation.
+function deploymentReads(key,signal){
+ const network=require('./networks.cjs').profiles[key]?.network
+ check(network&&['mainnet','testnet'].includes(key),'INVALID_ENVIRONMENT')
+ const T=require('./telemetry.cjs'),stats=T.create()
+ const send=T.measured((url,body,s,ms)=>C.send(url,body,s,ms,key),stats,network)
+ const pool=require('../multi/reads.js').create(C.paced(send,signal,Date.now,undefined,stats.elysium,network.rpcURL),
+  {capacity:1,spacing:550,timeout:8500})
+ const single=pool(network,signal,'interactive'),group=pool(network,signal,'verify')
+ return C.bounded((method,args)=>(['eth_getBlockByNumber','eth_estimateGas'].includes(method)?single:group)(method,args),signal)
+}
 if(require.main===module)(async()=>{
  const [key,file,proof]=process.argv.slice(2)
  const load=f=>JSON.parse(require('node:fs').readFileSync(f,'utf8'))
- const {call}=C.clients(AbortSignal.timeout(120000),undefined,key)
+ const call=deploymentReads(key,AbortSignal.timeout(120000))
  console.log(stringify(await (proof?verify(key,load(file),load(proof),call):prepare(key,load(file),call))))
 })().catch(e=>{console.error(reason(e));process.exitCode=1})
-module.exports={plan,prepare,verify,roles,limits}
+module.exports={plan,prepare,verify,roles,limits,deploymentReads}

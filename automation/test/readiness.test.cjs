@@ -79,3 +79,19 @@ for(const [key,id] of [['mainnet',99901],['testnet',99801]])test('cost scenario 
  assert.throws(()=>run(lab,{...input,operator:E.getAddress(E.id('new operator').slice(0,42))}),/LAB_SCOPE/)
  assert.throws(()=>run({...lab,chain:1}),/LAB_SCOPE/)
 })
+for(const [key,id] of [['testnet',99801],['mainnet',99901]])test('CREATE plan invalid if nonce moves during estimate '+key,async()=>{
+ const spec=config(id);let estimated=false
+ const c=require('../fleet.cjs').context(key).c
+ const block={number:'0xaa',hash:E.id('block'),timestamp:E.toQuantity(Math.floor(Date.now()/1000))}
+ const call=async(m,[addr,tag]=[])=>{
+  if(m==='eth_chainId')return E.toQuantity(id)
+  if(m==='eth_getBlockByNumber')return block
+  if(m==='eth_getCode')return [c.usdc,c.wrapped,c.wallet,c.minter].includes(addr)?'0x1234':'0x'
+  if(m==='eth_call')return E.zeroPadValue(addr.to===c.usdc?'0x06':'0x12',32)
+  if(m==='eth_getTransactionCount')return addr===spec.treasury?(estimated&&tag==='pending'?'0x5':'0x4'):'0x0'
+  if(m==='eth_estimateGas')estimated=true
+  return '0x1'
+ }
+ await assert.rejects(R.prepare(key,spec,call),/NONCE_BUSY/)
+ assert.equal(estimated,true)
+})
