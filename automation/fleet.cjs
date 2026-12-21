@@ -83,7 +83,10 @@ function edgeClient(c,signal,request=fetch){
   }
   return JSON.parse(raw+decoder.decode())
  }
- const call=require('../multi/reads.js').create(send,{capacity:2,timeout:8500})(c,signal,'position')
+ // One public HyperEVM Mainnet envelope at a time, independent from the Alchemy lane.
+ const limited=c.key==='hyperevm-mainnet'
+ const transport=limited?C.paced(send,signal,Date.now,undefined,null,c.rpcURL):send
+ const call=require('../multi/reads.js').create(transport,{capacity:limited?1:2,timeout:8500})(c,signal,'position')
  async function post(url,q,abort){
   if(url===c.infoURL)return send(url,q,abort)
   check(url===c.rpcURL,'RPC_DENIED')

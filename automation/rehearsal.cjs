@@ -1,5 +1,5 @@
 'use strict'
-// Scheduled observation only. No user input, service binding or broadcast capability.
+// Scheduled observation only. The bound drill shares this existing daily allowance.
 const C=require('./chain.cjs'),W=require('./policy.cjs')
 const {check,reason}=require('./config.cjs')
 const {profiles}=require('./networks.cjs')
@@ -39,21 +39,41 @@ async function sample(storage,key,env,clock=Date.now,run=rehearse){
  const namespace=require('./fleet.cjs').context(key).namespace
  const slot='simulation16/'+namespace,now=clock(),prior=storage.get(slot)
  const a=storage.get('admission14/'+namespace),main=storage.get('rpc13/'+namespace)
- if(prior?.next>now||a?.inProgress||a?.error||!a?.result||a.cost?.retryAt>now||main?.result?.cost?.retryAt>now||
+ const paired=p===require('./config.cjs').postRotation&&run!==rehearse
+ const allowance=paired?2*cap:cap
+ const rotated=paired&&prior?.data?.sequence==='1'&&!prior.inProgress&&!prior.data.error&&!(prior.cost?.retryAt>now)
+ if((prior?.next>now&&!rotated)||a?.inProgress||a?.error||!a?.result||a.cost?.retryAt>now||main?.result?.cost?.retryAt>now||
    main?.result?.metrics?.primary?.error&&main.next>now)return
  const day=Math.floor(now/86400000),used=prior?.day===day?prior.used:0
- if(used+cap>24*cap)return
- const lease={day,used:used+cap,next:now+interval,at:new Date(now).toISOString(),inProgress:true}
+ if(used+allowance>24*cap)return
+ const history=prior?.history||[]
+ const delay=paired&&history.length<6?270000:interval
+ const lease={day,used:used+allowance,history,next:now+delay,at:new Date(now).toISOString(),inProgress:true}
  storage.put(slot,lease)
- const signal=AbortSignal.timeout(30000),m=meter(cap)
+ const signal=AbortSignal.timeout(30000),m=meter(allowance,paired)
  const io=C.clients(signal,undefined,key)
  io.call=scoped(alchemy(credential,signal,fetch,key,m))
  io.l1=alchemy(credential,signal,fetch,key,m,'hyperevm-'+key)
  const data=await run(io,p,clock)
+ if(paired){
+  history.push({at:lease.at,stage:data.stage,error:data.error||null,elapsedMs:data.elapsedMs,
+   oldestAgeMs:data.oldestAgeMs,witnessMs:data.witness?.elapsedMs,reconcilerMs:data.reconciler?.elapsedMs})
+  if(history.length>48)history.shift()
+  lease.latency=percentiles(history)
+ }
  storage.put(slot,{...lease,inProgress:false,used:used+m.stats.estimatedCU,next:Math.max(lease.next,m.stats.retryAt),
   cost:m.stats,data:JSON.parse(require('./cycle.cjs').stringify(data))})
 }
 function report(storage,key){
  return storage.get('simulation16/'+require('./fleet.cjs').context(key).namespace)||null
 }
-module.exports={sample,report,rehearse}
+function percentiles(history){
+ const entries=history.filter(r=>r.stage==='simulated'&&!r.error)
+ const fields=['elapsedMs','witnessMs','reconcilerMs','oldestAgeMs']
+ return Object.fromEntries(fields.map(k=>{
+  const ns=entries.map(r=>r[k]).filter(n=>Number.isSafeInteger(n)&&n>=0).sort((a,b)=>a-b)
+  const rank=q=>ns[Math.ceil(ns.length*q/100)-1]??null
+  return [k,{count:ns.length,p50:rank(50),p95:rank(95),p99:rank(99)}]
+ }))
+}
+module.exports={sample,report,rehearse,percentiles}

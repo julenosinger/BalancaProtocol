@@ -56,7 +56,9 @@ function paced(transport,outer,clock=Date.now,wait=sleep,stats=null,origin=netwo
    if(delay>6000)throw Object.assign(Error('Cooldown'),{status:429,retryAfter:String(Math.ceil(delay/1000))})
    if(delay>0)await wait(delay)
    check(!outer.aborted&&!signal.aborted,'TIMEOUT')
-   next=clock()+rpcGap
+   // Separate expensive public mainnet headers even if they finish quickly.
+   const header=origin===profiles.mainnet.network.rpcURL&&[].concat(body).some(q=>q?.method==='eth_getBlockByNumber')
+   next=clock()+(header?2300:rpcGap)
    const prior=pressure(stats)
    try{return await transport(url,body,signal,timeout)}finally{
     const hits=pressure(stats)

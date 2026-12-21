@@ -1,4 +1,5 @@
 import {WorkerEntrypoint} from 'cloudflare:workers'
+import diagnostic from './controlled/diagnostic.cjs'
 import identity from './key-preflight.cjs'
 import chain from './chain.cjs'
 import config from './config.cjs'
@@ -26,6 +27,11 @@ export default class extends WorkerEntrypoint {
       console.log(JSON.stringify({role:ROLE,blocked:config.reason(e)}))
       return {matched:false,maySign:false}
     }
+  }
+  // The only parameter is a transient read capability from a Service Binding.
+  async diagnose(port,...other){
+    if(other.length||!port||typeof port.batch!=='function')return {role:ROLE,maySign:false,error:'DENIED_TASK'}
+    return diagnostic.inspect(ROLE,this.env,port)
   }
   async inspect(task){
     try{return await policy.review(identity.publicPolicy(this.env,ROLE),ROLE,task)}

@@ -1,4 +1,5 @@
 import {DurableObject} from 'cloudflare:workers'
+import {drill} from './controlled/drill.mjs'
 import rehearsal from './rehearsal.cjs'
 import admission from './admission.cjs'
 import observer from './observer.cjs'
@@ -14,7 +15,9 @@ export class MarketCycle extends DurableObject {
   await observer.sample(storage,key,this.env)
   await logic.control(this.env.DB)
   await admission.diagnose(storage,key,this.env)
-  await rehearsal.sample(storage,key,this.env)
+  await logic.control(this.env.DB)
+  const paired=cfg.pins===cfg.postRotation?(io,p,clock)=>drill(this.env,io,p,clock):undefined
+  await rehearsal.sample(storage,key,this.env,Date.now,paired)
  }
  report(key){return {rehearsal:rehearsal.report(this.ctx.storage.kv,key),...observer.status(this.ctx.storage.kv,key),admission:admission.report(this.ctx.storage.kv,key)}}
  async tick(){
@@ -39,7 +42,7 @@ async function reports(env){
  const rows=await Promise.all(observer.keys.map(async key=>{
   try{return await scope(env,key).report(key)}catch{return {key,unavailable:true}}
  }))
- return new Response(logic.stringify({version:'1.6',consumption:admission.totals(rows),historical:true,maySign:false,writes:0,rows}),{
+ return new Response(logic.stringify({version:'1.7',profile:cfg.release,consumption:admission.totals(rows),historical:true,maySign:false,writes:0,rows}),{
   headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=30','X-Content-Type-Options':'nosniff'}})
 }
 export default {

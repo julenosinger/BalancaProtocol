@@ -10,12 +10,13 @@ const keys=Object.freeze(Object.keys(require('../multi/registry.js').chains))
 const costs=Object.freeze({eth_chainId:0,eth_getBlockByNumber:20,eth_getBalance:20,eth_getCode:20,
  eth_call:26,eth_estimateGas:20,eth_gasPrice:20,eth_getTransactionCount:20})
 const daily=270000,perSample=1200
-function meter(remaining){
+function meter(remaining,paired=false){
+ const sessions=paired===true?2:1
  const stats={requests:0,methods:{},estimatedCU:0,headersMs:0,successHTTP:0,rateLimits:0,retryAt:0}
  return {stats,charge(body){
   const calls=[].concat(body)
   const units=calls.reduce((n,q)=>{check(Object.hasOwn(costs,q.method),'RPC_DENIED');return n+costs[q.method]},0)
-  check(stats.estimatedCU+units<=Math.min(perSample,remaining)&&stats.requests<24,'CU_BUDGET')
+  check(stats.estimatedCU+units<=Math.min(perSample*sessions,remaining)&&stats.requests<24*sessions,'CU_BUDGET')
   stats.estimatedCU+=units
   for(const {method} of calls)stats.methods[method]=(stats.methods[method]||0)+1
   stats.requests++
