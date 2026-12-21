@@ -67,6 +67,20 @@ async function prepare(key,input,call){
  check(require('../vault/positions.cjs').fresh(Number(C.quantity(b.timestamp))*1000),'STALE_BLOCK')
  return {...p,block:b,codes,firstCreation:{gas,price,balance,estimatedWei:gas*price},totalCost:null}
 }
+// Derive a runtime profile only from the verified deployment and the anchored getters.
+function hydrate(candidate){
+ const {c,scope}=context('mainnet')
+ check(candidate.chain===c.chain&&candidate.hyper===scope.hyper.chain&&candidate.base===c.wrapped&&
+  candidate.usd===c.usdc&&candidate.operator===E.ZeroAddress&&candidate.age===300,'WRONG_TARGET')
+ for(const k of ['base','usd','amm','mandate'])check(C.hash(candidate.code?.[k]),'BYTECODE_MISMATCH')
+ const p=Object.freeze({...candidate,code:Object.freeze({...candidate.code}),minMargin:BigInt(candidate.minMargin),gasCeiling:BigInt(candidate.gasCeiling)})
+ require('./networks.cjs').profile(p)
+ const ids=[...roles.filter(k=>k!=='operator'),'amm','mandate','base','usd'].map(k=>E.getAddress(p[k]))
+ check(new Set(ids).size===ids.length&&ids.every(a=>BigInt(a)>65535n)&&p.minMargin>0n&&p.gasCeiling>0n,'ROLE_ISOLATION')
+ check(p.market===E.keccak256(E.AbiCoder.defaultAbiCoder().encode(['string','uint256','address','address','address'],
+  ['Balanca.Position.v1',p.chain,p.amm,p.base,p.usd])),'WRONG_MARKET')
+ return p
+}
 async function verify(key,input,manifest,call){
  const p=plan(key,input),{c}=context(key)
  const f=await head(call,c,'finalized')
@@ -78,8 +92,14 @@ async function verify(key,input,manifest,call){
  for(const role of roles.slice(0,-1))checks.push([roles.indexOf(role)<5?v:h,role,p.roles[role]])
  for(const name of limits)checks.push([limits.indexOf(name)<7?v:h,name,p.limits[name]])
  for(const [read,field,value] of checks)check((await read(field))[0]===value,'STATE_MISMATCH')
+ const runtime={chain:c.chain,hyper:context(key).scope.hyper.chain,age:300,minMargin:p.limits.minMargin,
+  gasCeiling:500000n,writesPerDay:0,market:(await h('marketId'))[0],amm:p.amm,mandate:p.mandate,base:c.wrapped,usd:c.usdc,
+  ...p.roles,operator:E.ZeroAddress,code:{}}
+ for(const k of ['base','usd','amm','mandate'])runtime.code[k]=E.keccak256(await call('eth_getCode',[runtime[k],f.number]))
+ const profile=key==='mainnet'?hydrate(runtime):runtime
+ await C.readAt(call,f,profile)
  await C.canonical(call,f)
- return {scope:'FINALIZED_PAUSED_CONFIGURATION',block:f,amm:p.amm,mandate:p.mandate,maySign:false}
+ return {scope:'FINALIZED_PAUSED_CONFIGURATION',block:f,amm:p.amm,mandate:p.mandate,profile,maySign:false}
 }
 // One paced transport per CLI invocation. Never put a block response or
 // a deployment estimate inside a JSON-RPC batch with another operation.
@@ -99,4 +119,4 @@ if(require.main===module)(async()=>{
  const call=deploymentReads(key,AbortSignal.timeout(120000))
  console.log(stringify(await (proof?verify(key,load(file),load(proof),call):prepare(key,load(file),call))))
 })().catch(e=>{console.error(reason(e));process.exitCode=1})
-module.exports={plan,prepare,verify,roles,limits,deploymentReads}
+module.exports={plan,prepare,verify,hydrate,roles,limits,deploymentReads}

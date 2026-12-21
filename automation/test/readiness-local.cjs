@@ -62,11 +62,14 @@ async function run(){
  }
  await call('anvil_mine',['0x42','0x1'])
  const result=await R.verify(key,input,manifest,call)
+ assert.equal(result.profile.amm,p.amm)
+ assert.equal(result.profile.operator,E.ZeroAddress)
+ if(key==='mainnet')assert.deepEqual(R.hydrate(JSON.parse(stringify(result.profile))),result.profile)
  const estimate=gas.reduce((n,x)=>n+x.estimate,0n),used=steps.reduce((n,x)=>n+BigInt(x[1]),0n)
  assert(estimate>=used)
  const price=process.argv[4]?BigInt(process.argv[4]):null
  if(price!==null)assert(price>0n)
- console.log(stringify({labOnly:true,planHash:require('../audit/budget.cjs').fingerprint(p),chain:c.chain,steps,scope:result.scope,gas,estimate,used,
+ console.log(stringify({labOnly:true,profile:result.profile,planHash:require('../audit/budget.cjs').fingerprint(p),chain:c.chain,steps,scope:result.scope,gas,estimate,used,
   indicativeWei:price===null?null:estimate*price,assumedGasPriceWei:price,maySign:false,
   ...(process.argv[3]?{labManifest:manifest}:{} )}))
  await assert.rejects(R.verify(key,{...input,minMargin:String(BigInt(input.minMargin)+1n)},manifest,call),/STATE_MISMATCH/)

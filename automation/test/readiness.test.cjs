@@ -24,6 +24,19 @@ for(const [key,chain] of [['testnet',99801],['mainnet',99901]]){
 test('Mainnet refuses existing Testnet identities',()=>{
  for(const k of R.roles)assert.throws(()=>R.plan('mainnet',{...config(99901),[k]:pins[k]}),/ROLE_ISOLATION/)
 })
+test('production profile hydration requires independent identities, tokens, chain and Market ID',()=>{
+ const input=config(99901),v=R.plan('mainnet',input)
+ const c=require('../fleet.cjs').context('mainnet').c
+ const p={chain:99901,hyper:999,base:c.wrapped,usd:c.usdc,amm:v.amm,mandate:v.mandate,
+  market:E.keccak256(E.AbiCoder.defaultAbiCoder().encode(['string','uint256','address','address','address'],
+    ['Balanca.Position.v1',99901,v.amm,c.wrapped,c.usdc])),
+  ...v.roles,age:300,minMargin:'10000000',gasCeiling:'500000',operator:E.ZeroAddress,
+  code:Object.fromEntries(['amm','mandate','base','usd'].map(k=>[k,E.id('fixture/'+k)]))}
+ assert.equal(R.hydrate(p).gasCeiling,500000n)
+ for(const drift of [{market:pins.market},{amm:pins.amm},{base:pins.base},{hyper:998},{guardian:p.witness},
+  {witness:pins.reconciler},{operator:input.operator},{gasCeiling:0},{age:301},{code:{}}])
+  assert.throws(()=>R.hydrate({...p,...drift}))
+})
 function state(){
  return {...p,marketId:p.market,vault:p.amm,hedgeMandate:p.mandate,paused:true,unit:10n**18n,
  MAX_AGE:300n,riskConfigured:true,active:E.ZeroHash,pending:0n,first:{observedAt:0n},positionAt:750n,marginAt:750n,margin:p.minMargin,

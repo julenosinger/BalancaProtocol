@@ -153,6 +153,14 @@ for(const key of Object.keys(keys)){
   const {c}=context(key),s=scenario(c.env)
   const r=simulate(key,s)
   assert.equal(r.proposal.order,-(10n**18n))
+  const {quantities:q}=r
+  assert.deepEqual([q.observed,q.desired,q.proposed,q.executable,q.sent,q.filled,q.residual],
+   [0n,-(10n**18n),-(10n**18n),-(10n**18n),0n,0n,10n**18n])
+  const over=simulate(key,{...s,position:-2n*10n**18n}).quantities
+  assert.equal(over.overhedged,true)
+  assert.equal(over.residual,-(10n**18n))
+  assert.equal(over.filled,0n)
+  assert(over.proposed>0n)
   assert.equal(r.writes,0)
   assert.equal(r.account.capital.Arc,18000000n)
   const gap=simulate(key,{...s,equity:0n})

@@ -19,11 +19,23 @@ function simulate(key,scenario){
  const need=(deficit+USD_SCALE-1n)/USD_SCALE
  const routes=need?lab.routes(account.capital,need,scenario.routes):[]
  const exposure=require('./exposure.cjs').explain(account.held,target,position,account.freeMargin,minimumFree,scenario.paused!==false)
- const output={namespace,mode,account,exposure,topUpUSDC:need,routes,proposal:null,maySign:false,writes:0}
+ const quantities={observed:position,desired:null,proposed:0n,executable:0n,sent:0n,filled:0n,
+  residual:exposure.residual,net:exposure.net,gross:exposure.gross,source:'scenario',signed:false}
+ const output={namespace,mode,account,exposure,quantities,topUpUSDC:need,routes,proposal:null,maySign:false,writes:0}
  if(scenario.paused!==false||deficit||equity<=0n)return {...output,hold:'PAUSE_OR_MARGIN'}
  check(policy.maxBasis<=100n&&market.index===context(key).scope.index,'WRONG_MARKET_OR_POLICY')
  check(policy.orders.every(x=>x.env===env&&x.mode===mode),'ORDER_SCOPE')
  const proposed=strategy.plan(account,market,policy)
+ // Strategy quantities are projections. Only a new reconciled position changes current exposure.
+ const gap=proposed.desired-position
+ quantities.desired=proposed.desired
+ quantities.proposed=gap<0n?-proposed.requested:proposed.requested
+ quantities.executable=proposed.order
+ quantities.projectedIncludingOpen=proposed.projected
+ quantities.overhedged=position*exposure.deviation<0n&&positive(position)+positive(-position)>
+  positive(exposure.deviation)+positive(-exposure.deviation)
+ quantities.fundingCost=proposed.carry
+ quantities.executionCost=proposed.cost
  const explanation={style:policy.style,ratioBps:proposed.ratio,projectedPosition:proposed.projected,
   order:proposed.order,eligible:proposed.eligible,remaining:proposed.unrouted,afterFill:proposed.residual,
   cost:proposed.cost,carry:proposed.carry,depth:proposed.depth,slippageBps:proposed.impact,
