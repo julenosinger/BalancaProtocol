@@ -63,3 +63,22 @@ for(const env of ['testnet','mainnet'])test(env+' rejects token substitution eve
  }
  await assert.rejects(inspect(env,read),/WRONG_TOKEN/)
 })
+
+test('a Mainnet worker set cannot reuse the Testnet Durable Object namespace or D1 database',()=>{
+ const e=require('../../vault/node_modules/ethers')
+ const t=fixture(),f=fixture('mainnet')
+ const live={...p,chain:99901,hyper:999,operator:e.ZeroAddress,base:context('mainnet').c.wrapped,usd:context('mainnet').c.usdc}
+ for(const k of ['treasury','witness','reconciler','guardian','account','reporter','verifier','recoveryAdmin','amm','mandate'])
+  live[k]=e.getAddress(e.id('test-role/'+k).slice(0,42))
+ live.market=e.id('namespace-fixture')
+ const changed={AMM_ADDRESS:live.amm,HEDGE_MANDATE_ADDRESS:live.mandate,MARKET_ID:live.market,DEDICATED_ACCOUNT:live.account}
+ for(const worker of Object.values(f.metadata.services)){
+  for(const b of worker.bindings)if(changed[b.name])b.text=changed[b.name]
+ }
+ Object.assign(f.metadata.services,t.metadata.services)
+ const checked=verify(live,f.metadata,f.files,{database:f.database})
+ assert.equal(checked.coordinator.namespace,'balanca/v4/mainnet/99901')
+ for(const db of [undefined,t.database])assert.throws(()=>verify(live,f.metadata,f.files,{database:db}),/ISOLATION/)
+ f.coordinator.bindings.find(b=>b.name==='CYCLES').namespace_id='testnet'
+ assert.throws(()=>verify(live,f.metadata,f.files,{database:f.database}),/ISOLATION/)
+})

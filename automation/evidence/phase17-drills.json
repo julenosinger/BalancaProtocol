@@ -1,0 +1,691 @@
+[
+  {
+    "at": "2026-12-21T19:50:32.705Z",
+    "cost": {
+      "requests": 29,
+      "methods": {
+        "eth_chainId": 7,
+        "eth_getBlockByNumber": 15,
+        "eth_getCode": 11,
+        "eth_call": 9,
+        "eth_gasPrice": 1,
+        "eth_getTransactionCount": 2,
+        "eth_estimateGas": 1
+      },
+      "estimatedCU": 834,
+      "headersMs": 1669,
+      "successHTTP": 29,
+      "rateLimits": 0,
+      "retryAt": 0
+    },
+    "data": {
+      "version": "1.7",
+      "historical": true,
+      "chain": 99801,
+      "hyper": 998,
+      "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "writes": 0,
+      "maySign": false,
+      "stage": "simulated",
+      "reconciler": {
+        "matched": true,
+        "role": "reconciler",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "481142200000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x712ae18e7f8ad85d458aaaa0b521c3afc814d4cd88007f2ebbb1af0175100199",
+          "number": "0x23c733b",
+          "timestamp": "0x6b298308"
+        },
+        "action": "witness",
+        "stage": "authorized",
+        "times": {
+          "snapshot": 336
+        },
+        "maySign": false,
+        "elapsedMs": 430
+      },
+      "witness": {
+        "matched": true,
+        "role": "witness",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "1000000000000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x33acbf33e9586c3f074a06860d2e0d68e3d1593e4cc30661cb8514eb320bc370",
+          "number": "0x23c733d",
+          "timestamp": "0x6b298308"
+        },
+        "action": "witness",
+        "stage": "simulated",
+        "times": {
+          "snapshot": 308,
+          "sources": 524,
+          "quotes": 238,
+          "simulation": 773
+        },
+        "maySign": false,
+        "blocked": "DIVERGENT_PRICE",
+        "method": "attestPosition",
+        "selector": "0xa68bc61c",
+        "hash": "0x35d1ea1cd65b6c9832ea5ae29a6ca2467fbbe8ad117f818c1e3f9d2e88a747c3",
+        "infoHash": "0x241768956ff8f9e7e73cf013fd8831b48b2183fbd98a8990015a8bf795772982",
+        "infoTime": 1797882633495,
+        "position": "0",
+        "free": "0",
+        "externalHyperEVM": {
+          "height": "0x457ee85",
+          "hash": "0x4daf50419defc9bdbebeceac88a3fd80796f16b2903f782ec5bf590139e08276",
+          "time": 1797882633000,
+          "markRaw": "574590",
+          "oracleRaw": "1099970"
+        },
+        "gas": "214464",
+        "gasPrice": "100000000",
+        "nonce": "0",
+        "simulationBlock": {
+          "hash": "0xe42076666b74ac7faf27c85c7d47c33a9997642630f4325c7373a4ce7de4f4bd",
+          "number": "0x23c733e",
+          "timestamp": "0x6b298309"
+        },
+        "openOrders": 0,
+        "elapsedMs": 1908
+      },
+      "oldestAgeMs": 2116,
+      "blocked": "DIVERGENT_PRICE",
+      "role": "witness",
+      "method": "attestPosition",
+      "sequence": "2",
+      "block": {
+        "hash": "0xe42076666b74ac7faf27c85c7d47c33a9997642630f4325c7373a4ce7de4f4bd",
+        "number": "0x23c733e",
+        "timestamp": "0x6b298309"
+      },
+      "gas": "214464",
+      "position": "0",
+      "free": "0",
+      "elapsedMs": 2411
+    }
+  },
+  {
+    "at": "2026-12-21T19:55:24.902Z",
+    "cost": {
+      "requests": 29,
+      "methods": {
+        "eth_chainId": 7,
+        "eth_getBlockByNumber": 15,
+        "eth_getCode": 11,
+        "eth_call": 9,
+        "eth_gasPrice": 1,
+        "eth_getTransactionCount": 2,
+        "eth_estimateGas": 1
+      },
+      "estimatedCU": 834,
+      "headersMs": 1595,
+      "successHTTP": 29,
+      "rateLimits": 0,
+      "retryAt": 0
+    },
+    "data": {
+      "version": "1.7",
+      "historical": true,
+      "chain": 99801,
+      "hyper": 998,
+      "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "writes": 0,
+      "maySign": false,
+      "stage": "simulated",
+      "reconciler": {
+        "matched": true,
+        "role": "reconciler",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "481142200000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x73179f8676962fb5103106fba0e32e52ae916f14c851c6e4ec4792a047c73b0a",
+          "number": "0x23c75a3",
+          "timestamp": "0x6b29842c"
+        },
+        "action": "witness",
+        "stage": "authorized",
+        "times": {
+          "snapshot": 444
+        },
+        "maySign": false,
+        "elapsedMs": 475
+      },
+      "witness": {
+        "matched": true,
+        "role": "witness",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "1000000000000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x853fc18c55f2d3eb11c35c9156cf9d4a0bb540b760ea88244a960d7a3e741a0c",
+          "number": "0x23c75a5",
+          "timestamp": "0x6b29842d"
+        },
+        "action": "witness",
+        "stage": "simulated",
+        "times": {
+          "snapshot": 410,
+          "sources": 370,
+          "quotes": 136,
+          "simulation": 784
+        },
+        "maySign": false,
+        "blocked": "DIVERGENT_PRICE",
+        "method": "attestPosition",
+        "selector": "0xa68bc61c",
+        "hash": "0xf95cc024a26068df927f0e0cac28be1ef0b73fffa1514a65da49d34b2b1e7626",
+        "infoHash": "0x3804bd69000c5b956c1f91169f69bd31bf1427f9974059dbfb175d27a7a3bddf",
+        "infoTime": 1797882925840,
+        "position": "0",
+        "free": "0",
+        "externalHyperEVM": {
+          "height": "0x457efae",
+          "hash": "0xe83c583af4e3e1e1c73ade9cb7effb8026e65ce9579bea8b0de246aff70a2bce",
+          "time": 1797882925000,
+          "markRaw": "588525",
+          "oracleRaw": "1099970"
+        },
+        "gas": "214451",
+        "gasPrice": "100000000",
+        "nonce": "0",
+        "simulationBlock": {
+          "hash": "0x0dfd56181fe26d58b04eabb7144495353740ffb2c88cd0994bd5ae97b7b8dea2",
+          "number": "0x23c75a7",
+          "timestamp": "0x6b29842e"
+        },
+        "openOrders": 0,
+        "elapsedMs": 1799
+      },
+      "oldestAgeMs": 2291,
+      "paused": true,
+      "blocked": "DIVERGENT_PRICE",
+      "role": "witness",
+      "method": "attestPosition",
+      "sequence": "2",
+      "block": {
+        "hash": "0x0dfd56181fe26d58b04eabb7144495353740ffb2c88cd0994bd5ae97b7b8dea2",
+        "number": "0x23c75a7",
+        "timestamp": "0x6b29842e"
+      },
+      "gas": "214451",
+      "position": "0",
+      "free": "0",
+      "elapsedMs": 2389
+    }
+  },
+  {
+    "at": "2026-12-21T20:00:27.492Z",
+    "cost": {
+      "requests": 29,
+      "methods": {
+        "eth_chainId": 7,
+        "eth_getBlockByNumber": 15,
+        "eth_getCode": 11,
+        "eth_call": 9,
+        "eth_gasPrice": 1,
+        "eth_getTransactionCount": 2,
+        "eth_estimateGas": 1
+      },
+      "estimatedCU": 834,
+      "headersMs": 1773,
+      "successHTTP": 29,
+      "rateLimits": 0,
+      "retryAt": 0
+    },
+    "data": {
+      "version": "1.7",
+      "historical": true,
+      "chain": 99801,
+      "hyper": 998,
+      "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "writes": 0,
+      "maySign": false,
+      "stage": "simulated",
+      "reconciler": {
+        "matched": true,
+        "role": "reconciler",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "481142200000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x303a78824701a08b9f3cf8da2c1318ffa208cb2e778223ac3ee7bd9cc2ef5270",
+          "number": "0x23c780b",
+          "timestamp": "0x6b29855b"
+        },
+        "action": "witness",
+        "stage": "authorized",
+        "times": {
+          "snapshot": 393
+        },
+        "maySign": false,
+        "elapsedMs": 353
+      },
+      "witness": {
+        "matched": true,
+        "role": "witness",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "1000000000000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x06e3d648809d813cca09bc478832a5dad79e86d696d322e1fe5c07bfd9e81b17",
+          "number": "0x23c780c",
+          "timestamp": "0x6b29855b"
+        },
+        "action": "witness",
+        "stage": "simulated",
+        "times": {
+          "snapshot": 364,
+          "sources": 505,
+          "quotes": 202,
+          "simulation": 804
+        },
+        "maySign": false,
+        "blocked": "DIVERGENT_PRICE",
+        "method": "attestPosition",
+        "selector": "0xa68bc61c",
+        "hash": "0x384fb1bd511dba464c8344b166b203852064862f20b8110e6cc236601d79e686",
+        "infoHash": "0x6728d7e3992047eb4cdb38dde2e9f1105fd01e7db0dd9ad9ad4226d9d48574d6",
+        "infoTime": 1797883228201,
+        "position": "0",
+        "free": "0",
+        "externalHyperEVM": {
+          "height": "0x457f0e2",
+          "hash": "0xbc268709df1d8374137718f9e94280cf435f66c9023e6d6df46af040b2dbc4d0",
+          "time": 1797883228000,
+          "markRaw": "598412",
+          "oracleRaw": "1099970"
+        },
+        "gas": "214499",
+        "gasPrice": "100000000",
+        "nonce": "0",
+        "simulationBlock": {
+          "hash": "0x1a5e507093db02c9062bd8993c15a97354da90de42894220a095f280ad9a41e7",
+          "number": "0x23c780d",
+          "timestamp": "0x6b29855c"
+        },
+        "openOrders": 0,
+        "elapsedMs": 1920
+      },
+      "oldestAgeMs": 1868,
+      "paused": true,
+      "blocked": "DIVERGENT_PRICE",
+      "role": "witness",
+      "method": "attestPosition",
+      "sequence": "2",
+      "block": {
+        "hash": "0x1a5e507093db02c9062bd8993c15a97354da90de42894220a095f280ad9a41e7",
+        "number": "0x23c780d",
+        "timestamp": "0x6b29855c"
+      },
+      "gas": "214499",
+      "position": "0",
+      "free": "0",
+      "elapsedMs": 2376
+    }
+  },
+  {
+    "at": "2026-12-21T20:05:24.830Z",
+    "cost": {
+      "requests": 29,
+      "methods": {
+        "eth_chainId": 7,
+        "eth_getBlockByNumber": 15,
+        "eth_getCode": 11,
+        "eth_call": 9,
+        "eth_gasPrice": 1,
+        "eth_getTransactionCount": 2,
+        "eth_estimateGas": 1
+      },
+      "estimatedCU": 834,
+      "headersMs": 1591,
+      "successHTTP": 29,
+      "rateLimits": 0,
+      "retryAt": 0
+    },
+    "data": {
+      "version": "1.7",
+      "historical": true,
+      "chain": 99801,
+      "hyper": 998,
+      "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "writes": 0,
+      "maySign": false,
+      "stage": "simulated",
+      "reconciler": {
+        "matched": true,
+        "role": "reconciler",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "481142200000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0xadbce33362c04b9bde6bd1aadb729fe7219d3d73f268232b56927eb46b0622e3",
+          "number": "0x23c7ab8",
+          "timestamp": "0x6b298684"
+        },
+        "action": "witness",
+        "stage": "authorized",
+        "times": {
+          "snapshot": 459
+        },
+        "maySign": false,
+        "elapsedMs": 387
+      },
+      "witness": {
+        "matched": true,
+        "role": "witness",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "1000000000000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0xb4dc48fefc4f45886469c339e1ad8d86c3bfd1fbd8a31f694b4492dabe04a958",
+          "number": "0x23c7ab9",
+          "timestamp": "0x6b298685"
+        },
+        "action": "witness",
+        "stage": "simulated",
+        "times": {
+          "snapshot": 375,
+          "sources": 318,
+          "quotes": 149,
+          "simulation": 775
+        },
+        "maySign": false,
+        "blocked": "DIVERGENT_PRICE",
+        "method": "attestPosition",
+        "selector": "0xa68bc61c",
+        "hash": "0x10ce6e506493626163b1f127fb8c5cfc2374f60067c67d54fb7d3ed7712e119d",
+        "infoHash": "0x0e5e292471e2f8a65a6708c6250a82d5faf02afc018aa60c9a1c69ca61c7149e",
+        "infoTime": 1797883525623,
+        "position": "0",
+        "free": "0",
+        "externalHyperEVM": {
+          "height": "0x457f210",
+          "hash": "0xc238714927b2ef469c944607da6a42d75d471dc899a5455f4a80d2f7e69dfb01",
+          "time": 1797883525000,
+          "markRaw": "626240",
+          "oracleRaw": "1099970"
+        },
+        "gas": "214500",
+        "gasPrice": "100000000",
+        "nonce": "0",
+        "simulationBlock": {
+          "hash": "0xf9992a8c20772005cc69726b7d15df70270fe906562006fd83af83eea2789a80",
+          "number": "0x23c7abb",
+          "timestamp": "0x6b298685"
+        },
+        "openOrders": 0,
+        "elapsedMs": 1695
+      },
+      "oldestAgeMs": 2021,
+      "paused": true,
+      "blocked": "DIVERGENT_PRICE",
+      "role": "witness",
+      "method": "attestPosition",
+      "sequence": "2",
+      "block": {
+        "hash": "0xf9992a8c20772005cc69726b7d15df70270fe906562006fd83af83eea2789a80",
+        "number": "0x23c7abb",
+        "timestamp": "0x6b298685"
+      },
+      "gas": "214500",
+      "position": "0",
+      "free": "0",
+      "elapsedMs": 2191
+    }
+  },
+  {
+    "at": "2026-12-21T20:10:27.619Z",
+    "cost": {
+      "requests": 27,
+      "methods": {
+        "eth_chainId": 7,
+        "eth_getBlockByNumber": 15,
+        "eth_getCode": 7,
+        "eth_call": 9,
+        "eth_gasPrice": 1,
+        "eth_getTransactionCount": 2,
+        "eth_estimateGas": 1
+      },
+      "estimatedCU": 754,
+      "headersMs": 1562,
+      "successHTTP": 27,
+      "rateLimits": 0,
+      "retryAt": 0
+    },
+    "data": {
+      "version": "1.7",
+      "historical": true,
+      "chain": 99801,
+      "hyper": 998,
+      "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "writes": 0,
+      "maySign": false,
+      "stage": "simulated",
+      "reconciler": {
+        "matched": true,
+        "role": "reconciler",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "481142200000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x9637b14016dfa80be9f22adf7b71cc0374f3fa203a9d8d7038f0554a6a827a03",
+          "number": "0x23c7d15",
+          "timestamp": "0x6b2987b3"
+        },
+        "action": "witness",
+        "stage": "authorized",
+        "times": {
+          "snapshot": 344
+        },
+        "maySign": false,
+        "elapsedMs": 318
+      },
+      "witness": {
+        "matched": true,
+        "role": "witness",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "1000000000000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x9637b14016dfa80be9f22adf7b71cc0374f3fa203a9d8d7038f0554a6a827a03",
+          "number": "0x23c7d15",
+          "timestamp": "0x6b2987b3"
+        },
+        "action": "witness",
+        "stage": "simulated",
+        "times": {
+          "snapshot": 632,
+          "sources": 518,
+          "quotes": 113,
+          "simulation": 866
+        },
+        "maySign": false,
+        "blocked": "DIVERGENT_PRICE",
+        "method": "attestPosition",
+        "selector": "0xa68bc61c",
+        "hash": "0x908d9e0d33fdc8901a9b88a0d993c73505c53fc28705cd2f5ef5649af3405129",
+        "infoHash": "0xd0bbdb54e7e1bd681d0d6a7e55d0a65e737e4b4c54be362d67ae1907b5e82965",
+        "infoTime": 1797883828551,
+        "position": "0",
+        "free": "0",
+        "externalHyperEVM": {
+          "height": "0x457f344",
+          "hash": "0x3f6650534636c7daed8999b107627e2346914bf64ea77ba9189476e5a4e1b478",
+          "time": 1797883828000,
+          "markRaw": "626240",
+          "oracleRaw": "1099970"
+        },
+        "gas": "214499",
+        "gasPrice": "100000000",
+        "nonce": "0",
+        "simulationBlock": {
+          "hash": "0xdc28a0af7f496b93c27f2adb5cd522321e57e39ef1860d094be24b90bb3057d5",
+          "number": "0x23c7d17",
+          "timestamp": "0x6b2987b4"
+        },
+        "openOrders": 0,
+        "elapsedMs": 2173
+      },
+      "oldestAgeMs": 2194,
+      "paused": true,
+      "blocked": "DIVERGENT_PRICE",
+      "role": "witness",
+      "method": "attestPosition",
+      "sequence": "2",
+      "block": {
+        "hash": "0xdc28a0af7f496b93c27f2adb5cd522321e57e39ef1860d094be24b90bb3057d5",
+        "number": "0x23c7d17",
+        "timestamp": "0x6b2987b4"
+      },
+      "gas": "214499",
+      "position": "0",
+      "free": "0",
+      "elapsedMs": 2575
+    }
+  },
+  {
+    "at": "2026-12-21T20:15:25.060Z",
+    "cost": {
+      "requests": 28,
+      "methods": {
+        "eth_chainId": 8,
+        "eth_getBlockByNumber": 16,
+        "eth_getCode": 7,
+        "eth_call": 9,
+        "eth_gasPrice": 1,
+        "eth_getTransactionCount": 2,
+        "eth_estimateGas": 1
+      },
+      "estimatedCU": 774,
+      "headersMs": 1368,
+      "successHTTP": 28,
+      "rateLimits": 0,
+      "retryAt": 0
+    },
+    "data": {
+      "version": "1.7",
+      "historical": true,
+      "chain": 99801,
+      "hyper": 998,
+      "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "writes": 0,
+      "maySign": false,
+      "stage": "simulated",
+      "reconciler": {
+        "matched": true,
+        "role": "reconciler",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "481142200000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x8b17b928e4206f6bf905e2561e80451a29b6507033e6cd8870d9540f83c7037f",
+          "number": "0x23c7fe6",
+          "timestamp": "0x6b2988dc"
+        },
+        "action": "witness",
+        "stage": "authorized",
+        "times": {
+          "snapshot": 392
+        },
+        "maySign": false,
+        "elapsedMs": 332
+      },
+      "witness": {
+        "matched": true,
+        "role": "witness",
+        "sequence": "2",
+        "revision": "7",
+        "epoch": "1",
+        "balance": "1000000000000000",
+        "fingerprint": "0x27f3bbd08cda8d8da8e8993b417410f0a715a1abdb8044ba99ba2fd4d898a415",
+        "block": {
+          "hash": "0x8b17b928e4206f6bf905e2561e80451a29b6507033e6cd8870d9540f83c7037f",
+          "number": "0x23c7fe6",
+          "timestamp": "0x6b2988dc"
+        },
+        "action": "witness",
+        "stage": "simulated",
+        "times": {
+          "snapshot": 636,
+          "sources": 297,
+          "quotes": 127,
+          "simulation": 1976
+        },
+        "maySign": false,
+        "blocked": "DIVERGENT_PRICE",
+        "method": "attestPosition",
+        "selector": "0xa68bc61c",
+        "hash": "0x5f809fcf0967cf3aa339245327ce48392142f3ffcdfb6770968f4a7c3c038cc2",
+        "infoHash": "0x9f8600f357ed6af1c99550b6581675b9d4911afd2659f0c8bada9de9243c2dc2",
+        "infoTime": 1797884126063,
+        "position": "0",
+        "free": "0",
+        "externalHyperEVM": {
+          "height": "0x457f472",
+          "hash": "0xf0db8c56402573c72d7e91475a0e61e35582389e4267e08e304addc48123f5b4",
+          "time": 1797884125000,
+          "markRaw": "581110",
+          "oracleRaw": "1099970"
+        },
+        "gas": "214503",
+        "gasPrice": "100000000",
+        "nonce": "0",
+        "simulationBlock": {
+          "hash": "0x3edf6cf6711b9cd6c1608bf25950a0abbae77961e362dce96c44c5b3c9cc9ae9",
+          "number": "0x23c7fe9",
+          "timestamp": "0x6b2988df"
+        },
+        "openOrders": 0,
+        "elapsedMs": 3108
+      },
+      "oldestAgeMs": 3587,
+      "paused": true,
+      "blocked": "DIVERGENT_PRICE",
+      "role": "witness",
+      "method": "attestPosition",
+      "sequence": "2",
+      "block": {
+        "hash": "0x3edf6cf6711b9cd6c1608bf25950a0abbae77961e362dce96c44c5b3c9cc9ae9",
+        "number": "0x23c7fe9",
+        "timestamp": "0x6b2988df"
+      },
+      "gas": "214503",
+      "position": "0",
+      "free": "0",
+      "elapsedMs": 3527
+    }
+  }
+]

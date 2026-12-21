@@ -33,3 +33,24 @@ test('a different chain, sender, recipient, amount, position in block or finalit
   {finalized:{number:r.before.block.number}},{receipt:{logs:r.receipt.logs.map(l=>({...l,removed:true}))}}])
   assert.throws(()=>replay(x))
 })
+
+test('remote drills reproduce exact attestPosition hashes and cannot upgrade to a signed operation',()=>{
+ const {reconstruct}=require('../audit/replay17.cjs')
+ const list=require('../evidence/phase17-drills.json')
+ const heights=new Set()
+ for(const {data:d} of list){
+  const tx=reconstruct(d)
+  heights.add(d.block.hash)
+  assert.equal(tx.to,p.mandate)
+  assert.equal(tx.value,'0x0')
+  assert.equal(tx.from,p.witness)
+  assert.equal(d.blocked,'DIVERGENT_PRICE')
+  assert.equal(d.maySign,false)
+  const values=C.h.decodeFunctionData('attestPosition',tx.data)[0]
+  assert.equal(values.next,3n);assert.equal(values.freeMargin,0n)
+  for(const change of [{infoTime:d.witness.infoTime+1},{position:'1'},{infoHash:p.market},{hash:p.market}])
+   assert.throws(()=>reconstruct({...d,witness:{...d.witness,...change}}))
+  assert.throws(()=>reconstruct({...d,maySign:true}))
+ }
+ assert.equal(heights.size,6)
+})
