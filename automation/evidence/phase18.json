@@ -1,0 +1,1631 @@
+{
+  "phase": "1.8",
+  "at": "2026-12-21T21:42:53.312Z",
+  "branch": "feature/autonomous-protocol-engine",
+  "base": "e1470aa48cf0c0af3f393fb81b723119cd5f440a",
+  "main": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc",
+  "visualReference": "c93fac8f428b2539e6a7e2fc7c410a5156b3c2be",
+  "code": "8da9231bffebe5c17d156b68770df6dd4299df33",
+  "testsCommit": "1948b3ca0c639d1b7e4057a06bbda1cc2067334a",
+  "classification": {
+    "publicRead": "VERIFIED_WITH_PROVIDER_LIMITATIONS",
+    "mainnetMarketAndWatch": "VERIFIED_NO_OWN_DEPLOYMENT",
+    "nativeEL1Read": "NO_VERIFIABLE_ADDRESS_ABI",
+    "elysiumCoreWriter": "NO_VERIFIABLE_ADDRESS_ABI",
+    "publicPair": "NOT_AUTHORIZED_PRICE_DIVERGENCE",
+    "financialExecution": "DISABLED"
+  },
+  "markets": {
+    "testnet": {
+      "network": "testnet",
+      "chain": 99801,
+      "block": {
+        "number": "0x23ca5f7",
+        "hash": "0x5bf4b3d207ae6cfa7ccf5464bdb6b71d4c92b62da9ed90aba55323e3e156c4b7",
+        "timestamp": "0x6b299ccf"
+      },
+      "finalized": {
+        "number": "0x23ca0d0",
+        "hash": "0x4f98389c09a8862f4cdd016f99ed879cb706a03df036de4d4267e0abcdbe391a",
+        "timestamp": "0x6b2999fc"
+      },
+      "arb": {
+        "height": "37529079",
+        "id": "99801",
+        "version": "116"
+      },
+      "provider": "Alchemy",
+      "state": {
+        "maxSize": "100000000000000000",
+        "minInventory": "0",
+        "maxInventory": "2000000000000000000",
+        "maxGrossExposure": "2000000000000000000",
+        "maxSkew": "1000000000000000000",
+        "dailyVolumeLimit": "10000000000000000000",
+        "dailyVolume": "0",
+        "FEE": "10",
+        "referencePrice": "0",
+        "referenceTime": "0",
+        "maxPosition": "2000000000000000000",
+        "maxResidual": "200000000000000000",
+        "dailyLimit": "10000000000000000000",
+        "dailyUsed": "0",
+        "funding": "0",
+        "costs": "0",
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "revision": "7",
+        "unit": "1000000000000000000",
+        "sequence": "2",
+        "epoch": "1",
+        "positionAt": "0",
+        "marginAt": "0",
+        "position": "0",
+        "margin": "0",
+        "minMargin": "10000000",
+        "maxAge": "300",
+        "marginFresh": false,
+        "positionFresh": false,
+        "riskBreach": true,
+        "marginDeficit": true,
+        "firstAt": "0",
+        "pending": "0",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12"
+      },
+      "protocol": {
+        "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "paused": true,
+        "rows": [
+          {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserves": "0",
+            "available": "0",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserves": "0",
+            "available": "0",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          }
+        ],
+        "target": "1000000000000000000",
+        "inventoryDeviation": "-1000000000000000000",
+        "exposure": {
+          "held": "0",
+          "target": "1000000000000000000",
+          "deviation": "-1000000000000000000",
+          "net": null,
+          "position": null,
+          "gross": null,
+          "residual": null,
+          "coverageInventoryBps": null,
+          "coverageDeviationBps": null,
+          "freeMargin": null,
+          "minimum": "10000000",
+          "reasons": [
+            "MARKET_PAUSED",
+            "POSITION_UNCONFIRMED",
+            "MARGIN_UNCONFIRMED"
+          ],
+          "maySign": false
+        },
+        "attestedPosition": null,
+        "attestedMargin": null,
+        "residualVsTarget": null,
+        "marginDeficit": true,
+        "nextRead": "witness",
+        "nextSeconds": 120,
+        "tradeAuthorized": false
+      },
+      "checkpoint": {
+        "height": 37527760,
+        "hash": "0x4f98389c09a8862f4cdd016f99ed879cb706a03df036de4d4267e0abcdbe391a",
+        "stamp": 1797888508000,
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"unit\":\"1000000000000000000\",\"target\":\"1000000000000000000\",\"exposure\":\"-1000000000000000000\",\"paused\":true,\"mark\":null,\"nav\":\"0\",\"revision\":\"7\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\"}"
+      },
+      "tape": {
+        "key": "testnet",
+        "chain": 99801,
+        "index": 135,
+        "coin": "HYPE",
+        "started": 1797889256200,
+        "errors": {},
+        "account": {
+          "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "time": 1797889256063,
+          "position": "0",
+          "free": "0",
+          "used": "0"
+        },
+        "fills": {
+          "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "start": 1797802856200,
+          "end": 1797889256200,
+          "complete": true,
+          "rows": []
+        },
+        "book": {
+          "time": 1797889255740,
+          "bids": [
+            {
+              "price": "57957000000000000000",
+              "size": "350000000000000000"
+            },
+            {
+              "price": "55197000000000000000",
+              "size": "360000000000000000"
+            },
+            {
+              "price": "52437000000000000000",
+              "size": "380000000000000000"
+            },
+            {
+              "price": "49677000000000000000",
+              "size": "400000000000000000"
+            },
+            {
+              "price": "32271000000000000000",
+              "size": "9550000000000000000"
+            },
+            {
+              "price": "30000000000000000000",
+              "size": "65820000000000000000"
+            },
+            {
+              "price": "25000000000000000000",
+              "size": "50000000000000000000"
+            },
+            {
+              "price": "20000000000000000000",
+              "size": "1000000000000000000"
+            },
+            {
+              "price": "16000000000000000000",
+              "size": "257560000000000000000"
+            }
+          ],
+          "asks": [
+            {
+              "price": "65351000000000000000",
+              "size": "330000000000000000"
+            },
+            {
+              "price": "68996000000000000000",
+              "size": "290000000000000000"
+            },
+            {
+              "price": "71756000000000000000",
+              "size": "280000000000000000"
+            },
+            {
+              "price": "74516000000000000000",
+              "size": "270000000000000000"
+            }
+          ]
+        },
+        "orders": {
+          "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "at": 1797889256621,
+          "all": 0,
+          "hype": 0
+        },
+        "context": {
+          "szDecimals": 2,
+          "oracle": "109996000000000000000",
+          "mark": "65023100000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "22440000000000000000",
+          "received": 1797889256956
+        },
+        "external": {
+          "height": "0x45808d2",
+          "hash": "0x6e065a585eb2fcafdcb95c1b2b4d9c6d87355660030441563707f5d2082f14db",
+          "time": 1797889256000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "65023100000000000000",
+          "oracle": "109996000000000000000"
+        },
+        "completed": 1797889258414
+      },
+      "maySign": false,
+      "writes": 0,
+      "events": 14,
+      "historyVisible": 30
+    },
+    "mainnet": {
+      "network": "mainnet",
+      "chain": 99901,
+      "block": {
+        "number": "0x1bb2f69",
+        "hash": "0x3d0e56fff1c62e712b23123ada6ece74a4ad4171aee9ef750b7b1835d8fb3e50",
+        "timestamp": "0x6b299cc8"
+      },
+      "finalized": {
+        "number": "0x1bafac2",
+        "hash": "0x48b5435e6d9ab2ed46378062cdc4f2b33107ed0bcf99ffd2f16736bc744fe14a",
+        "timestamp": "0x6b29947e"
+      },
+      "arb": {
+        "height": "29044585",
+        "id": "99901",
+        "version": "116"
+      },
+      "provider": "Alchemy",
+      "state": null,
+      "tape": {
+        "key": "mainnet",
+        "chain": 99901,
+        "index": 159,
+        "coin": "HYPE",
+        "started": 1797889258578,
+        "errors": {},
+        "book": {
+          "time": 1797889258171,
+          "bids": [
+            {
+              "price": "65061000000000000000",
+              "size": "180950000000000000000"
+            },
+            {
+              "price": "65060000000000000000",
+              "size": "18600000000000000000"
+            },
+            {
+              "price": "65059000000000000000",
+              "size": "7680000000000000000"
+            },
+            {
+              "price": "65058000000000000000",
+              "size": "6770000000000000000"
+            },
+            {
+              "price": "65057000000000000000",
+              "size": "5440000000000000000"
+            },
+            {
+              "price": "65056000000000000000",
+              "size": "13050000000000000000"
+            },
+            {
+              "price": "65055000000000000000",
+              "size": "9560000000000000000"
+            },
+            {
+              "price": "65053000000000000000",
+              "size": "3140000000000000000"
+            },
+            {
+              "price": "65052000000000000000",
+              "size": "180000000000000000"
+            },
+            {
+              "price": "65050000000000000000",
+              "size": "1540000000000000000"
+            },
+            {
+              "price": "65049000000000000000",
+              "size": "1530000000000000000"
+            },
+            {
+              "price": "65045000000000000000",
+              "size": "6150000000000000000"
+            },
+            {
+              "price": "65044000000000000000",
+              "size": "148700000000000000000"
+            },
+            {
+              "price": "65043000000000000000",
+              "size": "84640000000000000000"
+            },
+            {
+              "price": "65042000000000000000",
+              "size": "536530000000000000000"
+            },
+            {
+              "price": "65041000000000000000",
+              "size": "380000000000000000"
+            },
+            {
+              "price": "65040000000000000000",
+              "size": "12560000000000000000"
+            },
+            {
+              "price": "65039000000000000000",
+              "size": "6240000000000000000"
+            },
+            {
+              "price": "65038000000000000000",
+              "size": "33530000000000000000"
+            },
+            {
+              "price": "65037000000000000000",
+              "size": "43330000000000000000"
+            }
+          ],
+          "asks": [
+            {
+              "price": "65062000000000000000",
+              "size": "1140000000000000000"
+            },
+            {
+              "price": "65068000000000000000",
+              "size": "170000000000000000"
+            },
+            {
+              "price": "65069000000000000000",
+              "size": "170000000000000000"
+            },
+            {
+              "price": "65070000000000000000",
+              "size": "170000000000000000"
+            },
+            {
+              "price": "65071000000000000000",
+              "size": "170000000000000000"
+            },
+            {
+              "price": "65072000000000000000",
+              "size": "21180000000000000000"
+            },
+            {
+              "price": "65073000000000000000",
+              "size": "170000000000000000"
+            },
+            {
+              "price": "65074000000000000000",
+              "size": "104960000000000000000"
+            },
+            {
+              "price": "65075000000000000000",
+              "size": "650170000000000000000"
+            },
+            {
+              "price": "65076000000000000000",
+              "size": "170000000000000000"
+            },
+            {
+              "price": "65077000000000000000",
+              "size": "10540000000000000000"
+            },
+            {
+              "price": "65078000000000000000",
+              "size": "42590000000000000000"
+            },
+            {
+              "price": "65079000000000000000",
+              "size": "22160000000000000000"
+            },
+            {
+              "price": "65080000000000000000",
+              "size": "190000000000000000"
+            },
+            {
+              "price": "65081000000000000000",
+              "size": "107910000000000000000"
+            },
+            {
+              "price": "65082000000000000000",
+              "size": "4130000000000000000"
+            },
+            {
+              "price": "65083000000000000000",
+              "size": "800000000000000000"
+            },
+            {
+              "price": "65084000000000000000",
+              "size": "18850000000000000000"
+            },
+            {
+              "price": "65085000000000000000",
+              "size": "14160000000000000000"
+            },
+            {
+              "price": "65086000000000000000",
+              "size": "540000000000000000"
+            }
+          ]
+        },
+        "context": {
+          "szDecimals": 2,
+          "oracle": "65078500000000000000",
+          "mark": "65061000000000000000",
+          "funding": "12500000000000",
+          "issues": [],
+          "index": 159,
+          "openInterest": "19243503120000004800000000",
+          "received": 1797889258797
+        },
+        "external": {
+          "height": "0x33fffc8",
+          "hash": "0x33755c2a9e2a21703e0e81697717d1541d446a89c0e508c8cf78697dd2477832",
+          "time": 1797889258000,
+          "chain": 999,
+          "index": 159,
+          "mark": "65061000000000000000",
+          "oracle": "65078500000000000000"
+        },
+        "completed": 1797889259664
+      },
+      "maySign": false,
+      "writes": 0
+    }
+  },
+  "providers": [
+    {
+      "key": "testnet",
+      "at": "2026-12-21T21:41:14.932Z",
+      "provider": "https://testnet-rpc.elysium.kinetiq.xyz",
+      "authenticatedAt": "2026-12-21T21:40:31.948Z",
+      "chain": 99801,
+      "gasPriceWei": 100000000,
+      "block": {
+        "height": 37529079,
+        "hash": "0x5bf4b3d207ae6cfa7ccf5464bdb6b71d4c92b62da9ed90aba55323e3e156c4b7",
+        "stamp": 1797889231,
+        "matched": true
+      },
+      "finalized": {
+        "height": 37527760,
+        "hash": "0x4f98389c09a8862f4cdd016f99ed879cb706a03df036de4d4267e0abcdbe391a",
+        "stamp": 1797888508,
+        "matched": true
+      }
+    },
+    {
+      "key": "mainnet",
+      "at": "2026-12-21T21:41:14.933Z",
+      "provider": "https://rpc.elysium.kinetiq.xyz",
+      "authenticatedAt": "2026-12-21T21:40:24.976Z",
+      "chain": 99901,
+      "gasPriceWei": 500150000,
+      "block": {
+        "height": 29044585,
+        "hash": "0x3d0e56fff1c62e712b23123ada6ece74a4ad4171aee9ef750b7b1835d8fb3e50",
+        "stamp": 1797889224,
+        "matched": true
+      },
+      "finalized": {
+        "height": 29031106,
+        "hash": "0x48b5435e6d9ab2ed46378062cdc4f2b33107ed0bcf99ffd2f16736bc744fe14a",
+        "stamp": 1797887102,
+        "matched": true
+      }
+    }
+  ],
+  "priorCrossCheck": [
+    {
+      "key": "testnet",
+      "at": "2026-12-21T21:37:30.382Z",
+      "provider": "https://testnet-rpc.elysium.kinetiq.xyz",
+      "authenticatedAt": "2026-12-21T21:25:37.872Z",
+      "chain": 99801,
+      "gasPriceWei": 100000000,
+      "block": {
+        "height": 37527432,
+        "hash": "0x76a46f4ac475f12699698931a28d65f2bc00865b8ac4282d598d3914911aa189",
+        "stamp": 1797888337,
+        "matched": true
+      },
+      "finalized": {
+        "height": 37526053,
+        "hash": "0x52e45ea60e6e6526db4e4a84efbf3946311b217a9936d9513264941a0f61c9f2",
+        "stamp": 1797887601,
+        "matched": true
+      }
+    },
+    {
+      "key": "mainnet",
+      "at": "2026-12-21T21:37:30.383Z",
+      "provider": "https://rpc.elysium.kinetiq.xyz",
+      "authenticatedAt": "2026-12-21T21:25:25.108Z",
+      "chain": 99901,
+      "gasPriceWei": 500050000,
+      "block": {
+        "height": 29038802,
+        "hash": "0xd2c991316d96f9252118f765048d1d5e5a9657d2b6fa18ad85ab4efd3891fba7",
+        "stamp": 1797888325,
+        "matched": true
+      },
+      "finalized": {
+        "height": 29031106,
+        "hash": "0x48b5435e6d9ab2ed46378062cdc4f2b33107ed0bcf99ffd2f16736bc744fe14a",
+        "stamp": 1797887102,
+        "matched": true
+      }
+    }
+  ],
+  "authenticated": [
+    {
+      "key": "testnet",
+      "at": "2026-12-21T21:40:31.948Z",
+      "chain": 99801,
+      "success": true,
+      "block": {
+        "number": "0x23ca5f7",
+        "hash": "0x5bf4b3d207ae6cfa7ccf5464bdb6b71d4c92b62da9ed90aba55323e3e156c4b7",
+        "timestamp": "0x6b299ccf"
+      },
+      "finalized": {
+        "number": "0x23ca0d0",
+        "hash": "0x4f98389c09a8862f4cdd016f99ed879cb706a03df036de4d4267e0abcdbe391a",
+        "timestamp": "0x6b2999fc"
+      },
+      "error": null,
+      "cost": {
+        "requests": 20,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 14,
+          "eth_getCode": 13,
+          "eth_call": 12
+        },
+        "estimatedCU": 852,
+        "headersMs": 1020,
+        "successHTTP": 20,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "hyperevm-testnet",
+      "at": "2026-12-21T21:40:37.856Z",
+      "chain": 998,
+      "success": true,
+      "block": {
+        "number": "0x45808bf",
+        "hash": "0xea302439971c053b4ea63966e215f73e2947fefb6ac7e23135fc85d39bb7aa46",
+        "timestamp": "0x6b299cd5"
+      },
+      "finalized": {
+        "number": "0x45808bf",
+        "hash": "0xea302439971c053b4ea63966e215f73e2947fefb6ac7e23135fc85d39bb7aa46",
+        "timestamp": "0x6b299cd5"
+      },
+      "error": null,
+      "external": {
+        "source": "HyperEVM L1Read",
+        "index": 135,
+        "oracleRaw": "0x000000000000000000000000000000000000000000000000000000000010c8b8",
+        "markRaw": "0x000000000000000000000000000000000000000000000000000000000009ebba"
+      },
+      "cost": {
+        "requests": 12,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 5,
+          "eth_getCode": 3,
+          "eth_call": 3
+        },
+        "estimatedCU": 238,
+        "headersMs": 272,
+        "successHTTP": 12,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "arc-testnet",
+      "at": "2026-12-21T21:40:38.930Z",
+      "chain": 5042002,
+      "success": true,
+      "block": {
+        "number": "0x4aec544",
+        "hash": "0xaaf835a5e8d0bc29c53af54cbd9b92ebd2dbe01844cf3c084b4998d6ebd046c5",
+        "timestamp": "0x6b299cd7"
+      },
+      "finalized": {
+        "number": "0x4aec544",
+        "hash": "0xaaf835a5e8d0bc29c53af54cbd9b92ebd2dbe01844cf3c084b4998d6ebd046c5",
+        "timestamp": "0x6b299cd7"
+      },
+      "error": null,
+      "cost": {
+        "requests": 9,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 4,
+          "eth_getCode": 3,
+          "eth_call": 1
+        },
+        "estimatedCU": 166,
+        "headersMs": 609,
+        "successHTTP": 9,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "mainnet",
+      "at": "2026-12-21T21:40:24.976Z",
+      "chain": 99901,
+      "success": true,
+      "block": {
+        "number": "0x1bb2f69",
+        "hash": "0x3d0e56fff1c62e712b23123ada6ece74a4ad4171aee9ef750b7b1835d8fb3e50",
+        "timestamp": "0x6b299cc8"
+      },
+      "finalized": {
+        "number": "0x1bafac2",
+        "hash": "0x48b5435e6d9ab2ed46378062cdc4f2b33107ed0bcf99ffd2f16736bc744fe14a",
+        "timestamp": "0x6b29947e"
+      },
+      "error": null,
+      "cost": {
+        "requests": 7,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 6,
+          "eth_getCode": 2,
+          "eth_call": 5
+        },
+        "estimatedCU": 290,
+        "headersMs": 716,
+        "successHTTP": 7,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "hyperevm-mainnet",
+      "at": "2026-12-21T21:35:37.159Z",
+      "chain": 999,
+      "success": true,
+      "block": {
+        "number": "0x33ffe81",
+        "hash": "0x5b633e4a0b6df8873268951379d21fd043b05e369685c368f2c67e9b2a77120c",
+        "timestamp": "0x6b299ba8"
+      },
+      "finalized": {
+        "number": "0x33ffe81",
+        "hash": "0x5b633e4a0b6df8873268951379d21fd043b05e369685c368f2c67e9b2a77120c",
+        "timestamp": "0x6b299ba8"
+      },
+      "error": null,
+      "external": {
+        "source": "HyperEVM L1Read",
+        "index": 159,
+        "oracleRaw": "0x000000000000000000000000000000000000000000000000000000000009efa8",
+        "markRaw": "0x000000000000000000000000000000000000000000000000000000000009ef02"
+      },
+      "cost": {
+        "requests": 12,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 5,
+          "eth_getCode": 3,
+          "eth_call": 3
+        },
+        "estimatedCU": 238,
+        "headersMs": 877,
+        "successHTTP": 12,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "arc-mainnet",
+      "at": "2026-12-21T21:35:38.912Z",
+      "chain": 5042,
+      "success": true,
+      "block": {
+        "number": "0x23d9a10",
+        "hash": "0x97a5bffa5bdbe9c40844f953f21f01d711d6927fe38d4659aded134782414ed1",
+        "timestamp": "0x6b299bab"
+      },
+      "finalized": {
+        "number": "0x23d9a10",
+        "hash": "0x97a5bffa5bdbe9c40844f953f21f01d711d6927fe38d4659aded134782414ed1",
+        "timestamp": "0x6b299bab"
+      },
+      "error": null,
+      "cost": {
+        "requests": 9,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 4,
+          "eth_getCode": 3,
+          "eth_call": 1
+        },
+        "estimatedCU": 166,
+        "headersMs": 755,
+        "successHTTP": 9,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    }
+  ],
+  "window": {
+    "raw": "phase18-window.ndjson",
+    "rawSHA256": "188bdd7955a2378dd9cbdb3a8389d5e98eaa67c2c54e7cc5974277d3f5d7e34b",
+    "replay": "live18.json",
+    "replaySHA256": "0836267e51ad59c12b0247aaedd4b9c5ce0b2b5145bb2f914fe0acf0311faeb0",
+    "startUTC": "2026-12-21T21:10:13.906Z",
+    "endSampleStartUTC": "2026-12-21T21:27:42.086Z",
+    "sampleCount": 16,
+    "lagSeconds": {
+      "count": 16,
+      "min": 100,
+      "median": 627,
+      "p95": 939,
+      "max": 939
+    },
+    "safeEqualsFinalized": 16,
+    "finalityLagPlus90Under300": 2,
+    "eligibleEvenBeforeGrant": 0,
+    "markets": [
+      {
+        "network": "testnet",
+        "infoMark": {
+          "count": 16,
+          "min": 64.769,
+          "median": 64.913,
+          "p95": 65.075,
+          "max": 65.075
+        },
+        "infoOracle": {
+          "count": 16,
+          "min": 109.996,
+          "median": 109.997,
+          "p95": 109.997,
+          "max": 109.997
+        },
+        "paired": 16,
+        "gapBps": {
+          "count": 16,
+          "min": 4083,
+          "median": 4098.5,
+          "p95": 4111,
+          "max": 4111
+        },
+        "divergences": 16,
+        "l1Divergences": 16,
+        "sameOracle": 16,
+        "sameMark": 10,
+        "failures": [],
+        "responseMs": {
+          "count": 16,
+          "min": 4101,
+          "median": 5073.5,
+          "p95": 7204,
+          "max": 7204
+        }
+      },
+      {
+        "network": "mainnet",
+        "infoMark": {
+          "count": 15,
+          "min": 64.8102,
+          "median": 64.948,
+          "p95": 65.1104,
+          "max": 65.1104
+        },
+        "infoOracle": {
+          "count": 15,
+          "min": 64.8225,
+          "median": 64.9625,
+          "p95": 65.1175,
+          "max": 65.1175
+        },
+        "paired": 14,
+        "gapBps": {
+          "count": 14,
+          "min": 1,
+          "median": 2,
+          "p95": 3,
+          "max": 3
+        },
+        "divergences": 0,
+        "l1Divergences": 0,
+        "sameOracle": 11,
+        "sameMark": 10,
+        "failures": [
+          {
+            "at": 1797888039066,
+            "source": "context",
+            "error": "RPC_THROTTLED"
+          },
+          {
+            "at": 1797888180285,
+            "source": "external",
+            "error": "RPC_REJECTED"
+          }
+        ],
+        "responseMs": {
+          "count": 16,
+          "min": 2950,
+          "median": 3858.5,
+          "p95": 6070,
+          "max": 6070
+        }
+      }
+    ]
+  },
+  "index": {
+    "bootstrap": {
+      "manifestSHA256": "7f265e77ac42109e87eefc3910d256e2377576d22f7fdfc908abb9520b0d2e5d",
+      "receipts": 10,
+      "events": 14,
+      "block": {
+        "chain": 99801,
+        "hash": "0xf76de3ec630c39df6a58000018a1b929674a9e8411f09aaef4f4d0a55568da52",
+        "tag": "0x23c9382",
+        "height": 37524354,
+        "time": 1797886693000
+      },
+      "rotation": [
+        {
+          "address": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+          "height": 37511787,
+          "hash": "0xd267c8dd2daa5a6f17c9305530a9985118d44ea827832286d9466fd4543a721b",
+          "tx": "0x0295987e535f876fe420ae9babcbdecc314c627bf761d018a575ad4460b61356",
+          "idx": 1,
+          "kind": "PositionInvalidated",
+          "body": "{\"utc\":\"2026-12-21T19:15:33.000Z\",\"fields\":[\"0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\",\"1\"]}"
+        },
+        {
+          "address": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+          "height": 37511787,
+          "hash": "0xd267c8dd2daa5a6f17c9305530a9985118d44ea827832286d9466fd4543a721b",
+          "tx": "0x0295987e535f876fe420ae9babcbdecc314c627bf761d018a575ad4460b61356",
+          "idx": 2,
+          "kind": "Mandate",
+          "body": "{\"utc\":\"2026-12-21T19:15:33.000Z\",\"fields\":[\"0x0000000000000000000000000000000000000000\",\"0\",\"0\"]}"
+        }
+      ]
+    },
+    "d1": {
+      "observations": [
+        {
+          "height": 37527760,
+          "hash": "0x4f98389c09a8862f4cdd016f99ed879cb706a03df036de4d4267e0abcdbe391a",
+          "stamp": 1797888508000
+        },
+        {
+          "height": 37526053,
+          "hash": "0x52e45ea60e6e6526db4e4a84efbf3946311b217a9936d9513264941a0f61c9f2",
+          "stamp": 1797887601000
+        },
+        {
+          "height": 37524354,
+          "hash": "0xf76de3ec630c39df6a58000018a1b929674a9e8411f09aaef4f4d0a55568da52",
+          "stamp": 1797886693000
+        },
+        {
+          "height": 37523754,
+          "hash": "0x17020e20798b39c117de8d5530553e943e0cccbfc10ca961a5a07b53251808d6",
+          "stamp": 1797886357000
+        },
+        {
+          "height": 37523154,
+          "hash": "0x5cf50fdc8e8247fe51d470c7897215c4c55a78e646366cd0ae12fff16e2c115f",
+          "stamp": 1797886050000
+        }
+      ],
+      "total": [
+        {
+          "n": 30
+        }
+      ],
+      "events": [
+        {
+          "n": 14,
+          "receipts": 10
+        }
+      ],
+      "cursors": [
+        {
+          "height": 37527760,
+          "version": 2,
+          "hash": "0x4f98389c09a8862f4cdd016f99ed879cb706a03df036de4d4267e0abcdbe391a"
+        },
+        {
+          "height": 37527760,
+          "version": 2,
+          "hash": "0x4f98389c09a8862f4cdd016f99ed879cb706a03df036de4d4267e0abcdbe391a"
+        }
+      ],
+      "last": [
+        {
+          "updated": 1797889070784
+        }
+      ],
+      "control": {
+        "status": [
+          {
+            "stopped": 1,
+            "emergency_stop": 0,
+            "generation": 1
+          }
+        ],
+        "auditTables": [
+          {
+            "name": "_cf_KV"
+          },
+          {
+            "name": "controls"
+          },
+          {
+            "name": "cycles"
+          },
+          {
+            "name": "checkpoints"
+          }
+        ]
+      }
+    },
+    "initialCounts": {
+      "markets": 0,
+      "events": 0,
+      "observations": 0
+    },
+    "historicalPointsLoaded": 28
+  },
+  "cloud": {
+    "worker": {
+      "balanca-automation-testnet": {
+        "before": "0dae58bd-b433-46b8-b99c-81d72babb5e9",
+        "version": {
+          "version_id": "0c22dac9-6aec-4ce7-a6e3-93d37eb9e126",
+          "percentage": 100
+        },
+        "sha256": "57ec87044cac6ffa691d7f7ce36b1a0f8daa7d7b01bb6d4a67b6db64de9b4f79",
+        "size": 203899,
+        "artifactMatch": true,
+        "workersDev": true,
+        "previewUrls": false,
+        "schedule": [
+          "*/5 * * * *"
+        ],
+        "bindings": [
+          {
+            "name": "AUTO_HEDGE_ENABLED",
+            "type": "plain_text",
+            "value": "false"
+          },
+          {
+            "name": "AUTOMATION_ENABLED",
+            "type": "plain_text",
+            "value": "false"
+          },
+          {
+            "name": "CHAIN_ID",
+            "type": "plain_text",
+            "value": "99801"
+          },
+          {
+            "name": "CYCLES",
+            "type": "durable_object_namespace",
+            "class": "MarketCycle"
+          },
+          {
+            "name": "DB",
+            "type": "d1",
+            "database": "fd685b1c-7eec-401b-a9c5-079cd9f17a4e"
+          },
+          {
+            "name": "DRY_RUN",
+            "type": "plain_text",
+            "value": "true"
+          },
+          {
+            "name": "MAX_DAILY_WRITES",
+            "type": "plain_text",
+            "value": "0"
+          },
+          {
+            "name": "RECONCILER",
+            "type": "service",
+            "target": "balanca-reconciler-testnet"
+          },
+          {
+            "name": "WITNESS",
+            "type": "service",
+            "target": "balanca-witness-testnet"
+          }
+        ]
+      },
+      "balanca-witness-testnet": {
+        "before": "7471cf28-910f-4b6b-968a-b29791915bf1",
+        "version": {
+          "version_id": "7471cf28-910f-4b6b-968a-b29791915bf1",
+          "percentage": 100
+        },
+        "sha256": "b71cbd6c222133632fe81d3bd2185158d6ab3103cd211623ab61766a6ed9f8a9",
+        "size": 167312,
+        "workersDev": false,
+        "previewUrls": false,
+        "schedule": [],
+        "bindings": [
+          {
+            "name": "AUTO_HEDGE_ENABLED",
+            "type": "plain_text",
+            "value": "false"
+          },
+          {
+            "name": "AUTOMATION_ENABLED",
+            "type": "plain_text",
+            "value": "false"
+          },
+          {
+            "name": "CHAIN_ID",
+            "type": "plain_text",
+            "value": "99801"
+          },
+          {
+            "name": "DRY_RUN",
+            "type": "plain_text",
+            "value": "true"
+          },
+          {
+            "name": "MAX_DAILY_WRITES",
+            "type": "plain_text",
+            "value": "0"
+          }
+        ]
+      },
+      "balanca-reconciler-testnet": {
+        "before": "2ac97412-3848-4563-a90a-602256484198",
+        "version": {
+          "version_id": "2ac97412-3848-4563-a90a-602256484198",
+          "percentage": 100
+        },
+        "sha256": "c147e869239edbfff2ef67a5921387005ff45dd132a0b12c3c6e8800c621ed1f",
+        "size": 167339,
+        "workersDev": false,
+        "previewUrls": false,
+        "schedule": [],
+        "bindings": [
+          {
+            "name": "AUTO_HEDGE_ENABLED",
+            "type": "plain_text",
+            "value": "false"
+          },
+          {
+            "name": "AUTOMATION_ENABLED",
+            "type": "plain_text",
+            "value": "false"
+          },
+          {
+            "name": "CHAIN_ID",
+            "type": "plain_text",
+            "value": "99801"
+          },
+          {
+            "name": "DRY_RUN",
+            "type": "plain_text",
+            "value": "true"
+          },
+          {
+            "name": "MAX_DAILY_WRITES",
+            "type": "plain_text",
+            "value": "0"
+          }
+        ]
+      },
+      "balanca-automation-preview": {
+        "before": "38072f87-2c3d-41c9-b99e-c04ffc7ce3fc",
+        "version": {
+          "version_id": "4f58caa5-6327-4df0-ba16-244ea2be887f",
+          "percentage": 100
+        },
+        "sha256": "e71bbe637fd407ccf0698d140674b4c51fcbd99fd7361320a08e75b9b88e5baf",
+        "size": 2626987,
+        "artifactMatch": true,
+        "workersDev": true,
+        "previewUrls": false,
+        "schedule": [
+          "2-59/5 * * * *"
+        ],
+        "bindings": [
+          {
+            "name": "DB",
+            "type": "d1",
+            "database": "38cdca82-1a76-4851-b4e3-6a9a2ad12b26"
+          },
+          {
+            "name": "LIVE",
+            "type": "service",
+            "target": "balanca-automation-testnet"
+          }
+        ]
+      },
+      "balanca-wallet-review-preview": {
+        "before": "f3ee2f09-de46-4238-8456-5212f89ce3d0",
+        "version": {
+          "version_id": "f3ee2f09-de46-4238-8456-5212f89ce3d0",
+          "percentage": 100
+        },
+        "sha256": "9fc086112bbd48f414306d790c46448a4a3429ad88128f6c73896982ec959c20",
+        "size": 2544345,
+        "workersDev": true,
+        "previewUrls": true,
+        "schedule": [],
+        "bindings": [
+          {
+            "name": "DB",
+            "type": "d1",
+            "database": "fbc68a26-5382-4feb-8d44-fa4d364a2ffd"
+          }
+        ]
+      }
+    },
+    "static": [
+      {
+        "route": "/",
+        "status": 200,
+        "sha256": "ec3d09f6fa9c0afd47a5524358c4e55fdd7d7894215fb09dd664e0bb3338f282",
+        "match": true
+      },
+      {
+        "route": "/vault/forge-reader.js",
+        "status": 200,
+        "sha256": "ed5cf675b2b8398a20b749839c0dc663edb3a1045f2ac53ac0acf2121ab3630a",
+        "match": true
+      },
+      {
+        "route": "/monitor.js",
+        "status": 200,
+        "sha256": "7483703ab9e03664256e8fd053276333ada5df7974d2a933515d5913949cb4af",
+        "match": true
+      },
+      {
+        "route": "/unified-balance.js",
+        "status": 200,
+        "sha256": "730a94d8b6027db868b84f8f129128ded040cf140a7d243c16d1e7a3625a2044",
+        "match": true
+      },
+      {
+        "route": "/multi/view.js",
+        "status": 200,
+        "sha256": "53d991230d3252d3558675be20cc29af24fc19b2a055648995a4830b404f2a0b",
+        "match": true
+      },
+      {
+        "route": "/balances/engine.js",
+        "status": 200,
+        "sha256": "b5e24f03d132c7653e04d34914a2e2758087db00529139f49aabb8d8800234ea",
+        "match": true
+      },
+      {
+        "route": "/balances/common.js",
+        "status": 200,
+        "sha256": "7b38f358f02fbced95fcffd74f7579dfa337c9f82810cbe80bfceacb30cbab77",
+        "match": true
+      }
+    ],
+    "consumption": {
+      "dayUTC": "2026-12-21",
+      "byEnvironment": {
+        "testnet": 131888,
+        "mainnet": 28864
+      },
+      "httpCUWithReservations": 160752,
+      "dailyCeiling": 900000,
+      "otherAppsCU": null,
+      "websocketCU": null,
+      "accountUsage": null
+    },
+    "safety": {
+      "stopped": [
+        {
+          "stopped": 1,
+          "emergency_stop": 0,
+          "generation": 1
+        }
+      ],
+      "enabled": false,
+      "dryRun": true,
+      "autoHedge": false,
+      "signing": false,
+      "emergency": false,
+      "breaker": "CLOSED",
+      "lastError": {
+        "at": 1797888766761,
+        "code": "RPC_THROTTLED",
+        "stage": "SIMULATING_WITNESS"
+      },
+      "writesThisPhase": 0,
+      "priorAuthorizationExpired": true
+    }
+  },
+  "tests": {
+    "before": {
+      "node": {
+        "app": {
+          "tests": 254,
+          "pass": 254,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "auto": {
+          "tests": 217,
+          "pass": 217,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      "total": 471,
+      "browser": [
+        "environments.browser.py",
+        "execution.browser.py",
+        "hardening.browser.py",
+        "live.browser.py",
+        "multi.browser.py",
+        "position.browser.py",
+        "reserve.browser.py",
+        "review.browser.py",
+        "unified.browser.py",
+        "verify.browser.py"
+      ],
+      "visual": "Images 128 differences 0 []"
+    },
+    "final": {
+      "node": {
+        "app": {
+          "tests": 254,
+          "pass": 254,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        },
+        "auto": {
+          "tests": 239,
+          "pass": 239,
+          "fail": 0,
+          "cancelled": 0,
+          "skipped": 0,
+          "todo": 0
+        }
+      },
+      "total": 493,
+      "browser": [
+        "environments.browser.py",
+        "execution.browser.py",
+        "hardening.browser.py",
+        "live.browser.py",
+        "multi.browser.py",
+        "position.browser.py",
+        "reserve.browser.py",
+        "review.browser.py",
+        "unified.browser.py",
+        "verify.browser.py"
+      ],
+      "visual": "Images 128 differences 0 []"
+    },
+    "browserLive": {
+      "screens": [
+        [
+          "overview-Dark",
+          0
+        ],
+        [
+          "overview-Light",
+          0
+        ],
+        [
+          "overview-System",
+          0
+        ],
+        [
+          "overview-1920",
+          0
+        ],
+        [
+          "overview-768",
+          0
+        ],
+        [
+          "overview-390",
+          0
+        ],
+        [
+          "overview-1440",
+          0
+        ],
+        [
+          "swap",
+          0
+        ],
+        [
+          "activity",
+          0
+        ],
+        [
+          "readTab",
+          0
+        ],
+        [
+          "tradeTab",
+          0
+        ],
+        [
+          "riskTab",
+          0
+        ],
+        [
+          "testnet-balance",
+          0
+        ],
+        [
+          "mainnet",
+          0
+        ],
+        [
+          "mainnet-trading",
+          0
+        ],
+        [
+          "mainnet-balance",
+          0
+        ]
+      ],
+      "reads": [
+        [
+          "testnet",
+          200
+        ],
+        [
+          "testnet",
+          200
+        ],
+        [
+          "mainnet",
+          200
+        ],
+        [
+          "mainnet",
+          200
+        ],
+        [
+          "testnet",
+          200
+        ]
+      ],
+      "errors": []
+    },
+    "walletHTTP": [
+      "Wallet read gateway 200",
+      "Wallet read core 200",
+      "Wallet read hyper 200",
+      "Wallet read arc 200",
+      "Wallet read elysium 503",
+      "Wallet read gateway 200",
+      "Wallet read core 200",
+      "Wallet read hyper 200",
+      "Wallet read arc 200",
+      "Wallet read elysium 503"
+    ],
+    "walletCompletion": [
+      "Account testnet all six fields present",
+      "Account mainnet all six fields present"
+    ],
+    "chromeProxyTlsException": true,
+    "shaComparisonCSV": "8ec72db5e24f733b3c9848284d7300be50303cc49915812b40521396885234a7",
+    "labOnly": {
+      "build": "0",
+      "runtime": "0",
+      "post": "0",
+      "runtimepost": "0",
+      "verify": "0",
+      "worker": "0",
+      "integration": "0",
+      "manual": "0",
+      "vault": "0",
+      "testnet": "0",
+      "mainnet": "0",
+      "local": "0",
+      "localmain": "0",
+      "default": "0",
+      "zero": "0",
+      "trading": "0"
+    },
+    "deploymentRehearsals": [
+      {
+        "chain": 99801,
+        "localOnly": true,
+        "gas": [
+          {
+            "name": "BalancaAMM",
+            "estimate": "3781150",
+            "dataHash": "0xfdc9627688f154d0497d730306869320dad365c26990a28d9167557f39721ff8"
+          },
+          {
+            "name": "HedgeMandate",
+            "estimate": "3798736",
+            "dataHash": "0xc6a89d204fcf086b3149b1afd74142da763916ea2db705380dcd487b4343f401"
+          },
+          {
+            "name": "setGuardians",
+            "estimate": "107111",
+            "dataHash": "0xab0be27a321eef2b79e78b63a75ce833d65df59e45e5b6b0c5b14bff8a11adc0"
+          },
+          {
+            "name": "setLimits",
+            "estimate": "48875",
+            "dataHash": "0x1f7ede5ddcb3c379c69fdf9ec1af924a55df56fa7da0c7b55b8e29ce0f5be360"
+          },
+          {
+            "name": "setRisk",
+            "estimate": "83309",
+            "dataHash": "0x4c0cefcc66eae25d821feee69a83c398c1027852929386fac4a30688e0cb6e38"
+          },
+          {
+            "name": "bindMandate",
+            "estimate": "63066",
+            "dataHash": "0xaa37090f3bbba2b4e74c483ff9507e67b723f577156375fe7c23b3a0d66943ae"
+          },
+          {
+            "name": "rotateObserver",
+            "estimate": "118172",
+            "dataHash": "0x99c75cb96943607ec2ceb7ca3f33c2d3ebb3fd01179cdbfc33b5c080e0568901"
+          },
+          {
+            "name": "configure",
+            "estimate": "60208",
+            "dataHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24"
+          }
+        ],
+        "estimate": "8060627",
+        "used": "8059829",
+        "planHash": "0x4e044eb737ba6b97af91bc9406a41b1c79e35803fd886981b2870815afcd2912",
+        "perGasWei": 100000000,
+        "indicativeWei": "806062700000000"
+      },
+      {
+        "chain": 99901,
+        "localOnly": true,
+        "gas": [
+          {
+            "name": "BalancaAMM",
+            "estimate": "3781162",
+            "dataHash": "0xf7fc2b0a01b275c0d2b4536ce71666f97a2ee64178be3e311439550d0b7d74ee"
+          },
+          {
+            "name": "HedgeMandate",
+            "estimate": "3798736",
+            "dataHash": "0x9bb82e4285ef97aa1bbb7d141ad36552f0f83952e3c897eaaa926ccfc65443cf"
+          },
+          {
+            "name": "setGuardians",
+            "estimate": "107111",
+            "dataHash": "0xfafa88f929b3b004e564f49eb044bd9dc5d909d9b94e10dda5e0dea2207cf82a"
+          },
+          {
+            "name": "setLimits",
+            "estimate": "48875",
+            "dataHash": "0x1f7ede5ddcb3c379c69fdf9ec1af924a55df56fa7da0c7b55b8e29ce0f5be360"
+          },
+          {
+            "name": "setRisk",
+            "estimate": "83309",
+            "dataHash": "0x4c0cefcc66eae25d821feee69a83c398c1027852929386fac4a30688e0cb6e38"
+          },
+          {
+            "name": "bindMandate",
+            "estimate": "63066",
+            "dataHash": "0x57977a36e2f6341ff9600dd1aa0f9784f4e000ffd712868feb884639159bacb9"
+          },
+          {
+            "name": "rotateObserver",
+            "estimate": "118172",
+            "dataHash": "0x1ec8c19a3bd6e9059b57b18bb82a6d1f8b99cab175c75ebd9ffb4be6e25a331c"
+          },
+          {
+            "name": "configure",
+            "estimate": "60208",
+            "dataHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24"
+          }
+        ],
+        "estimate": "8060639",
+        "used": "8059841",
+        "planHash": "0x9ea24893f8142e704fc7602c9725816f592cbb1f0e796480765c440d0f7f3a85",
+        "perGasWei": 500150000,
+        "indicativeWei": "4031528595850000"
+      }
+    ]
+  },
+  "docs": {
+    "resolved": [
+      {
+        "response": 404,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/el1read.md",
+        "bytes": 9
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/hypercore-market-data.md",
+        "bytes": 2429
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/what-is-elysium",
+        "bytes": 212800
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/trading-on-hypercore-from-elysium.md",
+        "bytes": 2502
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/hypercore-market-data",
+        "bytes": 167294
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/trading-on-hypercore-from-elysium",
+        "bytes": 154476
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/contract-addresses.md",
+        "bytes": 7072
+      },
+      {
+        "response": 404,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/introduction.md",
+        "bytes": 9
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/what-is-elysium",
+        "bytes": 212800
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/building-on-elysium.md",
+        "bytes": 1919
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/blocks-fees-and-ordering.md",
+        "bytes": 2130
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/security-and-data-availability.md",
+        "bytes": 2477
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/connecting-to-elysium.md",
+        "bytes": 1811
+      },
+      {
+        "response": 200,
+        "resolvedURL": "https://elysium.kinetiq.xyz/docs/what-is-elysium.md",
+        "bytes": 5150
+      }
+    ],
+    "el1read": "el1read.md returned HTTP 404 and el1read resolved to what-is-elysium",
+    "proof": {
+      "blocks-fees-and-ordering.md": "75c061080cf604809efc902fa0c38bf079a48f4f0fa72e350e11fedce4adf886",
+      "what-is-elysium.md": "5dfe46e95796badc0469d65a001b35fbbfe9135bd694c18bbded94153d41f2f6",
+      "hypercore-market-data.md": "a8fdf5072521d78d4311a564e3963fb944b8461db604d141905e23a6340e3828",
+      "trading-on-hypercore-from-elysium.md": "8f11a2f93e95833bedf3dd874fc2fba6b8cad52aa8437cd49fb0465f5ace09dc",
+      "contract-addresses.md": "60116eaaefd706202006d8f2383ddf02d281fb66e91c8323353bda9bbd77918f"
+    }
+  }
+}
