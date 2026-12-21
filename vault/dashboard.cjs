@@ -131,7 +131,7 @@ function mount(checkQuote){
  const $=id=>document.getElementById(id)
  const put=(id,value)=>$(id).textContent=value
  const modal=$('settingsDialog')
- let current,archive,coin,projection,hours=24,selected='pool',buy=false,requestId=0,quoteTimer
+ let current,archive,coin,projection,waiting='',hours=24,selected='pool',buy=false,requestId=0,quoteTimer
  function settings(){
   $('forgePanel').open=true
   $('settingsResult').append($('responses'))
@@ -140,11 +140,11 @@ function mount(checkQuote){
  modal.addEventListener('close',()=>$('deskResult').append($('responses')))
  $('protocolSettings').onclick=$('loadMarket').onclick=settings
  $('closeSettings').onclick=()=>modal.close()
- $('marketRefresh').onclick=$('quickRefresh').onclick=()=>projection?window.dispatchEvent(new Event('balanca-refresh-data')):current||$('forgeManifest').files.length?$('forgeVerify').click():settings()
+ $('marketRefresh').onclick=$('quickRefresh').onclick=()=>projection||waiting?window.dispatchEvent(new Event('balanca-refresh-data')):current||$('forgeManifest').files.length?$('forgeVerify').click():settings()
  $('earlierEvents').onclick=()=>$('nextEvents').click()
  function resetQuote(){
   clearTimeout(quoteTimer);requestId++
-  projection=current=archive=null
+  projection=current=archive=null;waiting=''
   $('deskAmount').value=''
   $('forgeSize').value=''
   buy=false
@@ -200,7 +200,7 @@ function mount(checkQuote){
   const desc=selected==='pool'?'Pool value · USDC including capital flows':'Realized P&L · returned hedge fills only, before fees and funding'
   $('deskStrategyPlot').setAttribute('aria-label',desc+' · '+hours+'h · UTC')
   plot($('deskStrategyPlot'),points[selected],selected==='pool'?6:18,selected==='pool'?green:purple,
-   projection&&!ledger?(projection.key==='mainnet'?'No V4 deployment':'Pool data unavailable'):!history?'No verified market':
+   projection&&!ledger?(projection.key==='mainnet'?'No V4 deployment':'Pool data unavailable'):!history?waiting||'No verified market':
    selected==='pool'?'Waiting for pool history':pnl===0n&&!points.hedge.length?'No settled fills':'Waiting for fill history')
  }
  $('plotPool').onclick=()=>{selected='pool';charts()}
@@ -300,7 +300,7 @@ function mount(checkQuote){
   $($('forgeSize').value?'forgeTrader':'forgeSize').focus({preventScroll:true})
  }
  function project(x,c){
-  current=null;projection=x;archive=x.archive;coin='WHYPE'
+  waiting='';current=null;projection=x;archive=x.archive;coin='WHYPE'
   const s=x.market,r=x.risk,b=x.book,ratio=r?.coverageInventoryBps
   put('pairHeading','WHYPE / USDC');put('baseName','WHYPE')
   for(const id of ['baseGlyph','swapGlyph'])put(id,'W')
@@ -320,8 +320,8 @@ function mount(checkQuote){
    'Only observed positions affect net exposure. Pending orders do not count as fills. Open Risk to review sources.')
   flip();charts();preview()
  }
- function update(s,history,c){
-  projection=null
+ function update(s,history,c,reading=''){
+  waiting=reading;projection=null
   current=s;archive=history
   const v=valuation(s)
   const r=v.exposure
@@ -331,7 +331,7 @@ function mount(checkQuote){
   put('baseName',coin)
   for(const id of ['baseGlyph','swapGlyph'])put(id,coin==='WHYPE'?'W':'•')
   put('settingsNetwork',c.family+' '+c.name+' · Chain '+c.chain)
-  put('marketState',s?s.summary.paused?'Paused':'Block '+s.block.height:'No market loaded')
+  put('marketState',s?s.summary.paused?'Paused':'Block '+s.block.height:waiting||'No market loaded')
   put('deskPool',dollars(v.nav,6))
   put('deskExposure',r?display(r.residual,s.dp)+' HYPE':dash)
   put('deskRatio',r?.ratio||dash)
@@ -342,7 +342,7 @@ function mount(checkQuote){
   put('deskDepth',s?.depth!=null&&Date.now()<=s.depthUntil?display(s.depth,s.dp)+' '+coin:dash)
   put('deskResidualValue',r?display(r.residual,s.dp)+' HYPE':dash)
   put('deskResidual',r?'After observed fills':'Awaiting verification')
-  put('deskDecisionNote',!s?'Load a verified market in Protocol Settings.':v.status&&!v.status.matches?v.status.label:
+  put('deskDecisionNote',!s?waiting||'Load a verified market in Protocol Settings.':v.status&&!v.status.matches?v.status.label:
    !r?'Position unavailable or expired. Check Risk.':s.guard.riskBreach?'Review the mandate limits in Risk.':'Based on confirmed position data.')
   put('deskDecisionText',!s?'Import a manifest or recover the pool in Protocol Settings. Confirm the dedicated account, position and free margin before trading. Pending orders never count as protection. Compare both sources after a liquidation.':
     'Position and margin are checked independently. Pending orders never reduce exposure. Open Risk for verification and recovery.')

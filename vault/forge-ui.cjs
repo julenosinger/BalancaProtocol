@@ -13,7 +13,7 @@ const json=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v,2)
 const Dashboard=require('./dashboard.cjs')
 const dashboard=Dashboard.mount(checkQuote)
 const Live=require('./live-view.cjs')
-let publicView=null
+let publicView=null,reading=''
 const web=/^https?:$/.test(location.protocol)
 const stream=Live.connect({
  read:async(c,signal)=>{
@@ -24,8 +24,11 @@ const stream=Live.connect({
  },
  changed:x=>{
   if(live||source||working||$('forgeManifest').files.length)return
-  if(!x){put('protocolSource','Data unavailable · retrying');return}
+  if(!x){reading='Read delayed · retrying';render();return}
   if(x.key!==$('netSelect').value)return
+  if(reading)put('forgeStatus',x.market?'Verified pool · #'+x.market.height+' · Manual actions recheck the manifest and roles.':
+   x.key==='mainnet'?'Market data only · no verified V4 deployment.':'Pool verification unavailable · retrying.')
+  reading=''
   const expanded=new Set([...$('protocolHistory').querySelectorAll('details[open]')].map(d=>d.dataset.log))
   publicView=x
   render()
@@ -35,7 +38,12 @@ const stream=Live.connect({
 function startData(){
  stream.stop()
  const key=$('netSelect').value
- if(web&&!document.hidden&&!live&&!source&&!$('forgeManifest').files.length&&['testnet','mainnet'].includes(key))stream.select(ChainRegistry.get(key))
+ if(web&&!document.hidden&&!live&&!source&&!$('forgeManifest').files.length&&['testnet','mainnet'].includes(key)){
+  reading='Reading market…'
+  put('forgeStatus',reading)
+  render()
+  stream.select(ChainRegistry.get(key))
+ }
 }
 window.addEventListener('balanca-refresh-data',stream.refresh)
 document.addEventListener('visibilitychange',()=>{
@@ -98,7 +106,12 @@ function render(){
   put('executionRoute','Read only · external Hyperliquid Info and HyperEVM L1Read. No native Elysium CoreWriter assumed.')
   return Live.show(publicView,c,tab,{put,$,metrics,element,dashboard,renderSeries})
  }
- dashboard.update(live,archive,c)
+ dashboard.update(live,archive,c,reading)
+ if(reading){
+  put('protocolSource',reading);put('custodyBalances',reading);put('positionStatus',reading)
+  put('protocolHistory',reading);$('summaryEmpty').hidden=true
+  return
+ }
  if(historical)put('marketState','Historical · '+(live.summary.paused?'Paused':'Refresh required'))
  put('executionRoute',c.family==='HyperEVM'?'HyperEVM · L1Read comparison in Market intelligence · CoreWriter IOC with the dedicated wallet.':
    c.family==='Elysium'?'EL1Read and ElysiumCoreWriter await a verified interface. External Hyperliquid data is labeled separately.':'Arc · external Hyperliquid observations only. No local CoreWriter.')
@@ -253,7 +266,7 @@ function render(){
  if(archive)element('small',area,'D1 · indexed through '+archive.cursors.map(x=>x.height).join(' / ')+' · '+rows.length+' snapshots')
 }
 function invalidate(clear){
- stream.stop();publicView=null
+ stream.stop();publicView=null;reading=''
  epoch++;controller?.abort();live=archive=older=observation=null;availability=historyReason=''
  if(clear){source=null;$('forgeManifest').value='';$('openAddress').value='';$('poolList').replaceChildren()
   for(const id of ['forgeSize','forgeTrader','hedgeSize','hedgePrice','fillFunding','fillMargin','writerHash','feedReference','feedOracle','feedMark','feedDepth','feedSpread','feedVolatility','feedSlippage','feedFunding'])$(id).value=''}
@@ -404,7 +417,7 @@ async function refresh(mode){
  same(id,c)
  snapshot.identity=Object.fromEntries(manifest.contracts.map(r=>[r.address,r.runtimeBytecodeHash]))
  historyReason=availability=''
- stream.stop();publicView=null;live=snapshot;source=manifest;archive=history;
+ stream.stop();publicView=null;reading='';live=snapshot;source=manifest;archive=history;
  try{sessionStorage.setItem(storageKey(),JSON.stringify(manifest))}catch{}
  older=history?.events.at(-1)?.cursor;$('openAddress').value=amm
  render()
