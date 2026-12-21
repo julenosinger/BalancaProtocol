@@ -59,10 +59,21 @@ async function candidate(env,credential,signal,m,metrics){
 function credentialFor(key,env){
  return key==='testnet'?env.ALCHEMY_API_KEY:key==='mainnet'?env.ALCHEMY_MAINNET_API_KEY:undefined
 }
+// Cron can arrive milliseconds before a provider deadline. Sleep only for
+// near-boundary jitter, then re-read the lease. Never shorten Retry-After.
+async function waitBoundary(storage,slot,clock=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))){
+ const row=storage.get(slot),now=clock()
+ const remaining=row?.next-now
+ if(row?.completed===true&&row.slot<Math.floor(now/300000)&&remaining>0&&remaining<=1000){
+  await wait(remaining)
+ }
+}
 async function sample(storage,key,env,run=candidate,inspect=fleet.inspect,now=Date.now){
  const {namespace,c}=fleet.context(key)
  if(c.family==='Elysium')check(!env.ALCHEMY_API_KEY||env.ALCHEMY_API_KEY!==env.ALCHEMY_MAINNET_API_KEY,'DUPLICATE_CREDENTIAL')
- const slot='rpc13/'+namespace,old=storage.get(slot)||{},start=now()
+ const slot='rpc13/'+namespace
+ if(now===Date.now)await waitBoundary(storage,slot)
+ const old=storage.get(slot)||{},start=now()
  // Cron may drift by seconds. Keep explicit provider cooldowns and active leases intact.
  if(old.next>start&&(!old.completed||old.retryUntil>start||old.slot>=Math.floor(start/300000)))return
  const day=Math.floor(start/86400000),used=old.day===day?old.used:0
@@ -105,4 +116,4 @@ async function collectByEnvironment(collect){
   return results
  }))
 }
-module.exports={collectByEnvironment,instrument,keys,meter,scoped,candidate,sample,status,credentialFor}
+module.exports={waitBoundary,collectByEnvironment,instrument,keys,meter,scoped,candidate,sample,status,credentialFor}

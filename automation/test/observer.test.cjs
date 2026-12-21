@@ -119,3 +119,21 @@ test('serialize each paid app, isolate environments and continue after provider 
  assert.deepEqual(new Set(seen),new Set(keys))
  assert.deepEqual(rows.flat().filter(x=>!x.ok),[{key:'testnet',ok:false}])
 })
+test('early cron waits out subsecond jitter and still honors a later provider deadline',async()=>{
+ const db=kv(),slot='rpc13/'+require('../fleet.cjs').context('mainnet').namespace
+ const {waitBoundary}=require('../observer.cjs')
+ let t=300010
+ const row={completed:true,slot:0,next:300110,retryUntil:300110}
+ db.put(slot,row)
+ await waitBoundary(db,slot,()=>t,async ms=>{
+  assert.equal(ms,100);t+=ms
+  db.put(slot,{...row,next:t+60000,retryUntil:t+60000})
+ })
+ assert.equal(t,300110)
+ await sample(db,'mainnet',{},assert.fail,assert.fail,()=>t)
+ assert.equal(db.get(slot).next,t+60000)
+ for(const change of [{next:t+60000},{completed:false,next:t+1},{slot:1,next:t+1}]){
+  db.put(slot,{...row,...change})
+  await waitBoundary(db,slot,()=>t,assert.fail)
+ }
+})
