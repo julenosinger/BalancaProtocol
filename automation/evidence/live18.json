@@ -1,0 +1,567 @@
+{
+  "testnet": {
+    "network": "testnet",
+    "chain": 99801,
+    "observed": {
+      "chain": 99801,
+      "block": {
+        "number": "0x23c9f88",
+        "hash": "0x76a46f4ac475f12699698931a28d65f2bc00865b8ac4282d598d3914911aa189",
+        "timestamp": "0x6b299951"
+      },
+      "codeHashes": {
+        "usdc": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "wrapped": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+      },
+      "finalized": {
+        "number": "0x23c9a25",
+        "hash": "0x52e45ea60e6e6526db4e4a84efbf3946311b217a9936d9513264941a0f61c9f2",
+        "timestamp": "0x6b299671"
+      },
+      "protocol": {
+        "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "paused": true,
+        "rows": [
+          {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserves": "0",
+            "available": "0",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserves": "0",
+            "available": "0",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          }
+        ],
+        "target": "1000000000000000000",
+        "inventoryDeviation": "-1000000000000000000",
+        "exposure": {
+          "held": "0",
+          "target": "1000000000000000000",
+          "deviation": "-1000000000000000000",
+          "net": null,
+          "position": null,
+          "gross": null,
+          "residual": null,
+          "coverageInventoryBps": null,
+          "coverageDeviationBps": null,
+          "freeMargin": null,
+          "minimum": "10000000",
+          "reasons": [
+            "MARKET_PAUSED",
+            "POSITION_UNCONFIRMED",
+            "MARGIN_UNCONFIRMED"
+          ],
+          "maySign": false
+        },
+        "attestedPosition": null,
+        "attestedMargin": null,
+        "residualVsTarget": null,
+        "marginDeficit": true,
+        "nextRead": "witness",
+        "nextSeconds": 120,
+        "tradeAuthorized": false
+      },
+      "live": {
+        "arb": {
+          "height": "37527432",
+          "id": "99801",
+          "version": "116"
+        },
+        "state": {
+          "maxSize": "100000000000000000",
+          "minInventory": "0",
+          "maxInventory": "2000000000000000000",
+          "maxGrossExposure": "2000000000000000000",
+          "maxSkew": "1000000000000000000",
+          "dailyVolumeLimit": "10000000000000000000",
+          "dailyVolume": "0",
+          "FEE": "10",
+          "referencePrice": "0",
+          "referenceTime": "0",
+          "maxPosition": "2000000000000000000",
+          "maxResidual": "200000000000000000",
+          "dailyLimit": "10000000000000000000",
+          "dailyUsed": "0",
+          "funding": "0",
+          "costs": "0",
+          "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+          "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+          "revision": "7",
+          "unit": "1000000000000000000",
+          "sequence": "2",
+          "epoch": "1",
+          "positionAt": "0",
+          "marginAt": "0",
+          "position": "0",
+          "margin": "0",
+          "minMargin": "10000000",
+          "maxAge": "300",
+          "marginFresh": false,
+          "positionFresh": false,
+          "riskBreach": true,
+          "marginDeficit": true,
+          "firstAt": "0",
+          "pending": "0",
+          "operator": "0x0000000000000000000000000000000000000000",
+          "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+          "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+          "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12"
+        }
+      },
+      "at": "2026-12-21T21:25:37.872Z",
+      "provider": "Alchemy"
+    },
+    "lastError": null,
+    "tape": {
+      "key": "testnet",
+      "chain": 99801,
+      "index": 135,
+      "coin": "HYPE",
+      "started": 1797888446647,
+      "errors": {},
+      "fills": {
+        "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "start": 1797802046647,
+        "end": 1797888446647,
+        "complete": true,
+        "rows": []
+      },
+      "orders": {
+        "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "at": 1797888446844,
+        "all": 0,
+        "hype": 0
+      },
+      "book": {
+        "time": 1797888446649,
+        "bids": [
+          {
+            "price": "57957000000000000000",
+            "size": "350000000000000000"
+          },
+          {
+            "price": "55197000000000000000",
+            "size": "360000000000000000"
+          },
+          {
+            "price": "52437000000000000000",
+            "size": "380000000000000000"
+          },
+          {
+            "price": "49677000000000000000",
+            "size": "400000000000000000"
+          },
+          {
+            "price": "32271000000000000000",
+            "size": "9550000000000000000"
+          },
+          {
+            "price": "30000000000000000000",
+            "size": "65820000000000000000"
+          },
+          {
+            "price": "25000000000000000000",
+            "size": "50000000000000000000"
+          },
+          {
+            "price": "20000000000000000000",
+            "size": "1000000000000000000"
+          },
+          {
+            "price": "16000000000000000000",
+            "size": "257560000000000000000"
+          }
+        ],
+        "asks": [
+          {
+            "price": "65351000000000000000",
+            "size": "170000000000000000"
+          },
+          {
+            "price": "68996000000000000000",
+            "size": "290000000000000000"
+          },
+          {
+            "price": "71756000000000000000",
+            "size": "280000000000000000"
+          },
+          {
+            "price": "74516000000000000000",
+            "size": "270000000000000000"
+          }
+        ]
+      },
+      "account": {
+        "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "time": 1797888446649,
+        "position": "0",
+        "free": "0",
+        "used": "0"
+      },
+      "context": {
+        "szDecimals": 2,
+        "oracle": "109996000000000000000",
+        "mark": "64943000000000000000",
+        "funding": "0",
+        "issues": [],
+        "index": 135,
+        "openInterest": "22440000000000000000",
+        "received": 1797888447330
+      },
+      "external": {
+        "height": "0x458059b",
+        "hash": "0xfe68806ea46708552e62b4d486b87c8ae95b3f8b28216c07efad03eaf426eef6",
+        "time": 1797888446000,
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "position": "0",
+        "free": "0",
+        "chain": 998,
+        "index": 135,
+        "mark": "64943000000000000000",
+        "oracle": "109996000000000000000"
+      },
+      "completed": 1797888448550
+    },
+    "controls": {
+      "breaker": "CLOSED",
+      "emergency": false,
+      "enabled": false,
+      "dryRun": true,
+      "cycles": [
+        {
+          "at": 1797888308381,
+          "status": "SIMULATED",
+          "stage": "SIMULATING_WITNESS",
+          "reason": null
+        },
+        {
+          "at": 1797888155298,
+          "status": "SIMULATED",
+          "stage": "SIMULATING_WITNESS",
+          "reason": null
+        }
+      ]
+    },
+    "writes": 0,
+    "maySign": false,
+    "registered": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+    "cursors": [
+      {
+        "address": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "height": 37526053,
+        "hash": "0x52e45ea60e6e6526db4e4a84efbf3946311b217a9936d9513264941a0f61c9f2"
+      },
+      {
+        "address": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "height": 37526053,
+        "hash": "0x52e45ea60e6e6526db4e4a84efbf3946311b217a9936d9513264941a0f61c9f2"
+      }
+    ],
+    "events": [
+      {
+        "cursor": 14,
+        "height": 37511787,
+        "hash": "0xd267c8dd2daa5a6f17c9305530a9985118d44ea827832286d9466fd4543a721b",
+        "tx": "0x0295987e535f876fe420ae9babcbdecc314c627bf761d018a575ad4460b61356",
+        "idx": 2,
+        "kind": "Mandate",
+        "body": "{\"utc\":\"2026-12-21T19:15:33.000Z\",\"fields\":[\"0x0000000000000000000000000000000000000000\",\"0\",\"0\"]}"
+      },
+      {
+        "cursor": 13,
+        "height": 37511787,
+        "hash": "0xd267c8dd2daa5a6f17c9305530a9985118d44ea827832286d9466fd4543a721b",
+        "tx": "0x0295987e535f876fe420ae9babcbdecc314c627bf761d018a575ad4460b61356",
+        "idx": 1,
+        "kind": "PositionInvalidated",
+        "body": "{\"utc\":\"2026-12-21T19:15:33.000Z\",\"fields\":[\"0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\",\"1\"]}"
+      },
+      {
+        "cursor": 12,
+        "height": 37272927,
+        "hash": "0xf436815aace0885aa79eee97b88328b0a3192161f28f62dbf571f6e51e15ba29",
+        "tx": "0x63b38bf895b7289a65f1610da2b91fe4408b0600b9c49c506c391190361909fa",
+        "idx": 0,
+        "kind": "PositionReconciled",
+        "body": "{\"utc\":\"2026-12-20T13:28:07.000Z\",\"fields\":[\"0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73\",\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\",\"1\",\"0\",\"0\",\"0\",\"1797773087\",\"1797773269\",\"0xf92eccfac934c5157ff64f90555a0a655236b07c6d976a2ecdaa16b98b2fb997\",\"0x724d03262350d428d15eb5cb484c8e6075b9e2a9b05ca402018a9ec15699cc5f\"]}"
+      }
+    ],
+    "history": [
+      {
+        "height": 37524354,
+        "hash": "0xf76de3ec630c39df6a58000018a1b929674a9e8411f09aaef4f4d0a55568da52",
+        "stamp": 1797886693000,
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"unit\":\"1000000000000000000\",\"target\":\"1000000000000000000\",\"exposure\":\"-1000000000000000000\",\"paused\":true,\"mark\":null,\"nav\":\"0\",\"revision\":\"7\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\"}"
+      },
+      {
+        "height": 37523754,
+        "hash": "0x17020e20798b39c117de8d5530553e943e0cccbfc10ca961a5a07b53251808d6",
+        "stamp": 1797886357000,
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"unit\":\"1000000000000000000\",\"target\":\"1000000000000000000\",\"exposure\":\"-1000000000000000000\",\"paused\":true,\"mark\":null,\"nav\":\"0\",\"revision\":\"7\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\"}"
+      },
+      {
+        "height": 37523154,
+        "hash": "0x5cf50fdc8e8247fe51d470c7897215c4c55a78e646366cd0ae12fff16e2c115f",
+        "stamp": 1797886050000,
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"unit\":\"1000000000000000000\",\"target\":\"1000000000000000000\",\"exposure\":\"-1000000000000000000\",\"paused\":true,\"mark\":null,\"nav\":\"0\",\"revision\":\"7\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\"}"
+      },
+      {
+        "height": 37522554,
+        "hash": "0x225d6b7141b37751739c7effbbc84105e754c4063c6cfcc6244971d30a7fc54c",
+        "stamp": 1797885729000,
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"unit\":\"1000000000000000000\",\"target\":\"1000000000000000000\",\"exposure\":\"-1000000000000000000\",\"paused\":true,\"mark\":null,\"nav\":\"0\",\"revision\":\"7\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\"}"
+      },
+      {
+        "height": 37521954,
+        "hash": "0x3246132f6423295071a2b499d855fb80d2f024fc77cf25b1dbd99fc0ab356687",
+        "stamp": 1797885423000,
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"unit\":\"1000000000000000000\",\"target\":\"1000000000000000000\",\"exposure\":\"-1000000000000000000\",\"paused\":true,\"mark\":null,\"nav\":\"0\",\"revision\":\"7\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\"}"
+      },
+      {
+        "height": 37521354,
+        "hash": "0x5ad511babb14a23b31eb7b23196e3d4ed6ac59b5d81c1ba6db0c80fb3cd9bccd",
+        "stamp": 1797885098000,
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"0\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\",\"available\":\"0\"},\"unit\":\"1000000000000000000\",\"target\":\"1000000000000000000\",\"exposure\":\"-1000000000000000000\",\"paused\":true,\"mark\":null,\"nav\":\"0\",\"revision\":\"7\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\"}"
+      }
+    ]
+  },
+  "mainnet": {
+    "network": "mainnet",
+    "chain": 99901,
+    "observed": {
+      "chain": 99901,
+      "block": {
+        "number": "0x1bb18d2",
+        "hash": "0xd2c991316d96f9252118f765048d1d5e5a9657d2b6fa18ad85ab4efd3891fba7",
+        "timestamp": "0x6b299945"
+      },
+      "codeHashes": {
+        "usdc": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "wrapped": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+      },
+      "finalized": {
+        "number": "0x1bafac2",
+        "hash": "0x48b5435e6d9ab2ed46378062cdc4f2b33107ed0bcf99ffd2f16736bc744fe14a",
+        "timestamp": "0x6b29947e"
+      },
+      "live": {
+        "arb": {
+          "height": "29038802",
+          "id": "99901",
+          "version": "116"
+        },
+        "state": null
+      },
+      "at": "2026-12-21T21:25:25.108Z",
+      "provider": "Alchemy"
+    },
+    "lastError": null,
+    "tape": {
+      "key": "mainnet",
+      "chain": 99901,
+      "index": 159,
+      "coin": "HYPE",
+      "started": 1797888448710,
+      "errors": {},
+      "book": {
+        "time": 1797888448454,
+        "bids": [
+          {
+            "price": "64989000000000000000",
+            "size": "448250000000000000000"
+          },
+          {
+            "price": "64987000000000000000",
+            "size": "6160000000000000000"
+          },
+          {
+            "price": "64985000000000000000",
+            "size": "1530000000000000000"
+          },
+          {
+            "price": "64984000000000000000",
+            "size": "7690000000000000000"
+          },
+          {
+            "price": "64983000000000000000",
+            "size": "9670000000000000000"
+          },
+          {
+            "price": "64980000000000000000",
+            "size": "23620000000000000000"
+          },
+          {
+            "price": "64979000000000000000",
+            "size": "23920000000000000000"
+          },
+          {
+            "price": "64978000000000000000",
+            "size": "150030000000000000000"
+          },
+          {
+            "price": "64977000000000000000",
+            "size": "92330000000000000000"
+          },
+          {
+            "price": "64976000000000000000",
+            "size": "56260000000000000000"
+          },
+          {
+            "price": "64975000000000000000",
+            "size": "104130000000000000000"
+          },
+          {
+            "price": "64974000000000000000",
+            "size": "22950000000000000000"
+          },
+          {
+            "price": "64972000000000000000",
+            "size": "105850000000000000000"
+          },
+          {
+            "price": "64971000000000000000",
+            "size": "49230000000000000000"
+          },
+          {
+            "price": "64970000000000000000",
+            "size": "1850000000000000000"
+          },
+          {
+            "price": "64968000000000000000",
+            "size": "27970000000000000000"
+          },
+          {
+            "price": "64967000000000000000",
+            "size": "64770000000000000000"
+          },
+          {
+            "price": "64966000000000000000",
+            "size": "590830000000000000000"
+          },
+          {
+            "price": "64965000000000000000",
+            "size": "119840000000000000000"
+          },
+          {
+            "price": "64964000000000000000",
+            "size": "3820000000000000000"
+          }
+        ],
+        "asks": [
+          {
+            "price": "64990000000000000000",
+            "size": "26650000000000000000"
+          },
+          {
+            "price": "64998000000000000000",
+            "size": "43840000000000000000"
+          },
+          {
+            "price": "64999000000000000000",
+            "size": "400000000000000000"
+          },
+          {
+            "price": "65005000000000000000",
+            "size": "770000000000000000"
+          },
+          {
+            "price": "65006000000000000000",
+            "size": "4320000000000000000"
+          },
+          {
+            "price": "65007000000000000000",
+            "size": "43750000000000000000"
+          },
+          {
+            "price": "65010000000000000000",
+            "size": "12510000000000000000"
+          },
+          {
+            "price": "65011000000000000000",
+            "size": "2290000000000000000"
+          },
+          {
+            "price": "65012000000000000000",
+            "size": "9360000000000000000"
+          },
+          {
+            "price": "65014000000000000000",
+            "size": "24080000000000000000"
+          },
+          {
+            "price": "65015000000000000000",
+            "size": "8630000000000000000"
+          },
+          {
+            "price": "65016000000000000000",
+            "size": "6150000000000000000"
+          },
+          {
+            "price": "65018000000000000000",
+            "size": "11460000000000000000"
+          },
+          {
+            "price": "65019000000000000000",
+            "size": "6150000000000000000"
+          },
+          {
+            "price": "65020000000000000000",
+            "size": "57200000000000000000"
+          },
+          {
+            "price": "65021000000000000000",
+            "size": "114210000000000000000"
+          },
+          {
+            "price": "65022000000000000000",
+            "size": "119130000000000000000"
+          },
+          {
+            "price": "65024000000000000000",
+            "size": "7690000000000000000"
+          },
+          {
+            "price": "65026000000000000000",
+            "size": "16950000000000000000"
+          },
+          {
+            "price": "65027000000000000000",
+            "size": "151570000000000000000"
+          }
+        ]
+      },
+      "context": {
+        "szDecimals": 2,
+        "oracle": "65001100000000000000",
+        "mark": "64990000000000000000",
+        "funding": "12500000000000",
+        "issues": [],
+        "index": 159,
+        "openInterest": "19244767879999991500000000",
+        "received": 1797888449093
+      },
+      "external": {
+        "height": "0x33ffc91",
+        "hash": "0xd52ed39a160c2306df7a7d1377684f934ba41dfbaee294bd13faf1f1194be6d5",
+        "time": 1797888448000,
+        "chain": 999,
+        "index": 159,
+        "mark": "64990000000000000000",
+        "oracle": "65001100000000000000"
+      },
+      "completed": 1797888449756
+    },
+    "controls": null,
+    "writes": 0,
+    "maySign": false
+  }
+}
