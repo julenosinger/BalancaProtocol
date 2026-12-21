@@ -92,7 +92,8 @@ const MultiView=(()=>{
   put('arcInfo','Reading Arc…')
   try{
    check(await identity(s)&&!a.signal.aborted,'Account changed')
-   const data=await C.balances(c,s.address,C.rpc(c,a.signal))
+   const data=await BalanceData.scoped(s.env,'arc',s.address,a.signal,()=>C.balances(c,s.address,C.rpc(c,a.signal)))
+   check(data.chain===c.chain&&data.native/10n**12n===data.usdc,'Inconsistent Arc USDC')
    check(await identity(s)&&fresh(data.time,Date.now()),'Expired or changed account')
    if(a.signal.aborted)return
    put('arcAmount',fmt(data.native)+' USDC')

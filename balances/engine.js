@@ -1,7 +1,7 @@
 // Session-bound independent reads. Never construct a global account total.
 const UnifiedEngine=(()=>{
  const node=typeof module!=='undefined'
- const {config,check,post,validAddress}=node?require('./common.js'):BalanceData
+ const {config,check,post,validAddress,scoped}=node?require('./common.js'):BalanceData
  const adapters={
    elysium:node?require('./elysium.js'):ElysiumBalances,
    hyper:node?require('./hyperevm.js'):HyperEVMBalances,
@@ -88,7 +88,7 @@ const UnifiedEngine=(()=>{
        if(!current(job))return
        const {key,controller}=job
        let value,error
-       try{value=await sources(s.env,s.address,controller.signal,request)[key]()}
+       try{value=await scoped(s.env,key,s.address,controller.signal,sources(s.env,s.address,controller.signal,request)[key])}
        catch(e){error=e instanceof Error?e.message:'Read failed'}
        tick()
        if(!current(job)||identity&&!await matches([job])||!current(job))return

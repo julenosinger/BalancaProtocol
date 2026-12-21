@@ -38,8 +38,21 @@ const BalanceData=(()=>{
    throw e
   }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
  }
+ // Only the integrated application owns the fixed same-origin read route.
+ async function scoped(network,source,address,signal,fallback){
+  if(typeof location==='undefined'||location.hostname!=='balanca-automation-preview.julenosinger.workers.dev')return fallback()
+  try{
+   const r=await post('/api/wallet',{network,source,address},signal,16500)
+   check(r.network===network&&r.source===source&&r.value,'Mismatched scope')
+   return JSON.parse(JSON.stringify(r.value),(_,v)=>v&&typeof v==='object'&&Object.keys(v).length===1&&
+    typeof v.integer==='string'&&/^-?\d{1,78}$/.test(v.integer)?BigInt(v.integer):v)
+  }catch(e){
+   if(signal.aborted||e.status===429||e.status===400||e.status===403||e.message==='Mismatched scope')throw e
+   return fallback()
+  }
+ }
  const fresh=(time,now)=>Number.isSafeInteger(time)&&time>0&&time<=now+2000&&now-time<30000
  const display=(value,places=6)=>fmt(value,places).replace(/(\.\d\d\d*?)0+$/,'$1')
- return Object.freeze({domains,config,check,validAddress,uint,decimal,fmt,display,post,fresh})
+ return Object.freeze({domains,config,check,validAddress,uint,decimal,fmt,display,post,fresh,scoped})
 })()
 if(typeof module!=='undefined')module.exports=BalanceData

@@ -159,8 +159,25 @@ const UnifiedBalance=(()=>{
        if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click()}
      }
    }
+   let sessionKey='',autoTimer
    function select(){
      controller.context(linked.env,watch||linked.address,linked.visible,watch?'public':'wallet')
+     const owner=watch||linked.address
+     const key=linked.visible&&owner?[linked.env,owner,!!watch].join('/'):''
+     if(key===sessionKey)return
+     sessionKey=key
+     clearTimeout(autoTimer)
+     if(!key||typeof location==='undefined'||!/^https?:$/.test(location.protocol))return
+     async function update(){
+       if(key!==sessionKey)return
+       const start=Date.now()
+       if(!document.hidden){
+        options.onScope?.refresh?.()
+        await controller.refresh()
+       }
+       if(key===sessionKey)autoTimer=setTimeout(update,Math.max(3500,21000-(Date.now()-start)))
+     }
+     autoTimer=setTimeout(update,0)
    }
    const dialog=$('ubDialog'),input=$('ubAddress')
    $('ubWatch').onclick=()=>{

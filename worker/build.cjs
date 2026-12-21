@@ -11,9 +11,13 @@ const headers={
 }
 const code=buildSync({stdin:{contents:`import {journal} from './worker/journal.mjs'
 import {protocol,tick} from './worker/protocol.mjs'
+import {wallet} from './worker/wallet.mjs'
+import {live} from './worker/live.mjs'
 const files=${JSON.stringify(files)}
 export default {async scheduled(event,env){await tick(env)},async fetch(req,env){
  const path=new URL(req.url).pathname
+ if(path==='/api/wallet')return wallet(req)
+ if(path==='/api/live')return live(req,env)
  if(path==='/api/protocol'||path==='/api/protocol/health')return protocol(req,env)
  if(path==='/api/journal')return journal(req,env)
  const key=path==='/'?'/index.html':path
