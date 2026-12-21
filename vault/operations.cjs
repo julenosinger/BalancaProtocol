@@ -1,12 +1,32 @@
 'use strict'
 // V4 manual operations. No account access or signing in this module.
-const {Interface,ZeroAddress,getAddress,parseUnits,formatUnits,keccak256}=require('ethers')
+const {Interface,ZeroAddress,getAddress,parseUnits,formatUnits,keccak256,toQuantity,toBeHex,id}=require('ethers')
 const pin=require('./forge-build.json')
 const {verify,prepare}=require('./manifest.cjs')
 const {snapshot}=require('./snapshot.cjs')
 const reserves=require('./reserve-preview.cjs')
 const erc=new Interface(['function approve(address,uint256) returns(bool)','function balanceOf(address) view returns(uint256)',
  'function allowance(address,address) view returns(uint256)','event Approval(address indexed owner,address indexed spender,uint256 value)'])
+const wrapper=new Interface(['function deposit() payable','event Transfer(address indexed from,address indexed to,uint256 value)'])
+const slot=toBeHex(BigInt(id('eip1967.proxy.implementation'))-1n,32)
+async function verifyWrap(s,tag){
+ const token=s.c.wrapped
+ ensure(token===s.base.token&&s.c.family==='Elysium','Unverified wrapper.')
+ const [proxy,word]=await Promise.all([s.raw('eth_getCode',[token,tag]),s.raw('eth_getStorageAt',[token,slot,tag])])
+ ensure(keccak256(proxy)==='0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353'&&
+  /^0x0{24}[a-f0-9]{40}$/i.test(word),'Unverified WHYPE proxy.')
+ const implementation=getAddress('0x'+word.slice(-40))
+ ensure(keccak256(await s.raw('eth_getCode',[implementation,tag]))==='0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f',
+  'WHYPE implementation changed. Verify the new release.')
+ return implementation
+}
+async function wrap(s,from,n){
+ ensure(from===s.treasury&&n>0n&&n<=uint128,'Connect the Treasury and enter the HYPE amount.')
+ const implementation=await verifyWrap(s,s.b.tag)
+ return {kind:'wrap',tx:{from,to:s.base.token,data:wrapper.encodeFunctionData('deposit'),value:toQuantity(n)},implementation,
+  detail:{Effect:'Wrap native HYPE in this wallet only. No AMM deposit, token approval or market activation.',
+   Receive:fmt(n)+' WHYPE',Recipient:from,Implementation:implementation}}
+}
 const abi=new Interface(pin.contracts[Object.keys(pin.contracts).find(k=>k.endsWith(':BalancaAMM'))].abi)
 const ensure=(ok,msg)=>{if(!ok)throw Error(msg)}
 const uint128=(1n<<128n)-1n
@@ -52,7 +72,7 @@ async function open(registry,c,signal,manifest,progress=()=>{}){
   const {BalancaAMM:a,HedgeMandate:h}=contracts
   ensure(h&&a.values.hedgeMandate===h.address,'Verify the bound V4 pair.')
   ensure((await a.read('unit'))[0]===10n**18n,'WHYPE decimals changed.')
-  const s={c,contracts,a,h,b,call,raw:registry.rpc(c,signal),...a.values}
+  const s={c,contracts,a,h,b,call,raw:registry.rpc(c,signal,undefined,'verify'),...a.values}
   await Promise.all(fields.map(async k=>{s[k]=(await a.read(k))[0]}))
   await Promise.all(['base','quote'].map(async side=>{
    const token=side==='base'?c.wrapped:c.usdc
@@ -162,7 +182,8 @@ async function simulate(s,plan){
  ensure(header?.hash===s.b.hash&&header.number===s.b.tag,'Checkpoint changed.')
  ensure(kind==='approve'?out==='0x'||erc.decodeFunctionResult('approve',out)[0]:
   kind==='swap'?/^0x[0-9a-f]{64}$/i.test(out):out==='0x','Unexpected simulation result.')
- ensure(BigInt(gas)>0n&&BigInt(price)>0n&&BigInt(balance)>=BigInt(gas)*BigInt(price),'Insufficient native gas balance.')
+ ensure(kind==='wrap'||BigInt(tx.value)===0n,'Unexpected native value.')
+ ensure(BigInt(gas)>0n&&BigInt(price)>0n&&BigInt(balance)>=BigInt(gas)*BigInt(price)+BigInt(tx.value),'Insufficient native gas balance.')
  ensure(/^0x[0-9a-f]+$/i.test(nonce),'Invalid pending nonce.')
  fresh(s)
  return {...plan,gas,price,balance,nonce,simulation:out,chain:s.c.chain,amm:s.a.address,revision:String(s.revision),block:s.b}
@@ -189,4 +210,4 @@ function project(x,m,now=Date.now()){
  const risk=require('../automation/exposure.cjs').explain(m.base.reserves,m.target,x.position,x.free,m.minimum,m.paused)
  return {...x,market,risk,nav,finalityLag:null}
 }
-module.exports={project,readProjection,open,wallet,amount,maximum,preview,permission,manual,reserve,trade,approval,simulate,fresh,erc,abi,ensure,fmt}
+module.exports={wrap,verifyWrap,wrapper,slot,project,readProjection,open,wallet,amount,maximum,preview,permission,manual,reserve,trade,approval,simulate,fresh,erc,abi,ensure,fmt}

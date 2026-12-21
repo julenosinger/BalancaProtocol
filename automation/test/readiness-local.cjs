@@ -18,6 +18,23 @@ async function run(){
  const token= require('../../vault/compile.cjs').Mock
  const signer=await provider.getSigner(0)
  for(const [a,d] of [[c.usdc,6],[c.wrapped,18]]){
+  if(a===c.wrapped&&process.env.WRAP_LAB_DIR&&process.env.LIQUIDITY_LAB==='1'){
+   const O=require('../../vault/operations.cjs')
+   const fixture=require(require('node:path').resolve(process.env.WRAP_LAB_DIR,'runtime-'+key+'.json'))
+   const {word,slot,proxyCode,code}=fixture
+   assert.equal(fixture.chain,c.chain)
+   assert.equal(fixture.token,c.wrapped)
+   assert.equal(slot,O.slot)
+   const impl=await O.verifyWrap({c,base:{token:a},raw:async(m,[addr])=>
+    m==='eth_getStorageAt'?word:addr===a?proxyCode:code},'latest')
+   await call('anvil_setCode',[a,proxyCode])
+   await call('anvil_setCode',[impl,code])
+   await call('anvil_setStorageAt',[a,slot,word])
+   // The pinned WHYPE implementation stores decimals in slot 56. Keep balances empty.
+   await call('anvil_setStorageAt',[a,E.toBeHex(56,32),E.toBeHex(18,32)])
+   await call('anvil_setStorageAt',[a,E.toBeHex(BigInt(E.id('eip1967.proxy.admin'))-1n,32),E.toBeHex(0x100012n,32)])
+   continue
+  }
   const t=await new E.ContractFactory(token.abi,token.bytecode,signer).deploy(d)
   await t.waitForDeployment()
   await call('anvil_setCode',[a,await provider.getCode(t.target)])

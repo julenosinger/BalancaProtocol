@@ -468,6 +468,12 @@ body[data-env="testnet"]{--accent:var(--blue)}
     <div class="lp-split"><small id="lpAllowance">Allowance —</small><small id="lpMaxAmount"></small></div>
     <p id="lpHint" role="status"></p>
     <button id="lpSubmit" class="primary" disabled>Review deposit</button>
+    <details id="lpWrapPanel" hidden>
+     <summary>Need WHYPE? Wrap HYPE</summary>
+     <p>Convert native HYPE to WHYPE in this wallet, one for one. Keep HYPE for gas. This does not deposit reserves or open the market.</p>
+     <label>HYPE to wrap<input id="lpWrapAmount" autocomplete="off" inputmode="decimal" placeholder="0.00"></label>
+     <div class="lp-split"><small id="lpNative"></small><button id="lpWrap">Review wrap</button></div>
+    </details>
    </div>
    <dl id="lpEstimate"></dl>
   </div>

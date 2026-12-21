@@ -276,7 +276,7 @@
    if(!active||document.hidden||onBalance)return
    paint()
    if(scheduled()&&!$('autoRead').checked)$('autoRead').checked=true
-   if($('autoRead').checked&&Date.now()>=due)refresh()
+   if($('autoRead').checked&&!$('txReview').open&&Date.now()>=due)refresh()
  },500)
  document.addEventListener('visibilitychange',()=>{unified.tick();if(active&&!document.hidden&&!onBalance)paint()})
 })()

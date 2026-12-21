@@ -191,3 +191,29 @@ test('lag and divergent execution evidence leave manual reserve policy independe
 test('an unknown contract or a different environment cannot yield automatic permission',()=>{
  for(const x of [null,{key:'mainnet',market:{state:{}},chain:99801}])assert(assess(x).hedge.includes('UNVERIFIED_DEPLOYMENT'))
 })
+test('wrap rejects wrong token, changed proxy bytecode, other accounts and empty inputs',async()=>{
+ const s=state({raw:async m=>m==='eth_getCode'?'0x6000':'0x'+'00'.repeat(32)})
+ await assert.rejects(O.wrap(s,p.guardian,1n),/Treasury/)
+ await assert.rejects(O.wrap(s,from,0n),/amount/)
+ await assert.rejects(O.wrap({...s,base:s.quote},from,1n),/Unverified wrapper/)
+ await assert.rejects(O.wrap(s,from,1n),/WHYPE proxy/)
+})
+test('native value requires a separate wrap review and enough HYPE left for fees',async()=>{
+ const {s,p}=harness()
+ p.tx.value='0x100000'
+ await assert.rejects(O.simulate(s,p),/native value/)
+ await assert.rejects(O.simulate(s,{...p,kind:'wrap'}),/gas balance/)
+})
+test('wrap receipt must prove an exact mint to the reviewed wallet',async()=>{
+ const {row,receipt,tx,raw}=inclusion()
+ row.kind='wrap'
+ Object.assign(row.tx,{to:c.wrapped,data:O.wrapper.encodeFunctionData('deposit'),value:'0x80'})
+ Object.assign(tx,{to:c.wrapped,input:row.tx.data,value:row.tx.value})
+ receipt.to=c.wrapped
+ const setMint=(a,b,n)=>Object.assign(receipt.logs[0],{address:c.wrapped},O.wrapper.encodeEventLog('Transfer',[a,b,n]))
+ for(const args of [[from,from,128n],[ZeroAddress,p.guardian,128n],[ZeroAddress,from,127n]]){
+  setMint(...args);await assert.rejects(L.receipt(raw,row,hash),/event/)
+ }
+ setMint(ZeroAddress,from,128n)
+ assert((await L.receipt(raw,row,hash)).included)
+})

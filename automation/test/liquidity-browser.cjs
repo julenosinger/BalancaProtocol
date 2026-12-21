@@ -50,6 +50,14 @@ module.exports=async function exercise({manifest,owner,call,c}){
    await page.click('#txCancel')
   }
   await wait(()=>!lpResume.disabled)
+  if(process.env.WRAP_LAB_DIR){
+   await page.click('#lpAdd')
+   await page.click('#lpWrapPanel summary')
+   await page.fill('#lpWrapAmount','0.001')
+   await review('#lpWrap',/Wrap HYPE/)
+   await wait(()=>!lpResume.disabled)
+   assert.equal(sent[0],'0xd0e30db0')
+  }
   await review('#lpResume',/Resume Market/)
   await wait(()=>lpStatus.textContent.startsWith('Open'))
   await page.click('#lpAdd')
@@ -68,8 +76,9 @@ module.exports=async function exercise({manifest,owner,call,c}){
   await wait(()=>lpStatus.textContent.startsWith('Paused'))
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await page.click('#eventsTab')
-  assert.equal(await page.locator('#manualHistory a').count(),5)
-  assert.equal(sent.length,5)
+  const count=process.env.WRAP_LAB_DIR?6:5
+  assert.equal(await page.locator('#manualHistory a').count(),count)
+  assert.equal(sent.length,count)
   assert.deepEqual(faults,[])
   console.log('PASS UI approvals, deposit, withdrawal, pause, resume, Activity',c.chain)
  }catch(e){

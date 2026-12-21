@@ -1,9 +1,9 @@
 'use strict'
 const {getAddress}=require('ethers')
-const {fresh,abi,erc,ensure}=require('./operations.cjs')
+const {fresh,abi,erc,ensure,wrapper,verifyWrap}=require('./operations.cjs')
 const validHash=h=>/^0x[0-9a-f]{64}$/i.test(h)&&BigInt(h)>0n
 const same=(a,b)=>a?.toLowerCase()===b?.toLowerCase()
-const title={deposit:'Deposit',withdraw:'Withdrawal',resume:'Resume Market',pause:'Pause Market',
+const title={wrap:'Wrap HYPE',deposit:'Deposit',withdraw:'Withdrawal',resume:'Resume Market',pause:'Pause Market',
  setLimits:'Market configuration',swap:'Swap',approve:'Approval'}
 function journal(storage,chain,from){
  const key='balanca:manual-v4:'+chain+':'+getAddress(from)
@@ -31,16 +31,17 @@ function journal(storage,chain,from){
 function match(row,tx,hash){
  ensure(validHash(hash)&&(!row.hash||same(row.hash,hash))&&same(tx?.hash,hash)&&same(tx.from,row.tx.from)&&
   same(tx.to,row.tx.to)&&same(tx.input,row.tx.data)&&BigInt(tx.chainId)===BigInt(row.chain)&&
-  BigInt(tx.value)===0n&&BigInt(tx.nonce)===BigInt(row.nonce),'Hash does not match the recorded transaction.')
+  BigInt(tx.value)===BigInt(row.tx.value)&&BigInt(tx.nonce)===BigInt(row.nonce),'Hash does not match the recorded transaction.')
 }
 function event(row,receipt){
- const {kind,tx}=row,i=kind==='approve'?erc:abi,args=i.decodeFunctionData(kind,tx.data)
- const name={deposit:'Capital',withdraw:'Capital',resume:'Unpaused',pause:'Paused',approve:'Approval',swap:'Swap',setLimits:'Risk'}[kind]
+ const {kind,tx}=row,i=kind==='wrap'?wrapper:kind==='approve'?erc:abi,args=i.decodeFunctionData(kind==='wrap'?'deposit':kind,tx.data)
+ const name={wrap:'Transfer',deposit:'Capital',withdraw:'Capital',resume:'Unpaused',pause:'Paused',approve:'Approval',swap:'Swap',setLimits:'Risk'}[kind]
  return receipt.logs.some(l=>{
   if(!same(l.address,tx.to)||l.removed||!same(l.transactionHash,row.hash)||!same(l.blockHash,receipt.blockHash))return false
   const e=i.parseLog(l)
   if(e?.name!==name)return false
   const a=e.args
+  if(kind==='wrap')return BigInt(a[0])===0n&&same(a[1],tx.from)&&a[2]===BigInt(tx.value)
   if(kind==='approve')return same(a[0],tx.from)&&same(a[1],row.amm)&&a[2]===args[1]
   if(kind==='swap')return same(a.trader,tx.from)&&a.buy===args[0]&&a.size===args[1]&&a.quote.input<=args[2]&&a.quote.output>=args[3]
   if(kind==='setLimits')return args.every((v,k)=>v===a[k])
@@ -70,6 +71,10 @@ async function receipt(raw,row,hash=row.hash){
 async function dispatch({s,p,provider,log,valid,handoff}){
  const {tx}=p
  fresh(s)
+ if(p.kind==='wrap'){
+  ensure(tx.to===s.c.wrapped&&tx.data===wrapper.encodeFunctionData('deposit')&&BigInt(tx.value)>0n&&
+   await verifyWrap(s,'latest')===p.implementation,'WHYPE changed. Review again.')
+ }else ensure(BigInt(tx.value)===0n,'Unexpected native value.')
  const read=(method,params=[])=>provider.request({method,params})
  const [accounts,chain,nonce,current,head,rev,output]=await Promise.all([
   read('eth_accounts'),read('eth_chainId'),read('eth_getTransactionCount',[tx.from,'pending']),

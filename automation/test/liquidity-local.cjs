@@ -14,6 +14,7 @@ module.exports=async function run({input,c,provider,manifest,call}){
  }
  // Mock contract storage only in this fresh lab. Addresses are deliberately the registry's.
  for(const token of [c.wrapped,c.usdc]){
+  if(token===c.wrapped&&process.env.WRAP_LAB_DIR)continue
   const slot=E.keccak256(E.AbiCoder.defaultAbiCoder().encode(['address','uint256'],[owner,0]))
   await call('anvil_setStorageAt',[token,slot,E.toBeHex(10n**25n,32)])
  }
@@ -48,6 +49,12 @@ module.exports=async function run({input,c,provider,manifest,call}){
  }
  const Q=10n**18n,U=10n**6n
  let s=await state()
+ if(process.env.WRAP_LAB_DIR){
+  await send(s,await O.wrap(s,owner,Q))
+  s=await state()
+  assert.equal((await O.wallet(s,'base',owner)).balance,Q)
+  assert.equal(s.base.reserves,0n)
+ }
  const v=new E.Contract(s.a.address,O.abi,actor('treasury'))
  const h=new E.Contract(s.h.address,s.h.iface,actor('treasury'))
  assert.equal(s.paused,true)
