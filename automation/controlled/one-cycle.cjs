@@ -1,8 +1,8 @@
 'use strict'
-// Candidate only. Excluded from both Worker builds. One permanent slot per role and
+// Excluded from both monitoring builds. One permanent slot per role and
 // market, in separate single-writer stores. A coordinator can only advance a step.
 // Release authorization is NOT an environment variable, HTTP field or D1 flag.
-const {JsonRpcProvider,Wallet,Transaction,ZeroHash,ZeroAddress,keccak256}=require('../../vault/node_modules/ethers')
+const {SigningKey,Transaction,ZeroHash,ZeroAddress,keccak256}=require('./signing.mjs')
 const {check,pins,postRotation}=require('../config.cjs')
 const C=require('../chain.cjs'),W=require('../policy.cjs'),A=require('../rotation.cjs')
 const R=require('../receipts.cjs'),P=require('../../vault/positions.cjs')
@@ -10,7 +10,8 @@ const {checkIdentity}=require('../key-preflight.cjs')
 const {ready,fixed}=require('./profile.cjs')
 const {schedule}=require('../machine.cjs')
 const {profile}=require('../networks.cjs')
-const APPROVED_TESTNET_DIGEST=null
+// Only the isolated pair build injects a reviewed grant. A normal import always stays locked.
+const sealed=typeof APPROVED_PAIR_DIGEST==='undefined'?null:APPROVED_PAIR_DIGEST
 const now=()=>Math.floor(Date.now()/1000)
 const purpose='Balança.V4.ObservationOnly.Once.v1'
 const roles=['witness','reconciler']
@@ -40,8 +41,9 @@ function checkGrant(grant,p){
  for(const k of ['amm','mandate','market','account','guardian','witness','reconciler','operator'])
   check(p[k]===grant[k],'WRONG_TARGET')
  check(grant.expires>now()&&grant.expires<=now()+300,'SESSION_EXPIRED')
- if(p.amm===pins.amm||p.mandate===pins.mandate||p.market===pins.market){
-  check(p===postRotation&&APPROVED_TESTNET_DIGEST!==null&&id===APPROVED_TESTNET_DIGEST,'PUBLIC_RELEASE_LOCKED')
+ if(sealed!==null||p.amm===pins.amm||p.mandate===pins.mandate||p.market===pins.market){
+  check(sealed!==null&&id===sealed,'PUBLIC_RELEASE_LOCKED')
+  require('./activation.cjs').scope(grant,p)
  }
 }
 function assertStage(g,p,a,index){
@@ -50,7 +52,7 @@ function assertStage(g,p,a,index){
   g.roleEpoch===BigInt(a.epoch)&&g.epoch===g.roleEpoch&&g.operator===ZeroAddress&&
   g.paused&&g.active===ZeroHash&&g.pending===0n&&g.attestation===ZeroHash&&
   g.position===0n&&g.margin===0n&&g.marginDeficit&&g.riskBreach,'STATE_CHANGED')
- if(p===postRotation)for(const [k,v]of Object.entries(fixed))if(k!=='revision')check(g[k]===v,'POST_ROTATION_DRIFT')
+ if(p===postRotation&&p.chain===pins.chain)for(const [k,v]of Object.entries(fixed))if(k!=='revision')check(g[k]===v,'POST_ROTATION_DRIFT')
  if(index===0)ready(g,p)
  else check(g.first.size===0n&&g.first.freeMargin===0n&&C.plan(g).action==='reconciler','WITNESS_CHANGED')
 }
@@ -106,10 +108,15 @@ function privateRole(role,a,p,port){
    if(existing.state!=='FINALIZED')kv.put(slot,{...existing,state:'FINALIZED'})
    return {state:'FINALIZED',tx:existing.tx}
   }
-  if(p!==postRotation){
+  if(typeof APPROVED_PAIR_DIGEST==='undefined'){
+   const {JsonRpcProvider}=require('../../vault/node_modules/ethers')
    check(/anvil/i.test(await call('web3_clientVersion'))&&p.amm.toLowerCase()!==pins.amm.toLowerCase()&&
     p.mandate.toLowerCase()!==pins.mandate.toLowerCase()&&p.market.toLowerCase()!==pins.market.toLowerCase()&&
     port.localProvider instanceof JsonRpcProvider&&port.localProvider._getConnection().url==='http://127.0.0.1:18676','LOCAL_ONLY')
+  }
+  if(sealed!==null){
+   check(typeof port.checkpoint==='function'&&typeof port.independent==='function','INVALID_RELEASE')
+   await require('./activation.cjs').anchor(call,a,p,now(),!index)
   }
   const g=await A.details(call,await C.snapshot(call,p),p)
   assertStage(g,p,a,index)
@@ -118,7 +125,12 @@ function privateRole(role,a,p,port){
   const timing=schedule(g,now(),{need:true,session:true,gasReady:g.gas[role]>0n,rpc:port.rpcSeconds})
   const required=(2-index)*timing.one
   check(timing.renewal&&a.expires-now()>required,'WINDOW_TOO_SHORT')
-  const {info,native}=await port.sources(io,g)
+  if(sealed!==null){
+   const v=await require('../fleet.cjs').inventory(call,g,p)
+   check(v.rows.every(row=>row.reserves===0n&&row.committed===0n&&row.hedge===0n),'NOT_EMPTY')
+  }
+  const {info,native,context}=await port.sources(io,g)
+  if(sealed!==null)require('./prices.cjs').agree(context,await require('./bridge.cjs').quotes(io,native,p))
   W.compare(info,native,p)
   check(info.position===0n&&info.free===0n,'RECORD_ONLY')
   const {tx}=W.build(role,g,info,native,p)
@@ -133,24 +145,29 @@ function privateRole(role,a,p,port){
   const until=Number(first?first.fields.observedAt:obs.observedAt)+300
   const gasLimit=(simulated.gas*12n+9n)/10n,cost=gasLimit*simulated.gasPrice
   W.budget(gasLimit,simulated.gasPrice,simulated.balance,simulated.nonce,simulated.pendingNonce,p.gasCeiling)
-  check(cost<=BigInt(a.limits[role]),'SESSION_BUDGET')
+  check((sealed===null||simulated.gasPrice<=BigInt(a.maxPrice))&&cost<=BigInt(a.limits[role]),'SESSION_BUDGET')
   const latest=await C.snapshot(call,p)
   if(first)await pinnedBlock(call,first)
   check(C.fingerprint(g)===C.fingerprint(latest)&&latest.gas[role]>=cost,'STATE_CHANGED')
   const nonces=await Promise.all(['latest','pending'].map(tag=>call('eth_getTransactionCount',[tx.from,tag])))
   check(nonces.every(n=>C.quantity(n)===simulated.nonce),'NONCE_BUSY')
+  if(sealed!==null)await port.independent(latest,tx,simulated,native)
   const timely=()=>check(P.fresh(native.time)&&P.fresh(info.time)&&until-now()>required&&a.expires-now()>required,'STALE_OBSERVATION')
   await guard();timely()
   const key=port.privateValue()
   checkIdentity(role,key,latest,p)
   const record={grant:a.id,role,nonce:String(simulated.nonce),calldataHash:simulated.calldataHash,until,cost:String(cost)}
   reserve(kv,slot,{...record,state:'RESERVED'})
-  const raw=await new Wallet(key).signTransaction({chainId:p.chain,type:0,to:p.mandate,data:tx.data,value:0n,
-   nonce:simulated.nonce,gasLimit,gasPrice:simulated.gasPrice})
+  if(port.checkpoint){await port.checkpoint(kv.get(slot));await guard();timely()}
+  const intent=Transaction.from({chainId:p.chain,type:0,to:p.mandate,data:tx.data,value:0n,
+   nonce:Number(simulated.nonce),gasLimit,gasPrice:simulated.gasPrice})
+  intent.signature=new SigningKey(key).sign(intent.unsignedHash)
+  const raw=intent.serialized
   const signed=Transaction.from(raw)
   check(signed.from===p[role]&&signed.to===p.mandate&&signed.value===0n&&signed.chainId===BigInt(p.chain)&&
    signed.data===tx.data&&BigInt(signed.nonce)===simulated.nonce&&signed.gasLimit===gasLimit&&signed.gasPrice===simulated.gasPrice,'SIGNATURE_MISMATCH')
   kv.put(slot,{...record,tx:signed.hash,state:'RECOVERY_REQUIRED'})
+  if(port.checkpoint)await port.checkpoint(kv.get(slot))
   await guard();timely()
   check(await port.submit(raw)===signed.hash,'UNCERTAIN')
   return {state:'SUBMITTED',tx:signed.hash}

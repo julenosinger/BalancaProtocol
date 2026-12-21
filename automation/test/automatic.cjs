@@ -12,7 +12,8 @@ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'balanca-session-')),file=path.jo
 const Q=10n**18n
 const chain=process.argv.includes('--mainnet-lab')?99901:99801
 const {network,hyper,index}=require('../networks.cjs').profiles[chain===99801?'testnet':'mainnet']
-const once=process.argv[2]==='--once'
+const workers=process.argv[2]==='--workers'
+const once=workers||process.argv[2]==='--once'
 const recordOnly=once||process.argv[2]==='--zero-audit'
 const realtime=process.argv[2]==='--realtime'
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -48,7 +49,7 @@ async function run(){
  const review=await A.simulate(io,witness.address,prior)
  const r=await mined(owner.sendTransaction(review.transaction))
  const current=async()=>Number((await rpc('eth_getBlockByNumber',['latest',false])).timestamp)
- if(!realtime)mock.timers.enable({apis:['Date'],now:(await current())*1000})
+ if(!realtime&&!workers)mock.timers.enable({apis:['Date'],now:(await current())*1000})
  // Move the local clock only in lockstep with locally mined blocks. Never change a source timestamp.
  async function advance(seconds=0){
   if(realtime){
@@ -62,6 +63,7 @@ async function run(){
   mock.timers.setTime((await current())*1000)
  }
  async function finalize(){
+  if(workers){await rpc('anvil_mine',['0x42','0x0']);return}
   if(realtime){
    for(let block=0;block<66;block++)await advance(1)
    return
@@ -85,6 +87,7 @@ async function run(){
  console.log('PASS local rotation, invalidation and Mandate events, finality, Guardian unchanged, Operator revoked then separately restored',r.hash,restored.hash)
  }else console.log('PASS rotation with Operator still revoked',r.hash)
  const p={...prior,witness:witness.address,operator:recordOnly||realtime?e.ZeroAddress:prior.operator}
+ if(workers)return require('./pair-runtime.cjs').lab({provider,verified,p,witness,reconciler,finalize,dir})
  if(once)return require('./once-local.cjs').testOnce({provider,verified,p,witness,reconciler,advance,finalize,file})
  let free=12000000n,position=0n
  async function source(g){
