@@ -132,11 +132,27 @@ async function run(){
  free=11000000n
  const started=await current(),wall=Date.now()
  const pairs=realtime?5:6
+ const {decide,scope}=require('../controlled/renewal.cjs')
+ // After the initial pair the bounded renewal policy can only propose the remaining pairs.
+ const grant={...Object.fromEntries(scope.map(k=>[k,p[k]])),generation:1,start:started,end:started+4000,
+  first:3n,count:pairs-1,epoch:BigInt(await m.epoch()),budgets:{witness:Q/10n,reconciler:Q/20n}}
+ function ledger(){
+  store.guard()
+  const rows=store.db.prepare('SELECT role,seq,cost,final FROM attempts').all()
+  const used={witness:0n,reconciler:0n}
+  for(const row of rows)used[row.role]+=BigInt(row.cost)
+  return {stop:false,generation:1,used,pending:store.pending(),confirmed:BigInt(Math.max(1,...rows.filter(r=>r.final&&r.role==='reconciler').map(r=>r.seq)))}
+ }
  for(let i=0;i<pairs;i++){
   position=i%2?-Q/10n:0n
   validation.next=Number(await m.sequence())+1
   const before=await C.snapshot(rpc,p)
   assert.equal(schedule(before,await current(),{need:true,gasReady:true}).renewal,false)
+  if(i>0){
+   const decision=decide(p,before,grant,ledger(),await current())
+   assert.equal(decision.action,'PREPARE_WITNESS')
+   assert.equal(decision.sequence,BigInt(validation.next))
+  }
   if(i===1){
    await assert.rejects(send('witness','after'),/UNCERTAIN/)
    assert.equal(store.last().state,'RECOVERY_REQUIRED')
@@ -152,6 +168,7 @@ async function run(){
   assert.equal(store.last().state,'WITNESS_CONFIRMED')
   assert.equal(first.next,BigInt(validation.next))
   await advance(2)
+  if(i>0)assert.equal(decide(p,await C.snapshot(rpc,p),grant,ledger(),await current()).action,'PREPARE_RECONCILER')
   if(i===2)await assert.rejects(send('reconciler','after'),/UNCERTAIN/)
   else await send('reconciler')
   restart();await progress()
@@ -163,6 +180,7 @@ async function run(){
   assert(await m.positionFresh());assert(await v.paused())
   console.log('PASS automatic local pair',validation.next,'position',String(position),'first',String(first.observedAt),'FINALIZED')
   const g=await C.snapshot(rpc,p)
+  assert.equal(decide(p,g,grant,ledger(),await current()).action,i+1===pairs?'COMPLETE':'WAIT')
   const next=schedule(g,await current(),{session:true,need:true,gasReady:true})
   assert(!next.renewal)
   if(realtime){

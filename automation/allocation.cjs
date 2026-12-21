@@ -18,11 +18,18 @@ function simulate(key,scenario){
  const deficit=positive(minimumFree-account.freeMargin)
  const need=(deficit+USD_SCALE-1n)/USD_SCALE
  const routes=need?lab.routes(account.capital,need,scenario.routes):[]
- const output={namespace,mode,account,topUpUSDC:need,routes,proposal:null,maySign:false,writes:0}
+ const exposure=require('./exposure.cjs').explain(account.held,target,position,account.freeMargin,minimumFree,scenario.paused!==false)
+ const output={namespace,mode,account,exposure,topUpUSDC:need,routes,proposal:null,maySign:false,writes:0}
  if(scenario.paused!==false||deficit||equity<=0n)return {...output,hold:'PAUSE_OR_MARGIN'}
  check(policy.maxBasis<=100n&&market.index===context(key).scope.index,'WRONG_MARKET_OR_POLICY')
  check(policy.orders.every(x=>x.env===env&&x.mode===mode),'ORDER_SCOPE')
  const proposed=strategy.plan(account,market,policy)
- return {...output,proposal:proposed}
+ const explanation={style:policy.style,ratioBps:proposed.ratio,projectedPosition:proposed.projected,
+  order:proposed.order,eligible:proposed.eligible,remaining:proposed.unrouted,afterFill:proposed.residual,
+  cost:proposed.cost,carry:proposed.carry,depth:proposed.depth,slippageBps:proposed.impact,
+  basisBps:proposed.basis,volatilityBps:market.vol,fundingBps:market.funding,limits:{
+   maxOrder:policy.maxSize,maxBasisBps:policy.maxBasis,maxSlippageBps:policy.maxBps,maxVolatilityBps:policy.volLimit},
+  reasons:proposed.flags,assumption:'Eligible quantity fills at estimated prices',confirmed:false}
+ return {...output,proposal:proposed,explanation}
 }
 module.exports={simulate}

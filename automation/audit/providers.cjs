@@ -13,9 +13,18 @@ const {profiles}=require('../networks.cjs')
 const fleet=require('../fleet.cjs')
 const registry=require('../../multi/registry.js')
 const methods=new Set(['eth_chainId','eth_getBlockByNumber','eth_call','eth_getCode','eth_getBalance','eth_estimateGas','eth_getTransactionCount','eth_gasPrice'])
-function alchemy(key,signal,request=fetch,env='testnet',meter=null){
+const extra=Object.freeze({
+ 'hyperevm-mainnet':'https://hyperliquid-mainnet.g.alchemy.com',
+ 'hyperevm-testnet':'https://hyperliquid-testnet.g.alchemy.com',
+ 'arc-mainnet':'https://arc-mainnet.g.alchemy.com',
+ 'arc-testnet':'https://arc-testnet.g.alchemy.com'
+})
+function alchemy(key,signal,request=fetch,env='testnet',meter=null,selected=env){
  check(Object.hasOwn(profiles,env),'INVALID_ENVIRONMENT')
- const {alchemy:origin,network,deployment}=profiles[env]
+ const network=registry.get(selected)
+ check(network.env===env&&(selected===env||Object.hasOwn(extra,selected)),'WRONG_TARGET')
+ const origin=selected===env?profiles[env].alchemy:extra[selected]
+ const deployment=selected===env&&profiles[env].deployment
  check(typeof key==='string'&&!/^(?:0x)?[a-f0-9]{64}$/i.test(key)&&/^[A-Za-z0-9_-]+$/.test(key),'ALCHEMY_KEY_REQUIRED')
  async function send(url,body,abort,ms){
   check(url===origin&&[].concat(body).every(x=>methods.has(x.method)),'RPC_DENIED')
@@ -75,7 +84,12 @@ async function audit(primary,backup,env='testnet',metrics){
  const getHead=deployed?call=>C.head(call):call=>fleet.head(call,c)
  const state=deployed?snapshot:(call,b)=>fleet.contracts(call,c,b)
  // Both endpoints must agree before the fallback can be exercised.
- const heads=await Promise.all([getHead(primary),getHead(backup)])
+ // Read the finalized anchor in the same initial envelope as the head.
+ // Recheck each distinct height after the state read. Never renew b.timestamp.
+ const [heads,finals]=await Promise.all([
+  Promise.all([getHead(primary),getHead(backup)]),
+  Promise.all([primary,backup].map(call=>call('eth_getBlockByNumber',['finalized',false])))
+ ])
  const b=heads.reduce((a,c)=>C.quantity(a.number)<=C.quantity(c.number)?a:c)
  async function timed(fn,name){
   const t=Date.now()
@@ -83,18 +97,18 @@ async function audit(primary,backup,env='testnet',metrics){
  }
  const states=await Promise.all([timed(primary,'alchemyStateMs'),timed(backup,'publicStateMs')])
  check(isDeepStrictEqual(...states),'STATE_MISMATCH')
- const finals=await Promise.all([primary,backup].map(async call=>{
-  const f=await call('eth_getBlockByNumber',['finalized',false])
-  check(C.hash(f?.hash)&&C.quantity(f.number)>0n&&C.quantity(f.number)<=C.quantity(b.number)&&
+ for(const f of finals)check(C.hash(f?.hash)&&C.quantity(f.number)>0n&&C.quantity(f.number)<=C.quantity(b.number)&&
     C.quantity(f.timestamp)>0n&&C.quantity(f.timestamp)<=C.quantity(b.timestamp),'BAD_FINALITY')
-  return f
- }))
  const f=finals.reduce((a,c)=>C.quantity(a.number)<=C.quantity(c.number)?a:c)
  await Promise.all([primary,backup].map(async (call,i)=>{
-  await C.canonical(call,finals[i])
-  if(finals[i]!==f)await C.canonical(call,f)
+  const checks=new Map()
+  for(const header of [b,finals[i],f]){
+   const other=checks.get(header.number)
+   check(!other||other.hash===header.hash&&other.timestamp===header.timestamp,'REORG')
+   checks.set(header.number,header)
+  }
+  await Promise.all([...checks.values()].map(header=>C.canonical(call,header)))
  }))
- await Promise.all([primary,backup].map(call=>C.canonical(call,b)))
  current(b)
  return {result:'MATCH',block:b,commonFinalized:f.number,chain:c.chain,scope:deployed?'V4':'TOKENS_ONLY',paused:states[0].paused??null,writes:0}
 }

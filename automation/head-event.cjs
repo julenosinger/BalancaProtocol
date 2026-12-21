@@ -4,11 +4,11 @@ const {fresh}=require('../vault/positions.cjs')
 const {hash,quantity}=require('./chain.cjs')
 // Short, bounded transport canary. Never use a notification as a proof.
 // A single head event wakes the HTTP comparison. No background socket or reconnect loop.
-async function wake(key,request=fetch){
+async function wake(key,request=fetch,env='testnet'){
  let ws,timer
  try{
   const signal=AbortSignal.timeout(4000)
-  const r=await request(profiles.testnet.alchemy+'/v2/'+key,{headers:{Upgrade:'websocket'},redirect:'manual',signal})
+  const r=await request(profiles[env].alchemy+'/v2/'+key,{headers:{Upgrade:'websocket'},redirect:'manual',signal})
   ws=r.webSocket
   if(!ws){await r.body?.cancel();return 'UNAVAILABLE'}
   ws.accept()

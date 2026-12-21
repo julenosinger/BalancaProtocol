@@ -1,0 +1,57 @@
+'use strict'
+const test=require('node:test'),assert=require('node:assert/strict')
+const E=require('../../vault/node_modules/ethers')
+const {postRotation:p,pins}=require('../config.cjs')
+const R=require('../readiness.cjs'),{decide}=require('../controlled/renewal.cjs')
+const {explain}=require('../exposure.cjs')
+function config(chain){
+ return {chain,nonce:'4',...Object.fromEntries(R.roles.map((k,i)=>[k,E.getAddress(E.id(chain+'/'+i).slice(0,42))])),
+  ...Object.fromEntries(R.limits.map(k=>[k,'100']))}
+}
+for(const [key,chain] of [['testnet',99801],['mainnet',99901]]){
+ test('unsigned '+key+' fixes deployer, constructor, roles and leaves Operator disabled',()=>{
+  const input=config(chain),a=R.plan(key,input)
+  assert.equal(a.amm,E.getCreateAddress({from:input.treasury,nonce:4}))
+  assert.equal(a.mandate,E.getCreateAddress({from:input.treasury,nonce:5}))
+  assert.equal(a.actions.length,8)
+  const h=require('../chain.cjs').h
+  assert.equal(h.decodeFunctionData('configure',a.actions.at(-1).data)[0],E.ZeroAddress)
+  assert(a.actions.every(t=>t.chainId===chain&&t.value==='0x0'))
+  for(const change of [{chain:1},{nonce:1},{maxSkew:'0'},{maxSize:'0'},{account:input.treasury},{minMargin:'0'}])
+   assert.throws(()=>R.plan(key,{...input,...change}))
+ })
+}
+test('Mainnet refuses existing Testnet identities',()=>{
+ for(const k of R.roles)assert.throws(()=>R.plan('mainnet',{...config(99901),[k]:pins[k]}),/ROLE_ISOLATION/)
+})
+function state(){
+ return {...p,marketId:p.market,vault:p.amm,hedgeMandate:p.mandate,paused:true,unit:10n**18n,
+ MAX_AGE:300n,riskConfigured:true,active:E.ZeroHash,pending:0n,first:{observedAt:0n},positionAt:750n,marginAt:750n,margin:p.minMargin,
+ marginFresh:true,positionFresh:true,riskBreach:false,marginDeficit:false,block:{timestamp:'0x3e8'},
+ gas:{witness:500n,reconciler:900n},epoch:1n,roleEpoch:1n,sequence:2n}
+}
+const grant={...p,generation:1,epoch:1n,first:3n,count:2,start:900,end:2000,budgets:{witness:20n,reconciler:30n}}
+const ledger={stop:false,generation:1,pending:null,confirmed:2n,used:{witness:0n,reconciler:0n}}
+test('scoped renewal waits, prepares or recovers and cannot sign',()=>{
+ const run=g=>decide(p,g,grant,ledger,1000)
+ assert.equal(run({...state(),positionAt:960n,marginAt:960n}).action,'WAIT')
+ const x=run(state());assert.equal(x.action,'PREPARE_WITNESS');assert.equal(x.maySign,false)
+ assert.equal(decide(p,state(),grant,{...ledger,pending:{}},1000).action,'RECOVER')
+ assert.equal(run({...state(),sequence:4n}).action,'COMPLETE')
+})
+test('renewal rejects stale evidence, emergency, role, nonce recovery conflict and budget drift',()=>{
+ for(const change of [{pending:1n},{epoch:2n},{margin:0n},{positionAt:700n},{block:{timestamp:'0x3d9'}}])
+  assert.throws(()=>decide(p,{...state(),...change},grant,ledger,1000))
+ for(const change of [{generation:2},{stop:true},{confirmed:1n},{used:grant.budgets}])
+  assert.throws(()=>decide(p,state(),grant,{...ledger,...change},1000))
+ for(const change of [{chain:99901},{witness:p.reconciler},{end:1000},{end:1010}])
+  assert.throws(()=>decide(p,state(),{...grant,...change},ledger,1000))
+})
+test('coverage of total holdings differs from target deviation, no false short for empty vault',()=>{
+ const r=explain(20n,10n,-5n,0n,10n,true)
+ assert.equal(r.coverageInventoryBps,2500n);assert.equal(r.coverageDeviationBps,5000n)
+ assert.equal(r.net,15n);assert.equal(r.residual,5n);assert.equal(r.gross,25n)
+ const empty=explain(0n,1n,null,null,10n,true)
+ assert.equal(empty.deviation,-1n);assert.equal(empty.position,null);assert.equal(empty.gross,null)
+ assert(empty.reasons.includes('POSITION_UNCONFIRMED'))
+})

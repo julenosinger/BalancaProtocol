@@ -57,6 +57,7 @@ async function inventory(call,g,p){
  const valid=g.positionFresh&&g.marginFresh&&g.positionAt>0n&&
    BigInt(Math.floor(Date.now()/1000))<g.positionAt+g.MAX_AGE
  return {market:p.market,paused:g.paused,rows,target,inventoryDeviation:exposure,
+  exposure:require('./exposure.cjs').explain(rows[0].reserves,target,valid?g.position:null,valid?g.margin:null,p.minMargin,g.paused),
   attestedPosition:valid?g.position:null,attestedMargin:valid?g.margin:null,
   residualVsTarget:valid?exposure+g.position:null,marginDeficit:g.marginDeficit,
   nextRead:C.plan(g).action,nextSeconds:C.plan(g).nextSeconds,tradeAuthorized:false}

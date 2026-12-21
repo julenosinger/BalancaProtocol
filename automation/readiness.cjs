@@ -1,0 +1,82 @@
+'use strict'
+// Offline unsigned plans and read-only checks. No signer or broadcast transport.
+const E=require('../vault/node_modules/ethers')
+const pin=require('../vault/forge-build.json')
+const {pins,nominated,check,reason}=require('./config.cjs')
+const C=require('./chain.cjs')
+const {context,head,contracts}=require('./fleet.cjs')
+const {stringify}=require('./cycle.cjs')
+const roles='treasury guardian recoveryAdmin reporter verifier account reconciler witness operator'.split(' ')
+const limits='target maxSize minInventory maxInventory maxGrossExposure maxSkew dailyVolumeLimit maxPosition maxResidual minMargin dailyLimit'.split(' ')
+function plan(key,input){
+ const {c}=context(key)
+ check(c.family==='Elysium'&&input.chain===c.chain,'WRONG_CHAIN')
+ const r=Object.fromEntries(roles.map(k=>[k,E.getAddress(input[k])]))
+ const deny=[E.ZeroAddress,c.usdc,c.wrapped]
+ if(key==='mainnet')deny.push(...roles.map(k=>pins[k]),nominated,pins.amm,pins.mandate,pins.base,pins.usd)
+ check(new Set(Object.values(r)).size===roles.length&&Object.values(r).every(x=>BigInt(x)>65535n&&
+  !deny.some(d=>x.toLowerCase()===d.toLowerCase())),'ROLE_ISOLATION')
+ const q=Object.fromEntries([...limits,'nonce'].map(k=>{
+  check(typeof input[k]==='string'&&/^(0|[1-9]\d{0,77})$/.test(input[k]),'RAW_INTEGER_REQUIRED')
+  return [k,BigInt(input[k])]
+ }))
+ check(q.nonce+8n<2n**64n&&q.minInventory<=q.target&&q.target<=q.maxInventory&&q.maxInventory<=q.maxGrossExposure&&
+  q.maxSize>0n&&q.dailyVolumeLimit>=q.maxSize&&q.maxSkew>0n&&q.minMargin>0n&&q.maxPosition>0n&&q.dailyLimit>0n,'INVALID_LIMITS')
+ const address=n=>E.getCreateAddress({from:r.treasury,nonce:q.nonce+n})
+ const amm=address(0n),mandate=address(1n)
+ check(![amm,mandate].some(a=>Object.values(r).includes(a)||deny.includes(a)),'ADDRESS_COLLISION')
+ const actions=[]
+ function step(name,to,data){actions.push({name,chainId:c.chain,nonce:q.nonce+BigInt(actions.length),from:r.treasury,to,value:'0x0',data,dataHash:E.keccak256(data)})}
+ function creation(name,args){
+  const a=pin.contracts[name+'.sol:'+name]
+  step(name,null,E.concat([a.creation,new E.Interface(a.abi).encodeDeploy(args)]))
+ }
+ creation('BalancaAMM',[c.wrapped,c.usdc,r.treasury,r.guardian,r.reporter,r.verifier,q.target,q.maxSize])
+ creation('HedgeMandate',[amm,r.account,r.reconciler])
+ function configure(name,onVault,args){
+  step(name,onVault?amm:mandate,(onVault?C.a:C.h).encodeFunctionData(name,args))
+ }
+ configure('setGuardians',true,[r.guardian,r.recoveryAdmin])
+ configure('setLimits',true,[q.minInventory,q.maxInventory,q.maxGrossExposure,q.maxSkew,q.dailyVolumeLimit])
+ configure('setRisk',false,[q.maxPosition,q.maxResidual,q.minMargin,q.dailyLimit])
+ configure('bindMandate',true,[mandate])
+ configure('rotateObserver',false,[r.reconciler,r.witness])
+ configure('configure',false,[E.ZeroAddress,0n,0n])
+ return {chain:c.chain,revision:pin.revision,roles:r,limits:q,amm,mandate,actions,maySign:false,writes:0}
+}
+async function prepare(key,input,call){
+ const p=plan(key,input),{c}=context(key)
+ const b=await head(call,c)
+ const codes=await contracts(call,c,b)
+ const from=p.roles.treasury
+ for(const tag of ['latest','pending'])check(C.quantity(await call('eth_getTransactionCount',[from,tag]))===p.limits.nonce,'NONCE_BUSY')
+ for(const addr of [from,p.amm,p.mandate])check(await call('eth_getCode',[addr,b.number])==='0x','EXPECTED_EMPTY_CODE')
+ for(const addr of [p.amm,p.mandate])check(C.quantity(await call('eth_getTransactionCount',[addr,b.number]))===0n,'ADDRESS_COLLISION')
+ const tx={from,data:p.actions[0].data,value:'0x0'}
+ const gas=C.quantity(await call('eth_estimateGas',[tx])),price=C.quantity(await call('eth_gasPrice'))
+ const balance=C.quantity(await call('eth_getBalance',[from,b.number]))
+ await C.canonical(call,b)
+ check(require('../vault/positions.cjs').fresh(Number(C.quantity(b.timestamp))*1000),'STALE_BLOCK')
+ return {...p,block:b,codes,firstCreation:{gas,price,balance,estimatedWei:gas*price},totalCost:null}
+}
+async function verify(key,input,manifest,call){
+ const p=plan(key,input),{c}=context(key)
+ const f=await head(call,c,'finalized')
+ const known=await require('../vault/manifest.cjs').verify(manifest,c,call,pin,{chain:c.chain,tag:f.number,hash:f.hash})
+ check(known.BalancaAMM.address===p.amm&&known.HedgeMandate?.address===p.mandate,'DEPLOYMENT_MISMATCH')
+ const v=known.BalancaAMM.read,h=known.HedgeMandate.read
+ const checks=[[v,'paused',true],[v,'hedgeMandate',p.mandate],[h,'operator',E.ZeroAddress],[h,'riskConfigured',true],
+  [h,'active',E.ZeroHash],[h,'pending',0n],[h,'epoch',(await v('roleEpoch'))[0]]]
+ for(const role of roles.slice(0,-1))checks.push([roles.indexOf(role)<5?v:h,role,p.roles[role]])
+ for(const name of limits)checks.push([limits.indexOf(name)<7?v:h,name,p.limits[name]])
+ for(const [read,field,value] of checks)check((await read(field))[0]===value,'STATE_MISMATCH')
+ await C.canonical(call,f)
+ return {scope:'FINALIZED_PAUSED_CONFIGURATION',block:f,amm:p.amm,mandate:p.mandate,maySign:false}
+}
+if(require.main===module)(async()=>{
+ const [key,file,proof]=process.argv.slice(2)
+ const load=f=>JSON.parse(require('node:fs').readFileSync(f,'utf8'))
+ const {call}=C.clients(AbortSignal.timeout(120000),undefined,key)
+ console.log(stringify(await (proof?verify(key,load(file),load(proof),call):prepare(key,load(file),call))))
+})().catch(e=>{console.error(reason(e));process.exitCode=1})
+module.exports={plan,prepare,verify,roles,limits}

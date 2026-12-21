@@ -9,7 +9,7 @@ const {retryAt}=require('./telemetry.cjs')
 const keys=Object.freeze(Object.keys(require('../multi/registry.js').chains))
 const costs=Object.freeze({eth_chainId:0,eth_getBlockByNumber:20,eth_getBalance:20,eth_getCode:20,
  eth_call:26,eth_estimateGas:20,eth_gasPrice:20,eth_getTransactionCount:20})
-const daily=600000,perSample=1200
+const daily=270000,perSample=1200
 function meter(remaining){
  const stats={requests:0,methods:{},estimatedCU:0,headersMs:0,successHTTP:0,rateLimits:0,retryAt:0}
  return {stats,charge(body){
@@ -37,9 +37,17 @@ function scoped(call){
   return cache.get(key)
  }
 }
+function instrument(call,metrics,label){
+ const stats=metrics[label]={calls:0,completed:0}
+ return async(method,args)=>{
+  stats.calls++
+  try{const result=await call(method,args);stats.completed++;return result}
+  catch(e){if(!stats.error){stats.error=reason(e);stats.method=method}throw e}
+ }
+}
 async function candidate(env,credential,signal,m,metrics){
- const primary=scoped(alchemy(credential,signal,fetch,env,m))
- const secondary=scoped(C.clients(signal,undefined,env).call)
+ const primary=instrument(scoped(alchemy(credential,signal,fetch,env,m)),metrics,'primary')
+ const secondary=instrument(scoped(C.clients(signal,undefined,env).call),metrics,'secondary')
  const result=await probe(primary,secondary,(a,b)=>audit(a,b,env,metrics),async call=>{
   if(!profiles[env].deployment)return require('./audit/providers.cjs').single(call,env)
   const g=await C.snapshot(call)
@@ -53,6 +61,7 @@ function credentialFor(key,env){
 }
 async function sample(storage,key,env,run=candidate,inspect=fleet.inspect,now=Date.now){
  const {namespace,c}=fleet.context(key)
+ if(c.family==='Elysium')check(!env.ALCHEMY_API_KEY||env.ALCHEMY_API_KEY!==env.ALCHEMY_MAINNET_API_KEY,'DUPLICATE_CREDENTIAL')
  const slot='rpc13/'+namespace,old=storage.get(slot)||{},start=now()
  // Cron may drift by seconds. Keep explicit provider cooldowns and active leases intact.
  if(old.next>start&&(!old.completed||old.retryUntil>start||old.slot>=Math.floor(start/300000)))return
@@ -65,8 +74,8 @@ async function sample(storage,key,env,run=candidate,inspect=fleet.inspect,now=Da
  const signal=AbortSignal.timeout(55000)
  let data,error
  try{
-  if(key==='testnet'&&credential&&run===candidate&&old.day!==day&&/^[A-Za-z0-9_-]+$/.test(credential)&&!/^(?:0x)?[a-f0-9]{64}$/i.test(credential)){
-   metrics.websocket=await require('./head-event.cjs').wake(credential)
+  if(credential&&run===candidate&&old.day!==day&&/^[A-Za-z0-9_-]+$/.test(credential)&&!/^(?:0x)?[a-f0-9]{64}$/i.test(credential)){
+   metrics.websocket=await require('./head-event.cjs').wake(credential,fetch,key)
   }
   data=credential?await run(key,credential,signal,m,metrics):await inspect(key,signal)
   check(!signal.aborted,'TIMEOUT')
@@ -84,4 +93,4 @@ function status(storage,key){
  const row=storage.get('rpc13/'+fleet.context(key).namespace)
  return row?{key,...row}:{key,waiting:true}
 }
-module.exports={keys,meter,scoped,candidate,sample,status,credentialFor}
+module.exports={instrument,keys,meter,scoped,candidate,sample,status,credentialFor}

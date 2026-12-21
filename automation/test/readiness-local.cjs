@@ -1,0 +1,61 @@
+'use strict'
+// Disposable Anvil only. Registered token locations receive mock code in RAM.
+const assert=require('node:assert/strict')
+const E=require('../../vault/node_modules/ethers')
+const R=require('../readiness.cjs')
+const {context}=require('../fleet.cjs')
+const {stringify}=require('../cycle.cjs')
+const pin=require('../../vault/forge-build.json')
+const provider=new E.JsonRpcProvider('http://127.0.0.1:18677',undefined,{cacheTimeout:-1,batchMaxCount:1})
+provider.pollingInterval=15
+const call=(m,p=[])=>provider.send(m,p)
+async function run(){
+ const key=process.argv[2],{c}=context(key)
+ assert(['mainnet','testnet'].includes(key))
+ assert.match(await call('web3_clientVersion'),/anvil/i)
+ assert.equal(Number(await call('eth_chainId')),c.chain)
+ assert.equal(await provider.getBlockNumber(),0)
+ const token= require('../../vault/compile.cjs').Mock
+ const signer=await provider.getSigner(0)
+ for(const [a,d] of [[c.usdc,6],[c.wrapped,18]]){
+  const t=await new E.ContractFactory(token.abi,token.bytecode,signer).deploy(d)
+  await t.waitForDeployment()
+  await call('anvil_setCode',[a,await provider.getCode(t.target)])
+ }
+ const input=Object.fromEntries(R.roles.map(k=>[k,E.Wallet.createRandom().address]))
+ await call('anvil_setBalance',[input.treasury,E.toQuantity(10n**20n)])
+ await call('anvil_impersonateAccount',[input.treasury])
+ Object.assign(input,{chain:c.chain,nonce:'0',target:'1000000000000000000',maxSize:'100000000000000000',minInventory:'0',
+ maxInventory:'2000000000000000000',maxGrossExposure:'2000000000000000000',maxSkew:'1000000000000000000',
+ dailyVolumeLimit:'10000000000000000000',maxPosition:'2000000000000000000',maxResidual:'200000000000000000',
+ minMargin:'10000000',dailyLimit:'10000000000000000000'})
+ const p=await R.prepare(key,input,call)
+ const manifest={schema:'contractforge.deployment/v1',contracts:[]}
+ const steps=[]
+ for(const action of p.actions){
+  const tx={from:action.from,data:action.data,nonce:E.toQuantity(action.nonce)}
+  if(action.to)tx.to=action.to
+  tx.gas=await call('eth_estimateGas',[tx])
+  const hash=await call('eth_sendTransaction',[tx])
+  const rec=await call('eth_getTransactionReceipt',[hash])
+  assert.equal(rec.status,'0x1')
+  steps.push([action.name,Number(rec.gasUsed)])
+  if(action.to)continue
+  const name=action.name,contract=name+'.sol:'+name,a=pin.contracts[contract]
+  const args=name==='BalancaAMM'?[c.wrapped,c.usdc,input.treasury,input.guardian,input.reporter,input.verifier,input.target,input.maxSize]:
+   [p.amm,input.account,input.reconciler]
+  const address=E.getAddress(rec.contractAddress)
+  const intent={...pin.info,contract,constructorArguments:args,wallet:input.treasury,chainId:c.chain,
+   creationBytecodeHash:E.keccak256(a.creation),initCodeHash:E.keccak256(action.data)}
+  const deploymentId=E.sha256(E.toUtf8Bytes(JSON.stringify(Object.fromEntries(Object.entries(intent).sort(([a],[b])=>a<b?-1:1))))).slice(2)
+  manifest.contracts.push({...intent,deploymentId,contractName:name,version:4,protocolRevision:pin.revision,
+   ...(name==='HedgeMandate'?{positionMaxAge:300}:{}),network:c.family+' '+c.name,environment:c.env,address,
+   abi:a.abi,runtimeBytecodeHash:E.keccak256(await provider.getCode(address)),transactionHash:hash,
+   deploymentBlock:Number(rec.blockNumber),blockHash:rec.blockHash,explorerURL:c.explorer+'/address/'+address,verificationStatus:'receipt-and-runtime'})
+ }
+ await call('anvil_mine',['0x42','0x1'])
+ const result=await R.verify(key,input,manifest,call)
+ console.log(stringify({labOnly:true,chain:c.chain,steps,scope:result.scope}))
+ await assert.rejects(R.verify(key,{...input,minMargin:'10000001'},manifest,call),/STATE_MISMATCH/)
+}
+run().catch(e=>{console.error(e.message.slice(0,170),e.stack.split('\n').filter(x=>x.includes('automation/')).slice(-3));process.exitCode=1}).finally(()=>provider.destroy())
