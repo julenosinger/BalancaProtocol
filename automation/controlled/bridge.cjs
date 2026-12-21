@@ -56,7 +56,10 @@ function client(port,side){
  })
 }
 async function pricesAt(io,native,p){
- const word='0x'+profile(p).index.toString(16).padStart(64,'0')
+ return pricesForIndex(io,native,profile(p).index)
+}
+async function pricesForIndex(io,native,index){
+ const word='0x'+index.toString(16).padStart(64,'0')
  const [mark,oracle]=await Promise.all(prices.map(async to=>{
   const raw=await io.l1('eth_call',[{to,data:word},native.height])
   check(/^0x[0-9a-f]{64}$/i.test(raw)&&BigInt(raw)>0n&&BigInt(raw)<2n**64n,'INVALID_PRICE')
@@ -64,7 +67,7 @@ async function pricesAt(io,native,p){
  }))
  await C.canonical(io.l1,{number:native.height,hash:native.hash,timestamp:'0x'+Math.floor(native.time/1000).toString(16)})
  check(P.fresh(native.time),'STALE_OBSERVATION')
- return {mark,oracle,block:native.height,index:profile(p).index,divergent:100n*(mark>oracle?mark-oracle:oracle-mark)>oracle}
+ return {mark,oracle,block:native.height,index,divergent:100n*(mark>oracle?mark-oracle:oracle-mark)>oracle}
 }
 async function quotes(io,native,p){
  const data=await pricesAt(io,native,p)
@@ -75,4 +78,4 @@ function ports(port,p,signal){
  const io=C.clients(signal,undefined,profile(p).network.env)
  return {...io,call:client(port,'call'),l1:client(port,'l1')}
 }
-module.exports={batch,client,ports,quotes,pricesAt,permit}
+module.exports={batch,client,ports,quotes,pricesAt,pricesForIndex,permit}

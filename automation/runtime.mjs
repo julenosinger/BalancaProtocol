@@ -5,7 +5,9 @@ import admission from './admission.cjs'
 import observer from './observer.cjs'
 import logic from './cycle.cjs'
 import cfg from './config.cjs'
-import {serve} from './status.mjs'
+import feed from './live.cjs'
+import fleet from './fleet.cjs'
+import {serve,inspect} from './status.mjs'
 
 export class MarketCycle extends DurableObject {
  async collect(key){
@@ -20,6 +22,18 @@ export class MarketCycle extends DurableObject {
   await rehearsal.sample(storage,key,this.env,Date.now,paired)
  }
  report(key){return {rehearsal:rehearsal.report(this.ctx.storage.kv,key),...observer.status(this.ctx.storage.kv,key),admission:admission.report(this.ctx.storage.kv,key)}}
+ async projection(key,quotes){
+  cfg.validate(this.env)
+  const {namespace,c}=fleet.context(key)
+  cfg.check(c.family==='Elysium'&&this.ctx.id.equals(scope(this.env,key).id),'INVALID_ENVIRONMENT')
+  const storage=this.ctx.storage.kv
+  const diag=admission.report(storage,key)
+  const account=storage.get('dashboard18/'+namespace)
+  // This path can only use public market data. Alchemy runs from scheduled collection.
+  if(quotes&&!this.flight)this.flight=feed.cached(storage,key).finally(()=>{this.flight=null})
+  const tape=quotes?await this.flight:null
+  return {network:key,chain:c.chain,observed:account||null,lastError:diag?.error||diag?.steps?.dashboardError||null,tape}
+ }
  async tick(){
   const now=Date.now()
   const result=await logic.run(this.ctx.storage.kv,this.env,Math.floor(now/30000))
@@ -42,7 +56,7 @@ async function reports(env){
  const rows=await Promise.all(observer.keys.map(async key=>{
   try{return await scope(env,key).report(key)}catch{return {key,unavailable:true}}
  }))
- return new Response(logic.stringify({version:'1.7',profile:cfg.release,consumption:admission.totals(rows),historical:true,maySign:false,writes:0,rows}),{
+ return new Response(logic.stringify({version:'1.8',profile:cfg.release,consumption:admission.totals(rows),historical:true,maySign:false,writes:0,rows}),{
   headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=30','X-Content-Type-Options':'nosniff'}})
 }
 export default {
@@ -53,7 +67,18 @@ export default {
   await observer.collectByEnvironment(key=>scope(env,key).collect(key))
  },
  async fetch(request,env){
-  if(new URL(request.url).pathname==='/multichain'&&request.method==='GET')return reports(env)
+  const url=new URL(request.url)
+  if(url.pathname==='/live'&&request.method==='GET'){
+   const key=url.searchParams.get('network'),quotes=!url.searchParams.has('index')
+   if(!['testnet','mainnet'].includes(key)||url.search!=='?network='+key+(quotes?'':'&index=1'))return new Response(null,{status:400})
+   try{
+    const [view,status]=await Promise.all([scope(env,key).projection(key,quotes),key==='testnet'?inspect(env).catch(()=>null):null])
+    const controls=status?{breaker:status.breaker,emergency:status.emergency,enabled:status.enabled,dryRun:status.dryRun,
+     cycles:status.cycles.map(r=>({at:r.at,status:r.status,stage:r.stage,reason:r.reason}))}:null
+    return new Response(logic.stringify({...view,controls,writes:0,maySign:false}),{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}})
+   }catch{return new Response(null,{status:503})}
+  }
+  if(url.pathname==='/multichain'&&request.method==='GET')return reports(env)
   try{return await serve(request,env)}catch{return new Response('Status unavailable',{status:503,headers:{'Cache-Control':'no-store'}})}
  }
 }

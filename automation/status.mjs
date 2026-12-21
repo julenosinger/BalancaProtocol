@@ -19,7 +19,7 @@ function summary(row){
   simulationBlock:data.simulation?.block?.number,infoPosition:data.info?.position,nativePosition:data.native?.position,
   estimatedGas:data.simulation?.gas,method:data.simulation?.method,firstTime:data.first?.observedAt}
 }
-async function inspect(env){
+export async function inspect(env){
  validate(env)
  const [state,control,rows,history]=await Promise.all([
   env.CYCLES.getByName(cycle.key).state(),

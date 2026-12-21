@@ -21,9 +21,19 @@ async function evidence(call,c,steps={}){
  check(fresh(Number(quantity(b.timestamp))*1000),'STALE_BLOCK')
  const result={chain:c.chain,block:b,codeHashes,finalized:{number:f.number,hash:f.hash,timestamp:f.timestamp}}
  const {deployment,scope}=context(c.key)
+ let g
  if(deployment){
-  const g=await require('./chain.cjs').readAt(call,b,deployment)
+  g=await require('./chain.cjs').readAt(call,b,deployment)
   result.protocol=await inventory(call,g,deployment)
+ }
+ if(c.family==='Elysium'&&steps.dashboard){
+  try{result.live=await require('./live.cjs').annotate(call,c,b,g)}
+  catch(e){steps.dashboardError=reason(e)}
+  // Only the scheduled diagnostic can spend this allowance. Do not downgrade the last
+  // verified head or its freshness if an older checkpoint is missing from the provider.
+  if(deployment&&result.live)try{
+   result.checkpoint=await require('./snapshot.cjs').finalized(call,deployment,f)
+  }catch(e){steps.checkpointError=reason(e)}
  }
  if(c.l1Read){
   // Pin instrument semantics via the registry metadata. Confirm the index by the official API
@@ -54,7 +64,7 @@ async function diagnose(storage,key,env,read=evidence,clock=Date.now){
  const day=Math.floor(start/86400000),used=previous.day===day?previous.used:0
  if(used+cap>daily)return
  storage.put(k,{...previous,day,used:used+cap,inProgress:true,next:start+interval})
- const m=meter(cap),steps={}
+ const m=meter(cap),steps=c.family==='Elysium'?{dashboard:true}:{}
  let result=null,error=null
  try{
   const signal=AbortSignal.timeout(25000)
@@ -62,6 +72,9 @@ async function diagnose(storage,key,env,read=evidence,clock=Date.now){
   result=await read(call,c,steps)
   check(!signal.aborted,'TIMEOUT')
  }catch(e){result=null;error=reason(e)}
+ if(!error&&result?.live&&(!context(key).deployment||result.protocol)){
+  storage.put('dashboard18/'+namespace,{...result,at:new Date(start).toISOString(),provider:'Alchemy'})
+ }
  const failures=error?(previous.failures||0)+1:0
  const until=error==='RPC_FORBIDDEN'?86400000:interval*Math.min(8,2**Math.max(0,failures-1))
  storage.put(k,{day,expanded:true,failures,used:used+m.stats.estimatedCU,next:Math.max(start+until,m.stats.retryAt),at:new Date(start).toISOString(),
