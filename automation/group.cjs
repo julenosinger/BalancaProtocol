@@ -1,21 +1,21 @@
 'use strict'
 const {Interface,keccak256}=require('./readonly-ethers.mjs')
 const {pins,check}=require('./config.cjs')
-// Elysium testnet only. Group calls to known public, caller-independent getters.
+// Verified Elysium deployments only. Group calls to known public, caller-independent getters.
 // The transaction simulation, sender nonce and calls with arguments never enter this batch.
 const address='0xcA11bde05977b3631167028862bE2a173976CA11'
 const codeHash='0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891'
 const multi=new Interface(['function aggregate((address target,bytes callData)[]) returns (uint256,bytes[])',
  'function getCurrentBlockTimestamp() view returns (uint256)','function getChainId() view returns (uint256)',
  'function getEthBalance(address) view returns (uint256)'])
-function grouped(direct,a,h){
+function grouped(direct,a,h,scope=pins){
  const allowed=new Set()
- for(const [target,abi] of [[pins.amm,a],[pins.mandate,h]]){
+ for(const [target,abi] of [[scope.amm,a],[scope.mandate,h]]){
   abi.forEachFunction(fn=>{
    if(fn.inputs.length===0&&fn.constant)allowed.add(target+fn.selector)
   })
  }
- for(const token of [pins.base,pins.usd])allowed.add(token+'0x313ce567')
+ for(const token of [scope.base,scope.usd])allowed.add(token+'0x313ce567')
  const groups=new Map()
  async function flush(tag){
   const jobs=groups.get(tag)
@@ -32,7 +32,7 @@ function grouped(direct,a,h){
    // tag, canonical header, EVM chain ID and timestamp, never by substituting NUMBER.
    check(header?.number===tag&&number>0n&&results.length===entries.length&&
     multi.decodeFunctionResult('getCurrentBlockTimestamp',results.at(-2))[0]===BigInt(header.timestamp)&&
-    multi.decodeFunctionResult('getChainId',results.at(-1))[0]===99801n&&
+    multi.decodeFunctionResult('getChainId',results.at(-1))[0]===BigInt(scope.chain)&&
     multi.encodeFunctionResult('aggregate',[number,results])===raw.toLowerCase(),'BAD_BATCH')
    const values=jobs.map((job,i)=>job.balance?'0x'+multi.decodeFunctionResult('getEthBalance',results[i])[0].toString(16):results[i])
    jobs.forEach((job,i)=>job.resolve(values[i]))
@@ -40,7 +40,7 @@ function grouped(direct,a,h){
  }
  return (method,params=[])=>{
   const [arg,tag]=params
-  const balance=method==='eth_getBalance'&&['witness','reconciler','reporter','verifier','operator'].some(k=>pins[k]===arg)
+  const balance=method==='eth_getBalance'&&['witness','reconciler','reporter','verifier','operator'].some(k=>scope[k]===arg)
   const getter=method==='eth_call'&&arg&&Object.keys(arg).length===2&&allowed.has(arg.to+arg.data)
   if(!(balance||getter)||params.length!==2||!/^0x[0-9a-f]+$/i.test(tag))return direct(method,params)
   return new Promise((resolve,reject)=>{

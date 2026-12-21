@@ -24,22 +24,26 @@ async function inspect(env){
  const [state,control,rows,history]=await Promise.all([
   env.CYCLES.getByName(cycle.key).state(),
   env.DB.prepare('SELECT stopped,emergency_stop,generation FROM controls WHERE market=?').bind(pins.market).first(),
-  env.DB.prepare('SELECT finished,status,details FROM cycles WHERE market=? ORDER BY slot DESC LIMIT 12').bind(pins.market).all(),
+  env.DB.prepare('SELECT finished,status,details FROM cycles WHERE market=? ORDER BY finished DESC LIMIT 12').bind(pins.market).all(),
   env.DB.prepare('SELECT tx,finality FROM checkpoints WHERE market=? ORDER BY observed DESC LIMIT 2').bind(pins.market).all()
  ])
  return {network:99801,enabled:false,dryRun:true,autoHedge:false,signing:false,emergency:control?.emergency_stop!==0||control?.stopped!==1,
   ...state,cycles:rows.results.map(summary),receipts:history.results.map(r=>({tx:r.tx,finality:r.finality}))}
 }
 function page(s){
+ const pins=s.grant?config.postRotation:config.pins
+ const dedicated=pins.guardian!==pins.witness
+ const mode=s.dryRun?'Dry run only':s.enabled?'One pair':'Stopped'
+ const explorer=pins.chain===99801?'https://testnet.elysium.kinetiq.xyz':'https://elysium.kinetiq.xyz'
  const x=s.cycles[0]||{},now=Date.now()
  const line=(k,v)=>'<div class="row item"><span class="dim">'+display(k)+'</span><span>'+display(v)+'</span></div>'
  const card=(title,val,sub)=>'<article><small>'+title+'</small><b>'+display(val)+'</b><small>'+display(sub)+'</small></article>'
  const validity=x.validUntil?x.validUntil*1000<now?'Expired':x.current?'Within window':'No credit':x.block?'No credit':'Unavailable'
- const addr=a=>'<a href="https://testnet.elysium.kinetiq.xyz/address/'+a+'">'+a.slice(0,6)+'…'+a.slice(-4)+'</a>'
+ const addr=a=>'<a href="'+explorer+'/address/'+a+'">'+a.slice(0,6)+'…'+a.slice(-4)+'</a>'
  const history=s.cycles.map(c=>'<tr><td>'+time(c.at)+'</td><td>'+display(c.method||c.action)+'</td><td>'+display(c.status)+'</td><td>'+display(c.reason||c.estimatedGas)+'</td></tr>').join('')
  const gas=k=>x.gas?.[k]==null?'—':units(x.gas[k],18)+' HYPE'
  const roleRows=['witness','reconciler','reporter','verifier','operator'].map(k=>{
-  const role=k==='witness'?'Guardian · blocked':k==='reconciler'?'Dry run only':'Manual'
+  const role=k==='witness'&&!dedicated?'Guardian · blocked':['witness','reconciler'].includes(k)?mode:k==='operator'&&dedicated?'Revoked':'Manual'
   return '<tr><td>'+k[0].toUpperCase()+k.slice(1)+'<br>'+addr(pins[k])+'</td><td>'+role+'</td><td>'+gas(k)+'</td></tr>'
  }).join('')
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -50,13 +54,13 @@ function page(s){
  @media(prefers-color-scheme:light){body:not(.dark):not(.light){${LIGHT_TOKENS}}}
  @media(max-width:580px){.item{display:grid;gap:5px}table{table-layout:fixed}h1{font-size:24px}b{font-size:19px}}
  </style><script defer src="/theme.js"></script></head><body>
- <header><div class="row">${LOGO}<strong>Balança</strong><span class="tag">Elysium Testnet</span></div>
+ <header><div class="row">${LOGO}<strong>Balança</strong><span class="tag">Elysium ${pins.chain===99801?'Testnet':'Mainnet'}</span></div>
  <div class="row"><select aria-label="Theme" id="theme"><option>System</option><option>Dark</option><option>Light</option></select><button id="reload">Refresh</button></div></header>
  <main><div class="row"><h1>Automation Control Center</h1><a href="https://balanca-automation-preview.julenosinger.workers.dev/">Open manual preview</a></div>
- <div class="metrics">${card('Automation','Disabled','Dry run · No signing')}${card('Market',x.paused?'Paused':'Unverified',x.block?'Block '+Number(x.block):'Awaiting a verified read')}
+ <div class="metrics">${card('Automation',s.enabled?'One pair':'Disabled',s.dryRun?'Dry run · No signing':mode)}${card('Market',x.paused?'Paused':'Unverified',x.block?'Block '+Number(x.block):'Awaiting a verified read')}
  ${card('Protection',validity,time(x.validUntil?x.validUntil*1000:null))}${card('Free margin',x.available!=null?units(x.available,6)+' USDC':'—','Minimum 10 USDC')}</div>
  <div class="grid"><section><h2>Signer policies</h2><div class="scroll"><table><thead><tr><th>Role</th><th>Mode</th><th>Gas at last check</th></tr></thead>
- <tbody>${roleRows}</tbody></table></div><p class="dim">The pinned Witness is also the Guardian. Signing and broadcasting are disabled.</p></section>
+ <tbody>${roleRows}</tbody></table></div><p class="dim">${dedicated?'Dedicated Witness.':'The pinned Witness is also the Guardian.'} ${s.enabled?'Single observation pair.':'Signing and broadcasting are disabled.'}</p></section>
  <section><h2>Read-only monitoring</h2>${line('Last successful cycle',time(s.lastOK))}${line('Next check',time(s.next))}
  ${line('Last read state',x.state)}${line('Circuit breaker',s.breaker||'Not evaluated')}${line('Last error',s.lastError?s.lastError.code+' · '+time(s.lastError.at):'—')}
  ${line('Local audit',s.auditPending?'Waiting for D1':s.busy?'Reading':'Idle')}${line('Emergency stop',s.emergency?'Stopped':'Monitoring permitted')}</section></div>
@@ -64,19 +68,19 @@ function page(s){
  ${line('Hyperliquid Info',time(x.infoAt))}${line('External HyperEVM L1Read',time(x.nativeAt))}${line('Pending Witness deadline',time(x.firstUntil?x.firstUntil*1000:null))}
  ${line('Info position',x.infoPosition==null?'—':units(x.infoPosition,18)+' HYPE')}${line('L1Read position',x.nativePosition==null?'—':units(x.nativePosition,18)+' HYPE')}
  ${line('Simulation block',x.simulationBlock?Number(x.simulationBlock):'—')}${line('Confirmed / pending nonce',x.nonce==null?'—':x.nonce+' / '+x.pendingNonce)}
- ${line('Gas ceiling per simulation','500,000')}${line('Daily write allowance','0')}${line('Engine submissions','None · dry run only')}
+ ${line('Gas ceiling per simulation','500,000')}${line('Daily write allowance',s.enabled?'1 per role':'0')}${line('Engine submissions',s.dryRun?'None · dry run only':s.receipts.length+' recorded hashes')}
  <p>AMM ${addr(pins.amm)} · HedgeMandate ${addr(pins.mandate)}</p></section>
- <section><h2>Historical receipts</h2>${s.receipts.map(r=>/^0x[0-9a-f]{64}$/.test(r.tx)?'<p><a href="https://testnet.elysium.kinetiq.xyz/tx/'+r.tx+'">'+r.tx.slice(0,12)+'…</a> · '+display(r.finality)+'</p>':'').join('')||'<p>Awaiting verification</p>'}
+ <section><h2>Historical receipts</h2>${s.receipts.map(r=>/^0x[0-9a-f]{64}$/.test(r.tx)?'<p><a href="'+explorer+'/tx/'+r.tx+'">'+r.tx.slice(0,12)+'…</a> · '+display(r.finality)+'</p>':'').join('')||'<p>Awaiting verification</p>'}
  <hr><details><summary>Emergency stop procedure</summary><p>Only an authorized Cloudflare administrator can stop monitoring. Use the dedicated D1 control in the rollback guide, then check this page. No public control can enable signing.</p></details></section></div>
  <section><h2>Recent decisions</h2><div class="scroll"><table><thead><tr><th>Checked</th><th>Action</th><th>Result</th><th>Reason or gas</th></tr></thead><tbody>${history}</tbody></table></div>
  ${history?'':'<p class="dim">No completed cycles yet.</p>'}</section></main></body></html>`
 }
-export async function serve(req,env){
+export async function serve(req,env,active){
  const url=new URL(req.url),path=url.pathname
  if(!['GET','HEAD'].includes(req.method))return new Response(null,{status:405,headers})
  if(url.search||!['/','/automation','/status','/theme.js'].includes(path))return new Response(null,{status:404,headers})
  const result=(data,type)=>new Response(req.method==='HEAD'?null:data,{headers:{...headers,'Content-Type':type+'; charset=utf-8'}})
  if(path==='/theme.js')return result("const t=document.querySelector('#theme');t.onchange=()=>{document.body.className=t.value.toLowerCase()};document.querySelector('#reload').onclick=()=>location.reload()",'text/javascript')
- const state=await inspect(env)
+ const state=active||await inspect(env)
  return path==='/status'?result(JSON.stringify(state),'application/json'):result(page(state),'text/html')
 }

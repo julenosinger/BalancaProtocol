@@ -17,10 +17,11 @@ const pins=Object.freeze({
     usd:'0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694'
   })
 })
-// Nominated for manual review. This does not change the approved live monitor pins.
+// Historical pins remain necessary to verify the pre-rotation receipts.
 const nominated='0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4'
-// This is a candidate only. No runtime switch or remote flag selects it.
-const postRotation=Object.freeze({...pins,witness:nominated,operator:'0x0000000000000000000000000000000000000000'})
+// Deployments are build inputs. No environment switch, URL or wallet can select one.
+const main=typeof VERIFIED_MAINNET==='undefined'?null:VERIFIED_MAINNET
+const postRotation=main?Object.freeze({...main,code:Object.freeze(main.code),minMargin:BigInt(main.minMargin),gasCeiling:BigInt(main.gasCeiling)}):Object.freeze({...pins,witness:nominated,operator:'0x0000000000000000000000000000000000000000'})
 const release='phase11-preflight-3'
 const vars=Object.freeze({ENVIRONMENT:'elysium-testnet-dry-run',CHAIN_ID:'99801',AMM_ADDRESS:pins.amm,
   HEDGE_MANDATE_ADDRESS:pins.mandate,MARKET_ID:pins.market,DEDICATED_ACCOUNT:pins.account,

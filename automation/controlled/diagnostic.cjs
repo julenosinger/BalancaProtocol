@@ -18,13 +18,14 @@ async function inspect(role,env,target){
   if(action!==role)return out
   const {info,native}=await W.sources(io,p)
   times.sources=Date.now()-t-times.snapshot
-  const quotes=await B.quotes(io,native,p)
+  // A divergent price blocks the active release. Keep the read-only call and its evidence for diagnosis.
+  const quotes=await B.pricesAt(io,native,p)
   times.quotes=Date.now()-t-times.snapshot-times.sources
   const sim=await W.simulate(io,role,g,info,native,p)
   times.simulation=Date.now()-t-times.snapshot-times.sources-times.quotes
   check(!sim.blocked,sim.blocked)
   check(info.position===0n&&info.free===0n&&P.fresh(info.time)&&P.fresh(native.time),'RECORD_ONLY')
-  return {...out,stage:'simulated',method:sim.method,selector:sim.selector,hash:sim.calldataHash,
+  return {...out,stage:'simulated',blocked:quotes.divergent?'DIVERGENT_PRICE':null,method:sim.method,selector:sim.selector,hash:sim.calldataHash,
    infoHash:info.responseHash,infoTime:info.time,position:String(info.position),free:String(info.free),
    externalHyperEVM:{height:native.height,hash:native.hash,time:native.time,markRaw:String(quotes.mark),oracleRaw:String(quotes.oracle)},
    gas:String(sim.gas),gasPrice:String(sim.gasPrice),nonce:String(sim.nonce),simulationBlock:sim.simulationBlock,openOrders:0}

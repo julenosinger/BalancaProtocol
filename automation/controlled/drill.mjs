@@ -31,7 +31,7 @@ export async function drill(env,io,p,clock=Date.now){
   await C.canonical(io.call,s.simulationBlock)
   out.oldestAgeMs=clock()-Math.min(s.infoTime,s.externalHyperEVM.time)
   cfg.check(P.fresh(s.infoTime)&&P.fresh(s.externalHyperEVM.time),'STALE_OBSERVATION')
-  Object.assign(out,{stage:'simulated',role:a.action,method:s.method,sequence:a.sequence,block:s.simulationBlock,gas:s.gas,position:s.position,free:s.free})
+  Object.assign(out,{stage:'simulated',paused:true,blocked:s.blocked,role:a.action,method:s.method,sequence:a.sequence,block:s.simulationBlock,gas:s.gas,position:s.position,free:s.free})
  }catch(e){out.error=cfg.reason(e)}
  out.elapsedMs=clock()-start
  return out

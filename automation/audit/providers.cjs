@@ -58,7 +58,7 @@ function alchemy(key,signal,request=fetch,env='testnet',meter=null,selected=env)
  const pool=create(send,{capacity:1,spacing:550,timeout:8500})
  const direct=C.bounded(pool({...network,rpcURL:origin},signal,'position'),signal)
  // Multicall is pinned only on the verified deployment.
- const call=deployment?grouped(direct,C.a,C.h):direct
+ const call=deployment?grouped(direct,C.a,C.h,deployment):direct
  return async(...args)=>{
   try{return await call(...args)}
   catch(e){

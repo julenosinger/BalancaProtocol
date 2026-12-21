@@ -10,7 +10,7 @@ function ready(g,p=postRotation){
  check(p.operator===ZeroAddress&&g.operator===ZeroAddress&&g.witness!==g.guardian,'ROLE_COLLISION')
  check(g.active===ZeroHash&&g.pending===0n&&g.attestation===ZeroHash&&g.first.evidence===ZeroHash,'UNSETTLED')
  check(g.positionAt===0n&&g.marginAt===0n&&g.positionFresh===false&&g.marginFresh===false,'RESIDUAL_CREDIT')
- if(p===postRotation)for(const [k,v]of Object.entries(fixed))check(g[k]===v,'POST_ROTATION_DRIFT')
+ if(p===postRotation&&p.chain===pins.chain)for(const [k,v]of Object.entries(fixed))check(g[k]===v,'POST_ROTATION_DRIFT')
  check(g.witness!==pins.operator&&g.reconciler!==pins.operator&&g.witness!==g.reconciler,'WRONG_SIGNER')
  return true
 }

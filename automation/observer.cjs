@@ -76,7 +76,10 @@ async function sample(storage,key,env,run=candidate,inspect=fleet.inspect,now=Da
  if(now===Date.now)await waitBoundary(storage,slot)
  const old=storage.get(slot)||{},start=now()
  // Cron may drift by seconds. Keep explicit provider cooldowns and active leases intact.
- if(old.next>start&&(!old.completed||old.retryUntil>start||old.slot>=Math.floor(start/300000)))return
+ // A verified change of identity invalidates a stale role verdict, never a transport cooldown.
+ const replacement=key==='testnet'&&profiles[key].deployment===require('./config.cjs').postRotation&&old.completed&&
+  old.result?.error==='WRONG_ROLE_OR_ASSET'&&!old.result.release&&!(old.result.cost?.retryAt>start)&&old.slot<Math.floor(start/300000)
+ if(!replacement&&old.next>start&&(!old.completed||old.retryUntil>start||old.slot>=Math.floor(start/300000)))return
  const day=Math.floor(start/86400000),used=old.day===day?old.used:0
  const credential=credentialFor(key,env)
  const reserved=credential?Math.min(perSample,daily-used):0
@@ -96,7 +99,7 @@ async function sample(storage,key,env,run=candidate,inspect=fleet.inspect,now=Da
  const failures=error?(old.failures||0)+1:0
  const retryUntil=Math.max(m.stats.retryAt,failures>1?start+300000*Math.min(8,2**(failures-1)):start+90000)
  const next=Math.max(300000*(Math.floor(start/300000)+1),retryUntil)
- const result={key,chain:c.chain,at:new Date(start).toISOString(),elapsedMs:now()-start,historical:true,
+ const result={key,release:require('./config.cjs').release,chain:c.chain,at:new Date(start).toISOString(),elapsedMs:now()-start,historical:true,
   mode:credential?'DUAL_AUDIT':'PUBLIC_ONLY',signing:false,writes:0,metrics,cost:m.stats,data:data??null,error:error||null}
  storage.put(slot,{completed:true,slot:Math.floor(start/300000),retryUntil,day,used:used+m.stats.estimatedCU,next,failures,attempts:(old.attempts||0)+1,
   successes:(old.successes||0)+(error?0:1),result})

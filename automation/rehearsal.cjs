@@ -38,6 +38,7 @@ async function sample(storage,key,env,clock=Date.now,run=rehearse){
  check(!env.ALCHEMY_MAINNET_API_KEY||env.ALCHEMY_API_KEY!==env.ALCHEMY_MAINNET_API_KEY,'DUPLICATE_CREDENTIAL')
  const namespace=require('./fleet.cjs').context(key).namespace
  const slot='simulation16/'+namespace,now=clock(),prior=storage.get(slot)
+ if(prior?.pendingAudit)await flush(storage,slot,env.DB)
  const a=storage.get('admission14/'+namespace),main=storage.get('rpc13/'+namespace)
  const paired=p===require('./config.cjs').postRotation&&run!==rehearse
  const allowance=paired?2*cap:cap
@@ -56,13 +57,36 @@ async function sample(storage,key,env,clock=Date.now,run=rehearse){
  io.l1=alchemy(credential,signal,fetch,key,m,'hyperevm-'+key)
  const data=await run(io,p,clock)
  if(paired){
-  history.push({at:lease.at,stage:data.stage,error:data.error||null,elapsedMs:data.elapsedMs,
+  history.push({at:lease.at,stage:data.stage,blocked:data.blocked||null,error:data.error||null,elapsedMs:data.elapsedMs,
    oldestAgeMs:data.oldestAgeMs,witnessMs:data.witness?.elapsedMs,reconcilerMs:data.reconciler?.elapsedMs})
   if(history.length>48)history.shift()
   lease.latency=percentiles(history)
  }
+ if(paired)lease.pendingAudit=true
  storage.put(slot,{...lease,inProgress:false,used:used+m.stats.estimatedCU,next:Math.max(lease.next,m.stats.retryAt),
   cost:m.stats,data:JSON.parse(require('./cycle.cjs').stringify(data))})
+ if(paired)await flush(storage,slot,env.DB)
+}
+// Positive slots belong to the independent public provider. A negative slot records
+// the scheduled binding probe without overwriting history or closing its breaker.
+async function flush(storage,slot,db){
+ const r=storage.get(slot)
+ if(!r?.pendingAudit)return
+ const d=r.data,t=Date.parse(r.at),reason=d.error||d.blocked||null
+ const s=d[d.role],simulated=d.stage==='simulated'
+ const status=d.error?'ERROR':reason?'BLOCKED':simulated?'SIMULATED':'OBSERVED'
+ const row={mode:'DRY_RUN',release:require('./config.cjs').release,stage:'bindings',reason,writes:0,maySign:false,
+  block:d.block,sequence:d.sequence,paused:d.paused,position:d.position,available:d.free,
+  belowMinimum:d.free==null?null:BigInt(d.free)<require('./config.cjs').pins.minMargin,
+  steps:[{state:reason?'BLOCKED':'WAITING_RENEWAL',at:t+d.elapsedMs}],
+  gas:{witness:d.witness?.balance,reconciler:d.reconciler?.balance},elapsedMs:d.elapsedMs,
+  info:s&&{at:s.infoTime,position:s.position},native:s&&{at:s.externalHyperEVM?.time,position:s.position},
+  simulation:simulated?{gas:s.gas,block:s.simulationBlock,nonce:s.nonce,pendingNonce:s.nonce,method:s.method}:null,
+  evidence:d}
+ const saved=await db.prepare('INSERT OR IGNORE INTO cycles(market,slot,finished,status,details) VALUES(?,?,?,?,?)')
+  .bind(d.market,-Math.floor(t/30000),t+d.elapsedMs,status,JSON.stringify(row)).run()
+ check(saved.success,'D1_WRITE_FAILED')
+ if(storage.get(slot)?.at===r.at)storage.put(slot,{...r,pendingAudit:false})
 }
 function report(storage,key){
  return storage.get('simulation16/'+require('./fleet.cjs').context(key).namespace)||null
@@ -76,4 +100,4 @@ function percentiles(history){
   return [k,{count:ns.length,p50:rank(50),p95:rank(95),p99:rank(99)}]
  }))
 }
-module.exports={sample,report,rehearse,percentiles}
+module.exports={sample,report,rehearse,percentiles,flush}
