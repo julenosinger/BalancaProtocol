@@ -1,0 +1,52 @@
+/* Reserve management uses the live dashboard palette and typography. */
+#liquidityManager{margin-block:10px 22px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#liquidityManager section{margin-bottom:16px}
+#liquidityManager :is(h1,h2,h3,p,dl,dd){margin:0}
+#liquidityManager h1{font-size:clamp(22px,2vw,30px)}
+#liquidityManager h2{font-size:clamp(18px,1.5vw,23px)}
+#liquidityManager h3{font-size:16px;margin-bottom:8px}
+#liquidityManager :is(small,label,dt,p){font-size:14px;color:var(--dim);line-height:1.55}
+#liquidityManager p:not(:empty){margin:12px 0}
+#liquidityManager .lp-split,#liquidityManager .lp-head,#liquidityManager .lp-buttons,#liquidityManager .lp-pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#liquidityManager :is(.lp-head,.lp-split){justify-content:space-between}
+#liquidityManager .lp-head{margin:0 3px 17px;gap:16px}
+#liquidityManager .lp-pair{gap:15px}
+#liquidityManager .lp-pair i{display:inline-grid;place-items:center;width:38px;height:38px;font:bold 19px Arial;background:#4eeac1;border-radius:50%;color:#080f15;outline:2px solid var(--bg)}
+#liquidityManager .lp-pair i+i{background:#2686ee;color:white;margin-left:-9px}
+#liquidityManager button{font-weight:600;padding:12px 18px;font-size:14px}
+#liquidityManager button.primary{color:var(--bg)}
+#liquidityManager button:disabled{opacity:.55;cursor:not-allowed}
+#liquidityManager button[aria-expanded=true],#liquidityManager button:not(.primary):enabled:hover{border-color:var(--green)}
+#liquidityManager :is(.lp-values,.lp-layout,.lp-grid){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+#liquidityManager .lp-values strong{display:block;font-size:clamp(20px,1.8vw,28px);margin:9px 0 2px;letter-spacing:-.025em}
+#lpAvailable,#liquidityManager #lpValue,#liquidityManager #lpMax,#liquidityManager [data-ok=true]{color:var(--green)}
+#liquidityManager :is(#lpStatus,#lpRole){color:var(--lilac)}
+#liquidityManager .lp-values>div+div{padding-left:9%;border-left:1px solid var(--line)}
+#liquidityManager .lp-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin:20px 0 14px;padding:18px 0;border-block:1px solid var(--line);align-items:end}
+#liquidityManager .lp-grid dd{font-size:16px;font-weight:600;margin-top:6px}
+#liquidityManager .lp-layout{grid-template-columns:repeat(2,minmax(0,1fr));gap:4%;margin-top:17px}
+#liquidityManager .lp-layout dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14px;align-items:baseline}
+#liquidityManager .lp-layout dl dd{text-align:right}
+#liquidityManager :is(details,#lpNotice:not(:empty)){border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+#liquidityManager .lp-input{display:flex;gap:8px;align-items:center;margin:7px 0;background:var(--bg);border-radius:10px;border:1px solid var(--line);padding:7px}
+#liquidityManager .lp-input input{min-width:0;margin:0;padding:8px 4px;font-size:21px;border:0;background:transparent}
+#liquidityManager #lpMax{background:none;border:0;padding:9px}
+#lpSubmit{width:100%}
+#liquidityManager .lp-secondary{margin:28px 0 14px}
+:is(#lpActivity,#manualHistory,#swapHistory)>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+@media(max-width:1030px){
+ #liquidityManager .lp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #liquidityManager .lp-layout{grid-template-columns:minmax(0,1fr);gap:15px}
+}
+@media(max-width:700px){
+ #liquidityManager .lp-values{grid-template-columns:minmax(0,1fr);gap:11px}
+ #liquidityManager .lp-values>div{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+ #liquidityManager .lp-values>div+div{border-left:none;padding:10px 0 0;border-top:1px solid var(--line)}
+ #liquidityManager .lp-values>div small:first-child{grid-row:span 2}
+ #liquidityManager .lp-values :is(strong,small+strong+small){text-align:right;margin:0;font-size:15px}
+ #liquidityManager .lp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #liquidityManager .lp-buttons{width:100%;gap:8px}
+ #liquidityManager .lp-buttons button{flex:1 1 auto;padding:12px 9px}
+ #liquidityManager .lp-split{gap:6px}
+ #liquidityManager .lp-input select{padding:10px 5px}
+}

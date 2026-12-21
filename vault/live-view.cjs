@@ -154,6 +154,10 @@ function connect({read,changed,clock=Date.now,delay=setTimeout,cancel=clearTimeo
    if(generation!==id)return
    model(data,sel,clock())
    if(latest?.observed&&data.observed&&BigInt(data.observed.block.number)<BigInt(latest.observed.block.number))throw Error('Older block')
+   if(latest?.tape?.context&&data.tape?.errors?.context&&!data.tape.context){
+    // Keep the earlier mark with its actual observation time. The source error prevents execution credit.
+    data={...data,tape:{...data.tape,context:latest.tape.context}}
+   }
    latest=data;failures=data.lastError==='OBSERVER_UNAVAILABLE'?failures+1:0;paint()
   }).catch(()=>{
    if(generation!==id)return

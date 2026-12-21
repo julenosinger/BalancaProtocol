@@ -13,7 +13,7 @@ const json=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v,2)
 const Dashboard=require('./dashboard.cjs')
 const dashboard=Dashboard.mount(checkQuote)
 const Live=require('./live-view.cjs')
-let publicView=null,reading=''
+let publicView=null,reading='',direct=null
 const web=/^https?:$/.test(location.protocol)
 const stream=Live.connect({
  read:async(c,signal)=>{
@@ -30,7 +30,8 @@ const stream=Live.connect({
    x.key==='mainnet'?'Market data only · no verified V4 deployment.':'Pool verification unavailable · retrying.')
   reading=''
   const expanded=new Set([...$('protocolHistory').querySelectorAll('details[open]')].map(d=>d.dataset.log))
-  publicView=x
+  if(direct&&x.market?.height>=direct.height)direct=null
+  publicView=require('./operations.cjs').project(x,direct)
   render()
   for(const d of $('protocolHistory').querySelectorAll('details'))if(expanded.has(d.dataset.log))d.open=true
  }
@@ -92,7 +93,45 @@ function positionStatus(state){
  }
  update()
 }
+const manifests=new Map()
+const liquidity=require('./liquidity-ui.cjs').mount({
+ context:()=>({view:publicView,verified:live,tab,selection:$('forgeManifest').files[0]||source}),
+ async manifest(c,signal){
+  if(source)return source
+  const file=$('forgeManifest').files[0]
+  if(file){
+   check(file.size<1048576,'Manifest too large.')
+   return JSON.parse(await file.text())
+  }
+  const pin=require('../automation/config.cjs').postRotation
+  const address=publicView?.market?.address||(c.chain===pin.chain?pin.amm:null)
+  check(address,'Select a verified V4 deployment in Protocol Settings.')
+  const key=c.chain+':'+address
+  if(!manifests.has(key)){
+   const response=await api(c,address,null,null,signal)
+   check(response.manifest?.contracts?.find(r=>r.contractName==='BalancaAMM')?.address===address,'Different indexed market.')
+   manifests.set(key,response.manifest)
+  }
+  return manifests.get(key)
+ },
+ async update(s,signal){
+  if(!publicView||source||$('forgeManifest').files.length||publicView.market?.address!==s.a.address)return
+  const row=await require('./operations.cjs').readProjection(s)
+  if(signal.aborted||!publicView||row.chain!==publicView.chain||row.height<=(publicView.market?.height??0))return
+  direct=row
+  publicView=require('./operations.cjs').project(publicView,row)
+  render()
+ },
+ after(){
+  if(!source&&!$('forgeManifest').files.length){stream.refresh();return}
+  if(working)return
+  working=true
+  return refresh('forgeVerify').catch(()=>historical('Update delayed')).finally(()=>{working=false})
+ },
+ lock(value){if(value&&working)return false;working=value;return true}
+})
 function render(){
+ liquidity.sync()
  clearTimeout(expiryTimer);clearTimeout(positionTimer)
  put('positionStatus','Verify a current manifest to check the dedicated account.')
  put('protocolTitle',titles[tab])
@@ -266,7 +305,7 @@ function render(){
  if(archive)element('small',area,'D1 · indexed through '+archive.cursors.map(x=>x.height).join(' / ')+' · '+rows.length+' snapshots')
 }
 function invalidate(clear){
- stream.stop();publicView=null;reading=''
+ stream.stop();direct=null;publicView=null;reading=''
  epoch++;controller?.abort();live=archive=older=observation=null;availability=historyReason=''
  if(clear){source=null;$('forgeManifest').value='';$('openAddress').value='';$('poolList').replaceChildren()
   for(const id of ['forgeSize','forgeTrader','hedgeSize','hedgePrice','fillFunding','fillMargin','writerHash','feedReference','feedOracle','feedMark','feedDepth','feedSpread','feedVolatility','feedSlippage','feedFunding'])$(id).value=''}
@@ -836,6 +875,8 @@ async function pricing(s,mode){
 const positionModes=['readPosition','witnessPosition','confirmPosition','invalidatePosition']
 for(const mode of [...positionModes,'loadPrices','sendReference','sendObservation','forgeVerify','openMarket','publishMarket','syncMarket','listMarkets','nextEvents','forgeQuote','approveSwap','sendSwap','newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill']){
  $(mode).onclick=async(event)=>{
+  if(['forgeQuote','approveSwap','sendSwap'].includes(mode)&&ChainRegistry.get($('netSelect').value).family==='Elysium'&&
+   (!live||live.pin===current))return liquidity.execute(mode)
   const financial=['witnessPosition','confirmPosition','invalidatePosition','witnessMargin','confirmMargin','approveSwap','sendSwap','sendReference','sendObservation','newProposal','sendOrder','witnessFailure','reportFailure','endorseFill','reportFill'].includes(mode)
   if(working)return
   const c=ChainRegistry.get($('netSelect').value)

@@ -4,7 +4,7 @@ const {validate}=require('./manifest.cjs')
 const stable=new Map()
 const tag=n=>'0x'+n.toString(16)
 const temporary=message=>Object.assign(Error(message),{temporary:true})
-async function snapshot(registry,c,signal,data,pin,progress){
+async function snapshot(registry,c,signal,data,pin,progress,prefill){
  await validate(data,c,pin)
  progress('Structure validated · verification pending')
  const rpc=registry.rpc(c,signal,undefined,'verify')
@@ -46,6 +46,13 @@ async function snapshot(registry,c,signal,data,pin,progress){
  if(BigInt(block.tag)<BigInt(final.number))throw temporary('Provider head behind finality')
  cache.set(JSON.stringify(['eth_chainId',[]]),Promise.resolve(chain))
  progress('Verifying runtime, roles, limits and reserves…')
+ // Optional protocol-specific batching of pinned, caller-independent public getters.
+ // Receipt proofs, identity checks, simulations and reorg checks still use the verifier.
+ if(prefill){
+  for(const [to,encoded,result] of await prefill(rpc,block,c,data.contracts,pin)){
+   cache.set(JSON.stringify(['eth_call',[{to,data:encoded},block.tag]]),Promise.resolve(result))
+  }
+ }
  // Read fixed-block values once. Canonicality checks deliberately bypass this map.
  for(const r of data.contracts){
   const iface=new Interface(pin.contracts[r.contract].abi),to=r.address
@@ -54,6 +61,7 @@ async function snapshot(registry,c,signal,data,pin,progress){
   }
   call('eth_getCode',[to,block.tag])
   const amm=r.contractName==='BalancaAMM'
+  if(prefill)continue
   const names=amm?
    'base usd treasury guardian reporter verifier target maxSize unit hedgeMandate paused exposure referencePrice referenceTime revision market consumed minInventory maxInventory maxGrossExposure maxSkew dailyVolumeLimit dailyVolume roleEpoch':
    'vault account reconciler marketId MAX_AGE operator expiry maxOrder first positionAt marginAt lastObservation marginFresh nativeAligned proposedAt proposalRevision marginDeficit residual active pending epoch riskBreach maxPosition maxResidual minMargin dailyLimit dailyUsed day sequence witness position funding costs margin'

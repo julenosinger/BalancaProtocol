@@ -23,6 +23,13 @@ async function run(){
   await call('anvil_setCode',[a,await provider.getCode(t.target)])
  }
  const input=process.argv[3]?JSON.parse(require("node:fs").readFileSync(process.argv[3],"utf8")):Object.fromEntries(R.roles.map(k=>[k,E.Wallet.createRandom().address]))
+ const atomic=process.env.ATOMIC_LAB==='1'
+ const observers=atomic?[E.Wallet.createRandom(),E.Wallet.createRandom()]:[]
+ if(atomic){
+  assert(!process.argv[3])
+  input.witness=observers[0].address
+  input.reconciler=observers[1].address
+ }
  await call('anvil_setBalance',[input.treasury,E.toQuantity(10n**20n)])
  await call('anvil_impersonateAccount',[input.treasury])
  if(process.argv[3]){R.plan(key,input);await call('anvil_setNonce',[input.treasury,E.toQuantity(input.nonce)])}
@@ -60,7 +67,8 @@ async function run(){
    abi:a.abi,runtimeBytecodeHash:E.keccak256(await provider.getCode(address)),transactionHash:hash,
    deploymentBlock:Number(rec.blockNumber),blockHash:rec.blockHash,explorerURL:c.explorer+'/address/'+address,verificationStatus:'receipt-and-runtime'})
  }
- await call('anvil_mine',['0x42','0x1'])
+ const liquidity=process.env.LIQUIDITY_LAB==='1'
+ await call('anvil_mine',['0x42',liquidity?'0x0':'0x1'])
  const result=await R.verify(key,input,manifest,call)
  assert.equal(result.profile.amm,p.amm)
  assert.equal(result.profile.operator,E.ZeroAddress)
@@ -72,6 +80,8 @@ async function run(){
  console.log(stringify({labOnly:true,profile:result.profile,planHash:require('../audit/budget.cjs').fingerprint(p),chain:c.chain,steps,scope:result.scope,gas,estimate,used,
   indicativeWei:price===null?null:estimate*price,assumedGasPriceWei:price,maySign:false,
   ...(process.argv[3]?{labManifest:manifest}:{} )}))
+ if(liquidity)await require('./liquidity-local.cjs')({input,c,provider,manifest,call})
+ if(atomic)await require('./atomic19.cjs')({provider,call,observers,p})
  await assert.rejects(R.verify(key,{...input,minMargin:String(BigInt(input.minMargin)+1n)},manifest,call),/STATE_MISMATCH/)
 }
 run().catch(e=>{console.error(e.message.slice(0,170),e.stack.split('\n').filter(x=>x.includes('automation/')).slice(-3));process.exitCode=1}).finally(()=>provider.destroy())

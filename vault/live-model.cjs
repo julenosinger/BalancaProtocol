@@ -92,7 +92,9 @@ function model(raw,c,now=Date.now(),profile=verified){
  const risk=s?explain(s.base.reserves,s.target,position,free,s.minimum??p.minMargin,s.paused):null
  const arb=o?.live?.arb
  if(arb)expect(uint(arb.id)===BigInt(c.chain)&&uint(arb.height)===BigInt(o.block.number)&&uint(arb.version)>0n)
- return {key:c.key,chain:c.chain,index,hyper,market:s,mark,oracle,gap,lmark,loracle,external,sourceGap,quality,matched,
+ const finalityLag=o?.block?.timestamp&&o.finalized?.timestamp?
+  Number(BigInt(o.block.timestamp)-BigInt(o.finalized.timestamp)):null
+ return {key:c.key,chain:c.chain,index,hyper,finalityLag,market:s,mark,oracle,gap,lmark,loracle,external,sourceGap,quality,matched,
   freshInfo:!!freshInfo,freshL1:!!freshL1,stamp:ctx?.received,started:t?.started,book,position,free,nav,risk,accountTime:t?.account?.time,
   orders:t?.orders&&valid(t.started,now)&&valid(t.orders.at,now)&&!t.errors?.orders?t.orders:null,
   funding:ctx?.funding==null?null:integer(ctx.funding),fills:t?.errors?.fills?null:t?.fills,controls:p?raw.controls:null,arb,

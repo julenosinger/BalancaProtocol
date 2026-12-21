@@ -44,7 +44,7 @@
      $('autoRead').checked=false;invalidate()
      put('balance','—')
    }
-   if(adapter)put('networkId','Chain ID '+adapter.chain+' · '+adapter.symbol+' · '+(onTrade?'Trading':'Read only'))
+   if(adapter)put('networkId','Chain ID '+adapter.chain+' · '+adapter.symbol+' · '+(onTrade?'Trading':key==='readTab'&&adapter.family==='Elysium'?'Manual operations':'Read only'))
    if(onTrade!==wasTrade){
      if(onTrade){
        $('autoRead').checked=false
@@ -53,8 +53,9 @@
      trading.session(onTrade,address)
    }
    if(wasBalance&&!onBalance&&!onTrade&&active){paint();refresh()}
+   if(scheduled())$('autoRead').checked=true
    if(scroll){
-     const target={balanceTab:'unifiedBalance',readTab:'liveMonitor',riskTab:'deskDecision',
+     const target={balanceTab:'unifiedBalance',readTab:$('liquidityManager').hidden?'liveMonitor':'liquidityManager',riskTab:'deskDecision',
        eventsTab:'activityFeed',tradeTab:onTrade?'trading':'swapPreview'}[key]
      const block=key==='riskTab'?'nearest':key==='eventsTab'&&!$('summaryEmpty').hidden?'end':'start'
      if(target)$(target).scrollIntoView({block,behavior:'instant'})
@@ -87,6 +88,7 @@
    }
    put('balance','—')
    address=info.address||null
+   window.dispatchEvent(new Event('balanca-wallet-session'))
    unified.context(adapter?.name.toLowerCase(),address,onBalance)
    if(onTrade)trading.session(true,address)
    if(net)net.balance=null
@@ -131,7 +133,8 @@
        save(value);put(id,'')
      }catch(e){
        if(epoch!==run)return
-       save(null);put(id,message(e))
+       if(!/^https?:$/.test(location.protocol))save(null)
+       put(id,message(e))
      }
      paint()
    }
@@ -142,23 +145,29 @@
      if(v&&depth&&v.time<depth.time)throw Error('Older snapshot rejected')
      depth=v
    })])
-   if(epoch===run){busy=false;due=Date.now()+5000;ready()}
+   if(epoch===run){busy=false;due=Date.now()+($('netError').textContent||$('bookError').textContent?15000:5000);ready()}
  }
  function ready(){$('refresh').disabled=false;put('refresh','Refresh')}
  const age=time=>Math.max(0,Math.floor((Date.now()-time)/1000))+'s ago'
  const dollars=v=>v==null?'—':usd(v)
+ const scheduled=()=>/^https?:$/.test(location.protocol)&&!onTrade&&!onBalance&&
+   ($('readTab').getAttribute('aria-pressed')==='true'||$('homeTab').getAttribute('aria-pressed')==='true')&&
+   adapter?.family==='Elysium'&&!manualRefresh
+ let manualRefresh=false
+ $('autoRead').onchange=()=>{manualRefresh=!$('autoRead').checked}
  function paint(){
    if(!active)return
+   const keep=scheduled()||$('autoRead').checked
    const ok=net?.chain===adapter.chain&&adapter.fresh(net.time)
    const valid=depth?.chain===adapter.chain&&depth.coin===spec.base&&adapter.fresh(depth.time)
-   put('block',ok?net.height.toLocaleString('en-US'):'—')
-   put('arb',ok?'Chain '+adapter.chain+(net.version?' · ArbOS '+net.version:' · RPC')+' · '+age(net.time):net?'Block expired':'Awaiting verified block')
-   put('badge',ok?(net.version?'ArbSys verified':'RPC verified'):'Unverified')
+   put('block',ok||keep&&net?net.height.toLocaleString('en-US'):'—')
+   put('arb',ok?'Chain '+adapter.chain+(net.version?' · ArbOS '+net.version:' · RPC')+' · '+age(net.time):net?keep?'Last block · '+age(net.time):'Block expired':'Awaiting verified block')
+   put('badge',ok?(net.version?'ArbSys verified':'RPC verified'):keep&&net?'Stale':'Unverified')
    $('badge').classList.toggle('down',!ok)
    if(!onTrade&&!onBalance)put('balance',ok&&address&&net.balance!==null?net.balance+ ' '+adapter.symbol:'—')
-   put('feed',valid?'Snapshot · '+age(depth.time):depth?'Expired · refresh required':'No snapshot')
-   put('midpoint',valid?dollars(depth.mid):'—')
-   put('top',valid?'Bid '+usd(depth.bids[0].price)+' · Ask '+usd(depth.asks[0].price):'Depth unavailable')
+   put('feed',valid?'Snapshot · '+age(depth.time):depth?keep?'Last snapshot · '+age(depth.time):'Expired · refresh required':'No snapshot')
+   put('midpoint',valid||keep&&depth?dollars(depth.mid):'—')
+   put('top',valid||keep&&depth?'Bid '+usd(depth.bids[0].price)+' · Ask '+usd(depth.asks[0].price):'Depth unavailable')
    const size=$('liveQty').valueAsNumber
    if(!valid||!(size>=spec.min&&size<=1000*spec.unit)){
      put('liveRows','');put('walkStatus',valid?'Enter '+spec.min+' to '+1000*spec.unit+' '+spec.base+'.':'Estimate suspended.')
@@ -193,6 +202,7 @@
    const next=selected==='simulation'?null:Networks[selected]
    if(next)key=ChainRegistry.get(selected).env
    if(next===adapter||!['simulation','testnet','mainnet'].includes(key))return
+   manualRefresh=false
    pause()
    active=false
    invalidate()
@@ -265,6 +275,7 @@
    unified.tick()
    if(!active||document.hidden||onBalance)return
    paint()
+   if(scheduled()&&!$('autoRead').checked)$('autoRead').checked=true
    if($('autoRead').checked&&Date.now()>=due)refresh()
  },500)
  document.addEventListener('visibilitychange',()=>{unified.tick();if(active&&!document.hidden&&!onBalance)paint()})

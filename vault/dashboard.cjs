@@ -256,7 +256,7 @@ function mount(checkQuote){
    const dt=document.createElement('dt'),dd=document.createElement('dd')
    dt.textContent=name;dd.textContent=v;cost.append(dt,dd)
   }
-  const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':'Read only'
+  const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':'Review in Trading'
   put('deskRiskText',reason)
   const source=!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
   put('liveQuoteStatus',invalid?'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':
@@ -305,7 +305,7 @@ function mount(checkQuote){
   put('pairHeading','WHYPE / USDC');put('baseName','WHYPE')
   for(const id of ['baseGlyph','swapGlyph'])put(id,'W')
   put('settingsNetwork',c.family+' '+c.name+' · Chain '+c.chain)
-  put('marketState',s?s.paused?'Paused':'Read only':x.key==='mainnet'?'Market data only':'Pool unavailable')
+  put('marketState',s?s.paused?'Paused':'Open':x.key==='mainnet'?'Market data only':'Pool unavailable')
   put('deskPool',dollars(x.nav,6))
   put('deskExposure',r?.net!=null?display(r.net,18)+' HYPE':dash)
   put('deskRatio',ratio!=null?display(ratio,2,2)+'%':r?.held===0n?'N/A':dash)

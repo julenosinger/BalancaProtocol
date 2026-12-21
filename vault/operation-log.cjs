@@ -1,0 +1,99 @@
+'use strict'
+const {getAddress}=require('ethers')
+const {fresh,abi,erc,ensure}=require('./operations.cjs')
+const validHash=h=>/^0x[0-9a-f]{64}$/i.test(h)&&BigInt(h)>0n
+const same=(a,b)=>a?.toLowerCase()===b?.toLowerCase()
+const title={deposit:'Deposit',withdraw:'Withdrawal',resume:'Resume Market',pause:'Pause Market',
+ setLimits:'Market configuration',swap:'Swap',approve:'Approval'}
+function journal(storage,chain,from){
+ const key='balanca:manual-v4:'+chain+':'+getAddress(from)
+ const list=()=>JSON.parse(storage.getItem(key)||'[]')
+ const pending=()=>list().find(r=>!r.included&&!r.finalized)
+ const put=row=>{
+  ensure(row.chain===chain&&row.tx.from===from,'Wrong transaction scope.')
+  const rows=[row,...list().filter(r=>r.nonce!==row.nonce)]
+  let final=0
+  storage.setItem(key,JSON.stringify(rows.filter(r=>!r.finalized||++final<=30)))
+ }
+ const reserve=p=>{
+  const rows=list()
+  ensure(!pending(),'Previous submission pending. Check its receipt before signing.')
+  ensure(!rows.some(r=>BigInt(r.nonce)>=BigInt(p.nonce)),'Nonce already used. Refresh the wallet.')
+  const row={chain,kind:p.kind,nonce:p.nonce,tx:p.tx,amm:p.amm,revision:p.revision,created:Date.now(),hash:null}
+  put(row)
+  return row
+ }
+ const reject=row=>storage.setItem(key,JSON.stringify(list().filter(r=>r.nonce!==row.nonce||r.hash)))
+ return {key,list,pending,reserve,put,reject}
+}
+// The same chain, sender, nonce, destination, value and calldata must be recovered.
+// A user's hash is never a new submission instruction.
+function match(row,tx,hash){
+ ensure(validHash(hash)&&(!row.hash||same(row.hash,hash))&&same(tx?.hash,hash)&&same(tx.from,row.tx.from)&&
+  same(tx.to,row.tx.to)&&same(tx.input,row.tx.data)&&BigInt(tx.chainId)===BigInt(row.chain)&&
+  BigInt(tx.value)===0n&&BigInt(tx.nonce)===BigInt(row.nonce),'Hash does not match the recorded transaction.')
+}
+function event(row,receipt){
+ const {kind,tx}=row,i=kind==='approve'?erc:abi,args=i.decodeFunctionData(kind,tx.data)
+ const name={deposit:'Capital',withdraw:'Capital',resume:'Unpaused',pause:'Paused',approve:'Approval',swap:'Swap',setLimits:'Risk'}[kind]
+ return receipt.logs.some(l=>{
+  if(!same(l.address,tx.to)||l.removed||!same(l.transactionHash,row.hash)||!same(l.blockHash,receipt.blockHash))return false
+  const e=i.parseLog(l)
+  if(e?.name!==name)return false
+  const a=e.args
+  if(kind==='approve')return same(a[0],tx.from)&&same(a[1],row.amm)&&a[2]===args[1]
+  if(kind==='swap')return same(a.trader,tx.from)&&a.buy===args[0]&&a.size===args[1]&&a.quote.input<=args[2]&&a.quote.output>=args[3]
+  if(kind==='setLimits')return args.every((v,k)=>v===a[k])
+  if(name==='Capital')return same(a[0],args[0])&&a[1]>BigInt(row.revision)
+  return same(a[0],tx.from)
+ })
+}
+async function receipt(raw,row,hash=row.hash){
+ ensure(validHash(hash),'Enter a valid transaction hash.')
+ const [chain,tx,r]=await Promise.all([raw('eth_chainId'),raw('eth_getTransactionByHash',[hash]),raw('eth_getTransactionReceipt',[hash])])
+ ensure(BigInt(chain)===BigInt(row.chain),'Wrong receipt network.')
+ if(!tx&&row.hash===hash&&!r)return {...row,included:false,finalized:false}
+ match(row,tx,hash)
+ const next={...row,hash,included:false,finalized:false}
+ if(!r)return next
+ ensure(['0x1','0x0'].includes(r.status)&&validHash(r.blockHash)&&same(tx.blockHash,r.blockHash)&&tx.blockNumber===r.blockNumber&&
+  same(r.from,row.tx.from)&&same(r.to,row.tx.to)&&same(r.transactionHash,hash),'Inconsistent receipt.')
+ const [b,final]=await Promise.all([raw('eth_getBlockByNumber',[r.blockNumber,false]),raw('eth_getBlockByNumber',['finalized',false]).catch(()=>null)])
+ ensure(same(b?.hash,r.blockHash)&&b.number===r.blockNumber,'Block changed · recovery required.')
+ const reverted=r.status==='0x0'
+ ensure(reverted||event(next,r),'Expected V4 or ERC-20 event missing. Inspect the receipt.')
+ const finalized=!!final&&BigInt(final.number)>=BigInt(r.blockNumber)&&
+  same((await raw('eth_getBlockByNumber',[final.number,false]))?.hash,final.hash)
+ ensure(same((await raw('eth_getBlockByNumber',[r.blockNumber,false]))?.hash,r.blockHash),'Block reorganized · recover the receipt.')
+ return {...next,block:r.blockNumber,blockHash:r.blockHash,stamp:Number(b.timestamp)*1000,included:true,finalized,reverted}
+}
+async function dispatch({s,p,provider,log,valid,handoff}){
+ const {tx}=p
+ fresh(s)
+ const read=(method,params=[])=>provider.request({method,params})
+ const [accounts,chain,nonce,current,head,rev,output]=await Promise.all([
+  read('eth_accounts'),read('eth_chainId'),read('eth_getTransactionCount',[tx.from,'pending']),
+  s.raw('eth_getTransactionCount',[tx.from,'pending']),s.raw('eth_getBlockByNumber',[s.b.tag,false]),
+  s.raw('eth_call',[{to:s.a.address,data:abi.encodeFunctionData('revision')},'latest']),s.raw('eth_call',[tx,'latest'])])
+ ensure(valid()&&same(accounts?.[0],tx.from)&&BigInt(chain)===BigInt(s.c.chain),'Wallet or network changed.')
+ ensure(BigInt(current)===BigInt(p.nonce)&&BigInt(nonce)===BigInt(p.nonce),'Pending nonce changed. Review again.')
+ ensure(head?.hash===s.b.hash&&BigInt(rev)===s.revision&&output===p.simulation,'Contract changed. Review again.')
+ fresh(s)
+ const attempt=log.reserve(p)
+ let hash
+ try{
+  hash=await handoff(provider,{method:'eth_sendTransaction',params:[{...tx,nonce:p.nonce,chainId:'0x'+p.chain.toString(16)}]})
+  ensure(validHash(hash),'Submission uncertain · recover by hash.')
+ }catch(e){
+  if(Number(e.code)===4001)log.reject(attempt)
+  throw e
+ }
+ const submitted={...attempt,hash}
+ log.put(submitted)
+ return submitted
+}
+function status(row){
+ return title[row.kind]+(!row.hash?' · recover by hash':!row.included?' · transaction pending':
+  (row.reverted?' failed':' confirmed')+(row.finalized?' · finalized':' · included, finality pending'))
+}
+module.exports={journal,receipt,dispatch,status,match,event,title,validHash}

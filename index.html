@@ -137,7 +137,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
 }
 #tradeWallet{min-width:0;margin-top:15px}
 #tradeHistory:empty:after{content:"No transactions in this session.";color:var(--dim)}
-</style><link rel="stylesheet" href="strategy.css"><link rel="stylesheet" href="balances/view.css"><link rel="stylesheet" href="multi/view.css"><link rel="stylesheet" href="dashboard.css"></head><body>
+</style><link rel="stylesheet" href="strategy.css"><link rel="stylesheet" href="balances/view.css"><link rel="stylesheet" href="multi/view.css"><link rel="stylesheet" href="dashboard.css"><link rel="stylesheet" href="vault/liquidity.css"></head><body>
 <header><div class="row"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round"><path d="M17 4v25M10 29h14M4 11l26-5M7 11L2 21q5 6 10 0L7 11M26 7l-5 10q5 6 10 0L26 7"/></svg><strong>Balança</strong><span id="mode" class="tag">SIMULATION</span></div><div class="links"><a href="#overview">Overview</a><a href="#pricing">Pricing</a><a href="#risk">Risk center</a><a href="#activity">Activity</a></div><button id="protocolSettings" aria-label="Protocol Settings" title="Protocol Settings" aria-haspopup="dialog" aria-controls="settingsDialog" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 3 .6-1h3.8l.6 2 2.6 1.5 2-.5 2 3.5-1.5 1.6v3.8l1.5 1.6-2 3.5-2-.5-2.6 1.5-.6 2h-3.8l-.6-2-2.6-1.5-2 .5-2-3.5 1.5-1.6v-3.8L2.9 8.5l2-3.5 2 .5L9.5 4Z"/><circle cx="12" cy="12" r="3.7"/></svg></button>
 <nav id="deskNav" hidden aria-label="Dashboard"><button id="homeTab">Overview</button><button id="balanceTab">Unified Balance</button><button id="readTab">Liquidity</button><button id="tradeTab">Trading</button><button id="riskTab">Risk</button><button id="eventsTab">Activity</button></nav>
 <select id="netSelect" aria-label="Environment" hidden><option value="simulation">Simulation</option><optgroup label="Testnet"><option value="testnet">●  Elysium Testnet</option><option value="hyperevm-testnet">●  HyperEVM Testnet</option><option value="arc-testnet">●  Arc Testnet</option></optgroup><optgroup label="Mainnet"><option value="mainnet">●  Elysium Mainnet</option><option value="hyperevm-mainnet">●  HyperEVM Mainnet</option><option value="arc-mainnet">●  Arc Mainnet</option></optgroup></select>
@@ -439,6 +439,66 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <section id="transactions"><h2>Transaction activity</h2><output role="status" id="tradeStatus"></output><div id="tradeHistory"></div></section>
 <footer>Activity resets when you change accounts or leave Trading. Check the explorer before retrying a pending transaction. Disconnecting does not revoke approvals or cancel orders.</footer>
 </div>
+<div id="liquidityManager" hidden>
+ <div class="lp-head">
+  <div class="lp-pair"><span aria-hidden="true"><i>W</i><i>$</i></span><div><h1>Liquidity</h1><small id="lpNetwork">WHYPE / USDC</small></div></div>
+  <div class="lp-buttons"><button class="primary" id="lpAdd" aria-controls="lpForm" aria-expanded="false">Add Liquidity</button>
+   <button id="lpRemove" aria-controls="lpForm" aria-expanded="false">Remove Liquidity</button></div>
+ </div>
+ <section class="lp-assets">
+  <div class="lp-values">
+   <div><small>Total Liquidity</small><strong id="lpTotal">—</strong><small id="lpTotalUsd">—</small></div>
+   <div><small>Available Liquidity</small><strong id="lpAvailable">—</strong><small id="lpAvailableUsd">—</small></div>
+   <div><small>Committed Liquidity</small><strong id="lpCommitted">—</strong><small id="lpCommittedUsd">—</small></div>
+  </div>
+  <dl class="lp-grid">
+   <div><dt>WHYPE Reserve</dt><dd id="lpWHYPE">—</dd></div><div><dt>USDC Reserve</dt><dd id="lpUSDC">—</dd></div>
+   <div><dt>Hedge Reserve</dt><dd id="lpHedge">—</dd></div><div><dt>Pool Value</dt><dd id="lpValue">—</dd></div>
+   <div><dt>Pool Fee</dt><dd id="lpFee">—</dd></div><div><dt>Market Status</dt><dd id="lpStatus">—</dd></div>
+  </dl>
+  <div class="lp-split"><small id="lpBlock">Waiting for verified reserves</small><small>Proprietary reserves · No LP tokens</small></div>
+ </section>
+ <section id="lpForm" aria-labelledby="lpTitle" hidden>
+  <div class="lp-split"><h2 id="lpTitle">Add Liquidity</h2><button class="plain" id="lpClose">Close ×</button></div>
+  <div class="lp-layout">
+   <div>
+    <div class="lp-split"><label for="lpAmount">Amount</label><small id="lpBalance">Wallet balance —</small></div>
+    <div class="lp-input"><select id="lpToken" aria-label="Reserve token"><option value="base">WHYPE</option><option value="quote">USDC</option></select>
+     <input id="lpAmount" inputmode="decimal" placeholder="0.00" autocomplete="off"><button id="lpMax" type="button">MAX</button></div>
+    <div class="lp-split"><small id="lpAllowance">Allowance —</small><small id="lpMaxAmount"></small></div>
+    <p id="lpHint" role="status"></p>
+    <button id="lpSubmit" class="primary" disabled>Review deposit</button>
+   </div>
+   <dl id="lpEstimate"></dl>
+  </div>
+ </section>
+ <section>
+  <div class="lp-split"><h2>Market management</h2><span id="lpRole" class="tag">Wallet not connected</span></div>
+  <div class="lp-layout">
+   <div><small id="lpTreasury"></small>
+    <p id="lpAdminNote"></p>
+    <div class="lp-buttons"><button id="lpResume">Resume Market</button><button id="lpPause">Pause Market</button>
+     <button id="lpConnect" class="primary">Connect wallet</button></div>
+   </div>
+   <div><h3>Readiness checks</h3><dl id="lpChecks"></dl></div>
+  </div>
+  <details id="lpSettings"><summary>Market configuration</summary>
+   <p>Inventory and volume limits in WHYPE. Only the Treasury can change limits while paused. Review every value before signing.</p>
+   <div class="lp-grid">
+    <label>Inventory floor<input id="lpFloor" inputmode="decimal"></label>
+    <label>Inventory ceiling<input id="lpCeiling" inputmode="decimal"></label>
+    <label>Gross limit<input id="lpGross" inputmode="decimal"></label>
+    <label>Maximum skew<input id="lpSkew" inputmode="decimal"></label>
+    <label>Daily volume<input id="lpDaily" inputmode="decimal"></label>
+    <button id="lpLimits">Review limits</button>
+   </div>
+   <small id="lpLimitStatus"></small>
+  </details>
+  <p id="lpNotice" role="status"></p>
+  <div id="lpActivity"></div>
+ </section>
+ <h2 class="lp-secondary">Network &amp; market diagnostics</h2>
+</div>
 <div id="liquidityDock"></div>
 <div id="summaryDock">
 <section id="marketSummary" class="tools">
@@ -454,6 +514,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
 </section>
 <section id="activityFeed" class="tools" hidden>
  <div class="row"><h2 id="activityHeading">Strategy activity</h2><button id="earlierEvents">Older events</button></div>
+ <div id="manualHistory" hidden></div>
  <div id="protocolHistory" class="scroll"></div>
  <div id="fillHistory"></div>
 </section>
@@ -491,6 +552,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
  </div>
  <div id="tradingActions" hidden>
  <div id="swapPreview" hidden>
+  <div id="swapHistory" hidden></div>
   <h3>PropAMM swap</h3>
   <div class="row"><label>Direction <select id="forgeDirection"><option value="buy">Buy base</option><option value="sell">Sell base</option></select></label>
   <label>Base amount <input id="forgeSize" inputmode="decimal" autocomplete="off"></label>
