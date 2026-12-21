@@ -82,3 +82,18 @@ test('a Mainnet worker set cannot reuse the Testnet Durable Object namespace or 
  f.coordinator.bindings.find(b=>b.name==='CYCLES').namespace_id='testnet'
  assert.throws(()=>verify(live,f.metadata,f.files,{database:f.database}),/ISOLATION/)
 })
+
+test('a zero balance and a nonzero target never become a submitted short or a contract credit',()=>{
+ const {assess}=require('../audit/inventory.cjs')
+ const ledger={market:p.market,paused:true,tradeAuthorized:false,attestedPosition:null,attestedMargin:null,
+  target:10n**18n,inventoryDeviation:-(10n**18n),rows:[p.base,p.usd].map(token=>({token,reserves:0n}))}
+ const zero=assess(p,ledger,{position:0n,free:0n})
+ assert.equal(zero.externalObservation.gross,0n)
+ assert.equal(zero.externalObservation.net,0n)
+ assert.equal(zero.contractCredit.position,null)
+ assert.equal(zero.marginShortfall,10000000n)
+ assert.deepEqual(zero.quantities,{observed:0n,desired:null,proposed:0n,executable:0n,sent:0n,filled:0n,residual:ledger.inventoryDeviation})
+ assert.equal(assess(p,ledger,null).externalObservation.net,null)
+ assert.throws(()=>assess(p,{...ledger,inventoryDeviation:1n},null),/EXPOSURE_MISMATCH/)
+ assert.throws(()=>assess(p,{...ledger,paused:false},null),/WRONG_MARKET/)
+})
