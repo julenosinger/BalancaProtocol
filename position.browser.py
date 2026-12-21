@@ -16,7 +16,10 @@ for qs,rs in json.loads(Path(os.environ['RPC_CAPTURE']).read_text()):
         if 'result' in row:
             rows[key(x)]=row['result']
 owner='0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d'
-witness='0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12'
+# Replay either side of the finalized rotation. The wrong signer must still be refused.
+height=int(rows[json.dumps(['eth_getBlockByNumber',['latest',False]])]['number'],16)
+guardian='0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12'
+witness='0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4' if height>=37511787 else guardian
 reconciler='0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383'
 hash_='0x'+'cd'*32
 faults=[]
@@ -105,6 +108,10 @@ with sync_playwright() as p:
     page.click('#riskTab')
     switch(reconciler)
     assert 'Required signer' in act('witnessPosition'),page.text_content('#protocolAction')
+    if witness!=guardian:
+        switch(guardian)
+        assert 'Required signer '+witness in act('witnessPosition')
+        assert page.evaluate('sent')==0
     switch(witness)
     page.evaluate("choice='expire'")
     assert 'Cancelled' in act('witnessPosition'),page.text_content('#protocolAction')
