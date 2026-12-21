@@ -2,6 +2,7 @@
 const {formatUnits,parseUnits}=require('ethers')
 const H=require('./hypercore.cjs')
 const Position=require('./positions.cjs')
+const MarketView=require('./live-model.cjs')
 const dash='—'
 const abs=n=>n<0n?-n:n
 function display(n,dp,places=4){
@@ -11,6 +12,7 @@ function display(n,dp,places=4){
  return (n<0n?'−':'')+(n&&integer==='0'&&!tail?'<0.'+'0'.repeat(places-1)+'1':
   integer.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(tail?'.'+tail:''))
 }
+const price=n=>n==null?dash:'$'+display(n,18,6)
 function dollars(v,dp){
  if(v==null)return dash
  const s=display(abs(v),dp,2)
@@ -23,7 +25,10 @@ function snapshotRow(row,s){
   const d=JSON.parse(row.body)
   if(!s||!d||BigInt(d.unit)!==s.unit)return
   if(!['base','quote'].every(k=>d[k]?.token?.toLowerCase()===s.summary[k].token.toLowerCase()&&BigInt(d[k].reserves)>=0n))return
-  if(d.nav!=null&&(BigInt(d.mark)<=0n||BigInt(d.base.reserves)*BigInt(d.mark)/s.unit+BigInt(d.quote.reserves)!==BigInt(d.nav)))return
+  if(d.nav!=null){
+   const base=BigInt(d.base.reserves),mark=BigInt(d.mark??0)
+   if(base>0n&&mark<=0n||base*mark/s.unit+BigInt(d.quote.reserves)!==BigInt(d.nav))return
+  }
   return d
  }catch{ return }
 }
@@ -126,7 +131,7 @@ function mount(checkQuote){
  const $=id=>document.getElementById(id)
  const put=(id,value)=>$(id).textContent=value
  const modal=$('settingsDialog')
- let current,archive,coin,hours=24,selected='pool',buy=false,requestId=0,quoteTimer
+ let current,archive,coin,projection,hours=24,selected='pool',buy=false,requestId=0,quoteTimer
  function settings(){
   $('forgePanel').open=true
   $('settingsResult').append($('responses'))
@@ -135,11 +140,11 @@ function mount(checkQuote){
  modal.addEventListener('close',()=>$('deskResult').append($('responses')))
  $('protocolSettings').onclick=$('loadMarket').onclick=settings
  $('closeSettings').onclick=()=>modal.close()
- $('marketRefresh').onclick=$('quickRefresh').onclick=()=>current||$('forgeManifest').files.length?$('forgeVerify').click():settings()
+ $('marketRefresh').onclick=$('quickRefresh').onclick=()=>projection?window.dispatchEvent(new Event('balanca-refresh-data')):current||$('forgeManifest').files.length?$('forgeVerify').click():settings()
  $('earlierEvents').onclick=()=>$('nextEvents').click()
  function resetQuote(){
   clearTimeout(quoteTimer);requestId++
-  current=archive=null
+  projection=current=archive=null
   $('deskAmount').value=''
   $('forgeSize').value=''
   buy=false
@@ -179,8 +184,10 @@ function mount(checkQuote){
  }
  function charts(){
   if(!$('deskStrategy').getClientRects().length)return
-  const points=series(current,archive,hours)
-  const pnl=points.hedge.at(-1)?.value
+  const ledger=projection?.market
+  const history=ledger?{unit:10n**18n,summary:ledger,core:{coin:'HYPE',rows:projection.fills?.rows||[]}}:current
+  const points=series(history,archive,hours)
+  const pnl=projection?MarketView.realized(projection,hours):points.hedge.at(-1)?.value
   put('deskPnl',dollars(pnl,18))
   put('pnlScope',pnl!=null?' · Hedge fills':'')
   $('deskPnl').title='Gross realized P&L from returned Hyperliquid fills over '+hours+'h. Excludes funding, fees, pool returns and open P&L.'
@@ -193,7 +200,8 @@ function mount(checkQuote){
   const desc=selected==='pool'?'Pool value · USDC including capital flows':'Realized P&L · returned hedge fills only, before fees and funding'
   $('deskStrategyPlot').setAttribute('aria-label',desc+' · '+hours+'h · UTC')
   plot($('deskStrategyPlot'),points[selected],selected==='pool'?6:18,selected==='pool'?green:purple,
-   !current?'No verified market':selected==='pool'?'Waiting for pool history':'Waiting for fill history')
+   projection&&!ledger?(projection.key==='mainnet'?'No V4 deployment':'Pool data unavailable'):!history?'No verified market':
+   selected==='pool'?'Waiting for pool history':pnl===0n&&!points.hedge.length?'No settled fills':'Waiting for fill history')
  }
  $('plotPool').onclick=()=>{selected='pool';charts()}
  $('plotHedge').onclick=()=>{selected='hedge';charts()}
@@ -203,7 +211,8 @@ function mount(checkQuote){
   put('baseSide',buy?'You receive':'You pay')
   put('quoteSide',buy?'You pay':'You receive')
   const arrow=$('deskDownArrow')
-  arrow.before($(buy?'quoteBox':'baseBox'));arrow.after($(buy?'baseBox':'quoteBox'))
+  const first=$(buy?'quoteBox':'baseBox'),last=$(buy?'baseBox':'quoteBox')
+  if(arrow.previousElementSibling!==first||arrow.nextElementSibling!==last){arrow.before(first);arrow.after(last)}
  }
  function breakdown(q){
   const s=current, {fresh,exposure}=valuation(s)
@@ -223,9 +232,43 @@ function mount(checkQuote){
   put('deskRiskText',!s?'Unverified':s.summary.paused?'Paused':s.guard.riskBreach?'Review limits':exposure?'See Risk':'Unconfirmed')
  }
  const amount=()=>parseUnits($('deskAmount').value.trim().replace(',','.'),current.dp)
+ function indicate(){
+  const x=projection,s=x.market
+  let q,invalid=false,n
+  const input=$('deskAmount').value.trim().replace(',','.')
+  if(input)try{
+   if(!/^\d+(?:\.\d{1,18})?$/.test(input)||input.length>70)throw Error()
+   n=parseUnits(input,18)
+   if(n<=0n)throw Error()
+   q=MarketView.indicative(x,n,buy)
+  }catch{invalid=true}
+  put('deskReceive',q?display(q.value,6,6):dash)
+  const b=x.book,ref=buy?b?.ask:b?.bid
+  const fee=s?.fee!=null?display(s.fee,2,2)+'%':dash
+  const available=s?display(buy?s.base.available:s.quote.available,buy?18:6):dash
+  const cost=$('deskCosts')
+  cost.replaceChildren()
+  const rows=[['Reference price',price(ref)],['Gross value',q?'$'+display(q.gross,6,6):dash],
+   ['Pool fee',q?.fee!=null?display(q.fee,6,6)+' USDC':fee],['Available '+(buy?'WHYPE':'USDC'),available],
+   ['Max swap',s?.cap!=null?display(s.cap,18)+' WHYPE':dash],
+   [q?'Slip / impact':'Mark / oracle',q?String(q.slippage)+' bps / '+price(q.impact):price(x.mark)+' / '+price(x.oracle)]]
+  for(const [name,v] of rows){
+   const dt=document.createElement('dt'),dd=document.createElement('dd')
+   dt.textContent=name;dd.textContent=v;cost.append(dt,dd)
+  }
+  const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':'Read only'
+  put('deskRiskText',reason)
+  const source=!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
+  put('liveQuoteStatus',invalid?'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':
+   source+' · '+reason+' · No gas estimate')
+  $('deskReceive').title=q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
+ }
  function preview(){
   const id=++requestId,s=current
-  clearTimeout(quoteTimer);breakdown()
+  clearTimeout(quoteTimer)
+  if(projection)return indicate()
+  $('deskReceive').removeAttribute('title')
+  breakdown()
   if(!s){put('liveQuoteStatus','Load a verified market to quote.');return}
   const text=$('deskAmount').value.trim().replace(',','.')
   if(!text){put('liveQuoteStatus','Enter the base amount to preview.');return}
@@ -249,14 +292,36 @@ function mount(checkQuote){
  $('deskAmount').oninput=preview
  $('deskDownArrow').onclick=()=>{buy=!buy;flip();preview()}
  $('deskReview').onclick=()=>{
-  if(!current){settings();return}
+  if(!current&&!projection){settings();return}
   $('forgeDirection').value=buy?'buy':'sell'
   $('forgeSize').value=$('deskAmount').value
   $('tradeTab').click()
   $('swapPreview').scrollIntoView({block:'center'})
   $($('forgeSize').value?'forgeTrader':'forgeSize').focus({preventScroll:true})
  }
+ function project(x,c){
+  current=null;projection=x;archive=x.archive;coin='WHYPE'
+  const s=x.market,r=x.risk,b=x.book,ratio=r?.coverageInventoryBps
+  put('pairHeading','WHYPE / USDC');put('baseName','WHYPE')
+  for(const id of ['baseGlyph','swapGlyph'])put(id,'W')
+  put('settingsNetwork',c.family+' '+c.name+' · Chain '+c.chain)
+  put('marketState',s?s.paused?'Paused':'Read only':x.key==='mainnet'?'Market data only':'Pool unavailable')
+  put('deskPool',dollars(x.nav,6))
+  put('deskExposure',r?.net!=null?display(r.net,18)+' HYPE':dash)
+  put('deskRatio',ratio!=null?display(ratio,2,2)+'%':r?.held===0n?'N/A':dash)
+  $('deskDonut').setAttribute('aria-label',ratio!=null?'Hedge ratio '+$('deskRatio').textContent:r?.held===0n?'No inventory to hedge':'Hedge ratio unavailable')
+  for(const id of ['deskDonut','deskRiskBars'])$(id).style.setProperty('--ratio',Math.min(100,Number(ratio??0n)/100)+'%')
+  put('swapCap',s?.cap!=null?display(s.cap,18)+' WHYPE':dash)
+  put('deskDepth',b?display(b.bidSize+b.askSize,18,2)+' HYPE':dash)
+  put('deskResidualValue',r?.net!=null?display(r.net,18)+' HYPE':dash)
+  put('deskResidual',r?.net!=null?'Spot + observed perp':'Position unavailable')
+  put('deskDecisionNote',!s?'Market data only · no verified pool':x.position==null?'Hold · no current position':s.paused?'Hold · paused · '+x.quality:'Read only · '+x.quality)
+  put('deskDecisionText',(s?'Inventory '+display(r.held,18)+' WHYPE · target '+display(r.target,18)+' WHYPE · residual vs target '+display(r.residual,18)+' HYPE. ':'')+
+   'Only observed positions affect net exposure. Pending orders do not count as fills. Open Risk to review sources.')
+  flip();charts();preview()
+ }
  function update(s,history,c){
+  projection=null
   current=s;archive=history
   const v=valuation(s)
   const r=v.exposure
@@ -283,6 +348,6 @@ function mount(checkQuote){
     'Position and margin are checked independently. Pending orders never reduce exposure. Open Risk for verification and recovery.')
   flip();charts();preview()
  }
- return {clear,tab,update,settings,resetQuote}
+ return {clear,tab,update,settings,resetQuote,project}
 }
 module.exports={mount,series,valuation,display,dollars,snapshotRow}

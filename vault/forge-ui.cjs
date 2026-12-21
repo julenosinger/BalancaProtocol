@@ -12,6 +12,36 @@ const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const json=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v,2)
 const Dashboard=require('./dashboard.cjs')
 const dashboard=Dashboard.mount(checkQuote)
+const Live=require('./live-view.cjs')
+let publicView=null
+const web=/^https?:$/.test(location.protocol)
+const stream=Live.connect({
+ read:async(c,signal)=>{
+  const r=await fetch('/api/live?network='+c.key,{cache:'no-store',credentials:'omit',redirect:'error',
+   signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])})
+  check(r.ok,'Read unavailable')
+  return r.json()
+ },
+ changed:x=>{
+  if(live||source||working||$('forgeManifest').files.length)return
+  if(!x){put('protocolSource','Data unavailable · retrying');return}
+  if(x.key!==$('netSelect').value)return
+  const expanded=new Set([...$('protocolHistory').querySelectorAll('details[open]')].map(d=>d.dataset.log))
+  publicView=x
+  render()
+  for(const d of $('protocolHistory').querySelectorAll('details'))if(expanded.has(d.dataset.log))d.open=true
+ }
+})
+function startData(){
+ stream.stop()
+ const key=$('netSelect').value
+ if(web&&!document.hidden&&!live&&!source&&!$('forgeManifest').files.length&&['testnet','mainnet'].includes(key))stream.select(ChainRegistry.get(key))
+}
+window.addEventListener('balanca-refresh-data',stream.refresh)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)stream.stop()
+ else{if(publicView){publicView=null;render()}startData()}
+})
 const titles={homeTab:'Protocol overview',balanceTab:'Unified Balance · Protocol accounts',readTab:'Liquidity · Proprietary reserves',
  tradeTab:'Trading · PropAMM',riskTab:'Risk · Inventory and hedging',eventsTab:'Activity · Contract events'}
 let tab='homeTab',epoch=0,source,live,archive,controller,older,working=false
@@ -64,6 +94,10 @@ function render(){
  if(!name||name==='simulation')return
  const c=ChainRegistry.get(name)
  const historical=!!live&&(!!historyReason||Date.now()-live.block.time>=30000)
+ if(!live&&publicView?.key===name){
+  put('executionRoute','Read only · external Hyperliquid Info and HyperEVM L1Read. No native Elysium CoreWriter assumed.')
+  return Live.show(publicView,c,tab,{put,$,metrics,element,dashboard,renderSeries})
+ }
  dashboard.update(live,archive,c)
  if(historical)put('marketState','Historical · '+(live.summary.paused?'Paused':'Refresh required'))
  put('executionRoute',c.family==='HyperEVM'?'HyperEVM · L1Read comparison in Market intelligence · CoreWriter IOC with the dedicated wallet.':
@@ -219,6 +253,7 @@ function render(){
  if(archive)element('small',area,'D1 · indexed through '+archive.cursors.map(x=>x.height).join(' / ')+' · '+rows.length+' snapshots')
 }
 function invalidate(clear){
+ stream.stop();publicView=null
  epoch++;controller?.abort();live=archive=older=observation=null;availability=historyReason=''
  if(clear){source=null;$('forgeManifest').value='';$('openAddress').value='';$('poolList').replaceChildren()
   for(const id of ['forgeSize','forgeTrader','hedgeSize','hedgePrice','fillFunding','fillMargin','writerHash','feedReference','feedOracle','feedMark','feedDepth','feedSpread','feedVolatility','feedSlippage','feedFunding'])$(id).value=''}
@@ -241,10 +276,11 @@ window.addEventListener('balanca-wallet-change',()=>{
  availability='Wallet changed · compare to check current roles'
  put('orderView','');put('protocolAction','')
  historical('Wallet changed')
+ if(publicView&&!live)render()
  put('forgeStatus','Wallet changed · '+(live?'Historical snapshot · Compare sources or ':'')+'Verify & refresh')
 })
 window.addEventListener('balanca-network',()=>{tab='homeTab';dashboard.clear();invalidate(true);$('liveHedge').open=false
- put('forgeStatus','No deployment loaded. Import a manifest or discover public markets.');restore()})
+ put('forgeStatus','No deployment loaded. Import a manifest or discover public markets.');restore();startData()})
 $('forgeManifest').onchange=()=>{dashboard.resetQuote();invalidate(false);source=null;try{sessionStorage.removeItem(storageKey())}catch{};put('forgeStatus','Manifest selected · Verify & refresh')}
 async function api(c,address,data,before,signal){
  const url=new URL('/api/protocol',location.origin)
@@ -329,6 +365,12 @@ async function refresh(mode){
  const file=$('forgeManifest').files[0],address=$('openAddress').value.trim()
  let manifest=source,history
  observation=null;availability='Refreshing'
+ if(!manifest&&!file&&publicView?.key===c.key&&publicView.market&&mode!=='openMarket'){
+  const selected=await api(c,publicView.market.address,null,null,controller.signal)
+  same(id,c)
+  check(selected.manifest?.contracts?.find(r=>r.contractName==='BalancaAMM')?.address===publicView.market.address,'Unexpected market')
+  manifest=selected.manifest
+ }
  if(mode==='openMarket'&&live?.summary.address.toLowerCase()!==address.toLowerCase()){
   live=archive=source=null;$('forgeManifest').value=''
  }
@@ -362,7 +404,7 @@ async function refresh(mode){
  same(id,c)
  snapshot.identity=Object.fromEntries(manifest.contracts.map(r=>[r.address,r.runtimeBytecodeHash]))
  historyReason=availability=''
- live=snapshot;source=manifest;archive=history;
+ stream.stop();publicView=null;live=snapshot;source=manifest;archive=history;
  try{sessionStorage.setItem(storageKey(),JSON.stringify(manifest))}catch{}
  older=history?.events.at(-1)?.cursor;$('openAddress').value=amm
  render()
@@ -594,7 +636,11 @@ async function swap(s,mode){
  const q=await prepare(s.contracts,s.block,buy,String(size),$('forgeTrader').value.trim())
  const token=buy?s.summary.quote.token:s.summary.base.token
  const detail={maxInput:formatUnits(q.maxInput,buy?6:s.dp),minOutput:formatUnits(q.minOutput,buy?s.dp:6),token,deadline:q.deadline}
- if(mode==='forgeQuote'){put('protocolAction',json({detail,unsigned:q}));return}
+ if(mode==='forgeQuote'){
+  const gas=await s.call('eth_estimateGas',[{from:q.from,to:q.to,data:q.data,value:'0x0'}]).catch(()=>null)
+  same(s.id,s.c);checkQuote(s)
+  put('protocolAction',json({detail,gas:gas?BigInt(gas):'Unavailable · check balance and allowance',unsigned:q}));return
+ }
  const result=await s.call('eth_call',[{to:token,data:erc.encodeFunctionData('allowance',[q.from,q.to])},'latest'])
  const [allowance]=erc.decodeFunctionResult('allowance',result)
  if(mode==='approveSwap'){
@@ -845,3 +891,4 @@ for(const mode of [...positionModes,'loadPrices','sendReference','sendObservatio
 render()
 
 restore()
+startData()

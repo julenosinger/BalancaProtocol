@@ -245,14 +245,14 @@
    $('explorer').textContent=name+' explorer ↗'
    $('connect').textContent='Connect wallet'
    wallet=adapter.wallet(walletChanged)
-   selectFeed(m.spec.base)
+   selectFeed(/^https?:$/.test(location.protocol)&&el?'HYPE':m.spec.base)
    let restore=false
    try{restore=sessionStorage.getItem('balanca-wallet-'+chain)==='yes'}catch{}
    if(restore&&window.ethereum)wallet.connect(window.ethereum,false)
    else refresh()
  }
  // Optional direct links use the same environment and tab handlers as navigation.
- const route=/^#(testnet|mainnet)\/(overview|balance|liquidity|trading|risk|activity)$/.exec(location.hash)
+ const route=/^#(testnet|mainnet)\/(overview|balance|liquidity|trading|risk|activity)$/.exec(location.hash|| (location.hostname==='balanca-automation-preview.julenosinger.workers.dev'?'#testnet/overview':''))
  if(route)window.addEventListener('DOMContentLoaded',()=>{
    enter(route[1])
    const pages={overview:'homeTab',balance:'balanceTab',liquidity:'readTab',trading:'tradeTab',risk:'riskTab',activity:'eventsTab'}
