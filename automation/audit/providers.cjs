@@ -95,6 +95,11 @@ async function audit(primary,backup,env='testnet',metrics){
   const t=Date.now()
   try{return await state(fn,b)}finally{if(metrics)metrics[name]=Date.now()-t}
  }
+ if(metrics){
+  metrics.headAgeMs=Date.now()-Number(C.quantity(b.timestamp))*1000
+  metrics.headGap=String(BigInt(heads[0].number)-BigInt(heads[1].number))
+ }
+ current(b)
  const states=await Promise.all([timed(primary,'alchemyStateMs'),timed(backup,'publicStateMs')])
  check(isDeepStrictEqual(...states),'STATE_MISMATCH')
  for(const f of finals)check(C.hash(f?.hash)&&C.quantity(f.number)>0n&&C.quantity(f.number)<=C.quantity(b.number)&&

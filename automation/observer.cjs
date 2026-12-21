@@ -93,4 +93,16 @@ function status(storage,key){
  const row=storage.get('rpc13/'+fleet.context(key).namespace)
  return row?{key,...row}:{key,waiting:true}
 }
-module.exports={instrument,keys,meter,scoped,candidate,sample,status,credentialFor}
+// The three networks in an environment bill the same app. Give Elysium
+// priority, never issue three concurrent paid diagnostics for one key.
+async function collectByEnvironment(collect){
+ return Promise.all(Object.keys(profiles).map(async env=>{
+  const results=[]
+  for(const key of keys.filter(k=>fleet.context(k).c.env===env)){
+   try{await collect(key);results.push({key,ok:true})}
+   catch{results.push({key,ok:false})}
+  }
+  return results
+ }))
+}
+module.exports={collectByEnvironment,instrument,keys,meter,scoped,candidate,sample,status,credentialFor}

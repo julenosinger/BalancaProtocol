@@ -173,3 +173,28 @@ test('direct transport rejects cross-environment URLs, writes and unconfigured d
   await assert.rejects(C.send(scope.network.rpcURL,[{method:'eth_chainId'},{method:'eth_sendRawTransaction'}],signal,25,scope.network.env),/RPC_DENIED/)
  }
 })
+for(const key of ['testnet','mainnet']){
+ test('hypothetical fills, depth and risk decisions '+key,()=>{
+  const Q=10n**18n,s=scenario(key),{stress}=require('../allocation.cjs')
+  const run=n=>stress(key,s,n)
+  assert.equal(run(Q).residual,0n)
+  assert.equal(run(Q/2n).residual,Q/2n)
+  assert(run(Q/2n).needsReconciliation)
+  assert.throws(()=>run(1n),/INVALID_FILL_SCENARIO/)
+  assert.throws(()=>run(Q+Q/10n),/INVALID_FILL_SCENARIO/)
+  s.policy.style='Partial'
+  assert.equal(run(Q/2n).signed,-Q/2n)
+  s.policy.style='Full';s.position=-2n*Q
+  assert.equal(run(Q).signed,Q)
+  s.position=0n;s.market.depth=Q/10n
+  assert.equal(run(Q/10n).residual,9n*Q/10n)
+  s.market.funding=-50n;s.policy.style='Cost-Optimized'
+  assert(simulate(key,s).explanation.reasons.includes('Cost ceiling'))
+  s.market.oracle=80n*Q
+  assert.throws(()=>run(0n))
+  s.market.oracle=s.market.price;s.lots[0].amount=0n
+  assert.equal(run(0n).residual,0n)
+  s.equity=1n
+  assert.equal(simulate(key,s).proposal,null)
+ })
+}

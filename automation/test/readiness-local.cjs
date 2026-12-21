@@ -22,22 +22,29 @@ async function run(){
   await t.waitForDeployment()
   await call('anvil_setCode',[a,await provider.getCode(t.target)])
  }
- const input=Object.fromEntries(R.roles.map(k=>[k,E.Wallet.createRandom().address]))
+ const input=process.argv[3]?JSON.parse(require("node:fs").readFileSync(process.argv[3],"utf8")):Object.fromEntries(R.roles.map(k=>[k,E.Wallet.createRandom().address]))
  await call('anvil_setBalance',[input.treasury,E.toQuantity(10n**20n)])
  await call('anvil_impersonateAccount',[input.treasury])
- Object.assign(input,{chain:c.chain,nonce:'0',target:'1000000000000000000',maxSize:'100000000000000000',minInventory:'0',
+ if(process.argv[3]){R.plan(key,input);await call('anvil_setNonce',[input.treasury,E.toQuantity(input.nonce)])}
+ else Object.assign(input,{chain:c.chain,nonce:'0',target:'1000000000000000000',maxSize:'100000000000000000',minInventory:'0',
  maxInventory:'2000000000000000000',maxGrossExposure:'2000000000000000000',maxSkew:'1000000000000000000',
  dailyVolumeLimit:'10000000000000000000',maxPosition:'2000000000000000000',maxResidual:'200000000000000000',
  minMargin:'10000000',dailyLimit:'10000000000000000000'})
  const p=await R.prepare(key,input,call)
  const manifest={schema:'contractforge.deployment/v1',contracts:[]}
- const steps=[]
+ const steps=[],gas=[]
  for(const action of p.actions){
   const tx={from:action.from,data:action.data,nonce:E.toQuantity(action.nonce)}
   if(action.to)tx.to=action.to
   tx.gas=await call('eth_estimateGas',[tx])
+  gas.push({name:action.name,estimate:BigInt(tx.gas),dataHash:action.dataHash})
   const hash=await call('eth_sendTransaction',[tx])
-  const rec=await call('eth_getTransactionReceipt',[hash])
+  let rec
+  for(let i=0;i<80&&!rec;i++){
+   rec=await call('eth_getTransactionReceipt',[hash])
+   if(!rec)await new Promise(r=>setTimeout(r,25))
+  }
+  assert(rec&&rec.transactionHash===hash,'LOCAL_RECEIPT_UNAVAILABLE')
   assert.equal(rec.status,'0x1')
   steps.push([action.name,Number(rec.gasUsed)])
   if(action.to)continue
@@ -55,7 +62,13 @@ async function run(){
  }
  await call('anvil_mine',['0x42','0x1'])
  const result=await R.verify(key,input,manifest,call)
- console.log(stringify({labOnly:true,chain:c.chain,steps,scope:result.scope}))
- await assert.rejects(R.verify(key,{...input,minMargin:'10000001'},manifest,call),/STATE_MISMATCH/)
+ const estimate=gas.reduce((n,x)=>n+x.estimate,0n),used=steps.reduce((n,x)=>n+BigInt(x[1]),0n)
+ assert(estimate>=used)
+ const price=process.argv[4]?BigInt(process.argv[4]):null
+ if(price!==null)assert(price>0n)
+ console.log(stringify({labOnly:true,chain:c.chain,steps,scope:result.scope,gas,estimate,used,
+  indicativeWei:price===null?null:estimate*price,assumedGasPriceWei:price,maySign:false,
+  ...(process.argv[3]?{labManifest:manifest}:{} )}))
+ await assert.rejects(R.verify(key,{...input,minMargin:String(BigInt(input.minMargin)+1n)},manifest,call),/STATE_MISMATCH/)
 }
 run().catch(e=>{console.error(e.message.slice(0,170),e.stack.split('\n').filter(x=>x.includes('automation/')).slice(-3));process.exitCode=1}).finally(()=>provider.destroy())

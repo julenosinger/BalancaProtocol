@@ -37,7 +37,8 @@ test('scoped renewal waits, prepares or recovers and cannot sign',()=>{
  assert.equal(run({...state(),positionAt:960n,marginAt:960n}).action,'WAIT')
  const x=run(state());assert.equal(x.action,'PREPARE_WITNESS');assert.equal(x.maySign,false)
  assert.equal(decide(p,state(),grant,{...ledger,pending:{}},1000).action,'RECOVER')
- assert.equal(run({...state(),sequence:4n}).action,'COMPLETE')
+ assert.equal(run({...state(),sequence:4n}).action,'RECOVER')
+ assert.equal(decide(p,{...state(),sequence:4n},grant,{...ledger,confirmed:4n},1000).action,'COMPLETE')
 })
 test('renewal rejects stale evidence, emergency, role, nonce recovery conflict and budget drift',()=>{
  for(const change of [{pending:1n},{epoch:2n},{margin:0n},{positionAt:700n},{block:{timestamp:'0x3d9'}}])
@@ -54,4 +55,12 @@ test('coverage of total holdings differs from target deviation, no false short f
  const empty=explain(0n,1n,null,null,10n,true)
  assert.equal(empty.deviation,-1n);assert.equal(empty.position,null);assert.equal(empty.gross,null)
  assert(empty.reasons.includes('POSITION_UNCONFIRMED'))
+})
+test('rate policy waits only within feasible life of both confirmations',()=>{
+ const g={...state(),positionAt:960n,marginAt:960n}
+ const run=(minIntervalSeconds,x=g)=>decide(p,x,{...grant,minIntervalSeconds},ledger,1000)
+ assert.equal(run(50).nextSeconds,10)
+ assert.throws(()=>run(299),/WINDOW_TOO_SHORT/)
+ assert.throws(()=>run(50,{...g,marginAt:701n}),/WINDOW_TOO_SHORT/)
+ assert.throws(()=>run(-1),/INVALID_TIMING/)
 })

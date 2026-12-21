@@ -37,7 +37,7 @@ async function reports(env){
  const rows=await Promise.all(observer.keys.map(async key=>{
   try{return await scope(env,key).report(key)}catch{return {key,unavailable:true}}
  }))
- return new Response(logic.stringify({version:'1.4',consumption:admission.totals(rows),historical:true,maySign:false,writes:0,rows}),{
+ return new Response(logic.stringify({version:'1.5',consumption:admission.totals(rows),historical:true,maySign:false,writes:0,rows}),{
   headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=30','X-Content-Type-Options':'nosniff'}})
 }
 export default {
@@ -45,7 +45,7 @@ export default {
   // Cron is a watchdog. The DO alarm and the cron share the same lease.
   await env.CYCLES.getByName(logic.key).tick()
   // Scheduled observation only. HTTP readers cannot trigger a paid RPC.
-  await Promise.allSettled(observer.keys.map(key=>scope(env,key).collect(key)))
+  await observer.collectByEnvironment(key=>scope(env,key).collect(key))
  },
  async fetch(request,env){
   if(new URL(request.url).pathname==='/multichain'&&request.method==='GET')return reports(env)

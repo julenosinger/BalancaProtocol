@@ -105,3 +105,17 @@ test('two consecutive failures open a per-chain circuit without blocking other n
  assert.equal(status(storage,'mainnet').attempts,2)
  assert.equal(status(storage,'arc-mainnet').successes,3)
 })
+test('serialize each paid app, isolate environments and continue after provider failure',async()=>{
+ const running=new Set(),seen=[]
+ let peak=0
+ const rows=await require('../observer.cjs').collectByEnvironment(async k=>{
+  const id=require('../fleet.cjs').context(k).c.env
+  assert(!running.has(id));running.add(id);seen.push(k)
+  peak=Math.max(peak,running.size)
+  await new Promise(r=>setImmediate(r));running.delete(id)
+  if(k==='testnet')throw Error('unavailable')
+ })
+ assert.equal(peak,2)
+ assert.deepEqual(new Set(seen),new Set(keys))
+ assert.deepEqual(rows.flat().filter(x=>!x.ok),[{key:'testnet',ok:false}])
+})

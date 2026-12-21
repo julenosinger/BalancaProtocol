@@ -32,4 +32,18 @@ function simulate(key,scenario){
   reasons:proposed.flags,assumption:'Eligible quantity fills at estimated prices',confirmed:false}
  return {...output,proposal:proposed,explanation}
 }
-module.exports={simulate}
+// Stress partial fills in a fixed scenario without crediting pending orders.
+function stress(key,scenario,filled){
+ const report=simulate(key,scenario),p=report.proposal
+ check(p&&typeof filled==='bigint'&&filled>=0n&&filled<=p.eligible&&filled%p.lot===0n,'INVALID_FILL_SCENARIO')
+ const signed=p.order<0n?-filled:filled
+ const {position,held,target}=report.account
+ const residual=held-target+position+signed
+ const abs=n=>n<0n?-n:n
+ const prior=held-target+position
+ return {namespace:report.namespace,mode:'simulation',confirmed:false,maySign:false,writes:0,
+  signed,unfilled:p.eligible-filled,position:position+signed,residual,
+  riskIncreased:abs(residual)>abs(prior),crossedTarget:prior*residual<0n,
+  needsReconciliation:filled<p.eligible||p.unrouted>0n||p.projected!==position}
+}
+module.exports={simulate,stress}

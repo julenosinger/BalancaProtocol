@@ -16,7 +16,11 @@ function decide(p,g,grant,ledger,now,timing={}){
  const result=(action,fields={})=>({action,...fields,maySign:false,writes:0})
  if(ledger.pending)return result('RECOVER')
  const seq=g.sequence+1n
- if(seq===grant.first+BigInt(grant.count))return result('COMPLETE')
+ if(seq===grant.first+BigInt(grant.count)){
+  // A sequence can also advance outside the session. Never infer receipts from it.
+  if(ledger.confirmed!==g.sequence)return result('RECOVER',{reason:'FINAL_RECEIPT_REQUIRED'})
+  return result('COMPLETE')
+ }
  check(seq>=grant.first&&seq<grant.first+BigInt(grant.count)&&ledger.confirmed===g.sequence,'SEQUENCE_DRIFT')
  check(g.pending===0n&&/^0x0{64}$/.test(g.active),'RISK_BLOCKED')
  const t=Number(C.quantity(g.block.timestamp))
@@ -32,8 +36,17 @@ function decide(p,g,grant,ledger,now,timing={}){
  else check(g.marginFresh&&g.positionFresh&&!g.marginDeficit&&g.margin>=p.minMargin&&
   g.positionAt+300n>BigInt(now)&&g.marginAt+300n>BigInt(now),'MARGIN_DEFICIT')
  if(active)check(first<=BigInt(now)&&first+300n>BigInt(now)&&g.first.next===seq&&g.first.user===p.account&&g.first.market===p.market,'FIRST_INVALID')
+ const interval=grant.minIntervalSeconds??0
+ check(Number.isSafeInteger(interval)&&interval>=0&&interval<300,'INVALID_TIMING')
  const window=schedule(g,now,{...timing,gasReady:true,need:true,session:true})
  check(window.viable&&now+window.one*(active?1:2)<grant.end,'WINDOW_TOO_SHORT')
+ if(!active&&interval){
+  // A rate policy may defer a fresh pair, never the second half of an open pair.
+  const wait=Number(g.positionAt)+interval-now
+  const expires=Number(g.positionAt<g.marginAt?g.positionAt:g.marginAt)+300
+  check(now+Math.max(0,wait)+window.one*2<Math.min(expires,grant.end),'WINDOW_TOO_SHORT')
+  if(wait>0)return result('WAIT',{nextSeconds:wait})
+ }
  if(!window.renewal)return result('WAIT',{nextSeconds:window.nextSeconds})
  return result(active?'PREPARE_RECONCILER':'PREPARE_WITNESS',{sequence:seq,deadline:active?Math.min(grant.end,Number(first)+300):grant.end})
 }

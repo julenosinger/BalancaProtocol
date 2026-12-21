@@ -30,3 +30,13 @@ test('offline review pins the two arguments, sender, target, value and exact cal
   assert.throws(()=>validate(patch),/BAD_REVIEW/)
  }
 })
+test('Treasury draft comparison rejects network, role order and extra wallet requests',()=>{
+ const {match}=require('../audit/treasury.cjs')
+ const r={...review,before,chain:pins.chain,witness:nominated}
+ const draft={chainId:pins.chain,...r.transaction}
+ assert.equal(match(r,draft).maySign,false)
+ for(const x of [{chainId:99901},{nonce:23},{from:nominated},{value:'0x1'},{to:pins.amm},
+  {data:require('../chain.cjs').h.encodeFunctionData('rotateObserver',[nominated,pins.reconciler])}]){
+  assert.throws(()=>match(r,{...draft,...x}))
+ }
+})

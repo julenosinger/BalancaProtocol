@@ -10,15 +10,13 @@ const daily=60000,cap=950,interval=600000
 async function evidence(call,c,steps={}){
  const b=await head(call,c)
  steps.chain=c.chain;steps.head=b
- const codeHashes=await contracts(call,c,b)
+ const [codeHashes,f]=await Promise.all([contracts(call,c,b),call('eth_getBlockByNumber',['finalized',false])])
  steps.tokens=true
- const f=await call('eth_getBlockByNumber',['finalized',false])
  check(hash(f?.hash)&&quantity(f.number)>0n&&quantity(f.timestamp)>0n,'BAD_FINALITY')
  // A finalized tag may advance during collection. Require a consistent latest bound.
  const bound=quantity(f.number)>quantity(b.number)?await head(call,c):b
  check(quantity(f.number)<=quantity(bound.number)&&quantity(f.timestamp)<=quantity(bound.timestamp),'BAD_FINALITY')
- await canonical(call,f)
- await canonical(call,b)
+ await Promise.all([canonical(call,f),canonical(call,b)])
  steps.finalized=f.number
  check(fresh(Number(quantity(b.timestamp))*1000),'STALE_BLOCK')
  const result={chain:c.chain,block:b,codeHashes,finalized:{number:f.number,hash:f.hash,timestamp:f.timestamp}}
