@@ -33,4 +33,13 @@ function assess(samples){
    prices,blocks,maySign:false}
  })
 }
-module.exports={assess,gap}
+// Offline timing model for a potential atomic proof envelope. No change to V4, no
+// signer, no grant and no credit for a proof whose original observation has expired.
+function compareWindows({observed,second,included,finalized,canonical,epochMatches}){
+ const times=[observed,second,included,finalized]
+ if(!times.every(Number.isSafeInteger)||observed<=0||observed>=second||second>included||included>finalized)throw Error('Invalid chronology')
+ const expiry=observed+300,admissible=canonical===true&&epochMatches===true&&included<=expiry
+ return {expiry,admissible,auditOnly:admissible&&finalized>expiry,remainingAtFinality:admissible?Math.max(0,expiry-finalized):0,
+  maySign:false,mayIncreaseRisk:false}
+}
+module.exports={assess,gap,compareWindows}

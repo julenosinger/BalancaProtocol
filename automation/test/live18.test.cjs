@@ -207,3 +207,16 @@ test('near-300s finality and good prices never confer a grant',()=>{
  assert.equal(gap('101','100').diverges,false)
  assert.equal(gap('10101','10000').diverges,true)
 })
+test('candidate atomic envelope cannot renew validity while waiting for finality',()=>{
+ const {compareWindows}=require('../audit/windows18.cjs')
+ const p={observed:100,second:102,included:115,finalized:727,canonical:true,epochMatches:true}
+ assert.deepEqual(compareWindows(p),{expiry:400,admissible:true,auditOnly:true,remainingAtFinality:0,maySign:false,mayIncreaseRisk:false})
+ assert.equal(compareWindows({...p,finalized:180}).remainingAtFinality,220)
+ assert.equal(compareWindows({...p,finalized:400}).remainingAtFinality,0)
+})
+test('candidate envelope rejects late inclusion, noncanonicality and changed epoch',()=>{
+ const {compareWindows}=require('../audit/windows18.cjs')
+ const p={observed:100,second:102,included:115,finalized:727,canonical:true,epochMatches:true}
+ for(const change of [{included:401},{canonical:false},{epochMatches:false}])assert.equal(compareWindows({...p,...change}).admissible,false)
+ for(const change of [{second:100},{second:120},{finalized:110}])assert.throws(()=>compareWindows({...p,...change}),/chronology/)
+})
