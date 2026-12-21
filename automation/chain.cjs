@@ -122,7 +122,9 @@ function clients(signal,stats=telemetry.create(),env='testnet'){
    }
   }
  }
- const direct=bounded(pool(network,signal,'position'),signal)
+ // Public 99901 rejected batches containing latest and finalized together.
+ // Keep the existing pacing, timeout, retry and per-provider serialization.
+ const direct=bounded(pool(network,signal,env==='mainnet'?'interactive':'position'),signal)
  return {stats,handoff:async(remote)=>{await sleep(Math.max(rpcGap,Math.max(stats.elysium.retryAt,remote?.elysium?.retryAt||0)-Date.now()));check(!signal.aborted,'TIMEOUT')},direct,call:deployment?require('./group.cjs').grouped(direct,a,h):direct,l1:pool(hyper,signal,'position'),post,signal}
 }
 async function canonical(call,b){

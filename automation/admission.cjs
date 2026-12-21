@@ -6,7 +6,7 @@ const {alchemy}=require('./audit/providers.cjs')
 const {meter,credentialFor,scoped}=require('./observer.cjs')
 const {canonical,quantity,hash}=require('./chain.cjs')
 const {fresh}=require('../vault/positions.cjs')
-const daily=60000,cap=950,interval=600000
+const daily=55200,cap=950,interval=600000
 async function evidence(call,c,steps={}){
  const b=await head(call,c)
  steps.chain=c.chain;steps.head=b
@@ -75,10 +75,10 @@ function totals(rows,now=Date.now()){
  const day=Math.floor(now/86400000),byEnvironment={testnet:0,mainnet:0}
  for(const row of rows){
   const env=context(row.key).c.env
-  for(const entry of [row,row.admission])if(entry?.day===day)byEnvironment[env]+=entry.used
+  for(const entry of [row,row.admission,row.rehearsal])if(entry?.day===day)byEnvironment[env]+=entry.used
  }
  return {dayUTC:new Date(now).toISOString().slice(0,10),byEnvironment,
   httpCUWithReservations:byEnvironment.mainnet+byEnvironment.testnet,
-  dailyCeiling:2*270000+6*daily,otherAppsCU:null,websocketCU:null,accountUsage:null}
+  dailyCeiling:2*270000+6*daily+24*1200,otherAppsCU:null,websocketCU:null,accountUsage:null}
 }
 module.exports={evidence,diagnose,report,totals}

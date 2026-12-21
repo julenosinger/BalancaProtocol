@@ -64,3 +64,18 @@ test('rate policy waits only within feasible life of both confirmations',()=>{
  assert.throws(()=>run(50,{...g,marginAt:701n}),/WINDOW_TOO_SHORT/)
  assert.throws(()=>run(-1),/INVALID_TIMING/)
 })
+for(const [key,id] of [['mainnet',99901],['testnet',99801]])test('cost scenario bound to all eight ordered intents '+id,()=>{
+ const B=require('../audit/budget.cjs'),input=config(id),p=R.plan(key,input)
+ const lab={labOnly:true,maySign:false,planHash:B.fingerprint(p),chain:id,scope:'FINALIZED_PAUSED_CONFIGURATION',
+  gas:p.actions.map(x=>({name:x.name,dataHash:x.dataHash,estimate:'30000'})),
+  steps:p.actions.map(x=>[x.name,29000]),estimate:'240000',used:'232000'}
+ const run=(x,i=input)=>B.compare(key,i,x,'1000000000000')
+ assert.equal(run(lab).illustrativeWei,240000000000000000n)
+ assert.equal(run(lab).publicCost,null)
+ assert.throws(()=>run({...lab,gas:lab.gas.slice(1)}),/INCOMPLETE_REHEARSAL/)
+ assert.throws(()=>run({...lab,gas:[...lab.gas].reverse()}),/INTENT_MISMATCH/)
+ assert.throws(()=>run({...lab,used:'1'}),/TOTAL_MISMATCH/)
+ assert.throws(()=>run(lab,{...input,nonce:'5'}),/LAB_SCOPE/)
+ assert.throws(()=>run(lab,{...input,operator:E.getAddress(E.id('new operator').slice(0,42))}),/LAB_SCOPE/)
+ assert.throws(()=>run({...lab,chain:1}),/LAB_SCOPE/)
+})

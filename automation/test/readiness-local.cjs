@@ -66,7 +66,7 @@ async function run(){
  assert(estimate>=used)
  const price=process.argv[4]?BigInt(process.argv[4]):null
  if(price!==null)assert(price>0n)
- console.log(stringify({labOnly:true,chain:c.chain,steps,scope:result.scope,gas,estimate,used,
+ console.log(stringify({labOnly:true,planHash:require('../audit/budget.cjs').fingerprint(p),chain:c.chain,steps,scope:result.scope,gas,estimate,used,
   indicativeWei:price===null?null:estimate*price,assumedGasPriceWei:price,maySign:false,
   ...(process.argv[3]?{labManifest:manifest}:{} )}))
  await assert.rejects(R.verify(key,{...input,minMargin:String(BigInt(input.minMargin)+1n)},manifest,call),/STATE_MISMATCH/)
