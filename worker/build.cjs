@@ -9,6 +9,14 @@ files['/mainnet/setup']=ui.replace('/* BASE21 */',page.split('<style>')[1].split
  .replace('<!-- LOGO21 -->',page.match(/<header>.*?(<svg.*?<\/svg>)/)[1])
 files['/mainnet/identities.js']=buildSync({entryPoints:['worker/identities.cjs'],bundle:true,platform:'browser',
  target:'es2022',minify:true,write:false,legalComments:'inline'}).outputFiles[0].text
+// Treasury-only V5 ceremony on its own URL. Never inject its code into the V4 app.
+files['/v5/testnet']=files['/mainnet/setup'].split('<main class="setup">')[0]
+ .replace('/mainnet/identities.js','/v5/deploy.js').replace('Mainnet setup','Experimental V5')
+ .replace('/#mainnet/overview','/#testnet/overview').replace('Elysium Mainnet · 99901','Elysium Testnet · 99801')
+ +'<main class="setup">'+fs.readFileSync('worker/deploy23.html','utf8')
+files['/v5/manifest.json']=fs.readFileSync('automation/v5/manifest23.json','utf8')
+files['/v5/deploy.js']=buildSync({entryPoints:['worker/deploy23.cjs'],bundle:true,platform:'browser',
+ target:'es2022',minify:true,write:false,legalComments:'inline'}).outputFiles[0].text
 const hash=crypto.createHash('sha256').update(page.split('<script>')[1].split('</script>')[0]).digest('base64')
 const headers={
  'Content-Security-Policy':"default-src 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://testnet-rpc.elysium.kinetiq.xyz https://rpc.elysium.kinetiq.xyz https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz https://gateway-api.circle.com https://gateway-api-testnet.circle.com https://rpc.hyperliquid.xyz https://rpc.hyperliquid-testnet.xyz https://rpc.mainnet.arc.io https://rpc.testnet.arc.io; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",

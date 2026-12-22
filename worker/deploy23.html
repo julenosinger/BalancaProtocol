@@ -1,0 +1,16 @@
+<div class="row"><a href="/#testnet/overview">← Overview</a><a href="/v5/manifest.json">Review deployment manifest ↗</a></div>
+<h1>Experimental deployment</h1>
+<p class="dim">Elysium Testnet · V5 only. Each step requires a separate Treasury confirmation. This plan leaves the market paused, with no deposits and no Operator. V4 remains active.</p>
+<section><div class="row"><h2>1 · Deployment plan</h2><button id="connect">Connect Treasury</button></div>
+<div id="scope" class="output"></div>
+<details><summary>Identities and financial limits</summary><div id="roles" class="output"></div></details></section>
+<section><div class="row"><h2>2 · Transaction review</h2><span class="tag" id="step"></span></div>
+<p id="action" class="output"></p>
+<p id="estimate" class="output"></p>
+<div class="buttons"><button id="review" class="primary">Check &amp; simulate</button><button id="confirm" disabled>Confirm in wallet</button></div>
+<p class="output" id="status" role="status">Loading the reviewed package…</p></section>
+<section><h2>3 · Confirmations</h2>
+<div class="output" id="receipts"></div>
+<p class="dim">Wait for finality before continuing. If a response was lost, recover by transaction hash from your wallet. Do not submit again.</p>
+<label>Next transaction hash<input id="tx" placeholder="0x…" autocomplete="off" maxlength="66"></label>
+<div class="buttons"><button id="recover">Verify &amp; recover</button></div></section></main></body></html>
