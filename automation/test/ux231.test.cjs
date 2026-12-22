@@ -9,6 +9,15 @@ const x=model(data,require('../../multi/registry.js').get('testnet'),stamp)
 const Q=10n**18n,U=10n**6n
 const pool={target:Q,base:{reserves:4n*Q/1000n,available:3n*Q/1000n,committed:Q/1000n,hedge:0n},quote:{reserves:5n*U,available:3n*U,committed:U,hedge:U}}
 const inputs={position:0n,price:65n*Q}
+test('231 small nonzero gaps stay visible, including the Mainnet sample and the exact guard',()=>{
+ const {priceGap}=require('../../vault/risk231.cjs')
+ assert.equal(priceGap(651580n,651625n),'0.006905%')
+ assert.equal(priceGap(Q,Q),'0%')
+ assert.equal(priceGap(Q+1n,Q),'<0.000001%')
+ assert.equal(priceGap(Q*101n/100n,Q),'1%')
+ assert.equal(priceGap(Q*101n/100n+1n,Q),'>1%')
+ assert.equal(priceGap(1n,0n),'—')
+})
 test('231 selected chain mark with a gap is informative, never a quote',()=>{
  const o=P.observation(x,99801,stamp)
  assert.equal(o.price,x.mark);assert.match(o.quality,/oracle/);assert.equal(o.position,0n)

@@ -9,6 +9,16 @@ const cash=x=>unit(x,'USDC',6)
 const num=x=>x==null?null:BigInt(x)
 const when=t=>Number.isSafeInteger(t)?new Date(t).toISOString().slice(11,19)+' UTC':'Unavailable'
 const put=(id,text)=>$(id).textContent=text
+// Keep the precision near zero and the 1% guard. This is display-only.
+function priceGap(mark,oracle){
+ if(!(mark>0n&&oracle>0n))return '—'
+ const delta=abs(mark-oracle)
+ if(!delta)return '0%'
+ const micros=delta*100000000n/oracle
+ if(!micros)return '<0.000001%'
+ if(micros===1000000n&&delta*100n>oracle)return '>1%'
+ return display(micros,6,micros<2000000n?6:2)+'%'
+}
 function child(el,tag,text){
  const item=document.createElement(tag)
  item.textContent=text??''
@@ -148,10 +158,10 @@ function mount(){
    'Operator':g?.operator==null?'—':BigInt(g.operator)===0n?'Revoked':'Configured'})
   limits(g,spot,pos,free,net,skew)
   fill('qualityLive',{'Hyperliquid mark':unit(x?.mark??obs.price,'USD'),'Oracle price':unit(x?.oracle??v?.core?.oracle,'USD'),
-   'Mark / oracle gap':x?.gap==null?'—':display(x.gap,2)+'%','Info sample':when(x?.stamp??obs.time),
+   'Mark / oracle gap':priceGap(x?.mark??v?.core?.mark,x?.oracle??v?.core?.oracle),'Info sample':when(x?.stamp??obs.time),
    'HyperEVM L1Read':x?.freshL1?unit(x.lmark,'USD'):'Stale or unavailable',
    'Cross-check':!x?.freshL1||!x.freshInfo||x.sourceGap==null?'Unconfirmed':x.sourceGap?'Divergent':'Within 1%',
-   'Price quality':x?.quality||'Unverified','On-chain reference':ref,'RPC status':x?.error||reading||(m?stale?'Stale':m.provider||'Verified block':'Unavailable')})
+   'Price quality':x?.quality||'Unverified','On-chain reference':ref,'RPC status':x?.error||reading||(m?stale?'Stale':m.provider||'Verified block':x?'No verified pool':'Unavailable')})
   fill('riskWarnings',{'Emergency Stop':controls?controls.emergency?'Active':'Off':'Unverified','RPC breaker':controls?.breaker,
    'Price divergence':x?.gap==null?'—':x.quality,'Margin':free==null||min==null?'Unverified':free<min?'Below minimum':'Above or at floor',
    'Mandate limits':g?.riskBreach==null?'—':g.riskBreach?'Review required':'Within limits at read',
@@ -166,4 +176,4 @@ function mount(){
   if(expires.length)timer=setTimeout(()=>render(tab,view,verified,reading),Math.min(...expires)-now+1)
  }
 }
-module.exports={mount}
+module.exports={mount,priceGap}
