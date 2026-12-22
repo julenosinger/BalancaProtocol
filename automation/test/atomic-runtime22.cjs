@@ -4,11 +4,13 @@ const {Miniflare,Response}=require('miniflare'),path=require('node:path'),assert
 const {id,toQuantity:q}=require('../../vault/node_modules/ethers')
 const scriptPath=path.resolve(process.argv[2]),url='https://preview.invalid/api/atomic?network='
 let calls=0,lookups=0,tx
+const at=Math.floor(Date.now()/1000)
 const mf=new Miniflare({modules:true,modulesRoot:path.dirname(scriptPath),scriptPath,compatibilityDate:'2026-02-01',
  outboundService:async req=>{
   calls++
   assert.equal(new URL(req.url).hostname,'testnet-rpc.elysium.kinetiq.xyz')
-  const batch=await req.json(),at=Math.floor(Date.now()/1000)
+  const batch=await req.json()
+  assert(batch.filter(x=>x.method==='eth_getBlockByNumber').length<=1)
   const receipt=batch.find(x=>x.method==='eth_getTransactionReceipt')
   if(receipt)tx=receipt.params[0]
   const rows=batch.map(({id:i,method:m,params:[tag]})=>{
@@ -26,13 +28,14 @@ async function test(){
  const [a,b]=await Promise.all([run(),run()])
  for(const value of [a,b]){
   assert.equal(value.maySign,false)
+  assert(value.observation,JSON.stringify(value.attempts))
   assert.equal(value.observation.receipt.state,'FINALIZED')
   assert(!value.historical&&value.observation.receipt.canonical)
  }
  assert((await run()).historical)
  assert.equal((await mf.dispatchFetch(url+'testnet&from=0x1')).status,400)
  assert.equal((await mf.dispatchFetch(url+'mainnet',{method:'POST'})).status,400)
- assert.equal(calls,2);assert.equal(lookups,8)
- console.log('PASS workerd, local fixture, two requests, eight methods, zero writes')
+ assert.equal(calls,7);assert.equal(lookups,8)
+ console.log('PASS workerd, local fixture, seven paced requests, eight methods, zero writes')
 }
 test().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>mf.dispose())

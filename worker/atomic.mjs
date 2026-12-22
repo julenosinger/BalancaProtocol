@@ -14,7 +14,7 @@ const contexts=new Map()
 function context(key){
  if(!contexts.has(key)){
   const {chain,elysium}=B.config[key]
-  contexts.set(key,{pool:P.createPool({chain,spacing:30000,capacity:16,timeout:8500}),
+  contexts.set(key,{pool:P.createPool({chain,spacing:30000,capacity:16,timeout:19000}),
    direct:{name:'Elysium',batch:P.rpcTransport(elysium,(url,body,signal)=>C.send(url,body,signal,8000,key))},
    journal:F.start(chain,examples[key],null,'Elysium')})
  }
@@ -42,7 +42,20 @@ export async function atomic(req,env){
   const origin=B.config[key].elysium
   const paced=C.paced((_,rows)=>send(rows.map(({method,params})=>[method,params])),
    signal,Date.now,undefined,null,origin)
-  const v=await F.readView(s.journal,rows=>paced(origin,rows.map(([method,params])=>({method,params})),signal))
+  // A batch of multiple full headers can exhaust the public quota on its own.
+  // Read the mutable head last, then recheck numbered blocks. Cancel the entire poll on failure.
+  const v=await F.readView(s.journal,async rows=>{
+   const indexed=rows.map(([method,params],index)=>({method,params,index}))
+   const group=indexed.filter(x=>x.method!=='eth_getBlockByNumber')
+   const headers=indexed.filter(x=>x.method==='eth_getBlockByNumber')
+    .sort((a,b)=>Number(a.params[0]==='latest')-Number(b.params[0]==='latest'))
+   const result=[]
+   for(const batch of [...(group.length?[group]:[]),...headers.map(h=>[h])]){
+    const answers=await paced(origin,batch,signal)
+    batch.forEach((x,i)=>{result[x.index]=answers[i]})
+   }
+   return result
+  })
   const at=Date.now(),j=F.advance(s.journal,v,at)
   const header=h=>h&&({number:h.number,hash:h.hash,timestamp:h.timestamp})
   s.journal=j
