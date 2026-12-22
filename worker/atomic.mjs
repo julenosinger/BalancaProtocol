@@ -3,6 +3,7 @@
 import F from '../automation/v5/finality.cjs'
 import P from '../automation/v5/pool.cjs'
 import B from '../balances/common.js'
+import C from '../automation/chain.cjs'
 import {checkpoint} from './activation.mjs'
 
 const examples={
@@ -14,7 +15,8 @@ function context(key){
  if(!contexts.has(key)){
   const {chain,elysium}=B.config[key]
   contexts.set(key,{pool:P.createPool({chain,spacing:30000,capacity:16,timeout:8500}),
-   direct:{name:'Elysium',batch:P.rpcTransport(elysium,B.post)},journal:F.start(chain,examples[key])})
+   direct:{name:'Elysium',batch:P.rpcTransport(elysium,(url,body,signal)=>C.send(url,body,signal,8000,key))},
+   journal:F.start(chain,examples[key],null,'Elysium')})
  }
  return contexts.get(key)
 }
@@ -25,7 +27,7 @@ export async function atomic(req,env){
  const s=context(key),chain=B.config[key].chain
  const base={network:key,chain,version:'2.2',writes:0,maySign:false,profile:'V5_LAB_ONLY',
   sample:'UNRELATED_NETWORK_TRANSACTION',hash:examples[key],priceWindow:30,positionWindow:300}
- const response=await s.pool.run('sample',[s.direct,{name:'Alchemy'}],async(send,name)=>{
+ const response=await s.pool.run('sample',[s.direct,{name:'Alchemy'}],async(send,name,signal)=>{
   if(name==='Alchemy'){
    const view=await checkpoint(env.LIVE,key,chain)
    F.check(view,'UNAVAILABLE')
@@ -36,7 +38,11 @@ export async function atomic(req,env){
    F.fresh(snapshot.head,Date.now())
    return snapshot
   }
-  const v=await F.readView(s.journal,send)
+  // Respect the same provider pacing as the coordinator, including the tag recheck.
+  const origin=B.config[key].elysium
+  const paced=C.paced((_,rows)=>send(rows.map(({method,params})=>[method,params])),
+   signal,Date.now,undefined,null,origin)
+  const v=await F.readView(s.journal,rows=>paced(origin,rows.map(([method,params])=>({method,params})),signal))
   const at=Date.now(),j=F.advance(s.journal,v,at)
   const header=h=>h&&({number:h.number,hash:h.hash,timestamp:h.timestamp})
   s.journal=j
