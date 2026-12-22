@@ -39,7 +39,15 @@ async function run(){
  await mined(v.bindMandate(m.target))
  await mined(m.configure(operator.address,A.expiry,A.cap))
  // Mirror the live next sequence without using any historical public credentials.
- if(once)await mined(m.connect(guardian).invalidatePosition())
+ if(once){
+  const invalidated=await mined(m.connect(guardian).invalidatePosition())
+  // Anvil can mine the rotation estimate within the same second as invalidation.
+  // changedAt would then be a no-op SSTORE, underpricing a next-second inclusion.
+  const stamp=Number((await rpc('eth_getBlockByNumber',[e.toQuantity(invalidated.blockNumber),false])).timestamp)
+  await sleep(1100)
+  await rpc('evm_mine')
+  assert(Number((await rpc('eth_getBlockByNumber',['latest',false])).timestamp)>stamp)
+ }
  const prior={...pins,chain,hyper:hyper.chain,market:await m.marketId(),amm:v.target,mandate:m.target,base:base.target,usd:usd.target,
   treasury:owner.address,guardian:guardian.address,recoveryAdmin:backup.address,reporter:reporter.address,verifier:verifier.address,
   account:user.address,operator:operator.address,reconciler:reconciler.address,witness:guardian.address,code:{}}
