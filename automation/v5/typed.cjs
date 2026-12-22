@@ -10,9 +10,10 @@ function messages(p,o,pair,market,state){
  const {chain,roles:r}=p
  check(p.schema==='balanca.atomic/5'&&p.proofs===E.getCreateAddress({from:p.amm,nonce:1}),'WRONG_TARGET')
  const domain={name:'Balanca.Atomic',version:'5',chainId:chain,verifyingContract:p.proofs}
- const context=hash([order,'address','bytes32','uint256','uint256','address[9]','uint64','uint128','uint256'],
+ let context=hash([order,'address','bytes32','uint256','uint256','address[9]','uint64','uint128','uint256'],
   [o,p.mandate,state.marketId,state.roleEpoch,state.epoch,[r.treasury,r.guardian,r.recoveryAdmin,r.reporter,r.verifier,
    r.witness,r.reconciler,r.account,state.operator],state.expiry,state.maxOrder,state.lastObservation])
+ if(o.buy&&BigInt(o.size)===0n)context=hash(['bytes32','bytes32'],[E.id('Balanca.PausedPilot.v1'),context])
  function typed(name,scope,payload,predecessor=E.ZeroHash){
   const value={role:E.id(name),scope,payload,predecessor}
   return {domain,types,value,digest:E.TypedDataEncoder.hash(domain,types,value)}

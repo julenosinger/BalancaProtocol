@@ -34,6 +34,9 @@ function derive(){
  // Internal pair is reachable only through the bound vault after EIP-712 verification.
  // Order reports, emergency invalidation and collateral administration retain V4 checks.
  const mandate=patch(inputs.HedgeMandate,[
+  ['function _validate(Observation calldata x) private view','function _validate(Observation calldata x) internal view'],
+  ['epoch=vault.roleEpoch();operator=agent;expiry=until;maxOrder=cap;',
+   'require(agent!=address(0)||(until==0&&cap==0),"revocation");epoch=vault.roleEpoch();operator=agent;expiry=until;maxOrder=cap;if(vault.hedgeMandate()==address(this))vault.riskUpdated();'],
   ['contract HedgeMandate','abstract contract PositionCore'],
   ['function attestPosition(Observation calldata x) external {\n        require(msg.sender==witness,"position witness");',
    'function _witness(Observation calldata x) internal {'],

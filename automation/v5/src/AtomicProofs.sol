@@ -85,7 +85,7 @@ contract AtomicProofs is EIP712 {
         for (uint256 i; i < people.length; ++i) {
             if (i == 8 && people[i] == address(0)) continue;
             require(
-                people[i] != address(0) && people[i] != address(h) && people[i] != address(vault)
+                people[i] != address(0) && people[i] != address(this) && people[i] != address(h) && people[i] != address(vault)
                     && people[i] != vault.base() && people[i] != vault.usd(),
                 "role"
             );
@@ -93,6 +93,7 @@ contract AtomicProofs is EIP712 {
                 require(people[i] != people[j], "role overlap");
             }
         }
+        require(h.riskConfigured() && h.epoch() == vault.roleEpoch(), "epoch");
         return keccak256(
             abi.encode(
                 o,
@@ -119,6 +120,7 @@ contract AtomicProofs is EIP712 {
         returns (bytes32 context, bytes32 witnessPayload, bytes32 reconcilerPayload)
     {
         context = _context(o);
+        if (o.buy && o.size == 0) context = keccak256(abi.encode(keccak256("Balanca.PausedPilot.v1"), context));
         require(
             (block.chainid == 99801 && p.sourceChain == 998 && p.asset == 135)
                 || (block.chainid == 99901 && p.sourceChain == 999 && p.asset == 159),
