@@ -55,6 +55,16 @@ module.exports=async function ceremony(p,call){
    await mine()
    await page.click('#review');await wait(/Simulation passed/)
    assert.equal(history.length,i)
+   assert.match(await page.innerText('#countdown'),/Review · (3:00|2:59) remaining/)
+   if(!i){
+    // Expire only the local review. No network call or submission may result.
+    await page.evaluate(()=>{window.realNow=Date.now;Date.now=()=>realNow()+181000})
+    await wait(/Review expired/)
+    assert(await page.isDisabled('#confirm'));assert.equal(history.length,0)
+    await page.evaluate(()=>{Date.now=realNow})
+    await mine()
+    await page.click('#review');await wait(/Simulation passed/)
+   }
    await page.click('#confirm')
    if(!i){
     await wait(/Submission uncertain/)

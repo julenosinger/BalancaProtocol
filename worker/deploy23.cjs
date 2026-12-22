@@ -8,12 +8,12 @@ $('theme').onchange=colors;media.addEventListener('change',colors);colors()
 const notes=['Create AtomicAMM and its AtomicProofs verifier','Create AtomicMandate','Set Guardian and Recovery Admin',
  'Set inventory and swap limits','Set position, residual, margin and daily limits','Bind this V5 mandate permanently',
  'Set V5 Reconciler and Witness · V4 is unaffected','Confirm Operator revocation']
-let p,key,busy=false,ticket=null
+let p,key,session,busy=false,ticket=null
 const tell=s=>$('status').textContent=s
 const read=()=>JSON.parse(localStorage.getItem(key)||'{"hashes":[],"uncertain":false}')
 function save(x){localStorage.setItem(key,JSON.stringify(x));check(JSON.stringify(read())===JSON.stringify(x),'STORAGE_REQUIRED')}
-function reset(){ticket=null;$('confirm').disabled=true;$('estimate').textContent=''}
-const request=(method,params=[])=>window.ethereum.request({method,params})
+function reset(){ticket=null;$('countdown').textContent='';$('confirm').disabled=true;$('estimate').textContent=''}
+const request=(method,params=[])=>session.request(method,params)
 const wallet=async rows=>{
  const result=[]
  for(let i=0;i<rows.length;i+=5)result.push(...await Promise.all(rows.slice(i,i+5).map(row=>request(...row))))
@@ -39,30 +39,70 @@ function show(){
   a.href='https://testnet.elysium.kinetiq.xyz/tx/'+h;a.textContent=(i+1)+'. '+h+' ↗';a.target='_blank';a.rel='noopener'
   $('receipts').append(a,document.createElement('br'))
  })
+ $('review').disabled=busy||uncertain||!session?.ready()
  if(uncertain)tell('Submission uncertain. Recover this step by hash. No retry.')
 }
-async function account(){
- check(window.ethereum,'WALLET_REQUIRED')
- const [a]=await request('eth_accounts')
+async function account(version){
+ check(session.ready()&&session.version()===version,'RECONNECT_TREASURY')
+ const [[a],chain]=await Promise.all([request('eth_accounts'),request('eth_chainId')])
  check(a?.toLowerCase()===p.roles.treasury.toLowerCase(),'CONNECT_THE_TESTNET_TREASURY')
- check(+(await request('eth_chainId'))===p.chain,'SWITCH_TO_ELYSIUM_TESTNET')
+ check(+chain===p.chain&&session.version()===version&&session.ready(),'SWITCH_TO_ELYSIUM_TESTNET')
+}
+function buttons(){
+ for(const k of ['review','recover','connect','provider'])$(k).disabled=busy
+ $('confirm').disabled=busy||!ticket
+ show()
 }
 async function withLock(fn){
  if(busy)return
- busy=true
- for(const k of ['review','confirm','recover','connect'])$(k).disabled=true
+ const version=session.version()
+ busy=true;buttons()
  try{
   check(navigator.locks,'BROWSER_LOCKS_REQUIRED')
-  await navigator.locks.request(key,{ifAvailable:true},async lock=>{check(lock,'OTHER_TAB_ACTIVE');await fn()})
+  await navigator.locks.request(key,{ifAvailable:true},async lock=>{
+   check(lock,'OTHER_TAB_ACTIVE')
+   await account(version)
+   await fn(version)
+  })
  }catch(e){
   reset()
-  tell(e.code===4001?'Wallet request rejected.':/^[A-Z_]+$/.test(e.message)?e.message.replaceAll('_',' '):'Check wallet, network and finality. Submission will never be retried automatically.')
+  tell(e.code===4001?'Wallet request rejected.':/^[A-Z0-9_]+$/.test(e.message)?e.message.replaceAll('_',' '):'Check wallet, network and finality. Submission will never be retried automatically.')
  }finally{
-  busy=false
-  for(const k of ['review','recover','connect'])$(k).disabled=false
-  $('confirm').disabled=!ticket
-  show()
+  busy=false;buttons()
  }
+}
+const adminWindow=180000
+function tick(){
+ if(!ticket)return
+ const left=Math.ceil((ticket.at+adminWindow-Date.now())/1000)
+ if(left<=0){reset();tell('Review expired. Check & simulate again.');return}
+ $('countdown').textContent='Review · '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' remaining'
+ if(!busy&&!document.hidden&&Date.now()>=ticket.refresh)withLock(async version=>{
+  const prior=ticket
+  if(!prior)return
+  tell('Refreshing the public state and gas estimate…')
+  const x=await validate(prior,version)
+  estimate(x);tell('Simulation passed. Original transaction and deadline preserved.')
+ })
+}
+function estimate(x){
+ const a=p.actions[ticket.index],tx=ticket.tx
+ ticket.refresh=Date.now()+45000
+ $('estimate').textContent='Estimate · '+x.estimate+' gas at '+formatUnits(x.price,9)+' gwei · block '+Number(x.views[0].block.number)+
+  '\nWallet request · '+Number(tx.gas)+' gas at '+formatUnits(BigInt(tx.gasPrice),9)+' gwei · approved ceiling '+a.gas+
+  ' gas and 0.12 gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
+ session.balance()
+}
+async function validate(prior,version){
+ check(prior&&ticket===prior&&prior.version===version&&prior.journal===JSON.stringify(read()),'REVIEW_AGAIN')
+ const x=await review(p,read().hashes,rpc)
+ await account(version)
+ check(ticket===prior&&Date.now()>=prior.at&&Date.now()-prior.at<adminWindow&&prior.journal===JSON.stringify(read()),'REVIEW_AGAIN')
+ for(const {block} of x.views)require('../automation/v5/finality.cjs').fresh(block,Date.now())
+ // Keep the reviewed envelope exactly. Volatile estimates can move inside it.
+ check(x.estimate<=+prior.tx.gas&&x.price<=+prior.tx.gasPrice&&
+  JSON.stringify({...x.tx,gas:prior.tx.gas,gasPrice:prior.tx.gasPrice})===JSON.stringify(prior.tx),'PARAMETERS_CHANGED_REVIEW_AGAIN')
+ return x
 }
 async function init(){
  p=decode(await (await fetch('/v5/manifest.json',{cache:'no-store'})).text())
@@ -71,46 +111,45 @@ async function init(){
   'Plan · '+p.planHash,'Total ceiling · 0.001968 HYPE at 0.12 gwei. Stop if the wallet exceeds these limits.'].join('\n')
  $('roles').textContent=JSON.stringify({roles:p.roles,limits:p.limits,operator:p.operator},null,2)
  tell('Connect the Testnet Treasury and review each transaction before signing.');show()
- $('connect').onclick=()=>withLock(async()=>{
-  reset();check(window.ethereum,'WALLET_REQUIRED');await request('eth_requestAccounts');await account();tell('Treasury connected · 99801')
- })
- $('review').onclick=()=>withLock(async()=>{
-  reset();await account()
+ session=require('./treasury-wallet.cjs').attach(p,()=>{reset();$('review').disabled=true},message=>{tell(message);buttons()})
+ buttons()
+ setInterval(tick,500)
+ $('review').onclick=()=>withLock(async version=>{
+  reset()
   const j=read()
   check(!j.uncertain,'RECOVER_BY_HASH')
   tell('Checking prior receipts, contract code, nonce, balance and gas…')
   const x=await review(p,j.hashes,rpc)
+  await account(version)
+  check(JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
   if(x.complete){tell('All eight transactions finalized. V5 paused and empty. Operator revoked.');return}
-  const a=p.actions[j.hashes.length]
-  ticket={index:j.hashes.length,at:Date.now(),gas:a.gas,price:p.priceCapWei}
-  $('estimate').textContent='Estimate · '+x.estimate+' gas at '+formatUnits(x.price,9)+' gwei. Refreshes at confirmation within '+a.gas+' gas and 0.12 gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
-  tell('Simulation passed. Confirm only these parameters in your wallet. Review expires in 60 seconds.')
+  ticket={index:j.hashes.length,journal:JSON.stringify(j),version,at:Date.now(),tx:x.tx}
+  estimate(x);tick()
+  tell('Simulation passed. Confirm only these parameters in your wallet. Review expires in 180 seconds.')
  })
- $('confirm').onclick=()=>withLock(async()=>{
-  const prior=ticket,j=read();reset();await account()
-  check(prior&&!j.uncertain&&prior.index===j.hashes.length,'REVIEW_AGAIN')
+ $('confirm').onclick=()=>withLock(async version=>{
+  const prior=ticket,j=read()
+  check(!j.uncertain,'RECOVER_BY_HASH')
+  check(prior&&prior.index===j.hashes.length,'REVIEW_AGAIN')
   tell('Rechecking public state before opening the wallet…')
-  const x=await review(p,j.hashes,rpc);await account()
-  check(Date.now()-prior.at<60000&&+x.tx.gas<=prior.gas&&BigInt(x.tx.gasPrice)<=BigInt(prior.price)&&JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
-  for(const {block} of x.views)require('../automation/v5/finality.cjs').fresh(block,Date.now())
-  j.uncertain=true;save(j)
+  await validate(prior,version)
+  reset();j.uncertain=true;save(j)
   let h
-  try{h=await request('eth_sendTransaction',[x.tx])}
+  try{h=await request('eth_sendTransaction',[prior.tx])}
   catch(e){if(e.code===4001){j.uncertain=false;save(j)}throw e}
   check(hash(h),'RECOVER_BY_HASH')
   j.hashes.push(h);j.uncertain=false;save(j)
   tell('Submitted. Wait for finality and check the next step before continuing.')
  })
- $('recover').onclick=()=>withLock(async()=>{
-  reset();await account()
+ $('recover').onclick=()=>withLock(async version=>{
+  reset()
   const h=$('tx').value.trim().toLowerCase(),j=read()
   check(hash(h)&&!j.hashes.includes(h),'INVALID_HASH')
   tell('Confirming the transaction and its finalized block…')
   await verifyHistory(p,[...j.hashes,h],rpc)
+  await account(version);check(JSON.stringify(j)===JSON.stringify(read()),"REVIEW_AGAIN")
   j.hashes.push(h);j.uncertain=false;save(j);$('tx').value='';tell('Finalized transaction recovered.')
  })
- const changed=()=>{reset();show();tell('Context changed. Review again.')}
- window.addEventListener('storage',changed)
- for(const e of ['accountsChanged','chainChanged'])window.ethereum?.on?.(e,changed)
+ window.addEventListener('storage',event=>{if(event.key===key||event.key===null){reset();tell('Journal changed. Review again.');buttons()}})
 }
 init().catch(()=>tell('Unable to verify the deployment package or local journal. No action available.'))
