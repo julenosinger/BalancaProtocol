@@ -40,6 +40,11 @@ async function run(){
   await call('anvil_setCode',[a,await provider.getCode(t.target)])
  }
  const input=process.argv[3]?JSON.parse(require("node:fs").readFileSync(process.argv[3],"utf8")):Object.fromEntries(R.roles.map(k=>[k,E.Wallet.createRandom().address]))
+ const keys=process.env.ORACLE_LAB==='1'?{reporter:E.Wallet.createRandom(),verifier:E.Wallet.createRandom()}:null
+ if(keys){
+  assert(!process.argv[3])
+  for(const k of Object.keys(keys))input[k]=keys[k].address
+ }
  const atomic=process.env.ATOMIC_LAB==='1'
  const observers=atomic?[E.Wallet.createRandom(),E.Wallet.createRandom()]:[]
  if(atomic){
@@ -97,7 +102,7 @@ async function run(){
  console.log(stringify({labOnly:true,profile:result.profile,planHash:require('../audit/budget.cjs').fingerprint(p),chain:c.chain,steps,scope:result.scope,gas,estimate,used,
   indicativeWei:price===null?null:estimate*price,assumedGasPriceWei:price,maySign:false,
   ...(process.argv[3]?{labManifest:manifest}:{} )}))
- if(liquidity)await require('./liquidity-local.cjs')({input,c,provider,manifest,call})
+ if(liquidity)await require('./liquidity-local.cjs')({input,c,provider,manifest,call,keys,p:result.profile})
  if(atomic)await require('./atomic19.cjs')({provider,call,observers,p})
  await assert.rejects(R.verify(key,{...input,minMargin:String(BigInt(input.minMargin)+1n)},manifest,call),/STATE_MISMATCH/)
 }

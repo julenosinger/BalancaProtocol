@@ -136,4 +136,16 @@ async function cached(storage,key,run=observe,clock=Date.now){
  storage.put(slot,{next:clock()+(slow?30000:6500),value:current})
  return current
 }
-module.exports={annotate,observe,cached,fills,external}
+async function candles(key,request=fetch,now=Date.now()){
+ const end=Math.floor(now/60000)*60000
+ const rows=await json(profiles[key].network.infoURL,{type:'candleSnapshot',req:{
+  coin:'HYPE',interval:'1m',startTime:end-360000,endTime:end-1
+ }},AbortSignal.timeout(6500),request)
+ return require('../market/oracle.cjs').history(rows,key,end)
+}
+async function latestMark(key){
+ const started=Date.now()
+ const row=parseContext(await json(profiles[key].network.infoURL,{type:'metaAndAssetCtxs'},AbortSignal.timeout(6500),fetch),'HYPE')
+ return {...row,started,received:Date.now()}
+}
+module.exports={latestMark,candles,annotate,observe,cached,fills,external}

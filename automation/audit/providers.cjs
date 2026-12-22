@@ -74,7 +74,7 @@ function current(b){
  check(fresh(Number(C.quantity(b.timestamp))*1000),'STALE_BLOCK')
 }
 async function snapshot(call,b){
- const state=await C.readAt(call,b)
+ const state=await C.monitorAt(call,b)
  current(b)
  return state
 }

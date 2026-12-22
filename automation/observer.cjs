@@ -9,7 +9,8 @@ const {retryAt}=require('./telemetry.cjs')
 const keys=Object.freeze(Object.keys(require('../multi/registry.js').chains))
 const costs=Object.freeze({eth_chainId:0,eth_getBlockByNumber:20,eth_getBalance:20,eth_getCode:20,
  eth_call:26,eth_estimateGas:20,eth_gasPrice:20,eth_getTransactionCount:20})
-const daily=270000,perSample=1200
+// 24k of each original allowance is reserved for bounded, on-demand V4 reads.
+const daily=246000,perSample=1200
 function meter(remaining,paired=false){
  const sessions=paired===true?2:1
  const stats={requests:0,methods:{},estimatedCU:0,headersMs:0,successHTTP:0,rateLimits:0,retryAt:0}
@@ -51,7 +52,7 @@ async function candidate(env,credential,signal,m,metrics){
  const secondary=instrument(scoped(C.clients(signal,undefined,env).call),metrics,'secondary')
  const result=await probe(primary,secondary,(a,b)=>audit(a,b,env,metrics),async call=>{
   if(!profiles[env].deployment)return require('./audit/providers.cjs').single(call,env)
-  const g=await C.snapshot(call)
+  const g=await C.monitorSnapshot(call,profiles[env].deployment)
   return {block:g.block,market:g.marketId,paused:g.paused,sequence:g.sequence,revision:g.revision,
    ...await fleet.inventory(call,g,profiles[env].deployment)}
  })
@@ -82,7 +83,7 @@ async function sample(storage,key,env,run=candidate,inspect=fleet.inspect,now=Da
  if(!replacement&&old.next>start&&(!old.completed||old.retryUntil>start||old.slot>=Math.floor(start/300000)))return
  const day=Math.floor(start/86400000),used=old.day===day?old.used:0
  const credential=credentialFor(key,env)
- const reserved=credential?Math.min(perSample,daily-used):0
+ const reserved=credential?Math.max(0,Math.min(perSample,daily-used)):0
  // Synchronous DO storage lock. If work is interrupted, retain the conservative reservation.
  storage.put(slot,{...old,completed:false,day,used:used+reserved,next:start+90000})
  const m=meter(reserved),metrics={}

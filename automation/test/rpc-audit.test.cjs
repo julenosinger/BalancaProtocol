@@ -59,7 +59,7 @@ test('common block and finalized anchor must match, stale heads stay blocked',as
   return alter[tag]||block(tag==='latest'?latest:tag==='finalized'?final:tag)
  }
  const a=source('0x20','0x10'),b=source('0x21','0x11')
- t.mock.method(C,'readAt',async(call,block)=>({block,paused:true}))
+ t.mock.method(C,'monitorAt',async(call,block)=>({block,paused:true}))
  const valid=await audit(a,b)
  assert.equal(valid.block.number,'0x20')
  assert.equal(valid.commonFinalized,'0x10')

@@ -3,13 +3,13 @@
 const assert=require('node:assert/strict')
 const E=require('../../vault/node_modules/ethers')
 const O=require('../../vault/operations.cjs'),L=require('../../vault/operation-log.cjs')
-module.exports=async function run({input,c,provider,manifest,call}){
+module.exports=async function run({input,c,provider,manifest,call,keys,p}){
  assert.match(await call('web3_clientVersion'),/anvil/i)
  assert.equal(provider._getConnection().url,'http://127.0.0.1:18677')
  const owner=input.treasury
  const actor=k=>new E.JsonRpcSigner(provider,input[k])
  for(const name of ['guardian','witness','reconciler','reporter','verifier']){
-  await call('anvil_impersonateAccount',[input[name]])
+  if(!keys?.[name])await call('anvil_impersonateAccount',[input[name]])
   await call('anvil_setBalance',[input[name],E.toQuantity(10n**19n)])
  }
  // Mock contract storage only in this fresh lab. Addresses are deliberately the registry's.
@@ -85,6 +85,10 @@ module.exports=async function run({input,c,provider,manifest,call}){
  assert.equal((await state()).base.reserves,0n)
  await perform('base','deposit',Q/10n,true)
  await perform('base','deposit',Q/10n)
+ if(keys){
+  await require('./oracle-local.cjs')({p,v,h,provider,call,keys,c,actor})
+  for(const k of Object.keys(keys))await call('anvil_impersonateAccount',[input[k]])
+ }
  await require('../../vault/local-observation.cjs')(provider,h,actor('witness'),actor('reconciler'),0n,100n*U)
  const time=Number((await provider.getBlock('latest')).timestamp)
  await (await v.connect(actor('verifier')).attest(60n*U,time)).wait()

@@ -4,7 +4,7 @@ const {keccak256}=require('./readonly-ethers.mjs')
 const {evaluate,authority}=require('./preflight.cjs')
 const telemetry=require('./telemetry.cjs')
 const {pins,validate,check,reason,release}=require('./config.cjs')
-const {clients,plan,snapshot,canonical,fingerprint,hash,quantity}=require('./chain.cjs')
+const {clients,plan,monitorSnapshot,canonical,fingerprint,hash,quantity}=require('./chain.cjs')
 const {build,compare,sources,checked}=require('./policy.cjs')
 const {verifyHistory,history}=require('./receipts.cjs')
 const P=require('../vault/positions.cjs')
@@ -23,7 +23,7 @@ function sourceSummary(o){
 }
 async function probe(env,io,guard=async()=>{},audit={}){
  // The coordinator re-derives the intended method. Neither caller nor service supplies a transaction.
- const g=await snapshot(io.call),decision=plan(g)
+ const g=await monitorSnapshot(io.call),decision=g.paused?plan(g):{action:'observe',renewal:false,nextSeconds:120}
  audit.roles=authority(g)
  const role=decision.action
  const timing=schedule(g,Math.floor(Date.now()/1000),{rpc:audit.latency||6})
@@ -59,11 +59,17 @@ async function probe(env,io,guard=async()=>{},audit={}){
  // Never update source timestamps or reset age when an RPC retry completes.
  check(P.fresh(info?.time)&&P.fresh(native?.time),'STALE_OBSERVATION')
  const available=compare(info,native)
- check(plan(g).action===role,'STATE_CHANGED')
+ let operational
+ if(g.paused)check(plan(g).action===role,'STATE_CHANGED')
+ else{
+  const ledger=await require('./fleet.cjs').inventory(io.call,g,pins)
+  operational=require('./open20.cjs').evaluate(g,ledger,info,native,pins)
+  await guard()
+ }
  if(role==='reconciler')check(decision.firstUntil-Math.floor(Date.now()/1000)>timing.one,'WINDOW_TOO_SHORT')
  const margin=role==='reconciler'&&g.first.freeMargin<available?g.first.freeMargin:available
  const status=result?.blocked?'BLOCKED':result?'SIMULATED':'OBSERVED'
- return {status,reason:result?.blocked?safeCode(result.blocked):null,decision,block:g.block,paused:g.paused,
+ return {status,operational,reason:result?.blocked?safeCode(result.blocked):null,decision,block:g.block,paused:g.paused,
   sequence:g.sequence,roleEpoch:g.roleEpoch,first:g.first,position:g.position,margin:g.margin,marginFresh:g.marginFresh,
   riskBreach:g.riskBreach,minMargin:g.minMargin,positionAt:g.positionAt,marginAt:g.marginAt,
   belowMinimum:margin<g.minMargin,available:margin,gas:g.gas,info:sourceSummary(info),native:sourceSummary(native),
@@ -110,7 +116,7 @@ async function cycle(env,historyDue,audit={}){
 // A generic validation failure is re-evaluated at most 5 minutes later.
 // Provider backpressure and timeouts always retain their full persisted delay.
 function due(state){
- if(state.breaker==='OPEN'&&state.lastError?.code==='SOURCE_OR_VALIDATION_FAILED'&&
+ if(state.breaker==='OPEN'&&['SOURCE_OR_VALIDATION_FAILED','MARKET_NOT_PAUSED'].includes(state.lastError?.code)&&
     Number.isSafeInteger(state.lastError.at))return Math.max(state.retryAt||0,Math.min(state.next,state.lastError.at+300000))
  return state.next
 }

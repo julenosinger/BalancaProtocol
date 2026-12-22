@@ -1,4 +1,6 @@
-import {DurableObject} from 'cloudflare:workers'
+import open from './open20.cjs'
+import desk from './desk20.cjs'
+import {DurableObject,WorkerEntrypoint} from 'cloudflare:workers'
 import {drill} from './controlled/drill.mjs'
 import rehearsal from './rehearsal.cjs'
 import admission from './admission.cjs'
@@ -10,6 +12,15 @@ import fleet from './fleet.cjs'
 import {serve,inspect} from './status.mjs'
 
 export class MarketCycle extends DurableObject {
+ async prepareMarket(q){
+  cfg.validate(this.env);desk.validate(q)
+  cfg.check(this.ctx.id.equals(scope(this.env,q.key).id),'WRONG_TARGET')
+  const id=JSON.stringify(q)
+  if(this.quoting)return this.quoting.id===id?this.quoting.flight:{error:'RPC_BUSY'}
+  const flight=desk.prepare(this.ctx.storage.kv,this.env,q).finally(()=>{this.quoting=null})
+  this.quoting={id,flight}
+  return flight
+ }
  async collect(key){
   cfg.validate(this.env)
   await logic.control(this.env.DB)
@@ -19,9 +30,11 @@ export class MarketCycle extends DurableObject {
   await admission.diagnose(storage,key,this.env)
   await logic.control(this.env.DB)
   const paired=cfg.pins===cfg.postRotation?(io,p,clock)=>drill(this.env,io,p,clock):undefined
+  if(admission.report(storage,key)?.result?.protocol?.paused===false)
+   return rehearsal.sample(storage,key,this.env,Date.now,open.assess)
   await rehearsal.sample(storage,key,this.env,Date.now,paired)
  }
- report(key){return {rehearsal:rehearsal.report(this.ctx.storage.kv,key),...observer.status(this.ctx.storage.kv,key),admission:admission.report(this.ctx.storage.kv,key)}}
+ report(key){return {marketReads:this.ctx.storage.kv.get('desk20/'+fleet.context(key).namespace),rehearsal:rehearsal.report(this.ctx.storage.kv,key),...observer.status(this.ctx.storage.kv,key),admission:admission.report(this.ctx.storage.kv,key)}}
  async projection(key,quotes){
   cfg.validate(this.env)
   const {namespace,c}=fleet.context(key)
@@ -56,14 +69,14 @@ async function reports(env){
  const rows=await Promise.all(observer.keys.map(async key=>{
   try{return await scope(env,key).report(key)}catch{return {key,unavailable:true}}
  }))
- return new Response(logic.stringify({version:'1.8',profile:cfg.release,consumption:admission.totals(rows),historical:true,maySign:false,writes:0,rows}),{
+ return new Response(logic.stringify({version:'2.0',profile:cfg.release,consumption:admission.totals(rows),historical:true,maySign:false,writes:0,rows}),{
   headers:{'Content-Type':'application/json','Cache-Control':'public, max-age=30','X-Content-Type-Options':'nosniff'}})
 }
-export default {
+const app={
  async scheduled(_,env){
   // Cron is a watchdog. The DO alarm and the cron share the same lease.
   await env.CYCLES.getByName(logic.key).tick()
-  // Scheduled observation only. HTTP readers cannot trigger a paid RPC.
+  // Service binding reads have a separate capped allowance.
   await observer.collectByEnvironment(key=>scope(env,key).collect(key))
  },
  async fetch(request,env){
@@ -81,4 +94,10 @@ export default {
   if(url.pathname==='/multichain'&&request.method==='GET')return reports(env)
   try{return await serve(request,env)}catch{return new Response('Status unavailable',{status:503,headers:{'Cache-Control':'no-store'}})}
  }
+}
+// The bounded market read is a Service Binding method, never a general RPC proxy.
+export default class extends WorkerEntrypoint {
+ fetch(request){return app.fetch(request,this.env)}
+ scheduled(event){return app.scheduled(event,this.env)}
+ prepareMarket(q){desk.validate(q);return scope(this.env,q.key).prepareMarket(q)}
 }

@@ -60,7 +60,7 @@ async function inventory(call,g,p){
   exposure:require('./exposure.cjs').explain(rows[0].reserves,target,valid?g.position:null,valid?g.margin:null,p.minMargin,g.paused),
   attestedPosition:valid?g.position:null,attestedMargin:valid?g.margin:null,
   residualVsTarget:valid?exposure+g.position:null,marginDeficit:g.marginDeficit,
-  nextRead:C.plan(g).action,nextSeconds:C.plan(g).nextSeconds,tradeAuthorized:false}
+  nextRead:g.paused?C.plan(g).action:'observe',nextSeconds:g.paused?C.plan(g).nextSeconds:120,tradeAuthorized:false}
 }
 // workerd rejects the browser's redirect:error before any I/O. Never follow a redirect.
 function edgeClient(c,signal,request=fetch){
@@ -108,7 +108,7 @@ async function inspect(key,signal){
   return {block,codeHashes:await contracts(call,c,block)}
  })
  if(!result.network.unavailable&&deployment)await section('protocol',async()=>{
-  const g=await C.snapshot(call,deployment)
+  const g=await C.monitorSnapshot(call,deployment)
   return {block:g.block,...await inventory(call,g,deployment)}
  })
  if(c.l1Read)await section('market',async()=>{

@@ -145,7 +145,7 @@ async function read(call,to,iface,name,tag){
  check(iface.encodeFunctionResult(name,result)===raw.toLowerCase(),'BAD_ABI')
  return name==='first'?result.toObject():result[0]
 }
-function verify(g,p=pins){
+function identity(g,p=pins){
  profile(p)
  for(const key of [...roles,'treasury','recoveryAdmin','guardian','account','base','usd'])
   check(g[key]===p[key],'WRONG_ROLE_OR_ASSET')
@@ -154,16 +154,23 @@ function verify(g,p=pins){
   ['string','uint256','address','address','address'],['Balanca.Position.v1',p.chain,p.amm,p.base,p.usd])),'WRONG_MARKET')
  check(g.MAX_AGE===300n&&g.minMargin===p.minMargin&&g.riskConfigured===true,'RISK_CONFIGURATION')
  check(new Set([g.treasury,g.witness,g.reconciler,g.account,g.operator,ZeroAddress]).size===(p.operator===ZeroAddress?5:6),'ROLE_COLLISION')
- check(g.paused===true,'MARKET_NOT_PAUSED')
+ check(typeof g.paused==='boolean','BAD_ABI')
  check(typeof g.epoch==='bigint'&&g.epoch===g.roleEpoch,'EPOCH_CHANGED')
  check(g.unit===10n**18n,'BAD_TOKEN_UNITS')
+}
+// The historical ceremony and controlled signers explicitly require pause.
+function verify(g,p=pins){identity(g,p);check(g.paused===true,'MARKET_NOT_PAUSED')}
+async function monitorSnapshot(call,p=pins){
+ const g=await monitorAt(call,await head(call,p),p)
+ check(P.fresh(Number(quantity(g.block.timestamp))*1000),'STALE_BLOCK')
+ return g
 }
 async function snapshot(call,p=pins){
  const b=await head(call,p),g=await readAt(call,b,p)
  check(P.fresh(Number(quantity(b.timestamp))*1000),'STALE_BLOCK')
  return g
 }
-async function readAt(call,b,p=pins){
+async function monitorAt(call,b,p=pins){
  const g={block:b,gas:{}}
  const fields=[[p.amm,a,'treasury guardian recoveryAdmin reporter verifier base usd unit roleEpoch hedgeMandate paused revision'],
  [p.mandate,h,'vault account marketId MAX_AGE minMargin riskConfigured witness reconciler operator epoch sequence active pending first position margin positionAt marginAt lastObservation marginFresh positionFresh marginDeficit riskBreach']]
@@ -178,7 +185,12 @@ async function readAt(call,b,p=pins){
  })())
  for(const k of roles)jobs.push((async()=>{g.gas[k]=quantity(await call('eth_getBalance',[p[k],b.number]))})())
  await Promise.all(jobs)
- verify(g,p);await canonical(call,b)
+ identity(g,p);await canonical(call,b)
+ return g
+}
+async function readAt(call,b,p=pins){
+ const g=await monitorAt(call,b,p)
+ verify(g,p)
  return g
 }
 function plan(g,now=Date.now()){
@@ -200,4 +212,4 @@ function fingerprint(g){
  return P.digest([g.marketId,g.roleEpoch,g.epoch,g.revision,g.account,g.sequence,g.active,g.pending,g.first,g.lastObservation,
   g.witness,g.reconciler,g.operator,g.minMargin,g.paused,g.positionAt,g.marginAt,g.position,g.margin])
 }
-module.exports={bounded,paced,rpcGap,a,h,hash,quantity,head,read,send,clients,snapshot,readAt,verify,canonical,network,hyper,roles,plan,fingerprint}
+module.exports={monitorAt,monitorSnapshot,bounded,paced,rpcGap,a,h,hash,quantity,head,read,send,clients,snapshot,readAt,verify,canonical,network,hyper,roles,plan,fingerprint}

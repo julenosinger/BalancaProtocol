@@ -64,7 +64,18 @@ const RpcReads=(()=>{
         if(row.error&&transient({status:row.error.code,message:row.error.message})){
          failed.push(jobs[i])
          retryError=Object.assign(Error('RPC rate limit or timeout '+row.error.code),{status:row.error.code})
-        }else finish(jobs[i],row.error?unavailable(Error('RPC rejected '+row.error.code),jobs[i].body.method):null,row.result)
+        }else{
+         const error=row.error?unavailable(Error('RPC rejected '+row.error.code),jobs[i].body.method):null
+         if(error){
+          error.rpcCode=row.error.code
+          const raw=row.error.data,bytes=typeof raw==='string'?raw:raw?.data
+          if(typeof bytes==='string'&&bytes.length<=2058&&/^0x([0-9a-f]{2}){4,}$/i.test(bytes)){
+           error.revertData=bytes
+           error.temporary=false
+          }
+         }
+         finish(jobs[i],error,row.result)
+        }
        })
        if(failed.length){jobs=failed;throw retryError}
        return

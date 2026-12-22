@@ -23,7 +23,7 @@ async function evidence(call,c,steps={}){
  const {deployment,scope}=context(c.key)
  let g
  if(deployment){
-  g=await require('./chain.cjs').readAt(call,b,deployment)
+  g=await require('./chain.cjs').monitorAt(call,b,deployment)
   result.protocol=await inventory(call,g,deployment)
  }
  if(c.family==='Elysium'&&steps.dashboard){
@@ -59,8 +59,9 @@ async function diagnose(storage,key,env,read=evidence,clock=Date.now){
  const main=storage.get('rpc13/'+namespace)
  const upgraded=previous.result&&!previous.error&&!previous.expanded&&(c.l1Read||c.key==='testnet')
  const due=!previous.inProgress&&previous.result&&!previous.error?Math.max(previous.cost?.retryAt||0,Math.min(previous.next,Date.parse(previous.at)+(upgraded?300000:interval))):previous.next
- if(due>start||main?.result?.cost?.retryAt>start||main?.result?.cost?.rateLimits&&main.next>start)return
- if(main?.result?.metrics?.primary?.error&&main.next>start)return
+ const oldPolicy=previous.error==='MARKET_NOT_PAUSED'&&previous.cost?.retryAt<=start
+ if((!oldPolicy&&due>start)||main?.result?.cost?.retryAt>start||main?.result?.cost?.rateLimits&&main.next>start)return
+ if(main?.result?.metrics?.primary?.error&&main.result.error!=='MARKET_NOT_PAUSED'&&main.next>start)return
  const day=Math.floor(start/86400000),used=previous.day===day?previous.used:0
  if(used+cap>daily)return
  storage.put(k,{...previous,day,used:used+cap,inProgress:true,next:start+interval})
@@ -69,7 +70,13 @@ async function diagnose(storage,key,env,read=evidence,clock=Date.now){
  try{
   const signal=AbortSignal.timeout(25000)
   const call=scoped(alchemy(credential,signal,fetch,c.env,m,key))
+  const p=context(key).deployment
+  const mark=p&&read===evidence?require('./live.cjs').latestMark(key).catch(()=>null):null
   result=await read(call,c,steps)
+  if(p&&result?.live&&mark){
+   try{result.marked=await require('./marks20.cjs').stage(storage,'marks20/'+namespace,p,call,result,await mark)}
+   catch(e){steps.markError=reason(e)}
+  }
   check(!signal.aborted,'TIMEOUT')
  }catch(e){result=null;error=reason(e)}
  if(!error&&result?.live&&(!context(key).deployment||result.protocol)){
@@ -88,10 +95,10 @@ function totals(rows,now=Date.now()){
  const day=Math.floor(now/86400000),byEnvironment={testnet:0,mainnet:0}
  for(const row of rows){
   const env=context(row.key).c.env
-  for(const entry of [row,row.admission,row.rehearsal])if(entry?.day===day)byEnvironment[env]+=entry.used
+  for(const entry of [row,row.admission,row.rehearsal,row.marketReads])if(entry?.day===day)byEnvironment[env]+=entry.used
  }
  return {dayUTC:new Date(now).toISOString().slice(0,10),byEnvironment,
   httpCUWithReservations:byEnvironment.mainnet+byEnvironment.testnet,
-  dailyCeiling:2*270000+6*daily+24*1200,otherAppsCU:null,websocketCU:null,accountUsage:null}
+  dailyCeiling:2*(246000+24000)+6*daily+24*1200,otherAppsCU:null,websocketCU:null,accountUsage:null}
 }
 module.exports={evidence,diagnose,report,totals}

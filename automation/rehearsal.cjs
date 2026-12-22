@@ -75,7 +75,7 @@ async function flush(storage,slot,db){
  const d=r.data,t=Date.parse(r.at),reason=d.error||d.blocked||null
  const s=d[d.role],simulated=d.stage==='simulated'
  const status=d.error?'ERROR':reason?'BLOCKED':simulated?'SIMULATED':'OBSERVED'
- const row={mode:'DRY_RUN',release:require('./config.cjs').release,stage:'bindings',reason,writes:0,maySign:false,
+ const row={mode:'DRY_RUN',release:require('./config.cjs').release,stage:d.profile==='open-v4'?'open-v4':'bindings',reason,writes:0,maySign:false,
   block:d.block,sequence:d.sequence,paused:d.paused,position:d.position,available:d.free,
   belowMinimum:d.free==null?null:BigInt(d.free)<require('./config.cjs').pins.minMargin,
   steps:[{state:reason?'BLOCKED':'WAITING_RENEWAL',at:t+d.elapsedMs}],
