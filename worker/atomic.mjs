@@ -1,0 +1,53 @@
+// Preview only. No submitted user hash, RPC URL or arbitrary RPC method.
+// These unrelated network transactions measure tag progression, not protocol success.
+import F from '../automation/v5/finality.cjs'
+import P from '../automation/v5/pool.cjs'
+import B from '../balances/common.js'
+import {checkpoint} from './activation.mjs'
+
+const examples={
+ testnet:'0xdb5bcc9670894828a60a00148f8c488ec4e636d7626949bbc5aa53890322d15e',
+ mainnet:'0x49a711bac2f3eba1ac592c2c2b7949bb322b2c3833a2c97fdd9be3758c7f8705'
+}
+const contexts=new Map()
+function context(key){
+ if(!contexts.has(key)){
+  const {chain,elysium}=B.config[key]
+  contexts.set(key,{pool:P.createPool({chain,spacing:30000,capacity:16,timeout:8500}),
+   direct:{name:'Elysium',batch:P.rpcTransport(elysium,B.post)},journal:F.start(chain,examples[key])})
+ }
+ return contexts.get(key)
+}
+export async function atomic(req,env){
+ const reply=(status,obj)=>Response.json(obj,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}})
+ const key=/^\?network=(testnet|mainnet)$/.exec(new URL(req.url).search)?.[1]
+ if(req.method!=='GET'||!key)return reply(400,{error:'INVALID_REQUEST'})
+ const s=context(key),chain=B.config[key].chain
+ const base={network:key,chain,version:'2.2',writes:0,maySign:false,profile:'V5_LAB_ONLY',
+  sample:'UNRELATED_NETWORK_TRANSACTION',hash:examples[key],priceWindow:30,positionWindow:300}
+ const response=await s.pool.run('sample',[s.direct,{name:'Alchemy'}],async(send,name)=>{
+  if(name==='Alchemy'){
+   const view=await checkpoint(env.LIVE,key,chain)
+   F.check(view,'UNAVAILABLE')
+   // This binding can corroborate headers only. Never infer a receipt from it.
+   const header=b=>({number:F.header(b).number,hash:b.hash,timestamp:b.timestamp})
+   const snapshot={chain,at:Date.now(),head:header(view.block),finalized:header(view.finalized),receipt:null,scope:'HEADERS_ONLY'}
+   if(!s.last||Number(snapshot.head.number)>Number(s.last.head.number))s.last={...snapshot,provider:name}
+   F.fresh(snapshot.head,Date.now())
+   return snapshot
+  }
+  const v=await F.readView(s.journal,send)
+  const at=Date.now(),j=F.advance(s.journal,v,at)
+  const header=h=>h&&({number:h.number,hash:h.hash,timestamp:h.timestamp})
+  s.journal=j
+  return {chain,at,head:header(v.latest),safe:header(v.safe),finalized:header(v.finalized),
+   scope:'SINGLE_RPC_SAMPLE',receipt:{status:j.status,state:j.state,canonical:j.canonical,confirmations:j.confirmations,
+    inclusion:j.inclusion,quarantine:!!j.quarantine}}
+ })
+ if(response.value && (!s.last||response.provider==='Elysium'||Number(response.value.head.number)>=Number(s.last.head.number)))
+  s.last={...response.value,provider:response.provider}
+ if(!s.last)return reply(503,{...base,attempts:response.attempts,unavailable:true})
+ const ageMs=Date.now()-Number(s.last.head.timestamp)*1000
+ return reply(200,{...base,attempts:response.attempts,observation:s.last,ageMs,
+  historical:!response.value||response.value.at!==s.last.at||ageMs>=15000||ageMs< -1500})
+}

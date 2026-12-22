@@ -18,11 +18,13 @@ const code=buildSync({stdin:{contents:`import {journal} from './worker/journal.m
 import {protocol,tick} from './worker/protocol.mjs'
 import {wallet} from './worker/wallet.mjs'
 import {activation} from './worker/activation.mjs'
+import {atomic} from './worker/atomic.mjs'
 import {live,market} from './worker/live.mjs'
 const files=${JSON.stringify(files)}
 export default {async scheduled(event,env){await tick(env)},async fetch(req,env){
  const path=new URL(req.url).pathname
  if(path==='/api/wallet')return wallet(req)
+ if(path==='/api/atomic')return atomic(req,env)
  if(path==='/api/activation')return activation(req,env)
  if(path==='/api/market')return market(req,env)
  if(path==='/api/live')return live(req,env)
