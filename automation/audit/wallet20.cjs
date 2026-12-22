@@ -29,7 +29,8 @@ async function step(key,input,lab,{approvedPlan,hashes,uncertain=false},call){
    E.getAddress(t.from)===a.from&&(t.to?E.getAddress(t.to):null)===a.to&&t.input===a.data&&BigInt(t.value)===0n,'INCORRECT_RECEIPT')
   const b=await read('eth_getBlockByNumber',[r.blockNumber,false])
   check(b?.number===r.blockNumber&&b.hash===r.blockHash&&BigInt(r.blockNumber)<=BigInt(assets.block.number),'NOT_FINAL')
-  records.push({hash,name:a.name,block:r.blockNumber,hashOfBlock:b.hash,gas:BigInt(r.gasUsed)})
+  records.push({hash,name:a.name,block:r.blockNumber,hashOfBlock:b.hash,gas:BigInt(r.gasUsed),
+   events:require('../activation21/events.cjs').verifyEvents(plan,i,r)})
   if(a.to)continue
   const deployed=E.getAddress(r.contractAddress)
   const expected=lab.labManifest?.contracts[i]

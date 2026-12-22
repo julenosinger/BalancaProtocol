@@ -75,6 +75,7 @@ async function run(){
   }
   assert(rec&&rec.transactionHash===hash,'LOCAL_RECEIPT_UNAVAILABLE')
   assert.equal(rec.status,'0x1')
+  require('../activation21/events.cjs').verifyEvents(p,steps.length,rec)
   steps.push([action.name,Number(rec.gasUsed)])
   if(action.to)continue
   const name=action.name,contract=name+'.sol:'+name,a=pin.contracts[contract]
@@ -102,7 +103,7 @@ async function run(){
  console.log(stringify({labOnly:true,profile:result.profile,planHash:require('../audit/budget.cjs').fingerprint(p),chain:c.chain,steps,scope:result.scope,gas,estimate,used,
   indicativeWei:price===null?null:estimate*price,assumedGasPriceWei:price,maySign:false,
   ...(process.argv[3]?{labManifest:manifest}:{} )}))
- if(liquidity)await require('./liquidity-local.cjs')({input,c,provider,manifest,call,keys,p:result.profile})
+ if(liquidity)await require('./liquidity-local.cjs')({input,c,provider,manifest,call,keys,p:result.profile,observers})
  if(atomic)await require('./atomic19.cjs')({provider,call,observers,p})
  await assert.rejects(R.verify(key,{...input,minMargin:String(BigInt(input.minMargin)+1n)},manifest,call),/STATE_MISMATCH/)
 }

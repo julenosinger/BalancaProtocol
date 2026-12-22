@@ -2,29 +2,17 @@
 // Offline unsigned plans and read-only checks. No signer or broadcast transport.
 const E=require('../vault/node_modules/ethers')
 const pin=require('../vault/forge-build.json')
-const {pins,nominated,check,reason}=require('./config.cjs')
+const {check,reason}=require('./config.cjs')
 const C=require('./chain.cjs')
 const {context,head,contracts}=require('./fleet.cjs')
 const {stringify}=require('./cycle.cjs')
-const roles='treasury guardian recoveryAdmin reporter verifier account reconciler witness operator'.split(' ')
-const limits='target maxSize minInventory maxInventory maxGrossExposure maxSkew dailyVolumeLimit maxPosition maxResidual minMargin dailyLimit'.split(' ')
+const {roles,limits,identities,amounts,predicted,address}=require('./activation21/identities.cjs')
 function plan(key,input){
  const {c}=context(key)
  check(c.family==='Elysium'&&input.chain===c.chain,'WRONG_CHAIN')
- const r=Object.fromEntries(roles.map(k=>[k,E.getAddress(input[k])]))
- const deny=[E.ZeroAddress,c.usdc,c.wrapped]
- if(key==='mainnet')deny.push(...roles.map(k=>pins[k]),nominated,pins.amm,pins.mandate,pins.base,pins.usd)
- check(new Set(Object.values(r)).size===roles.length&&Object.values(r).every(x=>BigInt(x)>65535n&&
-  !deny.some(d=>x.toLowerCase()===d.toLowerCase())),'ROLE_ISOLATION')
- const q=Object.fromEntries([...limits,'nonce'].map(k=>{
-  check(typeof input[k]==='string'&&/^(0|[1-9]\d{0,77})$/.test(input[k]),'RAW_INTEGER_REQUIRED')
-  return [k,BigInt(input[k])]
- }))
- check(q.nonce+8n<2n**64n&&q.minInventory<=q.target&&q.target<=q.maxInventory&&q.maxInventory<=q.maxGrossExposure&&
-  q.maxSize>0n&&q.dailyVolumeLimit>=q.maxSize&&q.maxSkew>0n&&q.minMargin>0n&&q.maxPosition>0n&&q.dailyLimit>0n,'INVALID_LIMITS')
- const address=n=>E.getCreateAddress({from:r.treasury,nonce:q.nonce+n})
- const amm=address(0n),mandate=address(1n)
- check(![amm,mandate].some(a=>Object.values(r).includes(a)||deny.includes(a)),'ADDRESS_COLLISION')
+ const r=identities(key,input),q=amounts(input)
+ const {amm,mandate}=predicted(r.treasury,q.nonce)
+ for(const a of [amm,mandate])check(!Object.values(r).includes(a)&&address(key,a)===a,'ADDRESS_COLLISION')
  const actions=[]
  function step(name,to,data){actions.push({name,chainId:c.chain,nonce:q.nonce+BigInt(actions.length),from:r.treasury,to,value:'0x0',data,dataHash:E.keccak256(data)})}
  function creation(name,args){

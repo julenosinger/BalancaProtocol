@@ -4,6 +4,11 @@ const fs=require('node:fs'),crypto=require('node:crypto')
 const page=fs.readFileSync('index.html','utf8')
 const names=['index.html','vault/sample.json',...Array.from(page.matchAll(/(?:href|src)="([a-z0-9./-]+\.(?:js|css))"/g),m=>m[1])]
 const files=Object.fromEntries(names.map(f=>['/'+f,fs.readFileSync(f,'utf8')]))
+const ui=fs.readFileSync('worker/identities.html','utf8')
+files['/mainnet/setup']=ui.replace('/* BASE21 */',page.split('<style>')[1].split('html{scroll-behavior')[0])
+ .replace('<!-- LOGO21 -->',page.match(/<header>.*?(<svg.*?<\/svg>)/)[1])
+files['/mainnet/identities.js']=buildSync({entryPoints:['worker/identities.cjs'],bundle:true,platform:'browser',
+ target:'es2022',minify:true,write:false,legalComments:'inline'}).outputFiles[0].text
 const hash=crypto.createHash('sha256').update(page.split('<script>')[1].split('</script>')[0]).digest('base64')
 const headers={
  'Content-Security-Policy':"default-src 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://testnet-rpc.elysium.kinetiq.xyz https://rpc.elysium.kinetiq.xyz https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz https://gateway-api.circle.com https://gateway-api-testnet.circle.com https://rpc.hyperliquid.xyz https://rpc.hyperliquid-testnet.xyz https://rpc.mainnet.arc.io https://rpc.testnet.arc.io; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
@@ -12,11 +17,13 @@ const headers={
 const code=buildSync({stdin:{contents:`import {journal} from './worker/journal.mjs'
 import {protocol,tick} from './worker/protocol.mjs'
 import {wallet} from './worker/wallet.mjs'
+import {activation} from './worker/activation.mjs'
 import {live,market} from './worker/live.mjs'
 const files=${JSON.stringify(files)}
 export default {async scheduled(event,env){await tick(env)},async fetch(req,env){
  const path=new URL(req.url).pathname
  if(path==='/api/wallet')return wallet(req)
+ if(path==='/api/activation')return activation(req,env)
  if(path==='/api/market')return market(req,env)
  if(path==='/api/live')return live(req,env)
  if(path==='/api/protocol'||path==='/api/protocol/health')return protocol(req,env)

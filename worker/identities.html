@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balança · Mainnet setup</title>
+<style>
+/* BASE21 */
+.setup{max-width:1060px}.setup h1{margin-top:20px}a{color:var(--green);text-decoration:none}
+.setup section{margin-top:16px}.setup .fields{display:grid;grid-template-columns:1fr 1fr;gap:16px 22px;margin-top:18px}
+.setup input{width:100%;cursor:text;margin:7px 0;background:var(--bg);min-width:0;font-variant-numeric:tabular-nums}
+.setup label{display:block;min-width:0;color:var(--ink);font-weight:bold}.setup label small{display:block;font-weight:normal;line-height:1.5}
+.setup .row{align-items:center}.setup .buttons{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.setup input[aria-invalid=true]{border-color:var(--red)}.setup button:disabled{opacity:.55;cursor:default}
+.setup .output{overflow-wrap:anywhere;line-height:1.7;white-space:pre-line}
+.setup summary{font-weight:bold;font-size:16px;cursor:pointer}
+header a{display:flex;gap:10px;align-items:center;color:var(--ink)}
+header svg{width:36px;height:36px}
+@media(max-width:800px){.setup .fields{grid-template-columns:1fr}.setup section{padding:16px}.setup h1{font-size:25px}}
+</style><script src="/mainnet/identities.js" defer></script></head>
+<body><header><a href="/#mainnet/overview"><!-- LOGO21 --><strong>Balança</strong></a>
+<div class="row"><span class="tag">Elysium Mainnet · 99901</span><select id="theme" aria-label="Color theme"><option>System</option><option>Dark</option><option>Light</option></select></div></header>
+<main class="setup">
+<div class="row"><a href="/#mainnet/overview">← Overview</a><a href="/api/activation?network=mainnet">Operations monitor ↗</a></div>
+<h1>Mainnet setup</h1><p class="dim">Prepare an unsigned configuration for the V4 deployment assistant. Nothing is deployed or transferred here.</p>
+<p class="dim" id="monitor" role="status">Checking the last finality snapshot…</p>
+<section><div class="row"><h2>1 · Treasury</h2><button id="connect">Use connected wallet</button></div>
+<p class="dim">Use a dedicated Mainnet wallet. Only the public address is needed. Do not enter recovery words or private keys.</p>
+<div id="treasuryField" class="fields"></div>
+<div class="buttons"><button id="check" class="primary">Check balance &amp; nonce</button></div>
+<p role="status" class="output" id="result">The Treasury check also predicts both contract addresses and checks for collisions.</p>
+</section>
+<section><div class="row"><h2>2 · Independent identities</h2><span class="tag" id="count">0 / 9</span></div>
+<p class="dim">Each role needs a distinct address. Import an existing public configuration or fill in only the addresses available now.</p>
+<div class="fields" id="fields"></div>
+<div class="buttons"><button id="load">Import public JSON</button><input id="file" type="file" accept=".json" hidden><button id="draft">Save public draft</button></div>
+</section>
+<section><details id="risk"><summary>3 · Risk limits</summary>
+<p class="dim">Enter human-readable amounts. Export converts them to contract units. No Testnet values are preselected.</p>
+<div class="fields" id="amounts"></div></details></section>
+<section><h2>4 · Review &amp; export</h2>
+<p class="dim">Export requires nine verified formats, valid limits and a new RPC check. The deployment assistant revalidates the nonce before each action. The market starts paused with the Operator revoked.</p>
+<div class="buttons"><button id="export" class="primary">Validate &amp; export roles.json</button><button id="reset">Clear fields</button></div>
+<p class="output" id="notice" role="status"></p></section>
+<footer>Public drafts stay on your device. RPC reads use the public Elysium Mainnet endpoint. An address alone does not prove wallet ownership. No signing request is available.</footer>
+</main></body></html>
