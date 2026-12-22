@@ -539,7 +539,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
   <label>Slippage · bps <input id="feedSlippage" inputmode="numeric"></label>
   <label>Funding · signed bps <input id="feedFunding"></label></div>
   <button id="loadPrices">Read HyperEVM L1 prices</button>
-  <button id="sendObservation">Review market observation</button>
+  <button id="sendObservation">Review market observation</button><small id="priceStatus" role="status" hidden></small>
  </details>
  </div>
  <div id="riskActions" hidden>
@@ -560,10 +560,10 @@ body[data-env="testnet"]{--accent:var(--blue)}
  <div id="swapPreview" hidden>
   <div id="swapHistory" hidden></div>
   <h3>PropAMM swap</h3>
-  <div class="row"><label>Direction <select id="forgeDirection"><option value="buy">Buy base</option><option value="sell">Sell base</option></select></label>
-  <label>Base amount <input id="forgeSize" inputmode="decimal" autocomplete="off"></label>
+  <div class="row"><label>Direction <select id="forgeDirection"><option value="buy">USDC → WHYPE</option><option value="sell">WHYPE → USDC</option></select></label>
+  <label>WHYPE amount <input id="forgeSize" inputmode="decimal" autocomplete="off"></label>
   <label>Trader address <input id="forgeTrader" placeholder="0x…" autocomplete="off"></label>
-  <button id="forgeQuote">Prepare unsigned swap</button><button id="approveSwap">Review allowance</button>
+  <button id="forgeQuote">Get contract quote</button><button id="approveSwap">Review approval</button>
   <button id="sendSwap">Review swap in wallet</button></div>
   <p>Allowance and swap require separate confirmations. Only the quoted input is requested. Changing the network cancels the review.</p>
  </div>

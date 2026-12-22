@@ -20,6 +20,7 @@ function pairs(id,rows){
  }
 }
 function mount({context,manifest,after,lock,update}){
+ const Swap=require('./swap20.cjs'),panel=Swap.mount(execute)
  let tab,network,from,selection,selected,s,w,action,controller=new AbortController(),run=0
  let checking=false,busy=false,updating=false,following=false,edited=false,lastPoll=0,backoff=0,notice='',dirty=false
  const side=()=>$('lpToken').value
@@ -93,6 +94,9 @@ function mount({context,manifest,after,lock,update}){
   pairs('lpEstimate',rows)
  }
  function paint(){
+  for(const id of ['forgeQuote','approveSwap','sendSwap','deskReview']){
+   $(id).disabled=busy||updating
+  }
   if(!active())return
   const {view,verified}=context(),x=view?.key===network.key?view:null
   const a=x?.market,summary=verified?.summary
@@ -150,7 +154,8 @@ function mount({context,manifest,after,lock,update}){
   $('lpForm').hidden=true;$('lpSettings').open=false;$('lpAmount').value='';$('lpToken').value='base'
   for(const id of ['lpAdd','lpRemove'])$(id).setAttribute('aria-expanded','false')
   for(const id of inputs)$(id).value=''
-  put('lpNotice','')
+  put('lpNotice','');put('priceStatus','');$('priceStatus').hidden=true
+  for(const k of ['Reference','Oracle','Mark','Depth','Spread','Volatility','Slippage','Funding'])$('feed'+k).value=''
  }
  async function read(c,signal,progress){
   const m=await manifest(c,signal)
@@ -210,13 +215,17 @@ function mount({context,manifest,after,lock,update}){
   const next=$('address').textContent.trim()
   const who=next&&/^0x[0-9a-f]{40}$/i.test(next)?getAddress(next):null
   if(network!==c||who!==from||selection!==ctx.selection){
-   if(from&&who!==from)$('forgeTrader').value=''
+   if(who||from)$('forgeTrader').value=who||''
+   $('forgeTrader').readOnly=!!who
+   $('forgeTrader').parentElement.hidden=!!who
+   panel.clear()
    reset();network=c;from=who;selection=ctx.selection
   }
   const different=tab!==ctx.tab
+  if(different)panel.clear()
   tab=ctx.tab
   $('liquidityManager').hidden=!active()
-  if(different&&!active()&&!busy){controller.abort();controller=new AbortController();run++;updating=checking=false}
+  if(different&&!active()&&!busy&&!updating){controller.abort();controller=new AbortController();run++;checking=false}
   history();paint()
   if(active())poll()
  }
@@ -256,6 +265,7 @@ function mount({context,manifest,after,lock,update}){
    if(current.included&&!check.included){notice='Inclusion lost · recover the receipt before signing.';dirty=true;w=null}
    if(!current.included&&check.included){
     if(!check.reverted){
+     if(check.kind==='swap'||check.kind==='approve')panel.clear()
      if(check.kind==='setLimits')edited=false
      if(check.kind==='wrap'){$('lpWrapPanel').open=false;$('lpWrapAmount').value=''}
      if(['withdraw','deposit'].includes(check.kind))$('lpAmount').value=''
@@ -305,12 +315,14 @@ function mount({context,manifest,after,lock,update}){
   }finally{following=false}
  }
  async function swapPlan(fresh,mode,who,signal){
-  const buy=$('forgeDirection').value==='buy',size=O.amount($('forgeSize').value,18)
+  const {buy,size}=panel.input()
   const q=await O.trade(fresh,who,buy,size)
+  ensure(Date.now()<q.until,'Quote expired. Request a fresh quote.')
   if(mode==='forgeQuote'){
    const enough=q.w.balance>=q.required&&q.w.allowance>=q.required
    const gas=enough?await fresh.raw('eth_estimateGas',[q.tx]).catch(()=>null):null
-   return {unsigned:true,detail:q.detail,gas:gas?String(BigInt(gas)):null,request:q.tx,block:fresh.b.height,
+   return {unsigned:true,expires:Math.min(q.until,fresh.b.time+15000),
+    next:q.w.balance<q.required?null:enough?'sendSwap':'approveSwap',detail:q.detail,gas:gas?String(BigInt(gas)):null,request:q.tx,block:fresh.b.height,
     status:q.w.balance<q.required?'Insufficient balance':!enough?'Approval required':'Contract quote · rechecked at review'}
   }
   ensure(q.w.balance>=q.required,'Insufficient token balance.')
@@ -319,27 +331,68 @@ function mount({context,manifest,after,lock,update}){
   if(view?.market?.address===fresh.a.address&&view.market.account===fresh.h.values.account&&view.freshInfo&&
     Position.fresh(view.accountTime)&&view.position!=null&&view.free!=null){
    evidence={observedAt:Math.min(view.accountTime,view.stamp),position:view.position,margin:view.free*10n**12n,oracle:view.oracle,mark:view.mark}
-  }else evidence=await H.observe(fresh.c,BalanceData.post,fresh.h.values.account,'HYPE',signal)
+  }else{
+   evidence=await H.observe(fresh.c,BalanceData.post,fresh.h.values.account,'HYPE',signal)
+   ensure(evidence.index===(fresh.c.env==='testnet'?135:159)&&evidence.lot===10n**16n,'Verify the HYPE instrument and lot size.')
+  }
   ensure(H.withinBand(evidence.oracle,evidence.mark),'Mark deviates from oracle by over 1%.')
   ensure(evidence.position===fresh.position&&fresh.marginFresh&&fresh.nativeAligned,'Reconcile the position before swapping.')
   ensure(evidence.margin>=fresh.minMargin*10n**12n||fresh.marginDeficit,'Reconcile the margin change before swapping.')
   ensure(Position.fresh(evidence.observedAt),'Exchange evidence expired.')
   const plan=mode==='approveSwap'?O.approval(fresh,who,q.v,q.w.allowance,q.required):q
   if(mode==='sendSwap')ensure(q.w.allowance>=q.required,'Approval required.')
-  return {...plan,evidenceTime:evidence.observedAt}
+  return {...plan,evidenceTime:evidence.observedAt,until:q.until}
  }
  async function execute(mode,again=false){
   const c=network,id=run,account=from,provider=window.ethereum,signal=controller.signal
   const swap=['forgeQuote','approveSwap','sendSwap'].includes(mode),quote=mode==='forgeQuote'
-  const target=swap?'protocolAction':'lpNotice'
-  const valid=()=>id===run&&account===from&&network===c&&provider===window.ethereum&&!signal.aborted
+  const prices=['loadPrices','sendReference','sendObservation'].includes(mode)
+  const home=tab==='homeTab',target=prices?'priceStatus':swap?'v4Message':'lpNotice'
   if(busy||updating)return
+  const ticket=swap?panel.reveal(home):null
+  const valid=()=>(!swap||panel.current(ticket))&&id===run&&account===from&&network===c&&provider===window.ethereum&&!signal.aborted
   if(!lock(true)){notice='Verification in progress. Please wait.';put(target,notice);return}
-  let started=false,renew=false
+  let started=false,renew=false,proposal,pinned
   busy=true;paint()
   try{
    ensure(c&&c.family==='Elysium','Choose the deployed market.')
-   const who=quote&&$('forgeTrader').value.trim()?getAddress($('forgeTrader').value.trim()):account
+   const who=account||(quote&&$('forgeTrader').value.trim()?getAddress($('forgeTrader').value.trim()):null)
+   if(prices){
+    $('priceStatus').hidden=false
+    put(target,'Checking Hyperliquid Info and HyperEVM L1Read…')
+    const view=await Swap.remote(c,false,1n,signal)
+    if(!valid())return
+    Swap.showFeed(view)
+    if(mode==='loadPrices')return
+    ensure(view.oracle?.ready,'No publishable observation · '+view.oracle?.issues.join(' · '))
+    proposal=view
+   }
+   if(quote&&!selection&&['testnet','mainnet'].includes(c.key)){
+    const {buy,size}=panel.input()
+    const view=await Swap.remote(c,buy,size,signal).catch(()=>null)
+    if(!valid())return
+    const st=view?.state
+    if(st&&st.amm===(context().view?.market?.address||require('../automation/config.cjs').postRotation.amm)&&
+       Position.fresh(Number(st.block.timestamp)*1000)){
+     if(st.paused){put(target,'Market paused · no executable swap.');return}
+     const why=Swap.rejection(st,view.oracle)
+     if(why){
+      put(target,why)
+      if(who){
+       const w=await O.wallet({call:ChainRegistry.rpc(c,signal),b:{tag:st.block.number},a:{address:st.amm},
+        base:{token:c.wrapped},quote:{token:c.usdc}},buy?'quote':'base',who).catch(()=>null)
+       if(valid())put(target,why+' Wallet balance '+(w?fmt(w.balance,buy?6:18)+(buy?' USDC':' WHYPE'):'unavailable'))
+      }
+      return
+     }
+     if(!who&&st.quote.value){
+      const q=st.quote.value
+      put(target,'V4 · block '+Number(st.block.number)+' · '+fmt(BigInt(q.input),buy?6:18)+(buy?' USDC':' WHYPE')+
+       ' → '+fmt(BigInt(q.output),buy?18:6)+(buy?' WHYPE':' USDC')+' · Connect your wallet to review.')
+      return
+     }
+    }
+   }
    ensure(who,'Connect the required wallet.')
    if(swap&&!quote)ensure(!$('forgeTrader').value.trim()||getAddress($('forgeTrader').value.trim())===account,'Use the connected trader address.')
    if(!quote){
@@ -353,9 +406,12 @@ function mount({context,manifest,after,lock,update}){
    const fresh=await read(c,signal,progress)
    ensure(valid(),'Wallet or market changed.')
    let plan
-   if(swap){
+   if(prices){
+    plan=Swap.pricing(fresh,who,mode,proposal)
+   }else if(swap){
+    pinned=fresh.b.height
     plan=await swapPlan(fresh,mode,who,signal)
-    if(quote){if(valid())put(target,JSON.stringify(plan,(_,v)=>typeof v==='bigint'?String(v):v,2));return}
+    if(quote){if(valid()){ensure(plan.expires>Date.now(),'Quote expired. Request a new quote.');panel.present(plan,home)};return}
    }else if(mode==='wrap'){
     ensure(action==='deposit'&&side()==='base'&&$('lpWrapPanel').open,'Open the separate wrap form.')
     plan=await O.wrap(fresh,account,O.amount($('lpWrapAmount').value,18))
@@ -373,7 +429,7 @@ function mount({context,manifest,after,lock,update}){
    progress('Simulating · checking balance, nonce and gas')
    const p=await O.simulate(fresh,plan)
    ensure(valid(),'Wallet or market changed.')
-   const expires=Math.min(p.block.time,p.evidenceTime??Infinity)+15000
+   const expires=Math.min(Math.min(p.block.time,p.evidenceTime??Infinity)+15000,p.until??Infinity)
    const rows={Action:L.title[p.kind],Network:c.family+' '+c.name+' · '+c.chain,Signer:account,Destination:p.tx.to,
     ...p.detail,'Estimated gas':BigInt(p.gas),'Estimated network fee':fmt(BigInt(p.gas)*BigInt(p.price))+' HYPE',
     'Native value':fmt(BigInt(p.tx.value))+' HYPE','Pending nonce':BigInt(p.nonce),'Block / revision':p.block.height+' / '+p.revision,Simulation:'Passed · eth_call'}
@@ -395,21 +451,26 @@ function mount({context,manifest,after,lock,update}){
     if(result?.included)break
    }
    const text=L.status(result||row)+' · '+row.hash
-   if(valid()){put(target,text);notice=text}
+   if(valid()||swap&&result?.included&&id===run){
+    put(target,text);notice=text
+    if(swap)panel.receipt(home,c,row.hash)
+   }
    TxReview.finish(text,!!result?.reverted)
   }catch(e){
-   if(started)TxReview.failure(e)
+   if(started)TxReview.failure(swap&&e.revertData?Error(Swap.readable(e)):e)
    if(valid()){
-    const msg=(Number(e.code)===4001?'Transaction rejected · ':quote?'Quote unavailable · ':'Transaction failed or unconfirmed · ')+e.message
-    if(!swap)notice=msg
+    const msg=(Number(e.code)===4001?'Transaction rejected · ':quote?'':'Transaction failed or unconfirmed · ')+(quote?Swap.quoteError(e,pinned):swap?Swap.readable(e):e.message)
+    if(!swap&&!prices)notice=msg
     put(target,msg);history()
    }
   }finally{
    busy=false;lock(false)
    if(valid()){
     if(renew)return execute(mode,true)
-    tick();paint()
+    tick()
    }
+   // Editing the amount invalidates the old ticket, but must release the quote controls.
+   paint()
   }
  }
  $('lpSubmit').onclick=()=>{

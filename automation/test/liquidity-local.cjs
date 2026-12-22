@@ -108,9 +108,28 @@ module.exports=async function run({input,c,provider,manifest,call,keys,p}){
   assert(after.quote.fees>s.quote.fees)
   await assert.rejects(call('eth_call',[ready.tx,'latest']))
  }
+ if(process.env.SWAP_BROWSER==='1'){
+  const slot=await call('evm_snapshot')
+  try{
+   const refreshPrices=async()=>{
+    const t=(await provider.getBlock('latest')).timestamp
+    await (await v.connect(actor('verifier')).attest(60n*U,t)).wait()
+    await (await v.connect(actor('reporter')).observe([60n*U,60n*U,10n*Q,t,5,1,1,0])).wait()
+   }
+   await require('./liquidity-browser.cjs')({manifest,owner,call,c,swapOnly:true,refreshPrices})
+  }finally{
+   await call('anvil_setIntervalMining',[0])
+   assert.equal(await call('evm_revert',[slot]),true)
+   await call('evm_setAutomine',[true])
+   // The browser can run longer than the restored head's freshness budget.
+   const restored=await call('eth_getBlockByNumber',['latest',false])
+   await call('evm_setNextBlockTimestamp',[Math.max(Math.floor(Date.now()/1000),Number(restored.timestamp)+1)])
+   await call('evm_mine')
+  }
+ }
  s=await state()
  await send(s,O.manual(s,owner,'pause'))
  assert.equal((await state()).paused,true)
- if(process.env.CHROME)await require('./liquidity-browser.cjs')({manifest,owner,call,c})
+ if(process.env.CHROME&&process.env.SWAP_BROWSER!=='1')await require('./liquidity-browser.cjs')({manifest,owner,call,c})
  console.log('PASS V4 liquidity and both swap directions',c.chain)
 }

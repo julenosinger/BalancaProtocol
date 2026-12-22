@@ -3,6 +3,18 @@ import Registry from '../multi/registry.js'
 import {postRotation as deployment} from '../automation/config.cjs'
 const names=['testnet','mainnet']
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
+export async function market(req,env){
+ if(req.method!=='GET')return reply({error:'Read only'},405)
+ const match=/^\?network=(testnet|mainnet)&buy=([01])&size=([1-9]\d{0,38})$/.exec(new URL(req.url).search)
+ if(!match||BigInt(match[3])>=1n<<128n)return reply({error:'Invalid market request'},400)
+ const [,key,side,size]=match,buy=side==='1'
+ try{
+  const r=await env.LIVE.prepareMarket({key,buy,size})
+  if(r.error)return reply({error:r.error,retryAt:r.retryAt},r.error==='RPC_BUDGET'?429:503)
+  if(r.key===key&&r.buy===buy&&r.size===size&&r.chain===Registry.get(key).chain&&r.writes===0&&r.maySign===false)return reply(r)
+ }catch{}
+ return reply({error:'Market service unavailable'},503)
+}
 export async function live(req,env){
  const url=new URL(req.url),key=url.searchParams.get('network')
  if(req.method!=='GET')return reply({error:'Read only'},405)

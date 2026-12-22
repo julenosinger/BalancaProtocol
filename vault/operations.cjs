@@ -160,17 +160,18 @@ async function reserve(s,from,side,action,n,approve){
 async function trade(s,from,buy,size){
  const reason=permission(s,from,'swap');ensure(!reason,reason)
  const side=buy?'quote':'base',v=s[side],out=buy?s.base:s.quote
- const [q,w,m]=await Promise.all([prepare(s.contracts,s.b,buy,String(size),from),wallet(s,side,from),s.a.read('market')])
+ const [q,w,m,[rt]]=await Promise.all([prepare(s.contracts,s.b,buy,String(size),from),wallet(s,side,from),s.a.read('market'),s.a.read('referenceTime')])
+ const until=Math.min(Number(rt)+30,Number(m.time)+30,q.deadline)*1000
  const args=s.a.iface.decodeFunctionData('swap',q.data)
  const [price]=await s.a.read('quote',[buy,size])
  const mid=(m.oracle+m.mark)/2n
  ensure(mid>0n&&price.input===q.maxInput&&price.output===q.minOutput&&args.version===s.revision,'Quote changed.')
  const detail={Direction:v.symbol+' → '+out.symbol,Input:fmt(q.maxInput,v.dp)+' '+v.symbol,
   'Min received':fmt(q.minOutput,out.dp)+' '+out.symbol,'Pool fee':fmt(price.fee,6)+' USDC',
-  'Price impact vs mid':fmt(abs(price.price-mid)*1000000n/mid,4)+'%','Slippage':'0% · exact V4 quote',
+  'Contract price':fmt(price.price,6)+' USDC','Price impact vs mid':fmt(abs(price.price-mid)*1000000n/mid,4)+'%','Slippage':'0% · exact V4 quote',
   Balance:fmt(w.balance,v.dp),Allowance:fmt(w.allowance,v.dp),'Swap nonce':args.nonce,
-  Deadline:new Date(q.deadline*1000).toISOString()}
- return {kind:'swap',tx:{from,to:q.to,data:q.data,value:q.value},detail,required:q.maxInput,v,w}
+  Deadline:new Date(q.deadline*1000).toISOString(),'Quote valid until':new Date(until).toISOString()}
+ return {kind:'swap',until,tx:{from,to:q.to,data:q.data,value:q.value},detail,required:q.maxInput,v,w}
 }
 async function simulate(s,plan){
  fresh(s)

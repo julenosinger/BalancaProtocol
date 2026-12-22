@@ -2,7 +2,7 @@
 // Hyperliquid feed quantities/prices are normalized to 18 decimals by sources.js.
 // An unsigned proposal is never evidence of inclusion or authority to sign.
 const {candleVolatility,estimate}=require('./analysis.js')
-const {parseUnits,Interface}=require('ethers')
+const {parseUnits,Interface}=require('../automation/readonly-ethers.mjs')
 const abi=new Interface(require('../vault/BalancaAMM.abi.json'))
 const abs=x=>x<0n?-x:x,min=(x,y)=>x<y?x:y,ceil=(x,y)=>(x+y-1n)/y
 const one=10n**18n,scale=10n**12n

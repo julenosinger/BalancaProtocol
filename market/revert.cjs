@@ -1,5 +1,5 @@
 'use strict'
-const {Interface}=require('ethers')
+const {Interface}=require('../automation/readonly-ethers.mjs')
 const abi=new Interface([...require('../vault/BalancaAMM.abi.json'),...require('../vault/HedgeMandate.abi.json').filter(x=>x.type==='error')])
 const hints={
  stale:'On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required.',

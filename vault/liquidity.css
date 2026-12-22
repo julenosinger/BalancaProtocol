@@ -29,6 +29,11 @@
 #liquidityManager .lp-layout dl dd{text-align:right}
 #liquidityManager :is(details,#lpNotice:not(:empty)){border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #liquidityManager .lp-input{display:flex;gap:8px;align-items:center;margin:7px 0;background:var(--bg);border-radius:10px;border:1px solid var(--line);padding:7px}
+#liquidityManager #lpMax{white-space:nowrap;overflow-wrap:normal;flex:0 0 auto;min-width:max-content}
+#v4Result{font-size:.92em;margin-top:12px;overflow-wrap:anywhere}
+#v4Result dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px}
+#v4Result dd{margin:0;text-align:right}
+#v4Result button{width:100%}
 #liquidityManager .lp-input input{min-width:0;margin:0;padding:8px 4px;font-size:21px;border:0;background:transparent}
 #liquidityManager #lpMax{background:none;border:0;padding:9px}
 #lpSubmit{width:100%}

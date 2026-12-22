@@ -153,6 +153,17 @@ export async function checkpointIndex(env,m,p=deployment){
  const r=await env.LIVE.fetch('https://observer.internal/live?network='+m.network+'&index=1',{signal:AbortSignal.timeout(6000)})
  check(r.ok,'Observer unavailable')
  const v=await r.json(),o=v.observed,f=o?.finalized,row=o?.checkpoint
+ if(v.network===m.network&&v.chain===p.chain&&o?.provider==='Alchemy'&&o.chain===p.chain&&v.writes===0&&v.maySign===false&&
+    o.live?.state?.amm===p.amm&&o.live.state.mandate===p.mandate&&o.marked?.length){
+  const pending=o.marked.slice(-12).map(mark=>{
+   const snap=JSON.parse(mark.body)
+   check(snap.market===p.market&&snap.base.token===p.base&&snap.quote.token===p.usd&&
+    mark.height>0&&mark.height<=Number(f.number)&&mark.stamp<=Number(f.timestamp)*1000&&/^0x[a-f0-9]{64}$/i.test(mark.hash)&&
+    snap.indicative.source==='Hyperliquid Info'&&Math.abs(mark.stamp-snap.indicative.received)<=15000,'Wrong indicative checkpoint')
+   return sql(env.DB,'INSERT OR IGNORE INTO observations VALUES(?,?,?,?,?)',m.id,mark.height,mark.hash,mark.stamp,mark.body)
+  })
+  await env.DB.batch(pending)
+ }
  if(!row)return false
  check(v.network===m.network&&v.chain===p.chain&&o.chain===p.chain&&v.writes===0&&v.maySign===false&&o.provider==='Alchemy'&&
   f.hash===row.hash&&/^0x[a-f0-9]{64}$/i.test(row.hash)&&row.height===Number(BigInt(f.number))&&row.height>0&&

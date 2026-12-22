@@ -4,7 +4,7 @@ const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 const {pathToFileURL}=require('node:url')
 const {resolve}=require('node:path')
-module.exports=async function exercise({manifest,owner,call,c}){
+module.exports=async function exercise({manifest,owner,call,c,swapOnly=false,refreshPrices}){
  assert.match(await call('web3_clientVersion'),/anvil/i)
  await call('anvil_setIntervalMining',[1])
  const browser=await chromium.launch({executablePath:process.env.CHROME})
@@ -24,15 +24,23 @@ module.exports=async function exercise({manifest,owner,call,c}){
    }else assert.match(method,/^eth_(call|chainId|estimateGas|get\w+|gasPrice)$/)
    return call(method,params)
   })
-  await page.addInitScript(({url})=>{
+  await page.addInitScript(({url,info,index,swapOnly})=>{
    window.ethereum={on(){},removeListener(){},request:({method,params})=>lab(method,params)}
    window.fetch=async(endpoint,opts)=>{
+    if(swapOnly&&String(endpoint)===info){
+     const type=JSON.parse(opts.body).type
+     const universe=Array.from({length:index+1},(_,i)=>({name:i===index?'HYPE':'LOCAL-'+i,szDecimals:2}))
+     const context=universe.map(()=>({oraclePx:'60',markPx:'60',funding:'0'}))
+     const fixtures={metaAndAssetCtxs:[{universe},context],l2Book:{time:Date.now(),coin:'HYPE',levels:[[{px:'59.99'}],[{px:'60.01'}]]},
+      clearinghouseState:{time:Date.now(),assetPositions:[],marginSummary:{totalMarginUsed:'0',accountValue:'100'}}}
+     return Response.json(fixtures[type]||[])
+    }
     if(!String(endpoint).includes(new URL(url).hostname)||!opts?.body)return Response.json({error:'isolated lab'},{status:404})
     const body=JSON.parse(opts.body)
     const read=async({method,params,id})=>({id,jsonrpc:'2.0',result:await lab(method,params)})
     return Response.json(Array.isArray(body)?await Promise.all(body.map(read)):await read(body))
    }
-  },{url:c.rpcURL})
+  },{url:c.rpcURL,info:c.infoURL,index:c.key==='testnet'?135:159,swapOnly})
   await page.goto(pathToFileURL(resolve('index.html')).href+'#'+c.key+'/liquidity')
   await page.locator('#lpAdd').waitFor()
   await page.setInputFiles('#forgeManifest',{name:'lab.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(manifest))})
@@ -48,6 +56,40 @@ module.exports=async function exercise({manifest,owner,call,c}){
    console.log('Browser',c.key,result.slice(0,65))
    assert.match(result,/confirmed/)
    await page.click('#txCancel')
+  }
+  if(swapOnly){
+   await wait(()=>!lpPause.disabled)
+   await page.click('#homeTab')
+   await page.fill('#deskAmount','0.0005')
+   await refreshPrices()
+   await page.click('#deskReview')
+   const ready=()=>wait(()=>document.querySelector('#v4Message')?.textContent.includes('block '))
+   await ready()
+   assert.match(await page.innerText('#v4Message'),/Approval required/)
+   await review('#v4Result button',/Approval/)
+   await wait(()=>!txReview.open)
+   await refreshPrices()
+   await page.click('#deskReview')
+   await ready()
+   assert.match(await page.innerText('#v4Message'),/Contract quote/)
+   await review('#v4Result button',/Swap/)
+   await page.click('#tradeTab')
+   await page.selectOption('#forgeDirection','buy')
+   await page.fill('#forgeSize','0.0005')
+   await wait(()=>!forgeQuote.disabled)
+   await refreshPrices()
+   await page.click('#forgeQuote')
+   await ready()
+   assert.match(await page.innerText('#v4Message'),/Approval required/)
+   await review('#approveSwap',/Approval/)
+   await refreshPrices()
+   await review('#sendSwap',/Swap/)
+   await page.click('#eventsTab')
+   assert.equal(await page.locator('#manualHistory a').count(),4)
+   assert.deepEqual(faults,[])
+   assert.equal(sent.length,4)
+   console.log('PASS local browser exact approvals, Overview sell and Trading buy',c.chain)
+   return
   }
   await wait(()=>!lpResume.disabled)
   if(process.env.WRAP_LAB_DIR){
@@ -82,7 +124,7 @@ module.exports=async function exercise({manifest,owner,call,c}){
   assert.deepEqual(faults,[])
   console.log('PASS UI approvals, deposit, withdrawal, pause, resume, Activity',c.chain)
  }catch(e){
-  console.error(JSON.stringify(await page.evaluate(()=>[lpNotice.textContent,lpStatus.textContent,lpHint.textContent,lpSubmit.textContent,lpRole.textContent,txReview.innerText.slice(-320),forgeStatus.textContent])),faults)
+  console.error(JSON.stringify(await page.evaluate(()=>[document.querySelector('#v4Message')?.innerText,lpNotice.textContent,lpStatus.textContent,lpHint.textContent,lpSubmit.textContent,lpRole.textContent,txReview.innerText.slice(-320),forgeStatus.textContent])),faults)
   throw e
  }finally{await browser.close()}
 }

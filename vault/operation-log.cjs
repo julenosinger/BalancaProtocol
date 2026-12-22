@@ -3,7 +3,7 @@ const {getAddress}=require('ethers')
 const {fresh,abi,erc,ensure,wrapper,verifyWrap}=require('./operations.cjs')
 const validHash=h=>/^0x[0-9a-f]{64}$/i.test(h)&&BigInt(h)>0n
 const same=(a,b)=>a?.toLowerCase()===b?.toLowerCase()
-const title={wrap:'Wrap HYPE',deposit:'Deposit',withdraw:'Withdrawal',resume:'Resume Market',pause:'Pause Market',
+const title={observe:'Report market',attest:'Attest reference',wrap:'Wrap HYPE',deposit:'Deposit',withdraw:'Withdrawal',resume:'Resume Market',pause:'Pause Market',
  setLimits:'Market configuration',swap:'Swap',approve:'Approval'}
 function journal(storage,chain,from){
  const key='balanca:manual-v4:'+chain+':'+getAddress(from)
@@ -35,15 +35,16 @@ function match(row,tx,hash){
 }
 function event(row,receipt){
  const {kind,tx}=row,i=kind==='wrap'?wrapper:kind==='approve'?erc:abi,args=i.decodeFunctionData(kind==='wrap'?'deposit':kind,tx.data)
- const name={wrap:'Transfer',deposit:'Capital',withdraw:'Capital',resume:'Unpaused',pause:'Paused',approve:'Approval',swap:'Swap',setLimits:'Risk'}[kind]
+ const name={observe:'Observation',wrap:'Transfer',deposit:'Capital',withdraw:'Capital',resume:'Unpaused',pause:'Paused',approve:'Approval',swap:'Swap',setLimits:'Risk'}[kind]
  return receipt.logs.some(l=>{
   if(!same(l.address,tx.to)||l.removed||!same(l.transactionHash,row.hash)||!same(l.blockHash,receipt.blockHash))return false
   const e=i.parseLog(l)
   if(e?.name!==name)return false
   const a=e.args
+  if(kind==='observe')return a[0]===BigInt(row.revision)+1n&&abi.encodeFunctionData('observe',[a[1]])===tx.data
   if(kind==='wrap')return BigInt(a[0])===0n&&same(a[1],tx.from)&&a[2]===BigInt(tx.value)
   if(kind==='approve')return same(a[0],tx.from)&&same(a[1],row.amm)&&a[2]===args[1]
-  if(kind==='swap')return same(a.trader,tx.from)&&a.buy===args[0]&&a.size===args[1]&&a.quote.input<=args[2]&&a.quote.output>=args[3]
+  if(kind==='swap')return same(a.trader,tx.from)&&a.buy===args[0]&&a.size===args[1]&&a.quote.input===args[2]&&a.quote.output===args[3]&&a.quote.version===args[5]
   if(kind==='setLimits')return args.every((v,k)=>v===a[k])
   if(name==='Capital')return same(a[0],args[0])&&a[1]>BigInt(row.revision)
   return same(a[0],tx.from)
@@ -62,7 +63,13 @@ async function receipt(raw,row,hash=row.hash){
  const [b,final]=await Promise.all([raw('eth_getBlockByNumber',[r.blockNumber,false]),raw('eth_getBlockByNumber',['finalized',false]).catch(()=>null)])
  ensure(same(b?.hash,r.blockHash)&&b.number===r.blockNumber,'Block changed · recovery required.')
  const reverted=r.status==='0x0'
- ensure(reverted||event(next,r),'Expected V4 or ERC-20 event missing. Inspect the receipt.')
+ if(!reverted&&row.kind==='attest'){
+  // V4 attest does not emit a log. Require an exact state match at inclusion.
+  const args=abi.decodeFunctionData('attest',tx.input)
+  const values=await Promise.all(['referencePrice','referenceTime'].map(async k=>
+   abi.decodeFunctionResult(k,await raw('eth_call',[{to:row.amm,data:abi.encodeFunctionData(k)},r.blockNumber]))[0]))
+  ensure(values.every((v,i)=>v===args[i]),'Reference state differs at inclusion.')
+ }else ensure(reverted||event(next,r),'Expected V4 or ERC-20 event missing. Inspect the receipt.')
  const finalized=!!final&&BigInt(final.number)>=BigInt(r.blockNumber)&&
   same((await raw('eth_getBlockByNumber',[final.number,false]))?.hash,final.hash)
  ensure(same((await raw('eth_getBlockByNumber',[r.blockNumber,false]))?.hash,r.blockHash),'Block reorganized · recover the receipt.')

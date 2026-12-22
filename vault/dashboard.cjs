@@ -29,6 +29,12 @@ function snapshotRow(row,s){
    const base=BigInt(d.base.reserves),mark=BigInt(d.mark??0)
    if(base>0n&&mark<=0n||base*mark/s.unit+BigInt(d.quote.reserves)!==BigInt(d.nav))return
   }
+  if(d.indicative){
+   const i=d.indicative
+   if(i.source!=='Hyperliquid Info'||!Number.isSafeInteger(i.received)||!Number.isSafeInteger(i.started)||
+      Math.abs(row.stamp-i.received)>15000||Math.abs(row.stamp-i.started)>15000||
+      BigInt(i.mark18)<=0n||BigInt(d.base.reserves)*BigInt(i.mark18)/10n**30n+BigInt(d.quote.reserves)!==BigInt(i.value))return
+  }
   return d
  }catch{ return }
 }
@@ -39,10 +45,11 @@ function series(snapshot,archive,hours,now=Date.now()){
   const t=row?.stamp
   if(!Number.isSafeInteger(t)||t<cutoff||t>now||t<pool.at(-1)?.t)continue
   const data=snapshotRow(row,snapshot)
-  if(data?.nav==null)continue
+  const point=data?.nav??data?.indicative?.value
+  if(point==null)continue
   // D1 is ordered by height descending. Keep the highest block in each second.
   if(t===pool.at(-1)?.t)pool.pop()
-  pool.push({t,value:BigInt(data.nav)})
+  pool.push({t,value:BigInt(point)})
  }
  let sum=0n
  const seen=new Set()
@@ -187,6 +194,11 @@ function mount(checkQuote){
   const ledger=projection?.market
   const history=ledger?{unit:10n**18n,summary:ledger,core:{coin:'HYPE',rows:projection.fills?.rows||[]}}:current
   const points=series(history,archive,hours)
+  if(ledger&&projection.nav!=null&&projection.freshInfo&&projection.stamp>=(points.pool.at(-1)?.t||0)&&
+    Math.abs(ledger.stamp-projection.stamp)<=15000){
+   if(projection.stamp===points.pool.at(-1)?.t)points.pool.pop()
+   points.pool.push({t:projection.stamp,value:projection.nav})
+  }
   const pnl=projection?MarketView.realized(projection,hours):points.hedge.at(-1)?.value
   put('deskPnl',dollars(pnl,18))
   put('pnlScope',pnl!=null?' · Hedge fills':'')
@@ -197,7 +209,7 @@ function mount(checkQuote){
   const green='var(--green)',purple='var(--lilac)'
   plot($('deskPoolMini'),points.pool,6,green)
   plot($('deskPnlMini'),points.hedge,18,purple)
-  const desc=selected==='pool'?'Pool value · USDC including capital flows':'Realized P&L · returned hedge fills only, before fees and funding'
+  const desc=selected==='pool'?'Pool value · USDC including capital flows and indicative Hyperliquid marks':'Realized P&L · returned hedge fills only, before fees and funding'
   $('deskStrategyPlot').setAttribute('aria-label',desc+' · '+hours+'h · UTC')
   plot($('deskStrategyPlot'),points[selected],selected==='pool'?6:18,selected==='pool'?green:purple,
    projection&&!ledger?(projection.key==='mainnet'?'No V4 deployment':'Pool data unavailable'):!history?waiting||'No verified market':
@@ -256,7 +268,7 @@ function mount(checkQuote){
    const dt=document.createElement('dt'),dd=document.createElement('dd')
    dt.textContent=name;dd.textContent=v;cost.append(dt,dd)
   }
-  const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':'Review in Trading'
+  const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':'Check V4 quote'
   put('deskRiskText',reason)
   const source=!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
   put('liveQuoteStatus',invalid?'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':
@@ -292,9 +304,13 @@ function mount(checkQuote){
  $('deskAmount').oninput=preview
  $('deskDownArrow').onclick=()=>{buy=!buy;flip();preview()}
  $('deskReview').onclick=()=>{
-  if(!current&&!projection){settings();return}
+  if(!current&&!projection&&!$('forgeManifest').files.length){settings();return}
   $('forgeDirection').value=buy?'buy':'sell'
   $('forgeSize').value=$('deskAmount').value
+  if($('forgeSize').value.trim()&&ChainRegistry.get($('netSelect').value).family==='Elysium'){
+   $('forgeQuote').click()
+   return
+  }
   $('tradeTab').click()
   $('swapPreview').scrollIntoView({block:'center'})
   $($('forgeSize').value?'forgeTrader':'forgeSize').focus({preventScroll:true})

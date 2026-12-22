@@ -875,6 +875,8 @@ async function pricing(s,mode){
 const positionModes=['readPosition','witnessPosition','confirmPosition','invalidatePosition']
 for(const mode of [...positionModes,'loadPrices','sendReference','sendObservation','forgeVerify','openMarket','publishMarket','syncMarket','listMarkets','nextEvents','forgeQuote','approveSwap','sendSwap','newProposal','buildOrder','sendOrder','recoverHedge','witnessFailure','reportFailure','witnessMargin','confirmMargin','readFills','endorseFill','reportFill']){
  $(mode).onclick=async(event)=>{
+  if(['loadPrices','sendReference','sendObservation'].includes(mode)&&ChainRegistry.get($('netSelect').value).family==='Elysium'&&
+   (!live||live.pin===current))return liquidity.execute(mode)
   if(['forgeQuote','approveSwap','sendSwap'].includes(mode)&&ChainRegistry.get($('netSelect').value).family==='Elysium'&&
    (!live||live.pin===current))return liquidity.execute(mode)
   const financial=['witnessPosition','confirmPosition','invalidatePosition','witnessMargin','confirmMargin','approveSwap','sendSwap','sendReference','sendObservation','newProposal','sendOrder','witnessFailure','reportFailure','endorseFill','reportFill'].includes(mode)
