@@ -1,0 +1,848 @@
+{
+  "phase": "2.3.1",
+  "date": "2026-12-22",
+  "timezone": "America/Sao_Paulo",
+  "source": {
+    "repository": "julenosinger/BalancaProtocol",
+    "branch": "feature/autonomous-protocol-engine",
+    "base": "cd93b8cfeb49cc3289977db862e6478dbae12344",
+    "assistant": "b0a6ae73346417f699eaa19016eae780f42b37ad",
+    "operations": "3cd737f635dc9f6a5b3dcfb972eccd70686384e8",
+    "releaseCode": "d91654878bc91d90ac903fa5c42d1774a7f8e485",
+    "mainObserved": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc"
+  },
+  "actions": {
+    "publicBlockchainWrites": 0,
+    "newContracts": 0,
+    "automaticSigningEnabled": false,
+    "privateWorkersChanged": false,
+    "infrastructureAdded": false,
+    "contractsChanged": false
+  },
+  "preview": {
+    "url": "https://balanca-automation-preview.julenosinger.workers.dev/",
+    "worker": "balanca-automation-preview",
+    "baseline": "dce9e3f8-cf5d-4ca5-b69e-5ae3516beb80",
+    "baselineSHA256": "0cbe8bc432c100f0caf6caa5949207d55a82aa2fb913d491d3b8a513ae0fe131",
+    "intermediate": {
+      "version": "1055fd6a-845e-4433-905e-262a0a2396c8",
+      "sha256": "866fa48a0f61b349a0a84e1e54b615fc020c7479c1b5a0352f05c7515e9088a5"
+    },
+    "release": {
+      "version": "a6c0fbae-348a-4f1f-a0b2-01db3e17bbdd",
+      "number": 21,
+      "deployment": "3d5ac4e0-d9a4-4f2c-8b57-36bd6ed2a615",
+      "percentage": 100,
+      "bytes": 3160211,
+      "cloudflareModuleSHA256": "ef096e0719a2965a24898161618b85250ff6219a73c55b3b972e7f6697aeafd8",
+      "localModuleSHA256": "ef096e0719a2965a24898161618b85250ff6219a73c55b3b972e7f6697aeafd8",
+      "indexSHA256": "a0821311bc319243438774845a63dcdb9ea08cbc62a1ba01c2efcaf9fb8b70ca",
+      "bundleSHA256": "785bda252e9637ba36f0c01dc0b0be14d2f1d1786fa0bf3fa1abacc2ab7caf86"
+    },
+    "bindingsUnchanged": true,
+    "bindingNames": [
+      "DB",
+      "LIVE",
+      "MAINNET_STATUS",
+      "TESTNET_STATUS",
+      "V5_RECONCILER",
+      "V5_REPORTER",
+      "V5_VERIFIER",
+      "V5_WITNESS"
+    ]
+  },
+  "testnet": {
+    "rpc": "https://testnet-rpc.elysium.kinetiq.xyz",
+    "contractRead": {
+      "start": 1797945270039,
+      "observed": 1797945275521,
+      "key": "testnet",
+      "chain": 99801,
+      "number": 37659494,
+      "hash": "0xbb13342f6a45aa466033631f20ae5106bc2b1cd211bea5f20e39a1ae6b0f264e",
+      "time": 1797945273,
+      "gasPrice": "100000000",
+      "arbSys": {
+        "address": "0x0000000000000000000000000000000000000064",
+        "id": "99801",
+        "height": "37659494",
+        "parent": "0x20c9fb01fc67aad4a8dbeaacc74ffa3a6c031bce11b3106f64d2a074773748af",
+        "arbOS": "116"
+      },
+      "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+      "fields": {
+        "paused": "false",
+        "revision": "10",
+        "hedgeMandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+        "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+        "referenceTime": "0"
+      },
+      "reserves": [
+        {
+          "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+          "reserve": "4000000000000000",
+          "committed": "0",
+          "hedge": "0",
+          "fees": "0",
+          "actual": "4000000000000000"
+        },
+        {
+          "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+          "reserve": "5000000",
+          "committed": "0",
+          "hedge": "0",
+          "fees": "0",
+          "actual": "5000000"
+        }
+      ],
+      "writes": 0
+    },
+    "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+    "deploymentCheck": {
+      "chain": 99801,
+      "latest": {
+        "hash": "0xaed27fdae9a8ad4fd7419c75a354203edfc1d85b26ff828e2a035232231aa8e2",
+        "height": 37659478,
+        "time": 1797945268
+      },
+      "finalized": {
+        "hash": "0xc54b17669385cc609c9523b6af525c663b47932b66f2163a5d2e5178dbfd4afc",
+        "height": 37658375,
+        "time": 1797944734
+      },
+      "same": true,
+      "nonce": 17,
+      "pending": 17,
+      "balanceWei": "8209393274040000",
+      "runtime": {
+        "amm": null,
+        "mandate": null,
+        "proofs": null
+      }
+    },
+    "plan": {
+      "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+      "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "mandate": "0x495345867327EDC68116497b1e2fF46C788364B0",
+      "proofs": "0x24CDa32933878143D7D9cE55C4084E724fe27889",
+      "priceCapWei": "120000000"
+    },
+    "manifestSHA256": "00dadc24eed7a88bb1dec5c45665dfac209ca58eb1a9a3c779738964c2177872",
+    "actions": [
+      {
+        "nonce": "17",
+        "name": "AtomicAMM",
+        "gas": 10200000
+      },
+      {
+        "nonce": "18",
+        "name": "AtomicMandate",
+        "gas": 5000000
+      },
+      {
+        "nonce": "19",
+        "name": "setGuardians",
+        "gas": 200000
+      },
+      {
+        "nonce": "20",
+        "name": "setLimits",
+        "gas": 200000
+      },
+      {
+        "nonce": "21",
+        "name": "setRisk",
+        "gas": 200000
+      },
+      {
+        "nonce": "22",
+        "name": "bindMandate",
+        "gas": 200000
+      },
+      {
+        "nonce": "23",
+        "name": "rotateObserver",
+        "gas": 200000
+      },
+      {
+        "nonce": "24",
+        "name": "configure",
+        "gas": 200000
+      }
+    ],
+    "simulation": {
+      "scope": "SINGLE_SOURCE_ETH_CALL_ONLY",
+      "maySign": false,
+      "sent": 0,
+      "started": 1797945565262,
+      "elapsedMs": 11702,
+      "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+      "gas": 8156215,
+      "priceWei": 100000000,
+      "block": "0x23ea5b5",
+      "hash": "0xa6e0088d1c2a8ff276ac89440dc06a95c66516cbefb3fdbf8e0ef91a61473e93",
+      "height": 37660085
+    },
+    "reviewWindowSec": 180,
+    "quote": {
+      "source": "Alchemy",
+      "key": "testnet",
+      "chain": 99801,
+      "size": "500000000000000",
+      "buy": false,
+      "started": 1797945279636,
+      "writes": 0,
+      "maySign": false,
+      "state": {
+        "block": {
+          "hash": "0xd7b2c31281952c2b0b89511d1facb86f230714f4fb17e47db3b52a32dd9667c8",
+          "number": "0x23ea376",
+          "timestamp": "0x6b2a77bf"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "marketId": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "market": {
+          "oracle": "0",
+          "mark": "0",
+          "depth": "0",
+          "time": "0",
+          "spread": "0",
+          "volatility": "0",
+          "slippage": "0",
+          "funding": "0"
+        },
+        "referenceTime": "0",
+        "referencePrice": "0",
+        "consumed": "0",
+        "maxSize": "100000000000000000",
+        "expiresAt": 30,
+        "paused": false,
+        "revision": "10",
+        "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+        "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+        "balances": {
+          "reporter": "0",
+          "verifier": "0"
+        },
+        "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+        "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "2",
+        "marginFresh": false,
+        "positionFresh": false,
+        "margin": "0",
+        "minMargin": "10000000",
+        "position": "0",
+        "ledger": {
+          "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+          "paused": false,
+          "rows": [
+            {
+              "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+              "reserves": "4000000000000000",
+              "available": "4000000000000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            },
+            {
+              "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+              "reserves": "5000000",
+              "available": "5000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            }
+          ],
+          "target": "1000000000000000000",
+          "inventoryDeviation": "-996000000000000000",
+          "exposure": {
+            "held": "4000000000000000",
+            "target": "1000000000000000000",
+            "deviation": "-996000000000000000",
+            "net": null,
+            "position": null,
+            "gross": null,
+            "residual": null,
+            "coverageInventoryBps": null,
+            "coverageDeviationBps": null,
+            "freeMargin": null,
+            "minimum": "10000000",
+            "reasons": [
+              "POSITION_UNCONFIRMED",
+              "MARGIN_UNCONFIRMED"
+            ],
+            "maySign": false
+          },
+          "attestedPosition": null,
+          "attestedMargin": null,
+          "residualVsTarget": null,
+          "marginDeficit": true,
+          "nextRead": "observe",
+          "nextSeconds": 120,
+          "tradeAuthorized": false
+        },
+        "quote": {
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf52634000",
+          "error": {
+            "kind": "REVERT",
+            "code": 3,
+            "selector": "0x08c379a0",
+            "reason": "stale",
+            "message": "On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required."
+          }
+        },
+        "direction": null
+      },
+      "oracle": {
+        "observedAt": 1797945282378,
+        "ready": false,
+        "divergenceBps": 6890,
+        "issues": [
+          "PRICE_DIVERGENCE",
+          "STALE_CANDLES"
+        ]
+      },
+      "info": {
+        "mark": "34220000000000000000",
+        "oracle": "110000000000000000000",
+        "index": 135,
+        "received": 1797945280141
+      }
+    },
+    "pilot": {
+      "scope": "DIAGNOSTIC_ONLY",
+      "chain": 99801,
+      "blocked": [
+        "SIGNING_DISABLED",
+        "NO_VERIFIED_GENESIS",
+        "PRICE_DIVERGENCE",
+        "STALE_CANDLES",
+        "REPORTER_NOT_READY",
+        "VERIFIER_NOT_READY"
+      ],
+      "maySign": false,
+      "writes": 0,
+      "asOf": 1797945295951,
+      "observations": [
+        {
+          "role": "witness",
+          "identity": "MATCH",
+          "authorizedOnChain": false,
+          "maySign": false,
+          "writes": 0,
+          "observedAt": 1797945295949
+        },
+        {
+          "role": "reconciler",
+          "identity": "MATCH",
+          "authorizedOnChain": false,
+          "maySign": false,
+          "writes": 0,
+          "observedAt": 1797945291441
+        },
+        {
+          "role": "reporter",
+          "identity": "NOT_CONFIGURED",
+          "authorizedOnChain": false,
+          "maySign": false,
+          "writes": 0,
+          "observedAt": 1797945291360
+        },
+        {
+          "role": "verifier",
+          "identity": "NOT_CONFIGURED",
+          "authorizedOnChain": false,
+          "maySign": false,
+          "writes": 0,
+          "observedAt": 1797945291433
+        }
+      ]
+    }
+  },
+  "browserPreview": {
+    "scope": "Public preview, read-only. EIP-6963 and connected wallet sessions supplied by Playwright, no real extension or private key. Live market and contract calls. Third-party provider response times vary.",
+    "liquidityReadBeforeConnection": {
+      "errors": [],
+      "beforeWallet": [
+        "≈ 0.03422 USDC",
+        "Reference 34.22 USDC / WHYPE · Hyperliquid Info mark · 2026-12-22 13:15:46 UTC · Mark / oracle > 1%. Estimate only. No conversion or second transfer.",
+        "WHYPE reserve\n0.005\nUSDC reserve\n5.0\nAvailable liquidity\n0.005 WHYPE / 5 USDC\nCommitted liquidity\n0 WHYPE / 0 USDC\nEstimated pool value\n5.1711 USDC\nSpot inventory\n0.005 WHYPE\nNet exposure\n0.005 HYPE\nDeviation from target\n-0.995 WHYPE",
+        true
+      ],
+      "inverse": "≈ 0.029222676797 WHYPE",
+      "withdrawal": [
+        "≈ 0.01711 USDC",
+        "WHYPE reserve\n0.0035\nUSDC reserve\n5.0\nAvailable liquidity\n0.0035 WHYPE / 5 USDC\nCommitted liquidity\n0 WHYPE / 0 USDC\nEstimated pool value\n5.11977 USDC\nSpot inventory\n0.0035 WHYPE\nNet exposure\n0.0035 HYPE\nDeviation from target\n-0.9965 WHYPE"
+      ],
+      "risk": [
+        "Elysium Testnet · 99801 · #37658975 · 13:10:24 UTC · Open at snapshot",
+        "Gross exposure\n0.004 HYPE\nNet exposure\n0.004 HYPE\nSpot inventory\n0.004 WHYPE\nHedge position\n0 HYPE\nHedge ratio\n0%\nResidual exposure\n0.004 HYPE\nAvailable margin\n0 USDC\nMinimum margin\n10 USDC",
+        "Projected spot\n0.004 WHYPE\nProjected perpetual\n−0.004 HYPE\nNet exposure\n0 HYPE\nEstimated P&L\n0 USD\nMargin after change\n0 USDC\nMargin vs minimum\n−10 USDC",
+        "Hyperliquid mark\n34.22 USD\nOracle price\n110 USD\nMark / oracle gap\n68.89%\nInfo sample\n13:15:46 UTC\nHyperEVM L1Read\n34.22 USD\nCross-check\nWithin 1%\nPrice quality\nMark / oracle > 1%\nOn-chain reference\nNot published\nRPC status\nStale"
+      ],
+      "mainnet": [
+        "Elysium Mainnet · 99901 · Reading market…",
+        "Gross exposure\n—\nNet exposure\n—\nSpot inventory\n—\nHedge position\n—\nHedge ratio\n—\nResidual exposure\n—\nAvailable margin\n—\nMinimum margin\n—"
+      ],
+      "disconnected": "○ No provider detected"
+    },
+    "initialPreview": {
+      "errors": [],
+      "captures": [
+        [
+          "max-Dark-390",
+          0
+        ],
+        [
+          "max-Light-390",
+          0
+        ],
+        [
+          "max-Dark-768",
+          0
+        ],
+        [
+          "max-Light-768",
+          0
+        ],
+        [
+          "max-Dark-1440",
+          0
+        ],
+        [
+          "max-Light-1440",
+          0
+        ],
+        [
+          "max-Dark-1920",
+          0
+        ],
+        [
+          "max-Light-1920",
+          0
+        ]
+      ],
+      "readOnly": true,
+      "open": [
+        "Treasury",
+        "0.004",
+        "5",
+        "Wallet 0.001 WHYPE"
+      ],
+      "overview": "V4 · block 37659545 · On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required. No complete price pair on chain. Mark / oracle gap 68.9% (limit 1%). Position reconciliation also required.",
+      "trading": "V4 · block 37659583 · On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required. No complete price pair on chain. Mark / oracle gap 68.9% (limit 1%). Position reconciliation also required.",
+      "methods": [
+        "eth_chainId",
+        "eth_requestAccounts"
+      ]
+    },
+    "mainnetPrecisionBefore": [
+      "Elysium Mainnet · 99901 · Market data only",
+      "Hyperliquid mark\n65.158 USD\nOracle price\n65.1625 USD\nMark / oracle gap\n0%\nInfo sample\n13:17:43 UTC\nHyperEVM L1Read\n65.16 USD\nCross-check\nWithin 1%\nPrice quality\nWithin 1% at read\nOn-chain reference\nUnverified\nRPC status\nUnavailable"
+    ],
+    "release": {
+      "passiveProvider": "EIP-6963 fixture with live getBalance, treasury and chain fixture",
+      "errors": [],
+      "passive": [
+        "● Treasury connected · Elysium Testnet 99801",
+        "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "Gas balance · 0.00820939327404 HYPE",
+        [
+          "eth_accounts",
+          "eth_chainId",
+          "eth_getBalance"
+        ],
+        false,
+        true
+      ],
+      "mainnet": [
+        "Reference 65.176 USDC / WHYPE · Hyperliquid Info mark · 2026-12-22 13:23:32 UTC · Within 1% at read. Estimate only. No conversion or second transfer.",
+        "—",
+        "—",
+        "≈ 65.176 USDC",
+        true
+      ],
+      "mainRisk": [
+        "Elysium Mainnet · 99901 · Market data only",
+        "Hyperliquid mark\n65.176 USD\nOracle price\n65.182 USD\nMark / oracle gap\n0.009204%\nInfo sample\n13:23:32 UTC\nHyperEVM L1Read\n65.176 USD\nCross-check\nWithin 1%\nPrice quality\nWithin 1% at read\nOn-chain reference\nUnverified\nRPC status\nNo verified pool"
+      ]
+    },
+    "swapAndLiquidity": {
+      "errors": [],
+      "captures": [
+        [
+          "max-Dark-390",
+          0
+        ],
+        [
+          "max-Light-390",
+          0
+        ],
+        [
+          "max-Dark-768",
+          0
+        ],
+        [
+          "max-Light-768",
+          0
+        ],
+        [
+          "max-Dark-1440",
+          0
+        ],
+        [
+          "max-Light-1440",
+          0
+        ],
+        [
+          "max-Dark-1920",
+          0
+        ],
+        [
+          "max-Light-1920",
+          0
+        ]
+      ],
+      "readOnly": true,
+      "open": [
+        "Treasury",
+        "0.004",
+        "5",
+        "Wallet 0.001 WHYPE"
+      ],
+      "overview": "V4 · block 37660638 · On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required. No complete price pair on chain. Mark / oracle gap 68.9% (limit 1%). Position reconciliation also required.",
+      "trading": "V4 · block 37660721 · On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required. No complete price pair on chain. Mark / oracle gap 68.9% (limit 1%). Position reconciliation also required.",
+      "methods": [
+        "eth_chainId",
+        "eth_requestAccounts"
+      ]
+    },
+    "v5Assistant": {
+      "blockedWrongAccountWidths": [
+        390,
+        768,
+        1440,
+        1920
+      ],
+      "methods": [
+        "eth_requestAccounts",
+        "eth_accounts"
+      ],
+      "realExtensionUsed": false
+    },
+    "mainnetSetup21": {
+      "coldOriginalScript": "TIMEOUT",
+      "coldAttempts": 5,
+      "thresholdMs": 15000,
+      "firstHtmlMs": 30770,
+      "loadDiagnosticMs": 30840,
+      "sameOriginWarmLoadMs": 97,
+      "independentCurl": {
+        "tlsSeconds": 9.808472,
+        "totalSeconds": 9.869013
+      },
+      "fixtureWithTimingProbe": {
+        "fixture": true,
+        "reads": 26,
+        "wallet": [
+          "eth_chainId",
+          "eth_requestAccounts",
+          "eth_chainId"
+        ],
+        "layoutChecks": 12,
+        "identities": 9,
+        "exported": true
+      },
+      "fixtureOnWarmConnection": {
+        "fixture": true,
+        "reads": 26,
+        "wallet": [
+          "eth_chainId",
+          "eth_requestAccounts",
+          "eth_chainId"
+        ],
+        "layoutChecks": 12,
+        "identities": 9,
+        "exported": true
+      },
+      "unchangedFromBaselineSha256": {
+        "/mainnet/setup": "bb1da779ac6b1af4a7717611710cfcf44f9442f9b2a7f555d588c21ecc59d1df",
+        "/mainnet/identities.js": "e8b6465e49c3bd46bd4ac999714414c704cf380dc94b2c97fc4c07c75a7e47d5"
+      }
+    }
+  },
+  "tests": {
+    "baseline": {
+      "app": {
+        "tests": 254,
+        "pass": 254,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "automation": {
+        "tests": 415,
+        "pass": 415,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "browser": [
+        "environments.browser.py",
+        "execution.browser.py",
+        "hardening.browser.py",
+        "live.browser.py",
+        "multi.browser.py",
+        "position.browser.py",
+        "reserve.browser.py",
+        "review.browser.py",
+        "unified.browser.py",
+        "verify.browser.py"
+      ],
+      "checksPassed": [
+        "node",
+        "auto",
+        "build",
+        "runtime",
+        "post",
+        "runtimepost",
+        "verify",
+        "worker",
+        "activation",
+        "oracle",
+        "visual"
+      ]
+    },
+    "release": {
+      "app": {
+        "tests": 254,
+        "pass": 254,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "automation": {
+        "tests": 437,
+        "pass": 437,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "browser": [
+        "environments.browser.py",
+        "execution.browser.py",
+        "hardening.browser.py",
+        "live.browser.py",
+        "multi.browser.py",
+        "position.browser.py",
+        "reserve.browser.py",
+        "review.browser.py",
+        "unified.browser.py",
+        "verify.browser.py"
+      ],
+      "checksPassed": [
+        "node",
+        "auto",
+        "build",
+        "runtime",
+        "post",
+        "runtimepost",
+        "verify",
+        "worker",
+        "activation",
+        "oracle",
+        "visual"
+      ]
+    },
+    "nodeTotal": 691,
+    "foundry": {
+      "tests": 47,
+      "failed": 0,
+      "skipped": 0,
+      "fuzzRuns": 768,
+      "invariantCalls": 2048,
+      "invariantReverts": 0
+    },
+    "visual": {
+      "images": 128,
+      "identical": 120,
+      "changed": [
+        "1440x900-Dark-risk",
+        "1440x900-Light-risk",
+        "1920x1080-Dark-risk",
+        "1920x1080-Light-risk",
+        "390x844-Dark-risk",
+        "390x844-Light-risk",
+        "768x1024-Dark-risk",
+        "768x1024-Light-risk"
+      ],
+      "unexpected": []
+    },
+    "visualFullReportSHA256": "c25d1078b101a87cc7df688b0017323d03dd7425217eba65327991ebe9d18093",
+    "comparisonArchiveSHA256": "7515f1d15bec25a5b330c9e7d6ab091e6028a9362a64df5113738d2e2d979ac1",
+    "additionalComponentPairs": 60,
+    "environments": [
+      "390x844",
+      "768x1024",
+      "1440x900",
+      "1920x1080"
+    ],
+    "modes": [
+      "Light",
+      "Dark",
+      "System (OS light)"
+    ],
+    "legacyComparator": "compare20.py allows changes only in Trading. Its eight failures are exactly the intentionally replaced Risk screens. No masks. The 2.3.1 comparator checks all pixels, geometry, shared headers and protected controls."
+  },
+  "localOnly": {
+    "scope": "Anvil only. Generated identities and fixtures. No public submission.",
+    "rehearsal": {
+      "scope": "ANVIL_ONLY",
+      "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+      "hashes": {
+        "amm": "0x93c82bd1d09a5e9a358bb8e5d93291fc424131b84fc7c223c3d581fb1af2870c",
+        "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+        "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+      },
+      "gas": [
+        8085986,
+        3808226,
+        106852,
+        51525,
+        83309,
+        63174,
+        118195,
+        69002
+      ],
+      "total": 12386269,
+      "genesis": {
+        "marketId": "0x6b2a4c9e60888033ea17b1995dc08f61cd7b000284f975a2ec6ea55d661f157c",
+        "revision": "5",
+        "sequence": "1",
+        "roleEpoch": "1"
+      }
+    },
+    "versions": {
+      "testnet": {
+        "chain": 99801,
+        "trades": {
+          "v4": [
+            {
+              "buy": true,
+              "gas": 873297,
+              "elapsed": 153,
+              "paid": "32888",
+              "output": "500000000000000",
+              "fee": "33",
+              "sequence": "2",
+              "localTransactions": 5
+            },
+            {
+              "buy": false,
+              "gas": 649694,
+              "elapsed": 152,
+              "paid": "500000000000000",
+              "output": "32437",
+              "fee": "33",
+              "sequence": "3",
+              "localTransactions": 5
+            }
+          ],
+          "v5": [
+            {
+              "buy": true,
+              "gas": 763323,
+              "elapsed": 264,
+              "paid": "32888",
+              "output": "500000000000000",
+              "fee": "33",
+              "sequence": "2",
+              "localTransactions": 1
+            },
+            {
+              "buy": false,
+              "gas": 491774,
+              "elapsed": 213,
+              "paid": "500000000000000",
+              "output": "32437",
+              "fee": "33",
+              "sequence": "3",
+              "localTransactions": 1
+            }
+          ]
+        },
+        "rollback": "REPLACED_BLOCK"
+      },
+      "mainnet": {
+        "chain": 99901,
+        "trades": {
+          "v4": [
+            {
+              "buy": true,
+              "gas": 873297,
+              "elapsed": 155,
+              "paid": "32888",
+              "output": "500000000000000",
+              "fee": "33",
+              "sequence": "2",
+              "localTransactions": 5
+            },
+            {
+              "buy": false,
+              "gas": 649694,
+              "elapsed": 153,
+              "paid": "500000000000000",
+              "output": "32437",
+              "fee": "33",
+              "sequence": "3",
+              "localTransactions": 5
+            }
+          ],
+          "v5": [
+            {
+              "buy": true,
+              "gas": 763369,
+              "elapsed": 249,
+              "paid": "32888",
+              "output": "500000000000000",
+              "fee": "33",
+              "sequence": "2",
+              "localTransactions": 1
+            },
+            {
+              "buy": false,
+              "gas": 491811,
+              "elapsed": 208,
+              "paid": "500000000000000",
+              "output": "32437",
+              "fee": "33",
+              "sequence": "3",
+              "localTransactions": 1
+            }
+          ]
+        },
+        "rollback": "REPLACED_BLOCK"
+      }
+    },
+    "checks": [
+      "liquidity, MAX, wrap, unwrap, exact approvals, both V4 directions and recovery on local 99801 and 99901",
+      "V5 swapAtomic, independent proof recovery, simulation and one transaction per local swap",
+      "workerd, D1, Durable Objects and two local services with lost response and delayed receipt",
+      "six local renewals with reopened SQLite and emergency stop"
+    ]
+  },
+  "status": {
+    "preview": "PUBLISHED",
+    "principalSuites": "PASSED",
+    "mainnetIdentitiesColdLoad": "TIMING_UNRESOLVED",
+    "V4PublicSwap": "REVERT_STALE",
+    "V5PublicDeployment": "NOT_EXECUTED",
+    "V5Swap": "ANVIL_ONLY"
+  }
+}
