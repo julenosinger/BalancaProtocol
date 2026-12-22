@@ -172,3 +172,27 @@ test('read-only RPC classifies a real JSON-RPC rate error without recording erro
  assert.equal(result.attempts[0].reason,'RPC_THROTTLED')
  assert(!JSON.stringify(result).includes('sensitive'))
 })
+
+for(const key of ['testnet','mainnet'])test('edge throttling switches to one complete canonical '+key+' sample, no quorum',async()=>{
+ const {reader,pinned}=require('../v5/recheck.cjs'),hash=pinned[key],chain=key==='testnet'?99801:99901
+ let hits=0
+ const request=async()=>Response.json({network:key,chain,hash,writes:0,maySign:false,version:'2.2',historical:true,
+  attempts:[{reason:'RPC_THROTTLED'}],observation:{chain,scope:'HEADERS_ONLY',head:block(9,now-16000)}})
+ const transport=async(url,requests)=>{
+  hits++
+  assert.equal(url,require('../../balances/common').config[key].elysium)
+  return requests.map(({id,method,params:[t]})=>{
+   const height=({latest:80,safe:75,finalized:60})[t]||Number(t)
+   const result=method==='eth_chainId'?q(chain):method==='eth_getTransactionReceipt'?{...receipt,transactionHash:hash}:
+    {...block(height),transactions:[hash]}
+   return {id,jsonrpc:'2.0',result}
+  })
+ }
+ const run=reader(key,{request,transport,clock:()=>now})
+ const r=await run()
+ assert.equal(hits,2);assert.equal(r.provider,'direct')
+ assert.equal(r.value.receipt.state,'FINALIZED')
+ assert.equal(r.value.tx,hash);assert.equal(r.maySign,false)
+ assert.equal(r.quorum,false);assert.equal(r.edge.reasons[0],'RPC_THROTTLED')
+ assert.equal((await run()).value,null);assert.equal(hits,2)
+})
