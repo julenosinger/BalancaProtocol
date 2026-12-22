@@ -5,7 +5,7 @@ const {digest}=require('../../vault/positions.cjs')
 const oracle=require('../controlled/oracle20.cjs'),C=require('../chain.cjs')
 const P=require('../../market/oracle.cjs')
 const Q=10n**18n,U=10n**6n
-module.exports=async({p,v,h,provider,call,keys,c,actor})=>{
+module.exports=async({p,v,h,provider,call,keys,c,actor,observers})=>{
  assert.match(await call('web3_clientVersion'),/anvil/i)
  assert.equal(provider._getConnection().url,'http://127.0.0.1:18677')
  const snap=await call('evm_snapshot')
@@ -52,7 +52,12 @@ module.exports=async({p,v,h,provider,call,keys,c,actor})=>{
    await assert.rejects(oracle.run({...args,secret:()=>keys[role==='reporter'?'verifier':'reporter'].privateKey}),/KEY_MISMATCH/)
    const first=await oracle.run(args)
    assert.equal(first.state,role==='verifier'?'RECOVERY_REQUIRED':'SUBMITTED')
-   const recovered=await oracle.run({...args,log:oracle.journal(d1,p,grant,role)})
+   const recover=()=>oracle.run({...args,log:oracle.journal(d1,p,grant,role)})
+   let recovered=await recover()
+   for(let i=0;recovered.state==='RECOVERY_REQUIRED'&&i<80;i++){
+    await new Promise(resolve=>setTimeout(resolve,25))
+    recovered=await recover()
+   }
    assert.equal(sent,1)
    assert.ok(['INCLUDED','FINALIZED'].includes(recovered.state))
    const rec=await provider.getTransactionReceipt(first.hash)
@@ -60,6 +65,7 @@ module.exports=async({p,v,h,provider,call,keys,c,actor})=>{
    if(role==='verifier')await assert.rejects(v.quote(false,size),/stale/)
   }
   await assert.rejects(v.quote(false,size),/stale or divergent position/)
+  if(observers?.length===2)await require('./session-local21.cjs')({p,call,provider,observers,c})
   await require('../../vault/local-observation.cjs')(provider,h,actor('witness'),actor('reconciler'),0n,0n)
   await assert.rejects(v.quote(false,size),/residual exposure/)
   const reduce=await v.quote(true,size)

@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict')
 const E=require('../../vault/node_modules/ethers')
 const O=require('../../vault/operations.cjs'),L=require('../../vault/operation-log.cjs')
-module.exports=async function run({input,c,provider,manifest,call,keys,p}){
+module.exports=async function run({input,c,provider,manifest,call,keys,p,observers}){
  assert.match(await call('web3_clientVersion'),/anvil/i)
  assert.equal(provider._getConnection().url,'http://127.0.0.1:18677')
  const owner=input.treasury
@@ -40,6 +40,13 @@ module.exports=async function run({input,c,provider,manifest,call,keys,p}){
    row=log.pending()
    assert.throws(()=>log.reserve(p),/pending/)
   }else row=await attempt()
+  // Anvil can return a hash before mining. Poll the same receipt without resubmission.
+  let mined
+  for(let i=0;!mined&&i<80;i++){
+   mined=await call('eth_getTransactionReceipt',[hash])
+   if(!mined)await new Promise(resolve=>setTimeout(resolve,25))
+  }
+  assert.equal(mined?.transactionHash,hash)
   const r=await L.receipt(call,row,hash)
   assert.equal(r.included,true)
   assert.equal(r.reverted,false)
@@ -86,7 +93,7 @@ module.exports=async function run({input,c,provider,manifest,call,keys,p}){
  await perform('base','deposit',Q/10n,true)
  await perform('base','deposit',Q/10n)
  if(keys){
-  await require('./oracle-local.cjs')({p,v,h,provider,call,keys,c,actor})
+  await require('./oracle-local.cjs')({p,v,h,provider,call,keys,c,actor,observers})
   for(const k of Object.keys(keys))await call('anvil_impersonateAccount',[input[k]])
  }
  await require('../../vault/local-observation.cjs')(provider,h,actor('witness'),actor('reconciler'),0n,100n*U)
