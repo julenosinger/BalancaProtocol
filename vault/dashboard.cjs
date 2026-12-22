@@ -301,8 +301,15 @@ function mount(checkQuote){
    }catch{if(id===requestId)put('liveQuoteStatus','Quote unavailable. Check amount, prices and risk limits.')}
   },300)
  }
- $('deskAmount').oninput=preview
- $('deskDownArrow').onclick=()=>{buy=!buy;flip();preview()}
+ function quoteInput(){
+  preview()
+  if($('homeTab').getAttribute('aria-pressed')==='true'&&$('netSelect').value!=='simulation'){
+   $('forgeDirection').value=buy?'buy':'sell'
+   $('forgeSize').value=$('deskAmount').value
+  }
+ }
+ $('deskAmount').oninput=quoteInput
+ $('deskDownArrow').onclick=()=>{buy=!buy;flip();quoteInput()}
  $('deskReview').onclick=()=>{
   if(!current&&!projection&&!$('forgeManifest').files.length){settings();return}
   $('forgeDirection').value=buy?'buy':'sell'

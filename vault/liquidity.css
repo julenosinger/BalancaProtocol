@@ -37,6 +37,16 @@
 #liquidityManager .lp-input input{min-width:0;margin:0;padding:8px 4px;font-size:21px;border:0;background:transparent}
 #liquidityManager #lpMax{background:none;border:0;padding:9px}
 #lpSubmit{width:100%}
+#lpConversion,#lpProjected{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#lpConversion strong{color:var(--green);display:block;font-size:17px;margin-bottom:5px}
+#lpConversion small,#lpBasis{display:block}
+#lpMethodRow{margin-bottom:16px}
+#lpMethod{max-width:100%}
+#lpForm #lpTarget,#lpForm #lpUnwrap{margin:4px 0 16px}
+#lpWrapPanel label{display:block;margin:12px 0}
+#lpWrapPanel input{width:100%}
+#lpProjected dd{font-variant-numeric:tabular-nums;font-weight:600}
+#lpProjected h3{color:var(--green)}
 #liquidityManager .lp-secondary{margin:28px 0 14px}
 :is(#lpActivity,#manualHistory,#swapHistory)>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
 @media(max-width:1030px){
@@ -54,4 +64,36 @@
  #liquidityManager .lp-buttons button{flex:1 1 auto;padding:12px 9px}
  #liquidityManager .lp-split{gap:6px}
  #liquidityManager .lp-input select{padding:10px 5px}
+}
+
+/* Independent risk route. Uses the dashboard tokens in every color scheme. */
+#riskBoard{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-bottom:20px}
+#riskBoard h1{font-size:clamp(23px,2vw,30px);margin:0}
+#riskBoard h2{font-size:clamp(18px,1.5vw,23px);margin:0 0 14px}
+#riskBoard .riskColumns,#riskBoard #riskStats,#riskKnobs,#limitUsage,#scenarioOutput{display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#riskBoard .riskColumns{margin-top:18px}
+#riskBoard :is(#riskStats,#riskKnobs){grid-template-columns:repeat(4,minmax(0,1fr))}
+#riskBoard #riskStats{padding-block:22px}
+#riskBoard :is(#scenarioOutput,#limitUsage){grid-template-columns:repeat(3,minmax(0,1fr))}
+#riskBoard :is(#riskStats,#scenarioOutput) strong{display:block;font-size:clamp(17px,1.38vw,24px);margin-top:5px;letter-spacing:-.02em}
+#riskBoard :is(#scenarioOutput,#riskKnobs){margin-bottom:15px}
+#riskBoard .riskFull{grid-column:1/-1}
+#riskBoard dl,#riskBoard dd{margin:0}
+#riskBoard dl div{display:grid;grid-template-columns:45% 1fr;gap:12px;padding:7px 0}
+#riskBoard dl div+div{border-top:1px solid var(--line)}
+#riskBoard dd{text-align:right}
+#riskBoard :is(small,dt,label){line-height:1.5;color:var(--dim);font-size:14px}
+#riskBoard .track{margin:9px 0 15px;position:relative;color:var(--green)}
+#riskBarsLive .track:after{content:'';position:absolute;top:0;bottom:0;left:50%;border-left:1px solid var(--dim)}
+#riskBoard #limitUsage .track{margin-bottom:6px}
+#riskBoard #limitUsage{padding-bottom:18px}
+#riskBoard :is(input,select){display:block;width:100%;min-width:0;margin:6px 0 0;height:45px}
+#riskBoard #limitUsage b{display:block}
+@media(max-width:1060px){
+ #riskBoard :is(#riskStats,#riskKnobs,#scenarioOutput,#limitUsage){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #riskBoard .riskColumns{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+ #riskBoard :is(#riskKnobs,#limitUsage){grid-template-columns:minmax(0,1fr)}
+ #riskBoard :is(#riskStats,#scenarioOutput,.riskColumns){gap:14px 10px}
 }

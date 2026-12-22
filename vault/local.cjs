@@ -118,6 +118,9 @@ async function run(){
  await assert.rejects(h.connect(b).report.staticCall(order,fill,-q/2n,1,-2,100,false))
  assert.equal(await h.pending(),-q/2n)
  await send(h.configure(e.ZeroAddress,0,0))
+ // Force a distinct timestamp before estimation. Anvil can otherwise estimate
+ // an unchanged attestedAt slot and mine a more expensive SSTORE a second later.
+ await p.send('evm_increaseTime',[1]);await p.send('evm_mine',[])
  await send(h.connect(g).attestReport(order,e.id('cancel'),0,0,0,100,true))
  await send(h.connect(b).report(order,e.id('cancel'),0,0,0,100,true))
  assert.equal(await h.position(),-q/2n)

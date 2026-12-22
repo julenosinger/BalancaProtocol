@@ -439,6 +439,30 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <section id="transactions"><h2>Transaction activity</h2><output role="status" id="tradeStatus"></output><div id="tradeHistory"></div></section>
 <footer>Activity resets when you change accounts or leave Trading. Check the explorer before retrying a pending transaction. Disconnecting does not revoke approvals or cancel orders.</footer>
 </div>
+<div id="riskBoard" hidden>
+ <div class="row"><h1>Risk overview</h1><span class="tag" id="riskFlag"></span></div>
+ <p id="riskAsOf" class="dim"></p>
+ <section id="riskStats"></section>
+ <div class="riskColumns">
+  <section><h2>Exposure analysis</h2><div id="riskBarsLive"></div>
+   <small>Spot and perpetual positions are signed. Pending orders do not offset exposure.</small></section>
+  <section><h2>Hedge protection</h2><dl id="hedgeLive"></dl></section>
+  <section class="riskFull"><h2>Risk limits</h2><div id="limitUsage"></div>
+   <small>V4 checks its gross cap against spot inventory. Daily counters are reported as stored. Swap slippage is set by exact input and output bounds.</small></section>
+  <section><h2>Market data quality</h2><dl id="qualityLive"></dl></section>
+  <section><h2>Circuit breakers &amp; alerts</h2><dl id="riskWarnings"></dl></section>
+  <section class="riskFull"><div class="row"><h2>Risk scenarios</h2><span class="tag">Simulation only</span></div>
+   <div id="riskKnobs">
+    <label>HYPE price move<select id="priceShock"><option value="-20">−20%</option><option value="-10" selected>−10%</option><option value="-5">−5%</option><option value="5">+5%</option><option value="10">+10%</option><option value="20">+20%</option></select></label>
+    <label>Short hedge<select id="hedgeScenario"><option value="actual">Observed position</option><option value="0">No hedge</option><option value="50">Partial · 50%</option><option value="100">Full · 100%</option></select></label>
+    <label>Inventory change · WHYPE<input id="spotDelta" autocomplete="off" placeholder="±0"></label>
+    <label>Margin change · USDC<input id="marginDelta" autocomplete="off" placeholder="±0"></label>
+   </div>
+   <div id="scenarioOutput" role="status"></div>
+   <small>Price impact on the simulated net position at the current mark. Excludes fees, funding and liquidation. Margin changes do not execute transfers.</small>
+  </section>
+ </div>
+</div>
 <div id="liquidityManager" hidden>
  <div class="lp-head">
   <div class="lp-pair"><span aria-hidden="true"><i>W</i><i>$</i></span><div><h1>Liquidity</h1><small id="lpNetwork">WHYPE / USDC</small></div></div>
@@ -462,20 +486,29 @@ body[data-env="testnet"]{--accent:var(--blue)}
   <div class="lp-split"><h2 id="lpTitle">Add Liquidity</h2><button class="plain" id="lpClose">Close ×</button></div>
   <div class="lp-layout">
    <div>
+    <div id="lpMethodRow" class="lp-split"><label for="lpMethod">Deposit method</label>
+     <select id="lpMethod"><option value="single">Single Asset</option><option value="dual">Dual Asset · separate</option><option value="target">Target Balance</option></select>
+    </div>
+    <p id="lpMethodNote" hidden></p><button type="button" id="lpTarget" hidden>Use target gap</button>
     <div class="lp-split"><label for="lpAmount">Amount</label><small id="lpBalance">Wallet balance —</small></div>
     <div class="lp-input"><select id="lpToken" aria-label="Reserve token"><option value="base">WHYPE</option><option value="quote">USDC</option></select>
      <input id="lpAmount" inputmode="decimal" placeholder="0.00" autocomplete="off"><button id="lpMax" type="button">MAX</button></div>
     <div class="lp-split"><small id="lpAllowance">Allowance —</small><small id="lpMaxAmount"></small></div>
+    <div id="lpConversion" aria-live="polite"><strong id="lpEquivalent"></strong><small id="lpRate"></small></div>
     <p id="lpHint" role="status"></p>
     <button id="lpSubmit" class="primary" disabled>Review deposit</button>
     <details id="lpWrapPanel" hidden>
-     <summary>Need WHYPE? Wrap HYPE</summary>
+     <summary>Wrap HYPE or unwrap WHYPE</summary>
      <p>Convert native HYPE to WHYPE in this wallet, one for one. Keep HYPE for gas. This does not deposit reserves or open the market.</p>
      <label>HYPE to wrap<input id="lpWrapAmount" autocomplete="off" inputmode="decimal" placeholder="0.00"></label>
      <div class="lp-split"><small id="lpNative"></small><button id="lpWrap">Review wrap</button></div>
+     <label>WHYPE to unwrap<input id="lpUnwrapAmount" autocomplete="off" inputmode="decimal" placeholder="0.00"></label>
+     <button id="lpUnwrap">Review unwrap</button>
     </details>
    </div>
-   <dl id="lpEstimate"></dl>
+   <div><h3>Current position</h3><dl id="lpEstimate"></dl>
+    <div id="lpProjected" hidden><h3 id="lpAfterTitle">After deposit</h3><dl id="lpFuture"></dl><small id="lpBasis"></small></div>
+   </div>
   </div>
  </section>
  <section>

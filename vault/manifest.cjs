@@ -132,11 +132,13 @@ async function inspect(known,block,call){
  })
  return summary
 }
-async function prepare(known,block,buy,size,from){
+async function prepare(known,block,buy,size,from,deadlineOverride){
  const a=known.BalancaAMM,address=getAddress(from)
  check(address!==ZeroAddress&&/^[1-9]\d{0,38}$/.test(size)&&!(await a.read('paused'))[0],'Paused market or invalid request')
  const [q]=await a.read('quote',[buy,size])
- const deadline=Math.floor(block.time/1000)+20
+ const second=Math.floor(block.time/1000)
+ const deadline=deadlineOverride??second+20
+ check(Number.isSafeInteger(deadline)&&deadline>second&&deadline<=second+30,'Quote expired or deadline outside market window')
  const [nonce]=await a.read('nonces',[address])
  const data=a.iface.encodeFunctionData('swap',[buy,size,q.input,q.output,deadline,q.version,nonce])
  return {chainId:block.chain,from:address,to:a.address,data,value:'0x0',maxInput:q.input,minOutput:q.output,deadline}

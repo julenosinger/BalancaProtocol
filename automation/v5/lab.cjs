@@ -152,8 +152,26 @@ async function run(key){
      const s=await people[k].signTypedData(domain,types,value)
      assert.equal(E.recoverAddress(digest,s),roles[k]);return s
     }
-    const sig=[await sign('witness'),await sign('reconciler'),...await Promise.all(['reporter','verifier'].map(sign))]
-    const data=amm.interface.encodeFunctionData('swapAtomic',[o,pair,m,sig])
+    const snapshotState={...state,chain,planHash:p.planHash,amm:p.amm,mandate:p.mandate,proofs:p.proofs,
+     verified:true,paused:await amm.paused(),stop:false,breaker:false,pending:false,authorizedFor:'SWAP_ATOMIC',trader,
+     witness:await h.witness(),reconciler:await h.reconciler(),reporter:await amm.reporter(),verifier:await amm.verifier(),
+     maxSize:await amm.maxSize(),revision:version,nonce:o.nonce,sequence:sequence-1n,anchor}
+    const {prepareSwap}=require('./swap231.cjs')
+    let sig
+    const request={plan:p,order:o,pair,prices:m,state:snapshotState,iface:amm.interface,clock:()=>now*1000,
+     bundle:async()=>{
+      assert.equal(sig,undefined)
+      sig=[await sign('witness'),await sign('reconciler'),...await Promise.all(['reporter','verifier'].map(sign))]
+      return {witness:sig[0],reconciler:sig[1],reporter:sig[2],verifier:sig[3]}
+     },simulate:t=>node.call(t)}
+    const reviewed=await prepareSwap(request)
+    assert.equal(reviewed.writes,0);assert.equal(reviewed.maySign,false)
+    const {data}=reviewed.tx
+    assert.equal(data,amm.interface.encodeFunctionData('swapAtomic',[o,pair,m,sig]))
+    assert.equal(reviewed.inclusionUntil,o.deadline*1000)
+    assert.equal(reviewed.reviewUntil,(now+13)*1000)
+    await assert.rejects(prepareSwap({...request,bundle:async()=>({
+     witness:sig[0],reconciler:sig[1],reporter:sig[3],verifier:sig[2]})}),/WRONG_SIGNATURE/)
     const snapshot=await call('evm_snapshot')
     await node.call({from:trader,to:p.amm,data})
     const copy=payload.witness

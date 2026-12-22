@@ -130,8 +130,10 @@ const liquidity=require('./liquidity-ui.cjs').mount({
  },
  lock(value){if(value&&working)return false;working=value;return true}
 })
+const riskBoard=require('./risk231.cjs').mount()
 function render(){
  liquidity.sync()
+ riskBoard(tab,publicView,live,reading)
  clearTimeout(expiryTimer);clearTimeout(positionTimer)
  put('positionStatus','Verify a current manifest to check the dedicated account.')
  put('protocolTitle',titles[tab])

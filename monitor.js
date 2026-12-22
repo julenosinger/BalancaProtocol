@@ -29,7 +29,9 @@
    onBalance=key==='balanceTab'
    nav.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.id===key)))
    $('gasHint').hidden=!onTrade
-   $('deskStrategy').hidden=onBalance||onTrade||key==='readTab'
+   $('deskStrategy').hidden=onBalance||onTrade||key==='readTab'||key==='riskTab'
+   $('riskBoard').hidden=key!=='riskTab'
+   $('chartArea').hidden=key==='riskTab'
    $('liveMonitor').hidden=key!=='homeTab'&&key!=='readTab'
    if(key==='readTab')$('liquidityDock').append($('liveMonitor'))
    else $('monitor').append($('liveMonitor'))
@@ -55,9 +57,9 @@
    if(wasBalance&&!onBalance&&!onTrade&&active){paint();refresh()}
    if(scheduled())$('autoRead').checked=true
    if(scroll){
-     const target={balanceTab:'unifiedBalance',readTab:$('liquidityManager').hidden?'liveMonitor':'liquidityManager',riskTab:'deskDecision',
+     const target={balanceTab:'unifiedBalance',readTab:$('liquidityManager').hidden?'liveMonitor':'liquidityManager',riskTab:'riskBoard',
        eventsTab:'activityFeed',tradeTab:onTrade?'trading':'swapPreview'}[key]
-     const block=key==='riskTab'?'nearest':key==='eventsTab'&&!$('summaryEmpty').hidden?'end':'start'
+     const block=key==='eventsTab'&&!$('summaryEmpty').hidden?'end':'start'
      if(target)$(target).scrollIntoView({block,behavior:'instant'})
      else window.scrollTo({top:0,behavior:'instant'})
    }

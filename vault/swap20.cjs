@@ -31,22 +31,36 @@ function mount(execute){
  panel.hidden=true;action.type='button';panel.append(message,body,action)
  const link=el('a','Open in explorer ↗')
  link.target='_blank';link.rel='noopener noreferrer';panel.append(link)
- let timer,next,stamp=0
+ const clock=el('small','')
+ clock.id='quoteClock';clock.setAttribute('role','timer')
+ body.before(clock)
+ let timer,next,stamp=0,request
  const clear=()=>{
-  stamp++;clearTimeout(timer);panel.hidden=true;link.hidden=true;action.hidden=true;body.replaceChildren();message.textContent=''
+  stamp++;clearInterval(timer);request?.abort();clock.textContent='';panel.hidden=true;link.hidden=true;action.hidden=true;body.replaceChildren();message.textContent=''
  }
  for(const id of ['deskAmount','forgeSize','forgeDirection','deskDownArrow']){
   $(id).addEventListener(id==='deskDownArrow'?'click':'input',clear)
  }
  const reveal=home=>{
   clear()
+  request=new AbortController()
   if(home)$('liveQuoteStatus').after(panel)
   else $('swapPreview').append(panel)
   panel.hidden=false
   message.textContent='Checking contract quote…'
   return stamp
  }
- function present(q,home){
+ function countdown(expires,renew){
+  const tick=()=>{
+   const seconds=Math.ceil((expires-Date.now())/1000)
+   if(seconds>0){clock.textContent='Contract quote · '+seconds+'s left for inclusion';return}
+   clearInterval(timer);action.hidden=true;clock.textContent='Expired · refreshing contract quote…'
+   body.replaceChildren();message.textContent='Quote expired.'
+   renew()
+  }
+  timer=setInterval(tick,250);tick()
+ }
+ function present(q,home,renew){
   message.textContent=q.status+' · block '+q.block
   for(const [title,value] of Object.entries({...q.detail,'Gas estimate':q.gas||'After approval'})){
    body.append(el('dt',title),el('dd',value))
@@ -54,7 +68,7 @@ function mount(execute){
   next=q.next
   action.hidden=!home||!next
   action.textContent=next==='approveSwap'?'Review exact approval':'Review swap in wallet'
-  timer=setTimeout(()=>{action.hidden=true;message.textContent='Quote expired. Request a new quote.'},Math.max(0,q.expires-Date.now()))
+  countdown(q.expires,renew)
  }
  action.onclick=()=>execute(next)
  const input=()=>({buy:$('forgeDirection').value==='buy',size:amount($('forgeSize').value,18)})
@@ -65,7 +79,7 @@ function mount(execute){
   panel.hidden=link.hidden=false
   link.href=(c.key==='testnet'?'https://testnet.elysium.kinetiq.xyz':'https://elysium.kinetiq.xyz')+'/tx/'+hash
  }
- return {present,clear,reveal,input,receipt,current:id=>stamp===id}
+ return {present,clear,reveal,input,receipt,countdown,signal:()=>request.signal,current:id=>stamp===id}
 }
 function readable(e){
  if(e?.revertData||e?.data||e?.rpcCode!=null||e?.status===429)return explain(e).message

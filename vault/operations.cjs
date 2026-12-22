@@ -7,7 +7,7 @@ const {snapshot}=require('./snapshot.cjs')
 const reserves=require('./reserve-preview.cjs')
 const erc=new Interface(['function approve(address,uint256) returns(bool)','function balanceOf(address) view returns(uint256)',
  'function allowance(address,address) view returns(uint256)','event Approval(address indexed owner,address indexed spender,uint256 value)'])
-const wrapper=new Interface(['function deposit() payable','event Transfer(address indexed from,address indexed to,uint256 value)'])
+const wrapper=new Interface(['function deposit() payable','function withdraw(uint256)','event Transfer(address indexed from,address indexed to,uint256 value)'])
 const slot=toBeHex(BigInt(id('eip1967.proxy.implementation'))-1n,32)
 async function verifyWrap(s,tag){
  const token=s.c.wrapped
@@ -26,6 +26,14 @@ async function wrap(s,from,n){
  return {kind:'wrap',tx:{from,to:s.base.token,data:wrapper.encodeFunctionData('deposit'),value:toQuantity(n)},implementation,
   detail:{Effect:'Wrap native HYPE in this wallet only. No AMM deposit, token approval or market activation.',
    Receive:fmt(n)+' WHYPE',Recipient:from,Implementation:implementation}}
+}
+async function unwrap(s,from,n){
+ ensure(from===s.treasury&&n>0n&&n<=uint128,'Connect the Treasury and enter the WHYPE amount.')
+ const [implementation,w]=await Promise.all([verifyWrap(s,s.b.tag),wallet(s,'base',from,false)])
+ ensure(w.balance>=n,'Insufficient wallet balance.')
+ return {kind:'unwrap',tx:{from,to:s.base.token,data:wrapper.encodeFunctionData('withdraw',[n]),value:'0x0'},implementation,
+  detail:{Effect:'Burn WHYPE in this wallet and release native HYPE. AMM reserves are unchanged.',
+   Receive:fmt(n)+' HYPE',Recipient:from,Implementation:implementation}}
 }
 const abi=new Interface(pin.contracts[Object.keys(pin.contracts).find(k=>k.endsWith(':BalancaAMM'))].abi)
 const ensure=(ok,msg)=>{if(!ok)throw Error(msg)}
@@ -157,19 +165,29 @@ async function reserve(s,from,side,action,n,approve){
   'Reserve before / after':fmt(v.reserves,v.dp)+' / '+fmt(p.after,v.dp),'Wallet after':fmt(p.walletAfter,v.dp),
   'Inventory after':fmt(p.inventory)+' WHYPE','Hedge trade':'None','Projected net HYPE':p.residual==null?'Unavailable':fmt(p.residual)}}
 }
-async function trade(s,from,buy,size){
+function cutoff(block,market,reference,prior=Infinity){
+ const t=Math.min(Number(market)+30,Number(reference)+30,Math.floor(block.time/1000)+30,prior)
+ ensure(Number.isSafeInteger(t)&&t*1000>block.time,'Quote expired. Waiting for fresh on-chain prices.')
+ return t
+}
+async function trade(s,from,buy,size,prior){
  const reason=permission(s,from,'swap');ensure(!reason,reason)
  const side=buy?'quote':'base',v=s[side],out=buy?s.base:s.quote
- const [q,w,m,[rt]]=await Promise.all([prepare(s.contracts,s.b,buy,String(size),from),wallet(s,side,from),s.a.read('market'),s.a.read('referenceTime')])
- const until=Math.min(Number(rt)+30,Number(m.time)+30,q.deadline)*1000
+ const [m,[rt],[ref]]=await Promise.all([s.a.read('market'),s.a.read('referenceTime'),s.a.read('referencePrice')])
+ const deadline=cutoff(s.b,m.time,rt,prior)
+ const [q,w]=await Promise.all([prepare(s.contracts,s.b,buy,String(size),from,deadline),wallet(s,side,from)])
+ const until=deadline*1000
  const args=s.a.iface.decodeFunctionData('swap',q.data)
  const [price]=await s.a.read('quote',[buy,size])
  const mid=(m.oracle+m.mark)/2n
  ensure(mid>0n&&price.input===q.maxInput&&price.output===q.minOutput&&args.version===s.revision,'Quote changed.')
  const detail={Direction:v.symbol+' → '+out.symbol,Input:fmt(q.maxInput,v.dp)+' '+v.symbol,
+  'Reference price':fmt(ref,6)+' USDC','Available reserve':fmt(out.available,out.dp)+' '+out.symbol,
+  'Market status':'Open · V4','Estimated receive':fmt(q.minOutput,out.dp)+' '+out.symbol,
   'Min received':fmt(q.minOutput,out.dp)+' '+out.symbol,'Pool fee':fmt(price.fee,6)+' USDC',
   'Contract price':fmt(price.price,6)+' USDC','Price impact vs mid':fmt(abs(price.price-mid)*1000000n/mid,4)+'%','Slippage':'0% · exact V4 quote',
   Balance:fmt(w.balance,v.dp),Allowance:fmt(w.allowance,v.dp),'Swap nonce':args.nonce,
+  'Market / reference UTC':[m.time,rt].map(t=>new Date(Number(t)*1000).toISOString().slice(11,19)).join(' / '),
   Deadline:new Date(q.deadline*1000).toISOString(),'Quote valid until':new Date(until).toISOString()}
  return {kind:'swap',until,tx:{from,to:q.to,data:q.data,value:q.value},detail,required:q.maxInput,v,w}
 }
@@ -211,4 +229,4 @@ function project(x,m,now=Date.now()){
  const risk=require('../automation/exposure.cjs').explain(m.base.reserves,m.target,x.position,x.free,m.minimum,m.paused)
  return {...x,market,risk,nav,finalityLag:null}
 }
-module.exports={wrap,verifyWrap,wrapper,slot,project,readProjection,open,wallet,amount,maximum,preview,permission,manual,reserve,trade,approval,simulate,fresh,erc,abi,ensure,fmt}
+module.exports={cutoff,unwrap,wrap,verifyWrap,wrapper,slot,project,readProjection,open,wallet,amount,maximum,preview,permission,manual,reserve,trade,approval,simulate,fresh,erc,abi,ensure,fmt}

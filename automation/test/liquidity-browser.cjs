@@ -99,12 +99,24 @@ module.exports=async function exercise({manifest,owner,call,c,swapOnly=false,ref
    await review('#lpWrap',/Wrap HYPE/)
    await wait(()=>!lpResume.disabled)
    assert.equal(sent[0],'0xd0e30db0')
+   if(process.env.UNWRAP_LAB){
+    await wait(()=>!lpUnwrap.disabled)
+    await page.click('#lpWrapPanel summary')
+    await page.fill('#lpUnwrapAmount','0.00025')
+    await review('#lpUnwrap',/Unwrap WHYPE/)
+    await wait(()=>!lpResume.disabled)
+    assert.equal(sent[1],'0x2e1a7d4d')
+   }
   }
   await review('#lpResume',/Resume Market/)
   await wait(()=>lpStatus.textContent.startsWith('Open'))
   await page.click('#lpAdd')
   await page.selectOption('#lpToken','quote')
+  await wait(()=>!lpMax.disabled)
+  await page.click('#lpMax')
+  assert.equal(await page.inputValue('#lpAmount'),(await page.innerText('#lpMaxAmount')).split(' ')[1])
   await page.fill('#lpAmount','1')
+  await wait(()=>!lpProjected.hidden&&lpFuture.innerText.includes('USDC reserve'))
   await wait(()=>!lpSubmit.disabled&&lpSubmit.textContent.includes('Approve'))
   await review('#lpSubmit',/Approval/)
   await wait(()=>!lpSubmit.disabled&&lpSubmit.textContent==='Review deposit')
@@ -118,7 +130,7 @@ module.exports=async function exercise({manifest,owner,call,c,swapOnly=false,ref
   await wait(()=>lpStatus.textContent.startsWith('Paused'))
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await page.click('#eventsTab')
-  const count=process.env.WRAP_LAB_DIR?6:5
+  const count=process.env.WRAP_LAB_DIR?(process.env.UNWRAP_LAB?7:6):5
   assert.equal(await page.locator('#manualHistory a').count(),count)
   assert.equal(sent.length,count)
   assert.deepEqual(faults,[])
