@@ -1,6 +1,6 @@
 'use strict'
 // Stateless codec. No keys, arbitrary digest API, wallet or broadcast capability.
-const E=require('../../vault/node_modules/ethers'),{check}=require('./finality.cjs')
+const E=require('./typed-ethers23.mjs'),{check}=require('./finality.cjs')
 const types={Evidence:['role','scope','payload','predecessor'].map(name=>({name,type:'bytes32'}))}
 const hash=(t,x)=>E.keccak256(E.AbiCoder.defaultAbiCoder().encode(t,x))
 const obs='tuple(address user,bytes32 market,uint256 next,int128 size,uint128 freeMargin,uint64 observedAt,bytes32 evidence)'

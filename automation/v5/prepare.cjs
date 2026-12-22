@@ -1,7 +1,7 @@
 'use strict'
 // All inputs are read-only, locally verified observations from the existing feeds.
 // Produces typed messages only. No credential, authorization grant or transaction transport.
-const E=require('../../vault/node_modules/ethers')
+const E=require('./typed-ethers23.mjs')
 const {check,hash,fresh}=require('./finality.cjs')
 const {propose}=require('../../market/oracle.cjs')
 const {profiles}=require('../networks.cjs')
@@ -11,7 +11,11 @@ function candidate(plan,order,state,first,tape,candles,now=Date.now()){
  const spec=profiles[plan.network],account=plan.roles.account
  check(plan.schema==='balanca.atomic/5'&&plan.chain===spec?.network.chain&&state.chain===plan.chain&&
   state.amm===plan.amm&&state.mandate===plan.mandate&&state.proofs===plan.proofs,'WRONG_TARGET')
- check(state.paused===false&&state.stop===false&&state.breaker===false&&state.active===E.ZeroHash&&
+ const pilot=order.buy===true&&BigInt(order.size)===0n
+ if(pilot)check(state.status==='PAUSED_GENESIS'&&order.trader===plan.roles.treasury&&BigInt(order.maxIn)===0n&&
+  BigInt(order.minOut)===0n&&state.pilotDigest===E.ZeroHash&&BigInt(state.economicExposure)===0n&&
+  BigInt(state.position)===0n&&BigInt(state.epoch)===BigInt(state.roleEpoch),'PILOT_ONLY')
+ check(state.paused===pilot&&state.stop===false&&state.breaker===false&&state.active===E.ZeroHash&&
   BigInt(state.pending)===0n&&state.firstEvidence===E.ZeroHash,'STOP_OR_PENDING')
  fresh(state.block,now)
  check(state.block.parentHash===order.anchor&&+state.block.number===Number(order.height)+1&&
@@ -38,9 +42,10 @@ function candidate(plan,order,state,first,tape,candles,now=Date.now()){
  const pair={info:sample('Hyperliquid.Info',a,prev.hash),read:sample('HyperEVM.L1Read',b,b.hash),firstHeight:prev.height,
   nextHeight:b.height,firstBlock:prev.hash,nextBlock:b.hash,sourceChain:spec.hyper.chain,asset:spec.index}
  let prices=null
- if(BigInt(order.size)>0n){
-  check(BigInt(order.minOut)>0n&&BigInt(order.maxIn)>0n,'SLIPPAGE')
-  const oracle=propose(tape,candles,spec,BigInt(order.size),state,now)
+ if(pilot||BigInt(order.size)>0n){
+  if(pilot)check(BigInt(a.position)===0n&&BigInt(a.free)===BigInt(b.free),'PILOT_POSITION')
+  check(pilot||BigInt(order.minOut)>0n&&BigInt(order.maxIn)>0n,'SLIPPAGE')
+  const oracle=propose(tape,candles,spec,BigInt(pilot?plan.limits.maxSize:order.size),state,now)
   check(oracle.ready,oracle.issues[0])
   const rows=side=>tape.book[side].map(({price,size})=>[price,size])
   prices={feed:oracle.market,price:oracle.reference.price,time:oracle.reference.time,sourceBlock:b.hash,

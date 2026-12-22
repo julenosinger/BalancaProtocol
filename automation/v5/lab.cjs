@@ -115,6 +115,7 @@ async function run(key){
    }
    await assert.rejects(v5.next(key,input,[],call),/DUPLICATE_CREATE/)
   }
+  if(v)out.pilot=await require('../test/pilot-anvil23.cjs')({p,people,h,amm,invoke,call,anchor})
   await invoke(roles.treasury,amm,'resume')
   for(const [i,t] of tokens.entries()){
    await invoke(roles.treasury,t,'approve',[p.amm,E.MaxUint256])

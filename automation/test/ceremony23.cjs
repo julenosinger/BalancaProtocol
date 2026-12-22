@@ -1,0 +1,72 @@
+'use strict'
+// Browser -> isolated treasury adapter -> loopback Anvil. All other origins denied.
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const {execFileSync}=require('node:child_process'),{keccak256}=require('../../vault/node_modules/ethers')
+module.exports=async function ceremony(p,call){
+ assert(/^anvil/i.test(await call('web3_clientVersion')))
+ const source=execFileSync(process.execPath,['worker/build.cjs'],{maxBuffer:6e6})
+ const app=(await import('data:text/javascript;base64,'+source.toString('base64'))).default
+ const browser=await chromium.launch({executablePath:process.env.CHROME})
+ const history=[],errors=[]
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}})
+  page.setDefaultTimeout(28000)
+  const origin='https://ceremony.invalid'
+  page.on('pageerror',e=>errors.push(e.message))
+  const read=async(method,params)=>{
+   assert(/^eth_(?:get|chainId|gasPrice|call|estimateGas)/.test(method))
+   return call(method,params)
+  }
+  await page.route('**/*',async route=>{
+   const r=route.request()
+   if(r.url().startsWith(origin+'/v5/')){
+    const v=await app.fetch(new Request(r.url()))
+    return route.fulfill({status:v.status,headers:Object.fromEntries(v.headers),body:await v.text()})
+   }
+   if(r.url().startsWith(p.rpc)&&r.method()==='POST'){
+    const rows=await Promise.all(r.postDataJSON().map(async({id,method,params})=>({id,jsonrpc:'2.0',result:await read(method,params)})))
+    return route.fulfill({json:rows,headers:{'Access-Control-Allow-Origin':origin}})
+   }
+   return route.abort()
+  })
+  await page.exposeFunction('localWallet',async({method,params})=>{
+   if(['eth_accounts','eth_requestAccounts'].includes(method))return [p.roles.treasury]
+   if(method!=='eth_sendTransaction')return read(method,params)
+   const a=p.actions[history.length],tx=params[0]
+   assert.equal(keccak256(tx.data),a.dataHash);assert.equal(+tx.nonce,+a.nonce);assert.equal(tx.from,p.roles.treasury)
+   assert(+tx.gas<=a.gas&&+tx.gasPrice<=+p.priceCapWei&&+tx.value===0)
+   const h=await call(method,params)
+   history.push(h)
+   if(history.length===1)throw Error('SIMULATED_LOST_REPLY')
+   return h
+  })
+  await page.addInitScript(()=>{window.ethereum={request:x=>window.localWallet(x)}})
+  await page.goto(origin+'/v5/testnet')
+  const status=page.locator('#status')
+  const wait=async regex=>{try{await page.locator('#status').filter({hasText:regex}).waitFor()}catch{throw Error(await status.textContent())}}
+  await wait(/Connect the Testnet/)
+  await page.click('#connect');await wait(/Treasury connected/)
+  const mine=async()=>{
+   await call('anvil_mine',['0x42','0x0'])
+   await call('anvil_setNextBlockBaseFeePerGas',['0x5f5e100'])
+   await call('evm_mine')
+  }
+  for(let i=0;i<8;i++){
+   await mine()
+   await page.click('#review');await wait(/Simulation passed/)
+   assert.equal(history.length,i)
+   await page.click('#confirm')
+   if(!i){
+    await wait(/Submission uncertain/)
+    await page.reload();await wait(/Submission uncertain/)
+    assert(await page.isDisabled('#confirm'))
+    await mine();await page.fill('#tx',history[0]);await page.click('#recover');await wait(/transaction recovered/)
+   }else await wait(/Submitted/)
+   assert.equal(history.length,i+1)
+  }
+  await mine();await page.click('#review');await wait(/All eight/)
+  assert(await page.isDisabled('#confirm'));assert.equal(new Set(history).size,8)
+  assert.deepEqual(errors,[])
+  return history
+ }finally{await browser.close()}
+}

@@ -47,7 +47,15 @@ async function run(){
   return wizard.review(release,history,providers)
  }
  try{
-  for(const a of p.actions){
+  if(process.argv.includes('--browser')){
+   check(release,'WALLET_REQUIRED')
+   const records=await require('../test/ceremony23.cjs')(release,call)
+   for(const hash of records){
+    const r=await call('eth_getTransactionReceipt',[hash])
+    verifyEvents(p,gas.length,r)
+    gas.push(+r.gasUsed);history.push(hash)
+   }
+  }else for(const a of p.actions){
    const tx={from,data:a.data,value:a.value,nonce:E.toQuantity(a.nonce),gas:'0xe00000',...(a.to?{to:a.to}:{})}
    if(release){
     const verified=await review()
