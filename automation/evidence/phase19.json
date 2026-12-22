@@ -1,0 +1,2697 @@
+{
+  "phase": "1.9",
+  "recordedAt": "2026-12-21T23:57:46.065Z",
+  "branch": "feature/autonomous-protocol-engine",
+  "baseline": "d27deff56af38b1a96776e7597773b4453fda83a",
+  "codeCommits": [
+    "820b407a5d56119b06afa079ccf4fea8f08e52a3",
+    "3088a82b8c3f784640f2ac8b839fba88cfe7f7ee",
+    "40982071911c636407512e31e6e363db1108c87c"
+  ],
+  "scope": {
+    "preview": true,
+    "manual": true,
+    "treasuryOnly": true,
+    "v4SourcesChanged": false,
+    "publicWalletSignatures": 0,
+    "publicBroadcasts": 0,
+    "mainnetDeployment": null,
+    "automaticExecution": false
+  },
+  "preview": {
+    "url": "https://balanca-automation-preview.julenosinger.workers.dev/#testnet/liquidity",
+    "worker": "balanca-automation-preview",
+    "original": {
+      "url": "https://balanca-wallet-review-preview.julenosinger.workers.dev/",
+      "http": 200,
+      "observedHTML": "ec3d09f6fa9c0afd47a5524358c4e55fdd7d7894215fb09dd664e0bb3338f282",
+      "modified": false
+    },
+    "localWorkerSha256": "12eb760d151f85f60164d85ff64a7f4e300041ef2aa7ac98e602b249cd9a73c5",
+    "browserBundleSha256": "045a5a583ad1cea4001887f329afcb3adfb99e163d2c6373937549abc8572133",
+    "downloaded": {
+      "hash": "12eb760d151f85f60164d85ff64a7f4e300041ef2aa7ac98e602b249cd9a73c5",
+      "size": 2747358,
+      "version": [
+        {
+          "version_id": "d2ed7b60-5cd6-432f-aa9c-88075215db1f",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        [
+          "d1",
+          "DB",
+          "38cdca82-1a76-4851-b4e3-6a9a2ad12b26",
+          null
+        ],
+        [
+          "service",
+          "LIVE",
+          null,
+          "balanca-automation-testnet"
+        ]
+      ],
+      "cron": [
+        {
+          "cron": "2-59/5 * * * *",
+          "created_on": "2026-12-21T21:13:06.463958Z",
+          "modified_on": "2026-12-21T21:13:06.463958Z"
+        }
+      ]
+    },
+    "rollback": {
+      "hash": "e71bbe637fd407ccf0698d140674b4c51fcbd99fd7361320a08e75b9b88e5baf",
+      "size": 2626987,
+      "version": [
+        {
+          "version_id": "4f58caa5-6327-4df0-ba16-244ea2be887f",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        [
+          "d1",
+          "DB",
+          "38cdca82-1a76-4851-b4e3-6a9a2ad12b26",
+          null
+        ],
+        [
+          "service",
+          "LIVE",
+          null,
+          "balanca-automation-testnet"
+        ]
+      ],
+      "cron": [
+        {
+          "cron": "2-59/5 * * * *",
+          "created_on": "2026-12-21T21:13:06.463958Z",
+          "modified_on": "2026-12-21T21:13:06.463958Z"
+        }
+      ]
+    },
+    "intermediateVersion": [
+      {
+        "version_id": "ae6904f1-bc71-4b48-8a88-2b76bb437d13",
+        "percentage": 100
+      }
+    ]
+  },
+  "publicReads": {
+    "simulationsOnly": true,
+    "resume": {
+      "kind": "resume",
+      "detail": {
+        "Effect": "Opens Treasury deposits, withdrawals and earmarking. Swaps still require a valid quote and risk checks. No change to automation or emergency stop."
+      },
+      "tx": {
+        "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "to": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "data": "0x046f7da2",
+        "value": "0x0"
+      },
+      "gas": "0x9014",
+      "price": "0x5f5e100",
+      "balance": "0x2e7d8f1d2109f0",
+      "nonce": "0xb",
+      "simulation": "0x",
+      "chain": 99801,
+      "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+      "revision": "7",
+      "block": {
+        "time": 1797896567000,
+        "height": 37544462,
+        "tag": "0x23ce20e",
+        "hash": "0x5500fd4578afde69c7b0bf0a2cea67a4a55e82f35dc6e00183b88ca875ed6bc6",
+        "chain": 99801
+      },
+      "tokenBalances": {
+        "WHYPE": {
+          "balance": "0",
+          "allowance": "0",
+          "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+        },
+        "USDC": {
+          "balance": "0",
+          "allowance": "0",
+          "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+        }
+      },
+      "estimate": 36884,
+      "estimatedFeeWei": "3688400000000",
+      "paused": true,
+      "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+      "base": {
+        "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+        "reserves": "0",
+        "available": "0",
+        "committed": "0",
+        "hedge": "0",
+        "fees": "0",
+        "actual": "0",
+        "tracked": "0",
+        "symbol": "WHYPE",
+        "dp": 18
+      },
+      "quote": {
+        "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+        "reserves": "0",
+        "available": "0",
+        "committed": "0",
+        "hedge": "0",
+        "fees": "0",
+        "actual": "0",
+        "tracked": "0",
+        "symbol": "USDC",
+        "dp": 6
+      },
+      "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+      "limits": [
+        "0",
+        "2000000000000000000",
+        "2000000000000000000",
+        "1000000000000000000",
+        "10000000000000000000"
+      ],
+      "finalized": {
+        "number": "0x23cdb45",
+        "hash": "0x13e437769f2581ea0bb78ed462590152e02baa22f7042e06d77739192541537e",
+        "timestamp": "0x6b29b65f"
+      },
+      "lag": 792,
+      "readAt": "2026-12-21T23:42:56.065Z",
+      "broadcast": false
+    },
+    "wrap": {
+      "chain": 99801,
+      "block": {
+        "time": 1797896646000,
+        "height": 37544599,
+        "tag": "0x23ce297",
+        "hash": "0x29a33960d40fd7028ad983e676a00e3a04d5d08aa87569f4bd2658f8c43813af",
+        "chain": 99801
+      },
+      "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+      "proxySlot": "0x00000000000000000000000088b0e068f77cb73157dc27c78c80cbcfdb21e24f",
+      "hash": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f",
+      "recognized": {
+        "deposit()": true,
+        "withdraw(uint256)": true,
+        "balanceOf(address)": true,
+        "decimals()": true,
+        "approve(address,uint256)": true,
+        "bridgeMint(address,uint256)": true
+      },
+      "simulation": "0x",
+      "gas": 58521,
+      "tx": {
+        "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "to": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+        "data": "0xd0e30db0",
+        "value": "0x38d7ea4c68000"
+      },
+      "broadcast": false
+    },
+    "reviewBlocks": {
+      "canonical": [
+        {
+          "number": 37545713,
+          "hash": "0x6efa606d7d0b25fedcb2a5b641eb9f294c9b7a1af002abab16bf5a7e864280bc",
+          "time": "2026-12-21T23:52:49.000Z",
+          "paused": true,
+          "revision": 7
+        },
+        {
+          "number": 37545746,
+          "hash": "0x0a6144294cff16b6576090652552e16f2287a129d97a9a03450bb9b43c972bef",
+          "time": "2026-12-21T23:53:00.000Z",
+          "paused": true,
+          "revision": 7
+        },
+        {
+          "number": 37546158,
+          "hash": "0x8fff49cc57251f68dfeda29e60845c6b84861964c0ef735bce4ab082356f786b",
+          "time": "2026-12-21T23:56:16.000Z",
+          "paused": true,
+          "revision": 7
+        },
+        {
+          "number": 37546173,
+          "hash": "0xf2c2cd6aae7c692a089cf4972d84a9922087b1ed4b8800ce637b273e660b5036",
+          "time": "2026-12-21T23:56:27.000Z",
+          "paused": true,
+          "revision": 7
+        }
+      ],
+      "latest": {
+        "block": 37546253,
+        "hash": "0xb1f8a031845d9a997d55e98ea9bb63d4a644d64896a3b8e0b4a7b063eb08301f",
+        "time": 1797897424
+      },
+      "finalized": {
+        "block": 37544664,
+        "hash": "0x96c31e996150c939f9a2967e19465d395d3fc1906c88298e4ea641615bfcfb8c",
+        "time": 1797896683
+      },
+      "lag": 741
+    },
+    "monitor": {
+      "timestamp": "2026-12-21T23:50:37.961Z",
+      "block": {
+        "number": "0x23ce5cc",
+        "hash": "0x58b9df744a65e85dc98b981460b08dcb42928efd019ecdb649f886f51f5a8216",
+        "timestamp": "0x6b29bb4d"
+      },
+      "finalized": {
+        "number": "0x23ce2d8",
+        "hash": "0x96c31e996150c939f9a2967e19465d395d3fc1906c88298e4ea641615bfcfb8c",
+        "timestamp": "0x6b29b9eb"
+      },
+      "provider": "Alchemy",
+      "protocol": {
+        "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "paused": true,
+        "rows": [
+          {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserves": "0",
+            "available": "0",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserves": "0",
+            "available": "0",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          }
+        ],
+        "target": "1000000000000000000",
+        "inventoryDeviation": "-1000000000000000000",
+        "exposure": {
+          "held": "0",
+          "target": "1000000000000000000",
+          "deviation": "-1000000000000000000",
+          "net": null,
+          "position": null,
+          "gross": null,
+          "residual": null,
+          "coverageInventoryBps": null,
+          "coverageDeviationBps": null,
+          "freeMargin": null,
+          "minimum": "10000000",
+          "reasons": [
+            "MARKET_PAUSED",
+            "POSITION_UNCONFIRMED",
+            "MARGIN_UNCONFIRMED"
+          ],
+          "maySign": false
+        },
+        "attestedPosition": null,
+        "attestedMargin": null,
+        "residualVsTarget": null,
+        "marginDeficit": true,
+        "nextRead": "witness",
+        "nextSeconds": 120,
+        "tradeAuthorized": false
+      },
+      "state": {
+        "maxSize": "100000000000000000",
+        "minInventory": "0",
+        "maxInventory": "2000000000000000000",
+        "maxGrossExposure": "2000000000000000000",
+        "maxSkew": "1000000000000000000",
+        "dailyVolumeLimit": "10000000000000000000",
+        "dailyVolume": "0",
+        "FEE": "10",
+        "referencePrice": "0",
+        "referenceTime": "0",
+        "maxPosition": "2000000000000000000",
+        "maxResidual": "200000000000000000",
+        "dailyLimit": "10000000000000000000",
+        "dailyUsed": "0",
+        "funding": "0",
+        "costs": "0",
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "revision": "7",
+        "unit": "1000000000000000000",
+        "sequence": "2",
+        "epoch": "1",
+        "positionAt": "0",
+        "marginAt": "0",
+        "position": "0",
+        "margin": "0",
+        "minMargin": "10000000",
+        "maxAge": "300",
+        "marginFresh": false,
+        "positionFresh": false,
+        "riskBreach": true,
+        "marginDeficit": true,
+        "firstAt": "0",
+        "pending": "0",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12"
+      }
+    },
+    "statuses": [
+      {
+        "network": 99801,
+        "enabled": false,
+        "dryRun": true,
+        "signing": false,
+        "autoHedge": false,
+        "emergency": false,
+        "breaker": "OPEN",
+        "lastOK": 1797896783717,
+        "lastError": {
+          "at": 1797897006731,
+          "code": "RPC_THROTTLED",
+          "stage": "snapshot"
+        },
+        "cycles": [
+          {
+            "at": 1797897006731,
+            "status": "ERROR",
+            "stage": "snapshot",
+            "reason": "RPC_THROTTLED"
+          },
+          {
+            "at": 1797896933714,
+            "status": "ERROR",
+            "stage": "SIMULATING_WITNESS",
+            "reason": "STALE_OBSERVATION"
+          },
+          {
+            "at": 1797896783717,
+            "status": "SIMULATED",
+            "stage": "SIMULATING_WITNESS",
+            "reason": null,
+            "block": "0x23ce377",
+            "paused": true
+          },
+          {
+            "at": 1797895538345,
+            "status": "BLOCKED",
+            "stage": "bindings",
+            "reason": "DIVERGENT_PRICE",
+            "block": "0x23cd960",
+            "paused": true
+          },
+          {
+            "at": 1797894954871,
+            "status": "ERROR",
+            "stage": "SIMULATING_WITNESS",
+            "reason": "RPC_THROTTLED"
+          },
+          {
+            "at": 1797893968769,
+            "status": "ERROR",
+            "stage": "COLLECTING_WITNESS_EVIDENCE",
+            "reason": "RPC_THROTTLED"
+          }
+        ]
+      },
+      {
+        "network": 99801,
+        "enabled": false,
+        "dryRun": true,
+        "signing": false,
+        "autoHedge": false,
+        "emergency": false,
+        "breaker": "CLOSED",
+        "lastOK": 1797897302294,
+        "lastError": {
+          "at": 1797897006731,
+          "code": "RPC_THROTTLED",
+          "stage": "snapshot"
+        },
+        "cycles": [
+          {
+            "at": 1797897302294,
+            "status": "SIMULATED",
+            "stage": "SIMULATING_WITNESS",
+            "reason": null,
+            "block": "0x23ce7fc",
+            "paused": true
+          },
+          {
+            "at": 1797897152251,
+            "status": "SIMULATED",
+            "stage": "SIMULATING_WITNESS",
+            "reason": null,
+            "block": "0x23ce681",
+            "paused": true
+          },
+          {
+            "at": 1797897006731,
+            "status": "ERROR",
+            "stage": "snapshot",
+            "reason": "RPC_THROTTLED"
+          },
+          {
+            "at": 1797896933714,
+            "status": "ERROR",
+            "stage": "SIMULATING_WITNESS",
+            "reason": "STALE_OBSERVATION"
+          },
+          {
+            "at": 1797896783717,
+            "status": "SIMULATED",
+            "stage": "SIMULATING_WITNESS",
+            "reason": null,
+            "block": "0x23ce377",
+            "paused": true
+          },
+          {
+            "at": 1797895538345,
+            "status": "BLOCKED",
+            "stage": "bindings",
+            "reason": "DIVERGENT_PRICE",
+            "block": "0x23cd960",
+            "paused": true
+          }
+        ]
+      }
+    ],
+    "priceUnits": "USD x 1e18. Same source samples are deduplicated by tape start. Contract snapshots and market timestamps differ.",
+    "observations": [
+      {
+        "chain": 99801,
+        "observedAt": "2026-12-21T23:15:30.660Z",
+        "block": {
+          "number": "0x23cd43a",
+          "hash": "0x00f632e44ddc986d04d91e887652f737f4c6f19f9ee3b3872d0da9bd613af376",
+          "timestamp": "0x6b29b311"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:20:07.394Z",
+        "index": 135,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "109996000000000000000",
+          "mark": "43952000000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18000000000000000000",
+          "received": 1797895207728
+        },
+        "externalL1Read": {
+          "height": "0x4582075",
+          "hash": "0x652d3619d0d34bfc4bc442f2835a116aab6ba5175e82659f5d15f61603348a75",
+          "time": 1797895207000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "43952000000000000000",
+          "oracle": "109996000000000000000"
+        },
+        "errors": {},
+        "account": {
+          "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "time": 1797895207406,
+          "position": "0",
+          "free": "0",
+          "used": "0"
+        },
+        "openHypeOrders": 0,
+        "divergencePercent": 60.04218
+      },
+      {
+        "chain": 99801,
+        "observedAt": "2026-12-21T23:25:31.889Z",
+        "block": {
+          "number": "0x23cd954",
+          "hash": "0x8315b1fe52e92bee1a1dc35906a21df960dc5d1b4aab94472e971379281aee40",
+          "timestamp": "0x6b29b56b"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:30:49.512Z",
+        "index": 135,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "109996000000000000000",
+          "mark": "43950900000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18000000000000000000",
+          "received": 1797895850075
+        },
+        "externalL1Read": {
+          "height": "0x4582301",
+          "hash": "0x8269a4eca1da5e3462ea3a78d53281de730d7bba167054b30c3522b28524bae8",
+          "time": 1797895849000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "43950900000000000000",
+          "oracle": "109996000000000000000"
+        },
+        "errors": {},
+        "account": {
+          "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "time": 1797895849338,
+          "position": "0",
+          "free": "0",
+          "used": "0"
+        },
+        "openHypeOrders": 0,
+        "divergencePercent": 60.04318
+      },
+      {
+        "chain": 99801,
+        "observedAt": "2026-12-21T23:25:31.889Z",
+        "block": {
+          "number": "0x23cd954",
+          "hash": "0x8315b1fe52e92bee1a1dc35906a21df960dc5d1b4aab94472e971379281aee40",
+          "timestamp": "0x6b29b56b"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:31:15.076Z",
+        "index": 135,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "109996000000000000000",
+          "mark": "43950900000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18000000000000000000",
+          "received": 1797895875617
+        },
+        "externalL1Read": {
+          "height": "0x458231c",
+          "hash": "0x33b0aac5e3bb22b4ae8b4367dc28e170c384c66d7e57fe49fa320abccb8e2560",
+          "time": 1797895875000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "43950900000000000000",
+          "oracle": "109996000000000000000"
+        },
+        "errors": {},
+        "account": {
+          "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "time": 1797895874932,
+          "position": "0",
+          "free": "0",
+          "used": "0"
+        },
+        "openHypeOrders": 0,
+        "divergencePercent": 60.04318
+      },
+      {
+        "chain": 99801,
+        "observedAt": "2026-12-21T23:25:31.889Z",
+        "block": {
+          "number": "0x23cd954",
+          "hash": "0x8315b1fe52e92bee1a1dc35906a21df960dc5d1b4aab94472e971379281aee40",
+          "timestamp": "0x6b29b56b"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:31:41.617Z",
+        "index": 135,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "109996000000000000000",
+          "mark": "43950900000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18000000000000000000",
+          "received": 1797895902343
+        },
+        "externalL1Read": {
+          "height": "0x4582336",
+          "hash": "0xa864003b1e4c83594bc4d43c182bbe592a078a4e66f513d8fb5cd67b763a2227",
+          "time": 1797895901000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "43950900000000000000",
+          "oracle": "109996000000000000000"
+        },
+        "errors": {},
+        "account": {
+          "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "time": 1797895901482,
+          "position": "0",
+          "free": "0",
+          "used": "0"
+        },
+        "openHypeOrders": 0,
+        "divergencePercent": 60.04318
+      },
+      {
+        "chain": 99801,
+        "observedAt": "2026-12-21T23:50:37.961Z",
+        "block": {
+          "number": "0x23ce5cc",
+          "hash": "0x58b9df744a65e85dc98b981460b08dcb42928efd019ecdb649f886f51f5a8216",
+          "timestamp": "0x6b29bb4d"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:56:14.155Z",
+        "index": 135,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "110000000000000000000",
+          "mark": "43950000000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18000000000000000000",
+          "received": 1797897374707
+        },
+        "externalL1Read": {
+          "height": "0x4582910",
+          "hash": "0x306d7d174f78f912664181625733c29f06ff528b1d494fcaef28e572bdf9bb23",
+          "time": 1797897374000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "43950000000000000000",
+          "oracle": "110000000000000000000"
+        },
+        "errors": {},
+        "account": {
+          "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "time": 1797897373903,
+          "position": "0",
+          "free": "0",
+          "used": "0"
+        },
+        "openHypeOrders": 0,
+        "divergencePercent": 60.04545
+      },
+      {
+        "chain": 99901,
+        "observedAt": "2026-12-21T23:15:24.890Z",
+        "block": {
+          "number": "0x1bbaf79",
+          "hash": "0xbba6d86d7f1f7c1a17d1983867e282dc03f786cfc57212ebfa910ae9f4a75ad2",
+          "timestamp": "0x6b29b30c"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:20:07.380Z",
+        "index": 159,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "65269500000000000000",
+          "mark": "65246900000000000000",
+          "funding": "12500000000000",
+          "issues": [],
+          "index": 159,
+          "openInterest": "19223782760000001600000000",
+          "received": 1797895207644
+        },
+        "externalL1Read": {
+          "height": "0x3401769",
+          "hash": "0x625d272e7e21786a8191358d5ea6d49932161ec6209aecaead15f937cd823782",
+          "time": 1797895207000,
+          "chain": 999,
+          "index": 159,
+          "mark": "65238000000000000000",
+          "oracle": "65269000000000000000"
+        },
+        "errors": {},
+        "account": null,
+        "openHypeOrders": null,
+        "divergencePercent": 0.03463
+      },
+      {
+        "chain": 99901,
+        "observedAt": "2026-12-21T23:25:24.904Z",
+        "block": {
+          "number": "0x1bbbb23",
+          "hash": "0xda95c8386a04a8ebc0483c1a51790fc25b0b4a9d083bcd857f3bf2f4d1c5fe81",
+          "timestamp": "0x6b29b564"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:30:49.549Z",
+        "index": 159,
+        "info": null,
+        "externalL1Read": {
+          "height": "0x34019f5",
+          "hash": "0x12b1a7261b45e3bd939d84620ec145d200dd00a43666262aee4c3b0df9ed933e",
+          "time": 1797895849000,
+          "chain": 999,
+          "index": 159,
+          "mark": "65081000000000000000",
+          "oracle": "65099500000000000000"
+        },
+        "errors": {
+          "book": "RPC_THROTTLED",
+          "context": "RPC_THROTTLED"
+        },
+        "account": null,
+        "openHypeOrders": null,
+        "divergencePercent": null
+      },
+      {
+        "chain": 99901,
+        "observedAt": "2026-12-21T23:25:24.904Z",
+        "block": {
+          "number": "0x1bbbb23",
+          "hash": "0xda95c8386a04a8ebc0483c1a51790fc25b0b4a9d083bcd857f3bf2f4d1c5fe81",
+          "timestamp": "0x6b29b564"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:31:39.342Z",
+        "index": 159,
+        "info": null,
+        "externalL1Read": {
+          "height": "0x3401a28",
+          "hash": "0x8db70609e902b6b5f43ab0d651cec8453fb87a28cedeb6e422b6a8ad17cda6bc",
+          "time": 1797895899000,
+          "chain": 999,
+          "index": 159,
+          "mark": "65064000000000000000",
+          "oracle": "65082000000000000000"
+        },
+        "errors": {
+          "context": "RPC_THROTTLED",
+          "book": "RPC_THROTTLED"
+        },
+        "account": null,
+        "openHypeOrders": null,
+        "divergencePercent": null
+      },
+      {
+        "chain": 99901,
+        "observedAt": "2026-12-21T23:50:25.095Z",
+        "block": {
+          "number": "0x1bbde0a",
+          "hash": "0xb9746612130a08154c7d156d3b394423fb9eed13e15adf7a1f76bfcaedab376c",
+          "timestamp": "0x6b29bb40"
+        },
+        "provider": "Alchemy",
+        "infoStarted": "2026-12-21T23:56:23.139Z",
+        "index": 159,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "65237000000000000000",
+          "mark": "65237000000000000000",
+          "funding": "12500000000000",
+          "issues": [],
+          "index": 159,
+          "openInterest": "19255888299999993300000000",
+          "received": 1797897383684
+        },
+        "externalL1Read": {
+          "height": "0x340200d",
+          "hash": "0x267036297a02600431589016f2dc9b4f3efbf22810488be0a95407b033ce4c0a",
+          "time": 1797897383000,
+          "chain": 999,
+          "index": 159,
+          "mark": "65237000000000000000",
+          "oracle": "65237000000000000000"
+        },
+        "errors": {},
+        "account": null,
+        "openHypeOrders": null,
+        "divergencePercent": 0
+      }
+    ],
+    "launches": [
+      {
+        "assets": {
+          "key": "testnet",
+          "chain": 99801,
+          "hyper": 998,
+          "block": {
+            "number": "0x23ce2d8",
+            "hash": "0x96c31e996150c939f9a2967e19465d395d3fc1906c88298e4ea641615bfcfb8c",
+            "timestamp": "0x6b29b9eb"
+          },
+          "tip": {
+            "number": "0x23ce81c",
+            "hash": "0xed4a04611bb07a9fe265b33ef684688ea26f011e37b7aa5b93c9254404e8959a",
+            "timestamp": "0x6b29bc50"
+          },
+          "tokens": {
+            "WHYPE": {
+              "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+              "decimals": 18,
+              "hash": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+            },
+            "USDC": {
+              "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+              "decimals": 6,
+              "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+            }
+          },
+          "multicall": {
+            "address": "0xcA11bde05977b3631167028862bE2a173976CA11",
+            "codeHash": "0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891"
+          },
+          "gasPrice": "100000000",
+          "sampledAt": "2026-12-21T23:55:02.804Z",
+          "scope": "FINALIZED_TOKEN_METADATA_AND_CODE",
+          "writes": 0,
+          "maySign": false
+        },
+        "implementation": "0x88B0e068f77Cb73157dc27C78C80CbcFDb21e24f",
+        "proposed": {
+          "chain": 99801,
+          "namespace": "balanca/v4/testnet/99801",
+          "provisionedByThisTool": false,
+          "coordinator": "balanca-automation-testnet",
+          "database": "balanca-automation-testnet-db",
+          "durableObject": "MarketCycle",
+          "privateServices": {
+            "WITNESS": "balanca-witness-testnet",
+            "RECONCILER": "balanca-reconciler-testnet"
+          },
+          "privatePublicRoutes": [],
+          "coordinatorRpcBinding": "ALCHEMY_API_KEY",
+          "signerSecretsOnCoordinator": false,
+          "initialOperator": "revoked",
+          "initialMarket": "paused"
+        },
+        "writes": 0,
+        "maySign": false
+      },
+      {
+        "assets": {
+          "key": "mainnet",
+          "chain": 99901,
+          "hyper": 999,
+          "block": {
+            "number": "0x1bba56e",
+            "hash": "0x9cae3de9e6bf33b114860c8e3a83ff481363479bb9fbbb7056d0f69b158d8d4d",
+            "timestamp": "0x6b29b0e3"
+          },
+          "tip": {
+            "number": "0x1bbe381",
+            "hash": "0xb3f69fda3fa60a34d57ca445c1b58f799d2b4a29cb17980909a21d8475cafcab",
+            "timestamp": "0x6b29bc43"
+          },
+          "tokens": {
+            "WHYPE": {
+              "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+              "decimals": 18,
+              "hash": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+            },
+            "USDC": {
+              "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+              "decimals": 6,
+              "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+            }
+          },
+          "multicall": {
+            "address": "0xcA11bde05977b3631167028862bE2a173976CA11",
+            "codeHash": "0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891"
+          },
+          "gasPrice": "500150000",
+          "sampledAt": "2026-12-21T23:54:48.829Z",
+          "scope": "FINALIZED_TOKEN_METADATA_AND_CODE",
+          "writes": 0,
+          "maySign": false
+        },
+        "implementation": "0xf098387f303B6bBfE9dA7CB16F70639b76430542",
+        "proposed": {
+          "chain": 99901,
+          "namespace": "balanca/v4/mainnet/99901",
+          "provisionedByThisTool": false,
+          "coordinator": "balanca-automation-mainnet",
+          "database": "balanca-automation-mainnet-db",
+          "durableObject": "MarketCycle",
+          "privateServices": {
+            "WITNESS": "balanca-witness-mainnet",
+            "RECONCILER": "balanca-reconciler-mainnet"
+          },
+          "privatePublicRoutes": [],
+          "coordinatorRpcBinding": "ALCHEMY_MAINNET_API_KEY",
+          "signerSecretsOnCoordinator": false,
+          "initialOperator": "revoked",
+          "initialMarket": "paused"
+        },
+        "writes": 0,
+        "maySign": false
+      }
+    ],
+    "publicPreview": {
+      "walletScope": "Read-only adapter returns public Treasury address and chain only. Both dialogs canceled. No control of that wallet required or demonstrated.",
+      "attempts": [
+        {
+          "errors": [],
+          "captures": [
+            {
+              "name": "liquidity-Dark-1440",
+              "overflow": 0,
+              "sha256": "d89e6f6cc13a5e5ab929e4459d86a66f383a91a0c7c13d90731d66869ba46cce"
+            },
+            {
+              "name": "liquidity-Light-1440",
+              "overflow": 0,
+              "sha256": "e0c9d18919059364fdc1a663bf691f4dd5a803b0107ab27ca44a131489fa9b90"
+            },
+            {
+              "name": "liquidity-Dark-390",
+              "overflow": 0,
+              "sha256": "91a7bd21a93a50bb28ff70d863e19cab9f4b811e35df22bee0070a4acbabf5d4"
+            },
+            {
+              "name": "liquidity-Light-390",
+              "overflow": 0,
+              "sha256": "47cf558ccf09c93420d0c9bf7276a01bd6130bc356841f99eddae32e4a1bbac8"
+            },
+            {
+              "name": "liquidity-Dark-768",
+              "overflow": 0,
+              "sha256": "c6a23c894358018fccda0ac1508784de5279852860d51b96af2b1dd1001a3390"
+            },
+            {
+              "name": "liquidity-Light-768",
+              "overflow": 0,
+              "sha256": "eb30c3c4647f51d637bb39b42dec644174bb38c502e55db9d84c43a02c29af29"
+            },
+            {
+              "name": "liquidity-Dark-1920",
+              "overflow": 0,
+              "sha256": "8e9acec7c1b67ca87e2c3a35102b0975c6322ac0213b895ca14fcde44791f53c"
+            },
+            {
+              "name": "liquidity-Light-1920",
+              "overflow": 0,
+              "sha256": "662065e08fe765898ad1b4d580226b9f9e5615679454f6166e0a140a8ef62b65"
+            },
+            {
+              "name": "Add-disabled",
+              "overflow": 0,
+              "sha256": "d7e6664a4b515e6f63da42fdefea713a4ee8ddb7f673cd64c008a60c30f56c3a"
+            },
+            {
+              "name": "Remove-disabled",
+              "overflow": 0,
+              "sha256": "775ef6d5a0acf512002c5e7634d79d771c94e05b71c45ade213729170342bd86"
+            },
+            {
+              "name": "mainnet-configuration",
+              "overflow": 0,
+              "sha256": "b1c1f2dbcae6f7baceae3e6d1f03568deff4c358645869ce7b2fe77b9c2a21c9"
+            },
+            {
+              "name": "read-only-account",
+              "overflow": 0,
+              "sha256": "91622fced59906261821376a3bd6b767373caab873c7f8b03206cacddd93704d"
+            },
+            {
+              "name": "preview-wrap",
+              "overflow": 0,
+              "sha256": "d609f0a5482c85b231d630fee4cb3b7c5753774f31765ff74c0c9dfcff273229"
+            },
+            {
+              "name": "preview-resume",
+              "overflow": 0,
+              "sha256": "f819b41203ca2ce639f2b9158e9211f9ce9a3a0428a170db84f2c42b6dedc6fe"
+            }
+          ],
+          "readOnly": true,
+          "ledger": [
+            "Paused · stale",
+            "Last known · #37545420 · 2026-12-21 23:50:37 UTC",
+            "0",
+            "0",
+            "0 USDC",
+            "0.1%",
+            "$0.00"
+          ],
+          "mainnet": "No verified V4 deployment · import a manifest in Settings.",
+          "owner": [
+            "Wallet 0.0 WHYPE",
+            "Allowance 0.0 WHYPE",
+            "#37545668 · 2026-12-21 23:52:35 UTC",
+            "Treasury",
+            "Paused · Treasury must resume the market first. Your WHYPE balance is zero. Native HYPE pays gas only."
+          ],
+          "wrapReview": "Review transaction\nWrap HYPE\nNetwork\nElysium Testnet · 99801\nSigner\n0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\nDestination\n0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\nEffect\nWrap native HYPE in this wallet only. No AMM deposit, token approval or market activation.\nReceive\n0.001 WHYPE\nRecipient\n0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\nImplementation\n0x88B0e068f77Cb73157dc27C78C80CbcFDb21e24f\nEstimated gas\n58520\nEstimated network fee\n0.000005852 HYPE\nNative value\n0.001 HYPE\nPending nonce\n11\nBlock / revision\n37545713 / 7\nSimulation\nPassed · eth_call\nView technical details\n\nReview valid · 6s\n\nReady for review · Awaiting your confirmation. The wallet signs separately.\n\nCancel\nRefresh evidence\nConfirm in wallet",
+          "review": "Review transaction\nResume Market\nNetwork\nElysium Testnet · 99801\nSigner\n0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\nDestination\n0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8\nEffect\nOpens Treasury deposits, withdrawals and earmarking. Swaps still require a valid quote and risk checks. No change to automation or emergency stop.\nEstimated gas\n36882\nEstimated network fee\n0.0000036882 HYPE\nNative value\n0.0 HYPE\nPending nonce\n11\nBlock / revision\n37545746 / 7\nSimulation\nPassed · eth_call\nView technical details\n\nReview valid · 8s\n\nReady for review · Awaiting your confirmation. The wallet signs separately.\n\nCancel\nRefresh evidence\nConfirm in wallet",
+          "walletMethods": [
+            "eth_requestAccounts",
+            "eth_chainId",
+            "eth_accounts",
+            "eth_chainId",
+            "eth_accounts",
+            "eth_chainId"
+          ]
+        },
+        {
+          "errors": [],
+          "captures": [
+            {
+              "name": "liquidity-Dark-1440",
+              "overflow": 0,
+              "sha256": "f0349f29f7fabd4d59b720939307047523161f09796a5bed74b0e26c7200fc97"
+            },
+            {
+              "name": "liquidity-Light-1440",
+              "overflow": 0,
+              "sha256": "e0c9d18919059364fdc1a663bf691f4dd5a803b0107ab27ca44a131489fa9b90"
+            },
+            {
+              "name": "liquidity-Dark-390",
+              "overflow": 0,
+              "sha256": "aa490f8aa9444aaf3545fe75e1afbfd6cd9b0db5b7b76b388c60c1f6ff6378c7"
+            },
+            {
+              "name": "liquidity-Light-390",
+              "overflow": 0,
+              "sha256": "47cf558ccf09c93420d0c9bf7276a01bd6130bc356841f99eddae32e4a1bbac8"
+            },
+            {
+              "name": "liquidity-Dark-768",
+              "overflow": 0,
+              "sha256": "5022aaedf85070a5d9c35cd3217bf74a9fe2444e9a49009625af6530cc5fe1b1"
+            },
+            {
+              "name": "liquidity-Light-768",
+              "overflow": 0,
+              "sha256": "eb30c3c4647f51d637bb39b42dec644174bb38c502e55db9d84c43a02c29af29"
+            },
+            {
+              "name": "liquidity-Dark-1920",
+              "overflow": 0,
+              "sha256": "bf6d5e2c115750a17f72615527d49c613eb1c8ada0a103843e08ec68cce11b73"
+            },
+            {
+              "name": "liquidity-Light-1920",
+              "overflow": 0,
+              "sha256": "c91f2dd3a60be0b7934259286ff17c6169da33c64e269a2f81870556108a4570"
+            },
+            {
+              "name": "Add-disabled",
+              "overflow": 0,
+              "sha256": "d7e6664a4b515e6f63da42fdefea713a4ee8ddb7f673cd64c008a60c30f56c3a"
+            },
+            {
+              "name": "Remove-disabled",
+              "overflow": 0,
+              "sha256": "775ef6d5a0acf512002c5e7634d79d771c94e05b71c45ade213729170342bd86"
+            },
+            {
+              "name": "mainnet-configuration",
+              "overflow": 0,
+              "sha256": "b1c1f2dbcae6f7baceae3e6d1f03568deff4c358645869ce7b2fe77b9c2a21c9"
+            },
+            {
+              "name": "read-only-account",
+              "overflow": 0,
+              "sha256": "6767cd8413ce22479bf9083c5287d87f360cff2f5530f6532bcc5a7927adfacb"
+            },
+            {
+              "name": "preview-wrap",
+              "overflow": 0,
+              "sha256": "ed5d27f04ee7412a471ecf85864a56fc0f2d05d862451b8da2117fef1baa9d7f"
+            },
+            {
+              "name": "preview-resume",
+              "overflow": 0,
+              "sha256": "e9734b451d3f16ab911e89b69178ead7a727c6827d1371946c3b304c54260b38"
+            }
+          ],
+          "readOnly": true,
+          "ledger": [
+            "Paused · stale",
+            "Last known · #37545420 · 2026-12-21 23:50:37 UTC",
+            "0",
+            "0",
+            "0 USDC",
+            "0.1%",
+            "$0.00"
+          ],
+          "mainnet": "No verified V4 deployment · import a manifest in Settings.",
+          "owner": [
+            "Wallet 0.0 WHYPE",
+            "Allowance 0.0 WHYPE",
+            "#37546138 · 2026-12-21 23:56:02 UTC",
+            "Treasury",
+            "Paused · Treasury must resume the market first. Your WHYPE balance is zero. Native HYPE pays gas only."
+          ],
+          "wrapReview": "Review transaction\nWrap HYPE\nNetwork\nElysium Testnet · 99801\nSigner\n0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\nDestination\n0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\nEffect\nWrap native HYPE in this wallet only. No AMM deposit, token approval or market activation.\nReceive\n0.001 WHYPE\nRecipient\n0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\nImplementation\n0x88B0e068f77Cb73157dc27C78C80CbcFDb21e24f\nEstimated gas\n58520\nEstimated network fee\n0.000005852 HYPE\nNative value\n0.001 HYPE\nPending nonce\n11\nBlock / revision\n37546158 / 7\nSimulation\nPassed · eth_call\nView technical details\n\nReview valid · 6s\n\nReady for review · Awaiting your confirmation. The wallet signs separately.\n\nCancel\nRefresh evidence\nConfirm in wallet",
+          "review": "Review transaction\nResume Market\nNetwork\nElysium Testnet · 99801\nSigner\n0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\nDestination\n0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8\nEffect\nOpens Treasury deposits, withdrawals and earmarking. Swaps still require a valid quote and risk checks. No change to automation or emergency stop.\nEstimated gas\n36882\nEstimated network fee\n0.0000036882 HYPE\nNative value\n0.0 HYPE\nPending nonce\n11\nBlock / revision\n37546173 / 7\nSimulation\nPassed · eth_call\nView technical details\n\nReview valid · 8s\n\nReady for review · Awaiting your confirmation. The wallet signs separately.\n\nCancel\nRefresh evidence\nConfirm in wallet",
+          "walletMethods": [
+            "eth_requestAccounts",
+            "eth_chainId",
+            "eth_accounts",
+            "eth_chainId",
+            "eth_accounts",
+            "eth_chainId"
+          ]
+        }
+      ],
+      "withoutAdapter": {
+        "screens": [
+          [
+            "overview-Dark",
+            0
+          ],
+          [
+            "overview-Light",
+            0
+          ],
+          [
+            "overview-System",
+            0
+          ],
+          [
+            "overview-1920",
+            0
+          ],
+          [
+            "overview-768",
+            0
+          ],
+          [
+            "overview-390",
+            0
+          ],
+          [
+            "overview-1440",
+            0
+          ],
+          [
+            "swap",
+            0
+          ],
+          [
+            "activity",
+            0
+          ],
+          [
+            "readTab",
+            0
+          ],
+          [
+            "tradeTab",
+            0
+          ],
+          [
+            "riskTab",
+            0
+          ],
+          [
+            "testnet-balance",
+            0
+          ],
+          [
+            "mainnet",
+            0
+          ],
+          [
+            "mainnet-trading",
+            0
+          ],
+          [
+            "mainnet-balance",
+            0
+          ]
+        ],
+        "reads": [
+          [
+            "testnet",
+            200
+          ],
+          [
+            "testnet",
+            200
+          ],
+          [
+            "mainnet",
+            200
+          ],
+          [
+            "mainnet",
+            200
+          ],
+          [
+            "testnet",
+            200
+          ]
+        ],
+        "errors": []
+      },
+      "partialWalletErrors": [
+        "Arc Testnet HTTP 503",
+        "Elysium Mainnet HTTP 503"
+      ],
+      "proxyTestTlsException": true
+    }
+  },
+  "tests": {
+    "before": {
+      "app": {
+        "tests": 254,
+        "passed": 254,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "auto": {
+        "tests": 239,
+        "passed": 239,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "after": {
+      "app": {
+        "tests": 254,
+        "passed": 254,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "auto": {
+        "tests": 272,
+        "passed": 272,
+        "failed": 0,
+        "skipped": 0,
+        "cancelled": 0
+      }
+    },
+    "combined": {
+      "tests": 526,
+      "passed": 526,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "browserSuites": [
+      "environments.browser.py",
+      "execution.browser.py",
+      "hardening.browser.py",
+      "live.browser.py",
+      "multi.browser.py",
+      "position.browser.py",
+      "reserve.browser.py",
+      "review.browser.py",
+      "unified.browser.py",
+      "verify.browser.py"
+    ],
+    "preflight": "First two workerd invocations lacked miniflare. Both passed before changes after installing it in the external test directory.",
+    "localIntegrationExitCodes": {
+      "build": 0,
+      "runtime": 0,
+      "app": 0,
+      "post": 0,
+      "auto": 0,
+      "runtimepost": 0,
+      "verify": 0,
+      "worker": 0,
+      "integration": 0,
+      "environments.browser.py": 0,
+      "manual": 0,
+      "execution.browser.py": 0,
+      "hardening.browser.py": 0,
+      "vault": 0,
+      "live.browser.py": 0,
+      "testnet": 0,
+      "multi.browser.py": 0,
+      "mainnet": 0,
+      "local": 0,
+      "localmain": 0,
+      "default": 0,
+      "visual-repeat": 0,
+      "zero": 0,
+      "position.browser.py": 0,
+      "reserve.browser.py": 0,
+      "review.browser.py": 0,
+      "trading": 0,
+      "unified.browser.py": 0,
+      "verify.browser.py": 0
+    },
+    "finalRecheckExitCodes": {
+      "environments.browser.py": 0,
+      "execution.browser.py": 0,
+      "hardening.browser.py": 0,
+      "live.browser.py": 0,
+      "app": 0,
+      "auto": 0,
+      "visual": 0,
+      "multi.browser.py": 0,
+      "position.browser.py": 0,
+      "reserve.browser.py": 0,
+      "review.browser.py": 0,
+      "unified.browser.py": 0,
+      "verify.browser.py": 0
+    },
+    "visual": {
+      "images": 128,
+      "identical": 104,
+      "differences": 24,
+      "liquidity": 24,
+      "unexpected": [],
+      "repeatIdentical": 128,
+      "modes": [
+        "Dark",
+        "Light"
+      ],
+      "widths": [
+        390,
+        768,
+        1440,
+        1920
+      ],
+      "reportSha256": "97a6340ed1f8c39c211f93484f339cc1b80c0b56d532fd0bc7a4434cdeaf0f20",
+      "rows": [
+        [
+          "1440x900-Dark-balance",
+          "3597ce62abb2887cb90575510343b45dbd0cf692f8a54e89880c4744fd936149",
+          "3597ce62abb2887cb90575510343b45dbd0cf692f8a54e89880c4744fd936149",
+          false
+        ],
+        [
+          "1440x900-Dark-events",
+          "374227aa45580dc66c3194f8de35ebc694b85cae259383e02693af0bb7bb922b",
+          "374227aa45580dc66c3194f8de35ebc694b85cae259383e02693af0bb7bb922b",
+          false
+        ],
+        [
+          "1440x900-Dark-home",
+          "a4d0ec956605364af12348c8ac386712f40196982f58383b6d0ca917a47b943f",
+          "a4d0ec956605364af12348c8ac386712f40196982f58383b6d0ca917a47b943f",
+          false
+        ],
+        [
+          "1440x900-Dark-loading",
+          "a378bc3e1921a80785c48f21e0fd3db31f721488e573fc0b5a9216660ec220b9",
+          "cdc7432ee47fbef8dce43c48c7f37b44aa92e26ad6cfc4c8ad0e96c1dbc32f88",
+          true
+        ],
+        [
+          "1440x900-Dark-lookup-dialog",
+          "fed02a39e5ab8930876e1550f05c99867926f183a8d0b8e6eace1415b4585fe5",
+          "fed02a39e5ab8930876e1550f05c99867926f183a8d0b8e6eace1415b4585fe5",
+          false
+        ],
+        [
+          "1440x900-Dark-provider-error",
+          "9bdc5fa306ea18d4cbcd7bc7d7f429222b15caa862a3bd479e1d2103f5ff5496",
+          "94c852a217f7bc1ff11ef5f0b5ed8a2efb279cf8aebf0439d281cc83e019ef88",
+          true
+        ],
+        [
+          "1440x900-Dark-read",
+          "2285810655c93a8280d4882ecbb1d34593075c3d48ab61a84fd8b5186874a427",
+          "62176085c9cca6968a8109211c8340b45dccea006f901041a677c0fcdcb157e4",
+          true
+        ],
+        [
+          "1440x900-Dark-review-dialog",
+          "70fa8e9010a3ed5477e1891dec1296d007bad9505ff7b9ce4d875b3727da30ba",
+          "70fa8e9010a3ed5477e1891dec1296d007bad9505ff7b9ce4d875b3727da30ba",
+          false
+        ],
+        [
+          "1440x900-Dark-risk",
+          "63ec3c73124dbfb7fbe60c10e6156736565f99a14fed4551bb81eebbb3cd0c40",
+          "63ec3c73124dbfb7fbe60c10e6156736565f99a14fed4551bb81eebbb3cd0c40",
+          false
+        ],
+        [
+          "1440x900-Dark-settings-dialog",
+          "b611aa46d737f6bbcfdb67278d71cf0e4575be7290c3c1d56de90c7c6e360114",
+          "b611aa46d737f6bbcfdb67278d71cf0e4575be7290c3c1d56de90c7c6e360114",
+          false
+        ],
+        [
+          "1440x900-Dark-swap-dialog",
+          "f29424fc3e364a4271a4b0b2244a0235124b6bbbb053341c580c6aac2c7900fc",
+          "f29424fc3e364a4271a4b0b2244a0235124b6bbbb053341c580c6aac2c7900fc",
+          false
+        ],
+        [
+          "1440x900-Dark-trade",
+          "9466cbd5259d8601dad488359f1c7addfd2694d3871b98ef34a81740d2be3574",
+          "9466cbd5259d8601dad488359f1c7addfd2694d3871b98ef34a81740d2be3574",
+          false
+        ],
+        [
+          "1440x900-Dark-unverified",
+          "132084d3bf84dbca2b4768e5614c6396505b3ea86bb736c9deb001bf906aec9c",
+          "132084d3bf84dbca2b4768e5614c6396505b3ea86bb736c9deb001bf906aec9c",
+          false
+        ],
+        [
+          "1440x900-Dark-wallet-connected",
+          "9b765df1d6042548bd105f3cbf286d1c7fc3873846442d054d9575d2950a9230",
+          "9b765df1d6042548bd105f3cbf286d1c7fc3873846442d054d9575d2950a9230",
+          false
+        ],
+        [
+          "1440x900-Light-balance",
+          "9f9a1cf442dbcd8f565bea916294d949744927c717f48c6a8d004d537e7dd619",
+          "9f9a1cf442dbcd8f565bea916294d949744927c717f48c6a8d004d537e7dd619",
+          false
+        ],
+        [
+          "1440x900-Light-events",
+          "a7aefc24fdaadd07082210b7353f14e6df2d8d65c37869d31abb6576310dacb5",
+          "a7aefc24fdaadd07082210b7353f14e6df2d8d65c37869d31abb6576310dacb5",
+          false
+        ],
+        [
+          "1440x900-Light-home",
+          "88e3be6d5875ca068991db1ebf33c1e6473d6938a4df9a656050e3bd9e5c5a40",
+          "88e3be6d5875ca068991db1ebf33c1e6473d6938a4df9a656050e3bd9e5c5a40",
+          false
+        ],
+        [
+          "1440x900-Light-loading",
+          "3f71ae2d1cf2a765c80c0f66223fdb2a81ec5d6f6ecc3964301e32c93e2b98b5",
+          "bfbce8f7d518096aad9d07ecd08a69ce71c051fcda54c3f3d7a747abaf665be7",
+          true
+        ],
+        [
+          "1440x900-Light-lookup-dialog",
+          "3c3b2ab817e8d023c0889cccc0c1e4fb6a3c2d8126897db501d42cb92000a2c5",
+          "3c3b2ab817e8d023c0889cccc0c1e4fb6a3c2d8126897db501d42cb92000a2c5",
+          false
+        ],
+        [
+          "1440x900-Light-provider-error",
+          "24a1b2429a4b0a3ca7e9eeda06cc29b1e716a3db2c44386536fc8732b4895762",
+          "f482dba4a79fcf94d79c2df79c3911f9230ba6b94d454d72ca80cda8f50d0855",
+          true
+        ],
+        [
+          "1440x900-Light-read",
+          "1d64098559534df9dae35bc8054ae6f2573c4558d9feea49a73a943bc8047574",
+          "42da5e6eaf46958d85122a696f19225a1df8d3de6e2fb4aa807f9f494a7eb480",
+          true
+        ],
+        [
+          "1440x900-Light-review-dialog",
+          "20dfe0eb4014251cd4417b3e67bcc4780e47cb6305c3c2e29036d18cfe2b4456",
+          "20dfe0eb4014251cd4417b3e67bcc4780e47cb6305c3c2e29036d18cfe2b4456",
+          false
+        ],
+        [
+          "1440x900-Light-risk",
+          "aa47a42f912e50ef27bc955cd404f832de057e26da7d42be6f4b7f3ff4774fc9",
+          "aa47a42f912e50ef27bc955cd404f832de057e26da7d42be6f4b7f3ff4774fc9",
+          false
+        ],
+        [
+          "1440x900-Light-settings-dialog",
+          "270b4601309d5caac49b7332f53def39e0e789423ab5a43965e9d9beb173db26",
+          "270b4601309d5caac49b7332f53def39e0e789423ab5a43965e9d9beb173db26",
+          false
+        ],
+        [
+          "1440x900-Light-swap-dialog",
+          "11d1870f0409e1420af287c8916a00107d51ac6593e954fa13c616d38aaa6dfc",
+          "11d1870f0409e1420af287c8916a00107d51ac6593e954fa13c616d38aaa6dfc",
+          false
+        ],
+        [
+          "1440x900-Light-trade",
+          "840b61dc1e09f9f39e657200227daf15a75a56181613bccb042da69b7e348757",
+          "840b61dc1e09f9f39e657200227daf15a75a56181613bccb042da69b7e348757",
+          false
+        ],
+        [
+          "1440x900-Light-unverified",
+          "b216f6b95f39fbb5060ee5a80f90f2771c12f69b8e50d42e90ae7f745d74f5fd",
+          "b216f6b95f39fbb5060ee5a80f90f2771c12f69b8e50d42e90ae7f745d74f5fd",
+          false
+        ],
+        [
+          "1440x900-Light-wallet-connected",
+          "fc4643a125bb00012df4900507e4400911d3e809b5141276fe64494cf8820fda",
+          "fc4643a125bb00012df4900507e4400911d3e809b5141276fe64494cf8820fda",
+          false
+        ],
+        [
+          "1440x900-System-home",
+          "83bdfd0f393d3771dde36284ba73178fdd8f705026db9ee6c3717371a322c3a6",
+          "83bdfd0f393d3771dde36284ba73178fdd8f705026db9ee6c3717371a322c3a6",
+          false
+        ],
+        [
+          "1440x900-System-unverified",
+          "515653d406a7a4187b8f4f6e13c9266673a0c036fa56e92040a4dffff14b92f3",
+          "515653d406a7a4187b8f4f6e13c9266673a0c036fa56e92040a4dffff14b92f3",
+          false
+        ],
+        [
+          "1440x900-SystemLight-home",
+          "95eeb71f8db439e18cc333dd1626d83acbcda2379f82ef9b54891a3a65aca8e0",
+          "95eeb71f8db439e18cc333dd1626d83acbcda2379f82ef9b54891a3a65aca8e0",
+          false
+        ],
+        [
+          "1440x900-SystemLight-unverified",
+          "c9d4125fe790c2181e2e53260e6da028d200a5ea97a57d04d245c8ae852dd3bd",
+          "c9d4125fe790c2181e2e53260e6da028d200a5ea97a57d04d245c8ae852dd3bd",
+          false
+        ],
+        [
+          "1920x1080-Dark-balance",
+          "5e433465ca0cd02906352cdaa3b9ca1499a6f339396cb48c56f9dbe3496f046f",
+          "5e433465ca0cd02906352cdaa3b9ca1499a6f339396cb48c56f9dbe3496f046f",
+          false
+        ],
+        [
+          "1920x1080-Dark-events",
+          "570bed8d77dff57e6d2f6511654bcf1074e315f03672a7c0bee3d93301554891",
+          "570bed8d77dff57e6d2f6511654bcf1074e315f03672a7c0bee3d93301554891",
+          false
+        ],
+        [
+          "1920x1080-Dark-home",
+          "751639cc35346252a8da349941b1db4189d8647d548776c9187ceaba854aa5dd",
+          "751639cc35346252a8da349941b1db4189d8647d548776c9187ceaba854aa5dd",
+          false
+        ],
+        [
+          "1920x1080-Dark-loading",
+          "1dd97ceed856f039d0f7d2e841ac5cca482b6ff87ec6f989fd8c608c586afec3",
+          "74e205bd6403564bf42d61a760f7fc873b965665ddab9740cc9a5ca2ef35c1fa",
+          true
+        ],
+        [
+          "1920x1080-Dark-lookup-dialog",
+          "ff0d30600f0cc103c3666c78202db0346d10d911667691d5272a2f8f93571360",
+          "ff0d30600f0cc103c3666c78202db0346d10d911667691d5272a2f8f93571360",
+          false
+        ],
+        [
+          "1920x1080-Dark-provider-error",
+          "a473fb9406a09f19f47a72db5ea069912dcded3ddf14653092b13f98061006a6",
+          "72fd1d7b96f79b4cb5c4894432bdcf4dea822f0837ade66fc950d2fe20f66a6f",
+          true
+        ],
+        [
+          "1920x1080-Dark-read",
+          "04a8e11906d889caaf91c32915522bb3515390273ff7b3db9a30273e388392bb",
+          "80b06324b9721ec8079a852aa94c9d1d9da7a3117f3a64af06185a16b24068b4",
+          true
+        ],
+        [
+          "1920x1080-Dark-review-dialog",
+          "6f0528051cacc203b4ce0860c205155ba8cd26d301a926b873a5d97de136a3d8",
+          "6f0528051cacc203b4ce0860c205155ba8cd26d301a926b873a5d97de136a3d8",
+          false
+        ],
+        [
+          "1920x1080-Dark-risk",
+          "83928507f540e01f77595618d1ced4684b8dd004e94c028cfef34471c972d0df",
+          "83928507f540e01f77595618d1ced4684b8dd004e94c028cfef34471c972d0df",
+          false
+        ],
+        [
+          "1920x1080-Dark-settings-dialog",
+          "5b6d167d7cabd619a5ba249da1816ec6c44df0db5c07778f7445f045eccbc36c",
+          "5b6d167d7cabd619a5ba249da1816ec6c44df0db5c07778f7445f045eccbc36c",
+          false
+        ],
+        [
+          "1920x1080-Dark-swap-dialog",
+          "81d08877e50655d4464831147af9267a72d2412e827813372de3c64c788e6082",
+          "81d08877e50655d4464831147af9267a72d2412e827813372de3c64c788e6082",
+          false
+        ],
+        [
+          "1920x1080-Dark-trade",
+          "fa65fd592e60e2e00a3594216d475c3252e790309dce62a71107ce859613216b",
+          "fa65fd592e60e2e00a3594216d475c3252e790309dce62a71107ce859613216b",
+          false
+        ],
+        [
+          "1920x1080-Dark-unverified",
+          "a9727e6e930b191a05902d11547a351187df1eb9cd014662d4c09c51d34f2d79",
+          "a9727e6e930b191a05902d11547a351187df1eb9cd014662d4c09c51d34f2d79",
+          false
+        ],
+        [
+          "1920x1080-Dark-wallet-connected",
+          "d42262a0a19b9b14ebef1afbacd7436065c7155880458eef4762e78b235753e5",
+          "d42262a0a19b9b14ebef1afbacd7436065c7155880458eef4762e78b235753e5",
+          false
+        ],
+        [
+          "1920x1080-Light-balance",
+          "b47a5b5ff7131ff6aaeb83b9821d1cd70e786b1ad12082d066e758d0528b13f1",
+          "b47a5b5ff7131ff6aaeb83b9821d1cd70e786b1ad12082d066e758d0528b13f1",
+          false
+        ],
+        [
+          "1920x1080-Light-events",
+          "38bc6a01135ef1f32e5a8b30054685a86b4187f86c76b61682463c07da6bfdb2",
+          "38bc6a01135ef1f32e5a8b30054685a86b4187f86c76b61682463c07da6bfdb2",
+          false
+        ],
+        [
+          "1920x1080-Light-home",
+          "d486b7f82e3603e9ad73f7da1959b25bac02efc4f174b76ad7bcb812983635d3",
+          "d486b7f82e3603e9ad73f7da1959b25bac02efc4f174b76ad7bcb812983635d3",
+          false
+        ],
+        [
+          "1920x1080-Light-loading",
+          "24ca84dd2780b2873cc1e1f99cade3d9c04375051601c3a90072a4791a56dccc",
+          "315f01783c02b9d0c8de4d7ff8dd3065e17a266045ab565629abb584739af4cc",
+          true
+        ],
+        [
+          "1920x1080-Light-lookup-dialog",
+          "8b235bdb069b6afc932148e16bd8c272834651661db78265fed8210f2aa1f1ff",
+          "8b235bdb069b6afc932148e16bd8c272834651661db78265fed8210f2aa1f1ff",
+          false
+        ],
+        [
+          "1920x1080-Light-provider-error",
+          "e32e168c75218d5097ee55a29b4192b21c610428b18676b5952e133f26ed7dcf",
+          "b4427649972d9f3582dafb49fb75791038ec60e05fd611659a84f2d773880dd9",
+          true
+        ],
+        [
+          "1920x1080-Light-read",
+          "8dc64dc04369c7f50d10003babbc288a7cf934840332001bca7089096eb49931",
+          "dde8e470659b13e826ea0c2242a19a7a81008bf729c95c27dfb8e857894871e5",
+          true
+        ],
+        [
+          "1920x1080-Light-review-dialog",
+          "f0d610a8bc874685e3d2f97800d89757e02eebf0d8117dcf028ba51b17e6759c",
+          "f0d610a8bc874685e3d2f97800d89757e02eebf0d8117dcf028ba51b17e6759c",
+          false
+        ],
+        [
+          "1920x1080-Light-risk",
+          "59c49c4c62dfec9e06df88067a5d7d67f1d665b132e7d19351b6bdc669c643a1",
+          "59c49c4c62dfec9e06df88067a5d7d67f1d665b132e7d19351b6bdc669c643a1",
+          false
+        ],
+        [
+          "1920x1080-Light-settings-dialog",
+          "bf6d04b7e6eb8318702a1fbf7bc3abcaf5f68e715c2a2db9f373345cec75bcc9",
+          "bf6d04b7e6eb8318702a1fbf7bc3abcaf5f68e715c2a2db9f373345cec75bcc9",
+          false
+        ],
+        [
+          "1920x1080-Light-swap-dialog",
+          "75aa71fb53fe0055c9fc475b5a568909ef7c02ca903e3f92d750b562f29321a0",
+          "75aa71fb53fe0055c9fc475b5a568909ef7c02ca903e3f92d750b562f29321a0",
+          false
+        ],
+        [
+          "1920x1080-Light-trade",
+          "6396eb89634e5cb8781497517bbe81b068b8f3f6f302ad6c8f9cad78616d1312",
+          "6396eb89634e5cb8781497517bbe81b068b8f3f6f302ad6c8f9cad78616d1312",
+          false
+        ],
+        [
+          "1920x1080-Light-unverified",
+          "7bed7d57705afab75265f4a5d20162edb92be3c4592506fac642dea8c9339597",
+          "7bed7d57705afab75265f4a5d20162edb92be3c4592506fac642dea8c9339597",
+          false
+        ],
+        [
+          "1920x1080-Light-wallet-connected",
+          "fe63e520355dae345e99928a466cc021e50487ddad9a6847738be1247537f9e4",
+          "fe63e520355dae345e99928a466cc021e50487ddad9a6847738be1247537f9e4",
+          false
+        ],
+        [
+          "1920x1080-System-home",
+          "c456a8139e6161a86bd91445baeec1c27426e97b3274688fdcf7851dfaaf2af7",
+          "c456a8139e6161a86bd91445baeec1c27426e97b3274688fdcf7851dfaaf2af7",
+          false
+        ],
+        [
+          "1920x1080-System-unverified",
+          "2c2c22096a38ca57dce70a157a78c751d145a71026eeebfb813ce9624fb204dd",
+          "2c2c22096a38ca57dce70a157a78c751d145a71026eeebfb813ce9624fb204dd",
+          false
+        ],
+        [
+          "1920x1080-SystemLight-home",
+          "abbb8b757b7afb64a8f2df1fdb9b2d79a4dd21a13a69cf5e41adf38c97082dfe",
+          "abbb8b757b7afb64a8f2df1fdb9b2d79a4dd21a13a69cf5e41adf38c97082dfe",
+          false
+        ],
+        [
+          "1920x1080-SystemLight-unverified",
+          "f2c9e7aa9b1fec505c6b3f6c4803fc4b9d7ff51fb3c50ab14b93be86848f81bb",
+          "f2c9e7aa9b1fec505c6b3f6c4803fc4b9d7ff51fb3c50ab14b93be86848f81bb",
+          false
+        ],
+        [
+          "390x844-Dark-balance",
+          "f33dc7bfb22894f997ede0126577e18e5ca1008b2b62c74c90de910b399206a2",
+          "f33dc7bfb22894f997ede0126577e18e5ca1008b2b62c74c90de910b399206a2",
+          false
+        ],
+        [
+          "390x844-Dark-events",
+          "1598b7a7da6a8018aaee4752b05acb3b9225458dda4b1cef41318b919c26bae2",
+          "1598b7a7da6a8018aaee4752b05acb3b9225458dda4b1cef41318b919c26bae2",
+          false
+        ],
+        [
+          "390x844-Dark-home",
+          "030aa6818d1424da77449a7cf57787ccf54bfcaeb48e641a5a83c59ba6eb3161",
+          "030aa6818d1424da77449a7cf57787ccf54bfcaeb48e641a5a83c59ba6eb3161",
+          false
+        ],
+        [
+          "390x844-Dark-loading",
+          "5bcc5a2507eca3ce13717b5c676bf1030d16d88c76cddfa5d9fb2b89d6021950",
+          "dc7b6b09028d85acff88403a3cde1307c7d9bb4ee3498d221e83a92e355aca82",
+          true
+        ],
+        [
+          "390x844-Dark-lookup-dialog",
+          "50c0a39362fece58395e278c3afb91bac778d054494060094415bf0b06a9192c",
+          "50c0a39362fece58395e278c3afb91bac778d054494060094415bf0b06a9192c",
+          false
+        ],
+        [
+          "390x844-Dark-provider-error",
+          "e95541b22fd6045ae87b7ce5c51d3d7c430f8b577af76042b7abeedf70a02fc3",
+          "e8095a7f926c1f87797a0849fae02df77a4450c0fe53ccf330e2120ebfefd7c6",
+          true
+        ],
+        [
+          "390x844-Dark-read",
+          "2f793784f9d99b84a8902fc51863aced309f6a3132bbfebeb4f36bbbe6c45b19",
+          "034cb93a82b34375647c567536470165e448a9bee489228f84e91218ec1907ce",
+          true
+        ],
+        [
+          "390x844-Dark-review-dialog",
+          "32dba0ea9db00aa25559aa4d257e2692d3ae0e952130c4e7d0efe2c7ad4a4aea",
+          "32dba0ea9db00aa25559aa4d257e2692d3ae0e952130c4e7d0efe2c7ad4a4aea",
+          false
+        ],
+        [
+          "390x844-Dark-risk",
+          "77099060f25ae495b3c3fff46823deaa7bcef99c0536082a5b2fe184780b8a6c",
+          "77099060f25ae495b3c3fff46823deaa7bcef99c0536082a5b2fe184780b8a6c",
+          false
+        ],
+        [
+          "390x844-Dark-settings-dialog",
+          "9afcd67d1755566ff3534defed76fdb56d170fe236bb8197921e29d441a6ca29",
+          "9afcd67d1755566ff3534defed76fdb56d170fe236bb8197921e29d441a6ca29",
+          false
+        ],
+        [
+          "390x844-Dark-swap-dialog",
+          "d2aa1e5670e4d370348ecbc791556b5860f96d2c85fb50645fde102b7cd0584e",
+          "d2aa1e5670e4d370348ecbc791556b5860f96d2c85fb50645fde102b7cd0584e",
+          false
+        ],
+        [
+          "390x844-Dark-trade",
+          "9f40da8c8e9cca13e1f79a20dcf3d307c0d0affcf5841cfa4bdef8cc3f147472",
+          "9f40da8c8e9cca13e1f79a20dcf3d307c0d0affcf5841cfa4bdef8cc3f147472",
+          false
+        ],
+        [
+          "390x844-Dark-unverified",
+          "31e1fa29155266961fccd13fa9f0acd8939c95408738ac5e51e409e0ff6a939b",
+          "31e1fa29155266961fccd13fa9f0acd8939c95408738ac5e51e409e0ff6a939b",
+          false
+        ],
+        [
+          "390x844-Dark-wallet-connected",
+          "938af0cf3418952ed178505547b532360fe4b7e1c8a80cd0fbad56a67101c8a8",
+          "938af0cf3418952ed178505547b532360fe4b7e1c8a80cd0fbad56a67101c8a8",
+          false
+        ],
+        [
+          "390x844-Light-balance",
+          "b969756c22c2b035e453eef571534aca6df518e4043346b41578a1b55da7499b",
+          "b969756c22c2b035e453eef571534aca6df518e4043346b41578a1b55da7499b",
+          false
+        ],
+        [
+          "390x844-Light-events",
+          "e8cc76ab656afe8659e243315d4274000e445a40c4af5d253d07909bf839f7c6",
+          "e8cc76ab656afe8659e243315d4274000e445a40c4af5d253d07909bf839f7c6",
+          false
+        ],
+        [
+          "390x844-Light-home",
+          "7661a4807f58f82bc838b9e7c1c748c46ddb3546373de88e6af69f5f88427e59",
+          "7661a4807f58f82bc838b9e7c1c748c46ddb3546373de88e6af69f5f88427e59",
+          false
+        ],
+        [
+          "390x844-Light-loading",
+          "0f7502db75bba2d303131fe75d9c556e07c88dffb5072200df8e132e2414ac3c",
+          "541c19b4949efd4e777fec19372df40c72bd3f807d255ebb78bcecc4d1687f41",
+          true
+        ],
+        [
+          "390x844-Light-lookup-dialog",
+          "7d045a72b7b9c2a587829683e7a81813cfc61819c0d4cfe09c47432fe1487580",
+          "7d045a72b7b9c2a587829683e7a81813cfc61819c0d4cfe09c47432fe1487580",
+          false
+        ],
+        [
+          "390x844-Light-provider-error",
+          "333c8eaa018666653e0ff7cf4c58f48696dcbedd8dc159e068f7001a5bceffad",
+          "d59fa545771aaea1a325cf7a1ea4b43ec7e9f4538f7f8532943169fd45b99e65",
+          true
+        ],
+        [
+          "390x844-Light-read",
+          "540bf1247694ff3ac251ac11ceddb89ff66b44158449ca75e487217f5b175cf5",
+          "435b33d2f5192be5b1c8963428dc2f3fe52b76eae928dd7de605064ae44bb2b7",
+          true
+        ],
+        [
+          "390x844-Light-review-dialog",
+          "3e38fa2dc1a04f4fb3fc11f72d6fe5c5b6b5368d1ada4ae041f65d360876ae13",
+          "3e38fa2dc1a04f4fb3fc11f72d6fe5c5b6b5368d1ada4ae041f65d360876ae13",
+          false
+        ],
+        [
+          "390x844-Light-risk",
+          "a51b8abcb8a793c0e47d39da42b72c1b1a5ba2c3adfe496e6107c8bdabc2c719",
+          "a51b8abcb8a793c0e47d39da42b72c1b1a5ba2c3adfe496e6107c8bdabc2c719",
+          false
+        ],
+        [
+          "390x844-Light-settings-dialog",
+          "05d5fe8563c3e1af0bac3ba33fe61ff112c3cae38f3c08b440484334c25c2e3a",
+          "05d5fe8563c3e1af0bac3ba33fe61ff112c3cae38f3c08b440484334c25c2e3a",
+          false
+        ],
+        [
+          "390x844-Light-swap-dialog",
+          "0046e20c11e60f5375cac5a9c5a29ebcfbcc0387021d8f53d6d4e10b87e460ef",
+          "0046e20c11e60f5375cac5a9c5a29ebcfbcc0387021d8f53d6d4e10b87e460ef",
+          false
+        ],
+        [
+          "390x844-Light-trade",
+          "5878bb987b8e1062762cfff25c767b0b6763b35fd184bd7f8967dbeaa30328e4",
+          "5878bb987b8e1062762cfff25c767b0b6763b35fd184bd7f8967dbeaa30328e4",
+          false
+        ],
+        [
+          "390x844-Light-unverified",
+          "5c8914ad78c3f499a452253b11e0570f6de251b0a0938a8845b16ceabd7ead41",
+          "5c8914ad78c3f499a452253b11e0570f6de251b0a0938a8845b16ceabd7ead41",
+          false
+        ],
+        [
+          "390x844-Light-wallet-connected",
+          "4b5c1acd152baea7c352d16d52d10eb0226884b5b4fb09bedd3b6a9057dfdf4a",
+          "4b5c1acd152baea7c352d16d52d10eb0226884b5b4fb09bedd3b6a9057dfdf4a",
+          false
+        ],
+        [
+          "390x844-System-home",
+          "28641c159c46f46e36002717d7717b9cb1671cdffb23b96a7616b25c1e82f96d",
+          "28641c159c46f46e36002717d7717b9cb1671cdffb23b96a7616b25c1e82f96d",
+          false
+        ],
+        [
+          "390x844-System-unverified",
+          "e211fe3ae6d6c296abc06a8558c13d10e2f1f4749000aa13d50e5fd3c98458b3",
+          "e211fe3ae6d6c296abc06a8558c13d10e2f1f4749000aa13d50e5fd3c98458b3",
+          false
+        ],
+        [
+          "390x844-SystemLight-home",
+          "de1669ae65e81bb32f3dd00f89e63243f321d6ad580aa6eb0ad3cbc5b820746c",
+          "de1669ae65e81bb32f3dd00f89e63243f321d6ad580aa6eb0ad3cbc5b820746c",
+          false
+        ],
+        [
+          "390x844-SystemLight-unverified",
+          "28358fccd597b2c5b944f35864729017de1900af429080fcaab0d784d47ceb23",
+          "28358fccd597b2c5b944f35864729017de1900af429080fcaab0d784d47ceb23",
+          false
+        ],
+        [
+          "768x1024-Dark-balance",
+          "a846e666bfb55924532d6cf3c35d983c34afd3bf6fd5a50acb3e4263e1b25f2b",
+          "a846e666bfb55924532d6cf3c35d983c34afd3bf6fd5a50acb3e4263e1b25f2b",
+          false
+        ],
+        [
+          "768x1024-Dark-events",
+          "f491fb8bb15bc79001388bd2f80eb694bbb9075ff0f2aa1c082f468fec7af6ac",
+          "f491fb8bb15bc79001388bd2f80eb694bbb9075ff0f2aa1c082f468fec7af6ac",
+          false
+        ],
+        [
+          "768x1024-Dark-home",
+          "3b43eb610acacd4dba4290824ac5c769e8a6c54424e9b5b7c6a7d490530efa56",
+          "3b43eb610acacd4dba4290824ac5c769e8a6c54424e9b5b7c6a7d490530efa56",
+          false
+        ],
+        [
+          "768x1024-Dark-loading",
+          "0d4fbb7afbc1f3c56f49b04af87a4cb7940b225f8934b91f44b4492dc555f17c",
+          "c7dc3892d24f781eb1fc0417750eb192437a25a70284118b23a2059f65b155d7",
+          true
+        ],
+        [
+          "768x1024-Dark-lookup-dialog",
+          "be2f8f644aab96749765f5c283a6639161dc097bc55a2f340b39de60b8e3b043",
+          "be2f8f644aab96749765f5c283a6639161dc097bc55a2f340b39de60b8e3b043",
+          false
+        ],
+        [
+          "768x1024-Dark-provider-error",
+          "8810e32ff2c75485446143baaa5e615c5b03a49fc810f78cdf3172333284bc20",
+          "57cd862de1fe57e95017982e69c740ec6fb54866c287c867a4ad971e34a289af",
+          true
+        ],
+        [
+          "768x1024-Dark-read",
+          "ea39c117bdcf5f2d75013baab4cfe3fb81c08aec8b6ddb4d654c37dda42fe5d8",
+          "075293d842ba48977899f811d5c78e6cb876f542ea262b142dd0b8887c7c0eb6",
+          true
+        ],
+        [
+          "768x1024-Dark-review-dialog",
+          "77beabb93d9746b0c68877f6976edf678c777c52f24a0d94f145919cb4916790",
+          "77beabb93d9746b0c68877f6976edf678c777c52f24a0d94f145919cb4916790",
+          false
+        ],
+        [
+          "768x1024-Dark-risk",
+          "c37f2673d9d2b5e4286a0268d28b835dddaaf23e916f4e6530f7952e96e35f12",
+          "c37f2673d9d2b5e4286a0268d28b835dddaaf23e916f4e6530f7952e96e35f12",
+          false
+        ],
+        [
+          "768x1024-Dark-settings-dialog",
+          "c5d5030f0241a81734e7df6d03c8afe53da62f2868794964dbfbde1f211e9a8c",
+          "c5d5030f0241a81734e7df6d03c8afe53da62f2868794964dbfbde1f211e9a8c",
+          false
+        ],
+        [
+          "768x1024-Dark-swap-dialog",
+          "852fcba591e8a129043abc928b52e1fd387d81e2f9bf577d1bba41247661df79",
+          "852fcba591e8a129043abc928b52e1fd387d81e2f9bf577d1bba41247661df79",
+          false
+        ],
+        [
+          "768x1024-Dark-trade",
+          "12a9a69a59adbf8c0e3623eefb14d350b03149dffcf6f9e33e7d7aa05ea8af85",
+          "12a9a69a59adbf8c0e3623eefb14d350b03149dffcf6f9e33e7d7aa05ea8af85",
+          false
+        ],
+        [
+          "768x1024-Dark-unverified",
+          "aa7109c9839ca0bcf1f415b43c911a42c0d5b7c39b19dfdb1ea5e25fd2410c19",
+          "aa7109c9839ca0bcf1f415b43c911a42c0d5b7c39b19dfdb1ea5e25fd2410c19",
+          false
+        ],
+        [
+          "768x1024-Dark-wallet-connected",
+          "03c5c86713eab2af05599e606a534705f8bf63b5a9a4e21e1aa60d5dfa356030",
+          "03c5c86713eab2af05599e606a534705f8bf63b5a9a4e21e1aa60d5dfa356030",
+          false
+        ],
+        [
+          "768x1024-Light-balance",
+          "2b1dec4c5e117bd9c3811d48467060c349c584611a07674917c833d85b3af107",
+          "2b1dec4c5e117bd9c3811d48467060c349c584611a07674917c833d85b3af107",
+          false
+        ],
+        [
+          "768x1024-Light-events",
+          "0b7b895317ba0959caed4e59195e8f71249fca09e63e59c6faed3b6db28fd4f7",
+          "0b7b895317ba0959caed4e59195e8f71249fca09e63e59c6faed3b6db28fd4f7",
+          false
+        ],
+        [
+          "768x1024-Light-home",
+          "b413b2d37a4e1706386f52ca888151e85817067852af9155f63b40391fc557e6",
+          "b413b2d37a4e1706386f52ca888151e85817067852af9155f63b40391fc557e6",
+          false
+        ],
+        [
+          "768x1024-Light-loading",
+          "96d5cd11f627a0cba05b929188efbd0ffd2860f36cb10d02e06b322d20a3526d",
+          "4a14a445240385a90971901c6e72b11d7eb32cb98ef4614898426bd466b3c00d",
+          true
+        ],
+        [
+          "768x1024-Light-lookup-dialog",
+          "a8d19a18639f405f265a34c11aa2cb67b16b1f095f1b1402ff71592f77c61b02",
+          "a8d19a18639f405f265a34c11aa2cb67b16b1f095f1b1402ff71592f77c61b02",
+          false
+        ],
+        [
+          "768x1024-Light-provider-error",
+          "e0739bcf71729917fe3c0653368672f5ee229e28db3d892123575a99869b19b3",
+          "fadadd7ec3c90053a991afc95ce81aa5f08e31f2aec23f130a9066f22ba83fdf",
+          true
+        ],
+        [
+          "768x1024-Light-read",
+          "268304a95b5a728c6e3615a7c4022c18d55705175db881ec3593f3c39921d174",
+          "1ae798a4c7a2966ba5c54a1fd24f24d2105972f0d51855477cc03dfa366aaa8e",
+          true
+        ],
+        [
+          "768x1024-Light-review-dialog",
+          "bfdc42ca2f5580c129ae2d1ba179bbe0a4e87b59d16b81eeccee657f00423e0e",
+          "bfdc42ca2f5580c129ae2d1ba179bbe0a4e87b59d16b81eeccee657f00423e0e",
+          false
+        ],
+        [
+          "768x1024-Light-risk",
+          "e9ee7707ade48249d56e33d8f8bd9780fdf27e1e0dcbb97ac2772291c6d7837f",
+          "e9ee7707ade48249d56e33d8f8bd9780fdf27e1e0dcbb97ac2772291c6d7837f",
+          false
+        ],
+        [
+          "768x1024-Light-settings-dialog",
+          "5eaafa15e8a22bbd8cc4341fef2473c0cfa68c522da9cf94f401e1ac76c2fc9a",
+          "5eaafa15e8a22bbd8cc4341fef2473c0cfa68c522da9cf94f401e1ac76c2fc9a",
+          false
+        ],
+        [
+          "768x1024-Light-swap-dialog",
+          "1e5a320b80fa79b2820372eae6ccde57bf7633c9d1083083a8cc9597ab99bedf",
+          "1e5a320b80fa79b2820372eae6ccde57bf7633c9d1083083a8cc9597ab99bedf",
+          false
+        ],
+        [
+          "768x1024-Light-trade",
+          "4226040405bdfc9bf4d6652ee8a392f2bf32624c2a19a31df1bb0ffbc2f8ea79",
+          "4226040405bdfc9bf4d6652ee8a392f2bf32624c2a19a31df1bb0ffbc2f8ea79",
+          false
+        ],
+        [
+          "768x1024-Light-unverified",
+          "5906dc1b1f60852b9925403621e6a6bd6ff28727048ad35c76f0678ca8e96d24",
+          "5906dc1b1f60852b9925403621e6a6bd6ff28727048ad35c76f0678ca8e96d24",
+          false
+        ],
+        [
+          "768x1024-Light-wallet-connected",
+          "f318f28f3f578ddb8ef5e8b1dc057217d4dd639d35faa2c66a04af8c31667ffa",
+          "f318f28f3f578ddb8ef5e8b1dc057217d4dd639d35faa2c66a04af8c31667ffa",
+          false
+        ],
+        [
+          "768x1024-System-home",
+          "d71184e53d91f1d2a46ef2908771e85d9a6e1379b39182ac979b74f1960dc8ac",
+          "d71184e53d91f1d2a46ef2908771e85d9a6e1379b39182ac979b74f1960dc8ac",
+          false
+        ],
+        [
+          "768x1024-System-unverified",
+          "2b27e7b9ff436e703565a8138810d27aebb8eb51d05629d9f62f6e56cb345016",
+          "2b27e7b9ff436e703565a8138810d27aebb8eb51d05629d9f62f6e56cb345016",
+          false
+        ],
+        [
+          "768x1024-SystemLight-home",
+          "8a5fb1abdfde66fd064581927071562276d9b9555aa54fdcef0177f32134a63c",
+          "8a5fb1abdfde66fd064581927071562276d9b9555aa54fdcef0177f32134a63c",
+          false
+        ],
+        [
+          "768x1024-SystemLight-unverified",
+          "564fc1dc52061576a48ad573a8e0bac8afe9bd82b047cd9428ec6d33b0c345e0",
+          "564fc1dc52061576a48ad573a8e0bac8afe9bd82b047cd9428ec6d33b0c345e0",
+          false
+        ]
+      ],
+      "columns": [
+        "state",
+        "phase18RGBsha256",
+        "phase19RGBsha256",
+        "geometryChanged"
+      ]
+    }
+  },
+  "localOnly": [
+    {
+      "labOnly": true,
+      "chain": 99801,
+      "source": "Anvil. Temporary roles and storage, WHYPE runtime at registered address, simulated USDC. No public receipts.",
+      "whype": {
+        "sourceBlock": {
+          "time": 1797896702000,
+          "height": 37544701,
+          "tag": "0x23ce2fd",
+          "hash": "0xfb04a8d2fff99488e6fbc7bb692fcc7ec5dc0c8df10697a095ea88541fbe578e",
+          "chain": 99801
+        },
+        "proxy": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+        "implementation": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f",
+        "slot56": "0x12"
+      },
+      "deployment": {
+        "planHash": "0x877d7c0853f93fe48b182c36dbb35805127166354473fad97041f39074adc341",
+        "steps": [
+          [
+            "BalancaAMM",
+            3790349
+          ],
+          [
+            "HedgeMandate",
+            3798736
+          ],
+          [
+            "setGuardians",
+            106841
+          ],
+          [
+            "setLimits",
+            48875
+          ],
+          [
+            "setRisk",
+            83309
+          ],
+          [
+            "bindMandate",
+            63054
+          ],
+          [
+            "rotateObserver",
+            118172
+          ],
+          [
+            "configure",
+            59680
+          ]
+        ],
+        "scope": "FINALIZED_PAUSED_CONFIGURATION",
+        "gas": [
+          {
+            "name": "BalancaAMM",
+            "estimate": "3790349",
+            "dataHash": "0x206cfd80a2368656d232b0b6f12b4a2c2b3387c1625f6d488db38041a5984e41"
+          },
+          {
+            "name": "HedgeMandate",
+            "estimate": "3798736",
+            "dataHash": "0x7c2cf199afec313eb772714252d7d8922e9dcd71a3b0c62dd6847c0a27dded32"
+          },
+          {
+            "name": "setGuardians",
+            "estimate": "107111",
+            "dataHash": "0xa2826151590e4f5a1f936c3272b815600d79e755ff45a454b8e04ae6bccba88e"
+          },
+          {
+            "name": "setLimits",
+            "estimate": "48875",
+            "dataHash": "0x1f7ede5ddcb3c379c69fdf9ec1af924a55df56fa7da0c7b55b8e29ce0f5be360"
+          },
+          {
+            "name": "setRisk",
+            "estimate": "83309",
+            "dataHash": "0x4c0cefcc66eae25d821feee69a83c398c1027852929386fac4a30688e0cb6e38"
+          },
+          {
+            "name": "bindMandate",
+            "estimate": "63054",
+            "dataHash": "0xd449fade7233c74c03ff8816497c36f8168577219a81a0047c463d22fa594cc9"
+          },
+          {
+            "name": "rotateObserver",
+            "estimate": "118172",
+            "dataHash": "0xd213032d6ec50570209dd3aa8c043d6bb39b1478d20b54c6bcc95a9465e82233"
+          },
+          {
+            "name": "configure",
+            "estimate": "60208",
+            "dataHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24"
+          }
+        ],
+        "estimate": "8069814",
+        "used": "8069016",
+        "indicativeWeiOnly": "806981400000000",
+        "gasPriceWei": "100000000",
+        "publicTotal": null
+      },
+      "v4Manual": [
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "wrap",
+          "block": 76,
+          "hash": "0x541a0d96d5334bb659b14201dc0389bff0e82bde1b407424da1e9b5b08748e62",
+          "gas": 75447,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "setLimits",
+          "block": 77,
+          "hash": "0x3e6c50cd8cc808383dd3c3a24d7c1dfae2de6a1b5dd288d9800ae442e579031b",
+          "gas": 43275,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "resume",
+          "block": 78,
+          "hash": "0x525faaad14602157ed64cee17a53d7871128a48b21290481973eade83fb59bfa",
+          "gas": 36799,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 79,
+          "hash": "0xad46c6b26a15742f2820c68d97d7c85ba6f4ff68b107de1f94bc3f8fd9834f9e",
+          "gas": 53775,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "deposit",
+          "block": 80,
+          "hash": "0x37399f11674c0c581f98c535aeb134b53ff6084649f3d470332c786c0503b70b",
+          "gas": 128456,
+          "recovered": true
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 81,
+          "hash": "0x6e46d402c74b85a446400c888cee814bd1aa7ca77e72532446e5eb6208676da1",
+          "gas": 45926,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "deposit",
+          "block": 82,
+          "hash": "0x43cb5de6e34fc4ce5c4a045cc604c0d668ea4398411ed4997807ee91a40fd06f",
+          "gas": 112837,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "withdraw",
+          "block": 84,
+          "hash": "0xa041c958a3d167e39cd6e6bd26f8fc2d26037a4bc7fc5d99a071b3ac739e8b8b",
+          "gas": 73977,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "withdraw",
+          "block": 85,
+          "hash": "0x0eda8197b174923babce804cd113b5fd62c5a1adb8ab570aa24acd68ef2095d3",
+          "gas": 87449,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 86,
+          "hash": "0xffb232865b34c2eb0a3062bc0802ff0ba514412c45da1c81545677d533f22f10",
+          "gas": 53775,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "deposit",
+          "block": 87,
+          "hash": "0x0e12b2a67045016151db33dfe0e4f0a9a28ce15bedf40a4eb6eca469f7132170",
+          "gas": 128456,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 95,
+          "hash": "0x450640bdd77ede38975889528dd79fff913664eaad4613f64dde9cefdf6bbd21",
+          "gas": 45926,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "swap",
+          "block": 96,
+          "hash": "0x3834b81722b1a70a2f5da37c4983801b0883271350580eb0c63fe32a906c17f9",
+          "gas": 255842,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 97,
+          "hash": "0x9ead9444f3ff4c4f521bd6ec05fff947199c842d0b8f2d4bce0b82fd1bb30739",
+          "gas": 53763,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "swap",
+          "block": 98,
+          "hash": "0x7ee46ec52174dfa116195781acde61e9cdfe29709559eaf14e92fcf8ef58add3",
+          "gas": 203430,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "pause",
+          "block": 99,
+          "hash": "0x8fdfb8790302a794a8106d900000ac38f5bf1e895189509285d1f0947688cc44",
+          "gas": 54525,
+          "recovered": false
+        }
+      ],
+      "browserConfirmed": [
+        "Wrap HYPE confirmed",
+        "Resume Market confirmed",
+        "Approval confirmed",
+        "Deposit confirmed",
+        "Withdrawal confirmed",
+        "Pause Market confirmed"
+      ],
+      "atomicResearch": {
+        "labOnly": true,
+        "chain": 99801,
+        "atomic": true,
+        "hash": "0xf9c746e4eb320a681512ba3ffa2cd4c3fb38980c310e131114463b7bea802b4a",
+        "gas": "208449",
+        "start": 1797897134,
+        "expiry": 1797897434,
+        "scopeChecks": 9,
+        "margin": "8000000",
+        "expired": true,
+        "unchangedRevision": "25"
+      }
+    },
+    {
+      "labOnly": true,
+      "chain": 99901,
+      "source": "Anvil. Temporary roles and storage, WHYPE runtime at registered address, simulated USDC. No public receipts.",
+      "whype": {
+        "sourceBlock": {
+          "time": 1797896707000,
+          "height": 29087405,
+          "tag": "0x1bbd6ad",
+          "hash": "0x64d037cc98740ea1a2251c848845e4ba3f99dfc30a9c8cbddeadf5bbc7b123b9",
+          "chain": 99901
+        },
+        "proxy": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+        "implementation": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f",
+        "slot56": "0x12"
+      },
+      "deployment": {
+        "planHash": "0xd587318677dcdd8e8e969508c566b1bab127d9c15d994717fc603ca8955b4258",
+        "steps": [
+          [
+            "BalancaAMM",
+            3790361
+          ],
+          [
+            "HedgeMandate",
+            3798736
+          ],
+          [
+            "setGuardians",
+            106841
+          ],
+          [
+            "setLimits",
+            48875
+          ],
+          [
+            "setRisk",
+            83309
+          ],
+          [
+            "bindMandate",
+            63066
+          ],
+          [
+            "rotateObserver",
+            118172
+          ],
+          [
+            "configure",
+            59680
+          ]
+        ],
+        "scope": "FINALIZED_PAUSED_CONFIGURATION",
+        "gas": [
+          {
+            "name": "BalancaAMM",
+            "estimate": "3790361",
+            "dataHash": "0xc639c599640bf9010bb261afcb40b15694946d43bf355b66afafa6ebdc113756"
+          },
+          {
+            "name": "HedgeMandate",
+            "estimate": "3798736",
+            "dataHash": "0x6d5eed3cb80d6172d2af58d34616c9af9eca37a45743d53323bdbb8b648e0d39"
+          },
+          {
+            "name": "setGuardians",
+            "estimate": "107111",
+            "dataHash": "0xb6a05acdd743e215713b7a94c9faa195a74fe1170c3aca79b4fad8918ed49409"
+          },
+          {
+            "name": "setLimits",
+            "estimate": "48875",
+            "dataHash": "0x1f7ede5ddcb3c379c69fdf9ec1af924a55df56fa7da0c7b55b8e29ce0f5be360"
+          },
+          {
+            "name": "setRisk",
+            "estimate": "83309",
+            "dataHash": "0x4c0cefcc66eae25d821feee69a83c398c1027852929386fac4a30688e0cb6e38"
+          },
+          {
+            "name": "bindMandate",
+            "estimate": "63066",
+            "dataHash": "0x71083d530295a03b1299ac4b3419737671f360b5249246a60f7c5e823f05c793"
+          },
+          {
+            "name": "rotateObserver",
+            "estimate": "118172",
+            "dataHash": "0x6bbe05ed4bf512dbf5fd834caa4de3828de7789537ca69468ef5835fc3ebcbb0"
+          },
+          {
+            "name": "configure",
+            "estimate": "60208",
+            "dataHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24"
+          }
+        ],
+        "estimate": "8069838",
+        "used": "8069040",
+        "indicativeWeiOnly": "4036129475700000",
+        "gasPriceWei": "500150000",
+        "publicTotal": null
+      },
+      "v4Manual": [
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "wrap",
+          "block": 76,
+          "hash": "0xbe339b63214348476265c4c0757dff3dabc434bb55810191b022b1036f44332e",
+          "gas": 75447,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "setLimits",
+          "block": 77,
+          "hash": "0x637560eb2276e3cfa3b1f811e9f41d709e71ed55dde0d01458566c4de93ba482",
+          "gas": 43275,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "resume",
+          "block": 78,
+          "hash": "0xa9a08493edd3f08e646a1d965d36792779a2004b67ea53c6671d8a7b36b5e6eb",
+          "gas": 36799,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 79,
+          "hash": "0x0dea28a3ea2790c7e78a1bf92b5110b8676d2139e91182dcc7ddc4867eeb9e7a",
+          "gas": 53775,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "deposit",
+          "block": 80,
+          "hash": "0x9becdb79f15e90e8aab8eef08871d0c55be78d07c1305716c9f73ec4f076dbfd",
+          "gas": 128456,
+          "recovered": true
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 81,
+          "hash": "0xbb711ea5d6f0e04a4438a114eda87cb8ab3ee6286bedddc419b5981ee6a2e9d6",
+          "gas": 45926,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "deposit",
+          "block": 82,
+          "hash": "0xdc464c98bdb759b183b7bac1df88da1310e8cd1ebb438cbe2f4c3b4c20157737",
+          "gas": 112849,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "withdraw",
+          "block": 84,
+          "hash": "0xe3c1c39857ff1688e611d14b1b271b9532197e4f92540d90d9d330a734baa055",
+          "gas": 73989,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "withdraw",
+          "block": 85,
+          "hash": "0x6fefa937a311cf2e047a5d17fc2ac7ba04d637de9e6f1e2ab85ae82f229d9d7f",
+          "gas": 87449,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 86,
+          "hash": "0xfd9424b96b0488d3660febd7ccdf058c3c705dfe9abdd2de7b2c92419f213771",
+          "gas": 53775,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "deposit",
+          "block": 87,
+          "hash": "0xf8b00dca95c43165b58e5a2e541fb53d184bee21748045a251fe983bf787ea97",
+          "gas": 128456,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 95,
+          "hash": "0x6c213f7b2fb8f4b4bb139adfbe6b2af385f4e2dd740c46355d7f18d677b97170",
+          "gas": 45926,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "swap",
+          "block": 96,
+          "hash": "0x75945763336918893bc2a78a62b582d7fcfd5efac9dfa7162c20850498b89723",
+          "gas": 255842,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 97,
+          "hash": "0x50ccdabe84a88a8e6b45a267cacb56c67507aef4be677323eec21dec78b80187",
+          "gas": 53763,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "swap",
+          "block": 98,
+          "hash": "0x9966b49340be8f2cac7d6a129ccc3bee61b0b49375c59cd30b1664f71028e0c5",
+          "gas": 203430,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "pause",
+          "block": 99,
+          "hash": "0xe2f86a8927aad5231ad59800c318946237c0e955629391c0ee2a77db34172568",
+          "gas": 54525,
+          "recovered": false
+        }
+      ],
+      "browserConfirmed": [
+        "Wrap HYPE confirmed",
+        "Resume Market confirmed",
+        "Approval confirmed",
+        "Deposit confirmed",
+        "Withdrawal confirmed",
+        "Pause Market confirmed"
+      ],
+      "atomicResearch": {
+        "labOnly": true,
+        "chain": 99901,
+        "atomic": true,
+        "hash": "0xf50c70a38fb01aca4e5592d143a8cd412504b8d0dc0e4e3a4849f3852f3c8e39",
+        "gas": "208461",
+        "start": 1797897281,
+        "expiry": 1797897581,
+        "scopeChecks": 9,
+        "margin": "8000000",
+        "expired": true,
+        "unchangedRevision": "25"
+      }
+    }
+  ]
+}
