@@ -1,0 +1,3063 @@
+{
+  "phase": "2.0",
+  "branch": "feature/autonomous-protocol-engine",
+  "base": "7fa6c39dcb87ae4ac835f93cc38ade565bdaf036",
+  "implementationCommits": [
+    "2031937421dbb69310606a0b1b9900815b1eeb9c",
+    "7d55db9255f83f70ef57121e8c65806f2b28a4b7"
+  ],
+  "mainUnchanged": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc",
+  "classification": "PARTIAL",
+  "publicWritesByAgent": 0,
+  "publicSwap": null,
+  "activationAuthorized": false,
+  "units": {
+    "WHYPE": 18,
+    "USDC": 6,
+    "InfoNormalized": 18,
+    "ElysiumMarketUSD": 6,
+    "gasPrice": "wei",
+    "timestamps": "RPC hex seconds, HTTP milliseconds or ISO UTC"
+  },
+  "ownerOperations": {
+    "chain": 99801,
+    "final": {
+      "number": "0x23d1254",
+      "hash": "0x6e8a41b3ee3a4c6983cab6b8528f44b4649b696b193d13f61866a6763b994fd0",
+      "timestamp": "0x6b29cf36"
+    },
+    "latest": {
+      "number": "0x23d1609",
+      "hash": "0x40b47514fc764128bff25e947dc200bb6975e836aa88ce4f2ff8c1866b5cf0c6",
+      "timestamp": "0x6b29d0da"
+    },
+    "rows": [
+      {
+        "hash": "0x0295987e535f876fe420ae9babcbdecc314c627bf761d018a575ad4460b61356",
+        "b": {
+          "number": "0x23c626b",
+          "hash": "0xd267c8dd2daa5a6f17c9305530a9985118d44ea827832286d9466fd4543a721b",
+          "timestamp": "0x6b297ad5"
+        },
+        "finalized": true,
+        "sender": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "to": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "name": "rotateObserver",
+        "args": [
+          "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+          "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4"
+        ],
+        "value": "0",
+        "data": "0x7ac45a130000000000000000000000001f10cc82f0007430d6c9dddfabad0cab54cde383000000000000000000000000ca54803244eb16ad50e5c1dbeeef5bad2ec8f8c4",
+        "gas": 99877,
+        "price": 100000000,
+        "status": "0x1",
+        "logs": [
+          {
+            "address": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+            "idx": 1,
+            "name": "PositionInvalidated",
+            "args": [
+              "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+              "1"
+            ],
+            "signature": "0xae28c99d28b4d635512e6f647afc026988a87dd549c899ff230d8309b62ff3d1"
+          },
+          {
+            "address": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+            "idx": 2,
+            "name": "Mandate",
+            "args": [
+              "0x0000000000000000000000000000000000000000",
+              "0",
+              "0"
+            ],
+            "signature": "0x160deb30caec4e479f2b4619166f74f5fcbc0f8195ea2fb18fbb13036e90dc07"
+          }
+        ]
+      },
+      {
+        "hash": "0xc9695f31b4d0e922add4ddd06b06447e87bc98580add996477cf4f00f583352f",
+        "b": {
+          "number": "0x23cfbca",
+          "hash": "0x10cffb0b98e3d46f59fded5bc96d39a45c3afead40041ff33668c3ff4b4c0318",
+          "timestamp": "0x6b29c562"
+        },
+        "finalized": true,
+        "sender": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "to": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+        "name": "deposit",
+        "args": [],
+        "value": "5000000000000000",
+        "data": "0xd0e30db0",
+        "gas": 57691,
+        "price": 100000000,
+        "status": "0x1",
+        "logs": [
+          {
+            "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "idx": 0,
+            "name": "Transfer",
+            "args": [
+              "0x0000000000000000000000000000000000000000",
+              "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+              "5000000000000000"
+            ],
+            "signature": "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+          }
+        ]
+      },
+      {
+        "hash": "0x6d19b76e07ddada16cd3f9414c312fe8734f730f28e90e1fec93879c8de3b8a9",
+        "b": {
+          "number": "0x23cfd3e",
+          "hash": "0x283d10eaf6bb2d5f0d71dd16eba85a1648cd67c8970190c240d8e61999df83f3",
+          "timestamp": "0x6b29c601"
+        },
+        "finalized": true,
+        "sender": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "to": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "name": "resume",
+        "args": [],
+        "value": "0",
+        "data": "0x046f7da2",
+        "gas": 32040,
+        "price": 100000000,
+        "status": "0x1",
+        "logs": [
+          {
+            "address": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+            "idx": 0,
+            "name": "Unpaused",
+            "args": [
+              "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+            ],
+            "signature": "0x5db9ee0a495bf2e6ff9c91a7834c1ba4fdd244a5e8aa4e537bd38aeae4b073aa"
+          }
+        ]
+      },
+      {
+        "hash": "0xaea2f2883240873799bd998eb5695caaa38560e76bc3ea9218b985c1a7a6c3f7",
+        "b": {
+          "number": "0x23cfe45",
+          "hash": "0x0d0a019b2cbfa10ab1562d96b0fb307b4031c84715c52ebadca788c15c3dff50",
+          "timestamp": "0x6b29c669"
+        },
+        "finalized": true,
+        "sender": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "to": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+        "name": "approve",
+        "args": [
+          "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+          "4000000000000000"
+        ],
+        "value": "0",
+        "data": "0x095ea7b30000000000000000000000005a43058c5508e2a9196b28ba0919ac8470d9f4e8000000000000000000000000000000000000000000000000000e35fa931a0000",
+        "gas": 53478,
+        "price": 100000000,
+        "status": "0x1",
+        "logs": [
+          {
+            "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "idx": 0,
+            "name": "Approval",
+            "args": [
+              "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+              "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+              "4000000000000000"
+            ],
+            "signature": "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925"
+          }
+        ]
+      },
+      {
+        "hash": "0x141ed9774c876428573fbd2ca6170ac3f0907047335d5142e56bcf855a2c1f16",
+        "b": {
+          "number": "0x23cff6a",
+          "hash": "0x0d856f22034e64dd65ca3788c54ba640fb1f9389774c4ce07a184462730dea0c",
+          "timestamp": "0x6b29c6e5"
+        },
+        "finalized": true,
+        "sender": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "to": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "name": "deposit",
+        "args": [
+          "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+          "4000000000000000"
+        ],
+        "value": "0",
+        "data": "0xb3fb6564000000000000000000000000cd57f65c2b0e5881cfc2e609f7cd53b746e1f234000000000000000000000000000000000000000000000000000e35fa931a0000",
+        "gas": 118708,
+        "price": 100010000,
+        "status": "0x1",
+        "logs": [
+          {
+            "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "idx": 0,
+            "name": "Approval",
+            "args": [
+              "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+              "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+              "0"
+            ],
+            "signature": "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925"
+          },
+          {
+            "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "idx": 1,
+            "name": "Transfer",
+            "args": [
+              "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+              "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+              "4000000000000000"
+            ],
+            "signature": "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+          },
+          {
+            "address": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+            "idx": 2,
+            "name": "Capital",
+            "args": [
+              "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+              "9",
+              [
+                "4000000000000000",
+                "0",
+                "0",
+                "0"
+              ]
+            ],
+            "signature": "0xf5daa62fd23ddf578bba4ebf8ea0e285a9b31741d23603e902120207735d6e4a"
+          }
+        ]
+      },
+      {
+        "hash": "0x42c44d8d5ac1a702da512f15ae13adb7f761b9dfb0bd6c94a06df910a1eb23ce",
+        "b": {
+          "number": "0x23d0699",
+          "hash": "0x46b3ac37c6d5e2be0c940e406cd6853ff50d6caffe55b8da3e9acac4b2c3b437",
+          "timestamp": "0x6b29c9fb"
+        },
+        "finalized": true,
+        "sender": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "to": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "name": "deposit",
+        "args": [
+          "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+          "5000000"
+        ],
+        "value": "0",
+        "data": "0xb3fb65640000000000000000000000007d29d8047b905000459c0e80c34a26ceedcb47b200000000000000000000000000000000000000000000000000000000004c4b40",
+        "gas": 119007,
+        "price": 100010000,
+        "status": "0x1",
+        "logs": [
+          {
+            "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "idx": 0,
+            "name": "Approval",
+            "args": [
+              "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+              "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+              "0"
+            ],
+            "signature": "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925"
+          },
+          {
+            "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "idx": 1,
+            "name": "Transfer",
+            "args": [
+              "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+              "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+              "5000000"
+            ],
+            "signature": "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+          },
+          {
+            "address": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+            "idx": 2,
+            "name": "Capital",
+            "args": [
+              "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+              "10",
+              [
+                "5000000",
+                "0",
+                "0",
+                "0"
+              ]
+            ],
+            "signature": "0xf5daa62fd23ddf578bba4ebf8ea0e285a9b31741d23603e902120207735d6e4a"
+          }
+        ]
+      }
+    ]
+  },
+  "independentRPC": "https://testnet-rpc.elysium.kinetiq.xyz",
+  "reproduction": {
+    "block": 37557788,
+    "hash": "0x00914193e33a5c8c66f0f7d1641a4b916e075e6abd9f683a56f3fcbfc0a68372",
+    "time": "2026-12-22T01:22:43.000Z",
+    "chain": 99801,
+    "quotes": [
+      {
+        "buy": false,
+        "tx": {
+          "to": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf52634000"
+        },
+        "r": {
+          "jsonrpc": "2.0",
+          "id": 3,
+          "error": {
+            "code": 3,
+            "message": "execution reverted: stale",
+            "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000057374616c65000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      },
+      {
+        "buy": true,
+        "tx": {
+          "to": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000001c6bf52634000"
+        },
+        "r": {
+          "jsonrpc": "2.0",
+          "id": 4,
+          "error": {
+            "code": 3,
+            "message": "execution reverted: stale",
+            "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000057374616c65000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      }
+    ],
+    "state": {
+      "paused": [
+        false
+      ],
+      "revision": [
+        "10"
+      ],
+      "market": [
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      "referencePrice": [
+        "0"
+      ],
+      "referenceTime": [
+        "0"
+      ],
+      "consumed": [
+        "0"
+      ]
+    },
+    "trace": "Source unavailable · HTTP 401"
+  },
+  "finalizedReplay": {
+    "chain": 99801,
+    "block": 37557788,
+    "hash": "0x00914193e33a5c8c66f0f7d1641a4b916e075e6abd9f683a56f3fcbfc0a68372",
+    "utc": "2026-12-22T01:22:43.000Z",
+    "quotes": [
+      {
+        "buy": false,
+        "tx": {
+          "to": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf52634000"
+        },
+        "result": {
+          "kind": "REVERT",
+          "code": 3,
+          "selector": "0x08c379a0",
+          "reason": "stale",
+          "message": "On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required."
+        },
+        "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000057374616c65000000000000000000000000000000000000000000000000000000"
+      },
+      {
+        "buy": true,
+        "tx": {
+          "to": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000001c6bf52634000"
+        },
+        "result": {
+          "kind": "REVERT",
+          "code": 3,
+          "selector": "0x08c379a0",
+          "reason": "stale",
+          "message": "On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required."
+        },
+        "raw": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000057374616c65000000000000000000000000000000000000000000000000000000"
+      }
+    ],
+    "state": {
+      "paused": [
+        false
+      ],
+      "revision": [
+        "10"
+      ],
+      "market": [
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0"
+      ],
+      "referencePrice": [
+        "0"
+      ],
+      "referenceTime": [
+        "0"
+      ],
+      "consumed": [
+        "0"
+      ]
+    },
+    "writes": 0,
+    "finalized": true
+  },
+  "historicalClickBlock": null,
+  "ledger": {
+    "b": {
+      "time": 1797904526000,
+      "height": 37562488,
+      "tag": "0x23d2878",
+      "hash": "0xf725fae80fc542089a3883a2743467a3a8577ea40504492c72e73b454408b872",
+      "chain": 99801
+    },
+    "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+    "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+    "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+    "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+    "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+    "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+    "whype": {
+      "balance": "1000000000000000",
+      "allowance": "0",
+      "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+    },
+    "usdc": {
+      "balance": "15000000",
+      "allowance": "0",
+      "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+    },
+    "base": {
+      "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+      "reserves": "4000000000000000",
+      "available": "4000000000000000",
+      "committed": "0",
+      "hedge": "0",
+      "fees": "0",
+      "actual": "4000000000000000",
+      "tracked": "4000000000000000",
+      "symbol": "WHYPE",
+      "dp": 18
+    },
+    "quote": {
+      "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+      "reserves": "5000000",
+      "available": "5000000",
+      "committed": "0",
+      "hedge": "0",
+      "fees": "0",
+      "actual": "5000000",
+      "tracked": "5000000",
+      "symbol": "USDC",
+      "dp": 6
+    },
+    "maxSize": "100000000000000000",
+    "revision": "10",
+    "paused": false,
+    "position": "0",
+    "marginFresh": false,
+    "positionAt": "0",
+    "minMargin": "10000000",
+    "fee": "10"
+  },
+  "samples": [
+    {
+      "key": "testnet",
+      "chain": 99801,
+      "buy": false,
+      "size": "500000000000000",
+      "source": "Alchemy",
+      "started": 1797903418703,
+      "maySign": false,
+      "writes": 0,
+      "state": {
+        "block": {
+          "hash": "0xaafd367cccdde188efb5a7a03bf5a51b8a29776717455fc7f80752431d2a4188",
+          "number": "0x23d1e01",
+          "timestamp": "0x6b29d43a"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "marketId": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "market": {
+          "oracle": "0",
+          "mark": "0",
+          "depth": "0",
+          "time": "0",
+          "spread": "0",
+          "volatility": "0",
+          "slippage": "0",
+          "funding": "0"
+        },
+        "referenceTime": "0",
+        "referencePrice": "0",
+        "consumed": "0",
+        "maxSize": "100000000000000000",
+        "expiresAt": 30,
+        "paused": false,
+        "revision": "10",
+        "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+        "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+        "balances": {
+          "reporter": "0",
+          "verifier": "0"
+        },
+        "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+        "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "2",
+        "marginFresh": false,
+        "positionFresh": false,
+        "margin": "0",
+        "minMargin": "10000000",
+        "position": "0",
+        "ledger": {
+          "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+          "paused": false,
+          "rows": [
+            {
+              "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+              "reserves": "4000000000000000",
+              "available": "4000000000000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            },
+            {
+              "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+              "reserves": "5000000",
+              "available": "5000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            }
+          ],
+          "target": "1000000000000000000",
+          "inventoryDeviation": "-996000000000000000",
+          "exposure": {
+            "held": "4000000000000000",
+            "target": "1000000000000000000",
+            "deviation": "-996000000000000000",
+            "net": null,
+            "position": null,
+            "gross": null,
+            "residual": null,
+            "coverageInventoryBps": null,
+            "coverageDeviationBps": null,
+            "freeMargin": null,
+            "minimum": "10000000",
+            "reasons": [
+              "POSITION_UNCONFIRMED",
+              "MARGIN_UNCONFIRMED"
+            ],
+            "maySign": false
+          },
+          "attestedPosition": null,
+          "attestedMargin": null,
+          "residualVsTarget": null,
+          "marginDeficit": true,
+          "nextRead": "observe",
+          "nextSeconds": 120,
+          "tradeAuthorized": false
+        },
+        "quote": {
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf52634000",
+          "error": {
+            "kind": "REVERT",
+            "code": 3,
+            "selector": "0x08c379a0",
+            "reason": "stale",
+            "message": "On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required."
+          }
+        },
+        "direction": null
+      },
+      "candles": {
+        "key": "testnet",
+        "end": 1797903360000,
+        "rmsBps": "850",
+        "count": 6
+      },
+      "oracle": {
+        "issues": [
+          "PRICE_DIVERGENCE",
+          "STALE_CANDLES"
+        ],
+        "market": null,
+        "reference": {
+          "price": "110000000",
+          "time": 1797903419,
+          "block": "0x4584111",
+          "hash": "0xdf25699a35ac5248fc4752dd03f1ac521e04c2550214e68959e58c4edaf891b6"
+        },
+        "ready": false,
+        "observedAt": 1797903422601,
+        "divergenceBps": 3448
+      },
+      "sources": {
+        "context": {
+          "szDecimals": 2,
+          "oracle": "110000000000000000000",
+          "mark": "72077000000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18600000000000000000",
+          "received": 1797903419189
+        },
+        "external": {
+          "height": "0x4584111",
+          "hash": "0xdf25699a35ac5248fc4752dd03f1ac521e04c2550214e68959e58c4edaf891b6",
+          "time": 1797903419000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "72077000000000000000",
+          "oracle": "110000000000000000000"
+        },
+        "started": 1797903418703,
+        "book": 1797903418360,
+        "bid": {
+          "price": "68943000000000000000",
+          "size": "200000000000000000"
+        },
+        "ask": {
+          "price": "72077000000000000000",
+          "size": "210000000000000000"
+        },
+        "errors": {}
+      },
+      "observed": {
+        "before": "4000000000000000",
+        "after": "4500000000000000",
+        "projected": "4500000000000000",
+        "reduces": false,
+        "position": "0",
+        "free": "0",
+        "at": 1797903418718,
+        "orders": 0
+      },
+      "completed": 1797903422601,
+      "cost": {
+        "requests": 9,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 5,
+          "eth_getCode": 6,
+          "eth_call": 7
+        },
+        "estimatedCU": 402,
+        "headersMs": 682,
+        "successHTTP": 9,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "testnet",
+      "chain": 99801,
+      "buy": true,
+      "size": "500000000000000",
+      "source": "Alchemy",
+      "started": 1797903436211,
+      "maySign": false,
+      "writes": 0,
+      "state": {
+        "block": {
+          "hash": "0xb0227b364e73029cd18c6076dddb255157e3dd2b561c8107655d6771b80653ee",
+          "number": "0x23d1e2b",
+          "timestamp": "0x6b29d44c"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "marketId": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "market": {
+          "oracle": "0",
+          "mark": "0",
+          "depth": "0",
+          "time": "0",
+          "spread": "0",
+          "volatility": "0",
+          "slippage": "0",
+          "funding": "0"
+        },
+        "referenceTime": "0",
+        "referencePrice": "0",
+        "consumed": "0",
+        "maxSize": "100000000000000000",
+        "expiresAt": 30,
+        "paused": false,
+        "revision": "10",
+        "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+        "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+        "balances": {
+          "reporter": "0",
+          "verifier": "0"
+        },
+        "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+        "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "2",
+        "marginFresh": false,
+        "positionFresh": false,
+        "margin": "0",
+        "minMargin": "10000000",
+        "position": "0",
+        "ledger": {
+          "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+          "paused": false,
+          "rows": [
+            {
+              "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+              "reserves": "4000000000000000",
+              "available": "4000000000000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            },
+            {
+              "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+              "reserves": "5000000",
+              "available": "5000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            }
+          ],
+          "target": "1000000000000000000",
+          "inventoryDeviation": "-996000000000000000",
+          "exposure": {
+            "held": "4000000000000000",
+            "target": "1000000000000000000",
+            "deviation": "-996000000000000000",
+            "net": null,
+            "position": null,
+            "gross": null,
+            "residual": null,
+            "coverageInventoryBps": null,
+            "coverageDeviationBps": null,
+            "freeMargin": null,
+            "minimum": "10000000",
+            "reasons": [
+              "POSITION_UNCONFIRMED",
+              "MARGIN_UNCONFIRMED"
+            ],
+            "maySign": false
+          },
+          "attestedPosition": null,
+          "attestedMargin": null,
+          "residualVsTarget": null,
+          "marginDeficit": true,
+          "nextRead": "observe",
+          "nextSeconds": 120,
+          "tradeAuthorized": false
+        },
+        "quote": {
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000001c6bf52634000",
+          "error": {
+            "kind": "REVERT",
+            "code": 3,
+            "selector": "0x08c379a0",
+            "reason": "stale",
+            "message": "On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required."
+          }
+        },
+        "direction": null
+      },
+      "candles": null,
+      "oracle": {
+        "issues": [
+          "PRICE_DIVERGENCE",
+          "STALE_CANDLES"
+        ],
+        "market": null,
+        "reference": {
+          "price": "110000000",
+          "time": 1797903436,
+          "block": "0x4584123",
+          "hash": "0xf1b18a585d24eddb562843e8d73dfe2935d7749411fa54927769f18febdcb0fa"
+        },
+        "ready": false,
+        "observedAt": 1797903438849,
+        "divergenceBps": 3448
+      },
+      "sources": {
+        "context": {
+          "szDecimals": 2,
+          "oracle": "110000000000000000000",
+          "mark": "72077000000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18600000000000000000",
+          "received": 1797903436880
+        },
+        "external": {
+          "height": "0x4584123",
+          "hash": "0xf1b18a585d24eddb562843e8d73dfe2935d7749411fa54927769f18febdcb0fa",
+          "time": 1797903436000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "72077000000000000000",
+          "oracle": "110000000000000000000"
+        },
+        "started": 1797903436211,
+        "book": 1797903435925,
+        "bid": {
+          "price": "68943000000000000000",
+          "size": "200000000000000000"
+        },
+        "ask": {
+          "price": "72077000000000000000",
+          "size": "210000000000000000"
+        },
+        "errors": {}
+      },
+      "observed": {
+        "before": "4000000000000000",
+        "after": "3500000000000000",
+        "projected": "3500000000000000",
+        "reduces": true,
+        "position": "0",
+        "free": "0",
+        "at": 1797903436080,
+        "orders": 0
+      },
+      "completed": 1797903438849,
+      "cost": {
+        "requests": 9,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 5,
+          "eth_getCode": 6,
+          "eth_call": 7
+        },
+        "estimatedCU": 402,
+        "headersMs": 598,
+        "successHTTP": 9,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "mainnet",
+      "chain": 99901,
+      "buy": false,
+      "size": "500000000000000",
+      "source": "Alchemy",
+      "started": 1797903454327,
+      "maySign": false,
+      "writes": 0,
+      "state": null,
+      "candles": {
+        "key": "mainnet",
+        "end": 1797903420000,
+        "rmsBps": "7",
+        "count": 6
+      },
+      "oracle": {
+        "issues": [],
+        "market": {
+          "oracle": "64321000",
+          "mark": "64298000",
+          "depth": "1092800000000000000000",
+          "time": 1797903454,
+          "spread": "1",
+          "slippage": "5",
+          "funding": "1",
+          "volatility": "7"
+        },
+        "reference": {
+          "price": "64321000",
+          "time": 1797903454,
+          "block": "0x3403829",
+          "hash": "0xb03ab6f67fb05105dd46ffb68bdc42c30fd01f15fd11cbc2f5f0d599f3c0a7b1"
+        },
+        "ready": true,
+        "observedAt": 1797903455577,
+        "divergenceBps": 4,
+        "expiresAt": 1797903484,
+        "calls": {
+          "reporter": "0xe61733af0000000000000000000000000000000000000000000000000000000003d575e80000000000000000000000000000000000000000000000000000000003d51c1000000000000000000000000000000000000000000000003b3da58218f2e00000000000000000000000000000000000000000000000000000000000006b29d45e0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000700000000000000000000000000000000000000000000000000000000000000050000000000000000000000000000000000000000000000000000000000000001",
+          "verifier": "0x061550730000000000000000000000000000000000000000000000000000000003d575e8000000000000000000000000000000000000000000000000000000006b29d45e"
+        }
+      },
+      "sources": {
+        "context": {
+          "szDecimals": 2,
+          "oracle": "64321000000000000000",
+          "mark": "64298000000000000000",
+          "funding": "12500000000000",
+          "issues": [],
+          "index": 159,
+          "openInterest": "19191280559999987500000000",
+          "received": 1797903454614
+        },
+        "external": {
+          "height": "0x3403829",
+          "hash": "0xb03ab6f67fb05105dd46ffb68bdc42c30fd01f15fd11cbc2f5f0d599f3c0a7b1",
+          "time": 1797903454000,
+          "chain": 999,
+          "index": 159,
+          "mark": "64298000000000000000",
+          "oracle": "64321000000000000000"
+        },
+        "started": 1797903454327,
+        "book": 1797903454232,
+        "bid": {
+          "price": "64303000000000000000",
+          "size": "4800000000000000000"
+        },
+        "ask": {
+          "price": "64304000000000000000",
+          "size": "265590000000000000000"
+        },
+        "errors": {}
+      },
+      "completed": 1797903455577,
+      "cost": {
+        "requests": 0,
+        "methods": {},
+        "estimatedCU": 0,
+        "headersMs": 0,
+        "successHTTP": 0,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "testnet",
+      "chain": 99801,
+      "buy": false,
+      "size": "500000000000000",
+      "source": "Alchemy",
+      "started": 1797904803247,
+      "maySign": false,
+      "writes": 0,
+      "state": {
+        "block": {
+          "hash": "0x16ec02a110b98bae737382ec17e82149d2a5e057b684dcfc274f0817d2b0778c",
+          "number": "0x23d2ac3",
+          "timestamp": "0x6b29d9a2"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "marketId": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "market": {
+          "oracle": "0",
+          "mark": "0",
+          "depth": "0",
+          "time": "0",
+          "spread": "0",
+          "volatility": "0",
+          "slippage": "0",
+          "funding": "0"
+        },
+        "referenceTime": "0",
+        "referencePrice": "0",
+        "consumed": "0",
+        "maxSize": "100000000000000000",
+        "expiresAt": 30,
+        "paused": false,
+        "revision": "10",
+        "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+        "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+        "balances": {
+          "reporter": "0",
+          "verifier": "0"
+        },
+        "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+        "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "2",
+        "marginFresh": false,
+        "positionFresh": false,
+        "margin": "0",
+        "minMargin": "10000000",
+        "position": "0",
+        "ledger": {
+          "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+          "paused": false,
+          "rows": [
+            {
+              "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+              "reserves": "4000000000000000",
+              "available": "4000000000000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            },
+            {
+              "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+              "reserves": "5000000",
+              "available": "5000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            }
+          ],
+          "target": "1000000000000000000",
+          "inventoryDeviation": "-996000000000000000",
+          "exposure": {
+            "held": "4000000000000000",
+            "target": "1000000000000000000",
+            "deviation": "-996000000000000000",
+            "net": null,
+            "position": null,
+            "gross": null,
+            "residual": null,
+            "coverageInventoryBps": null,
+            "coverageDeviationBps": null,
+            "freeMargin": null,
+            "minimum": "10000000",
+            "reasons": [
+              "POSITION_UNCONFIRMED",
+              "MARGIN_UNCONFIRMED"
+            ],
+            "maySign": false
+          },
+          "attestedPosition": null,
+          "attestedMargin": null,
+          "residualVsTarget": null,
+          "marginDeficit": true,
+          "nextRead": "observe",
+          "nextSeconds": 120,
+          "tradeAuthorized": false
+        },
+        "quote": {
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001c6bf52634000",
+          "error": {
+            "kind": "REVERT",
+            "code": 3,
+            "selector": "0x08c379a0",
+            "reason": "stale",
+            "message": "On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required."
+          }
+        },
+        "direction": null
+      },
+      "candles": null,
+      "oracle": {
+        "issues": [
+          "PRICE_DIVERGENCE",
+          "STALE_CANDLES"
+        ],
+        "market": null,
+        "reference": {
+          "price": "110000000",
+          "time": 1797904803,
+          "block": "0x4584691",
+          "hash": "0x8868f4d6a9be833de9c1ae0288decdcad8ac571a320a5e35279db132514d1e05"
+        },
+        "ready": false,
+        "observedAt": 1797904805910,
+        "divergenceBps": 3590
+      },
+      "sources": {
+        "context": {
+          "szDecimals": 2,
+          "oracle": "110000000000000000000",
+          "mark": "70510000000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18600000000000000000",
+          "received": 1797904803755
+        },
+        "external": {
+          "height": "0x4584691",
+          "hash": "0x8868f4d6a9be833de9c1ae0288decdcad8ac571a320a5e35279db132514d1e05",
+          "time": 1797904803000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "70510000000000000000",
+          "oracle": "110000000000000000000"
+        },
+        "started": 1797904803247,
+        "book": 1797904802807,
+        "bid": {
+          "price": "68943000000000000000",
+          "size": "200000000000000000"
+        },
+        "ask": {
+          "price": "72077000000000000000",
+          "size": "210000000000000000"
+        },
+        "errors": {}
+      },
+      "observed": {
+        "before": "4000000000000000",
+        "after": "4500000000000000",
+        "projected": "4500000000000000",
+        "reduces": false,
+        "position": "0",
+        "free": "0",
+        "at": 1797904803114,
+        "orders": 0
+      },
+      "completed": 1797904805910,
+      "cost": {
+        "requests": 9,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 5,
+          "eth_getCode": 6,
+          "eth_call": 7
+        },
+        "estimatedCU": 402,
+        "headersMs": 645,
+        "successHTTP": 9,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "testnet",
+      "chain": 99801,
+      "buy": true,
+      "size": "500000000000000",
+      "source": "Alchemy",
+      "started": 1797904821343,
+      "maySign": false,
+      "writes": 0,
+      "state": {
+        "block": {
+          "hash": "0xec55db58c23d6ab8b6dfc21b3387bf5d7e86756fa15e611559153168b5496bd9",
+          "number": "0x23d2aef",
+          "timestamp": "0x6b29d9b4"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "marketId": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "market": {
+          "oracle": "0",
+          "mark": "0",
+          "depth": "0",
+          "time": "0",
+          "spread": "0",
+          "volatility": "0",
+          "slippage": "0",
+          "funding": "0"
+        },
+        "referenceTime": "0",
+        "referencePrice": "0",
+        "consumed": "0",
+        "maxSize": "100000000000000000",
+        "expiresAt": 30,
+        "paused": false,
+        "revision": "10",
+        "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+        "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+        "balances": {
+          "reporter": "0",
+          "verifier": "0"
+        },
+        "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+        "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "2",
+        "marginFresh": false,
+        "positionFresh": false,
+        "margin": "0",
+        "minMargin": "10000000",
+        "position": "0",
+        "ledger": {
+          "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+          "paused": false,
+          "rows": [
+            {
+              "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+              "reserves": "4000000000000000",
+              "available": "4000000000000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            },
+            {
+              "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+              "reserves": "5000000",
+              "available": "5000000",
+              "committed": "0",
+              "hedge": "0",
+              "fees": "0"
+            }
+          ],
+          "target": "1000000000000000000",
+          "inventoryDeviation": "-996000000000000000",
+          "exposure": {
+            "held": "4000000000000000",
+            "target": "1000000000000000000",
+            "deviation": "-996000000000000000",
+            "net": null,
+            "position": null,
+            "gross": null,
+            "residual": null,
+            "coverageInventoryBps": null,
+            "coverageDeviationBps": null,
+            "freeMargin": null,
+            "minimum": "10000000",
+            "reasons": [
+              "POSITION_UNCONFIRMED",
+              "MARGIN_UNCONFIRMED"
+            ],
+            "maySign": false
+          },
+          "attestedPosition": null,
+          "attestedMargin": null,
+          "residualVsTarget": null,
+          "marginDeficit": true,
+          "nextRead": "observe",
+          "nextSeconds": 120,
+          "tradeAuthorized": false
+        },
+        "quote": {
+          "data": "0x7ef7dc0400000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000001c6bf52634000",
+          "error": {
+            "kind": "REVERT",
+            "code": 3,
+            "selector": "0x08c379a0",
+            "reason": "stale",
+            "message": "On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required."
+          }
+        },
+        "direction": null
+      },
+      "candles": {
+        "key": "testnet",
+        "end": 1797904800000,
+        "rmsBps": "0",
+        "count": 6
+      },
+      "oracle": {
+        "issues": [
+          "PRICE_DIVERGENCE"
+        ],
+        "market": {
+          "oracle": "110000000",
+          "mark": "70649000",
+          "depth": "200000000000000000",
+          "time": 1797904821,
+          "spread": "870",
+          "slippage": "0",
+          "funding": "0",
+          "volatility": "0"
+        },
+        "reference": {
+          "price": "110000000",
+          "time": 1797904821,
+          "block": "0x45846a3",
+          "hash": "0x377bec32aa2c340fad9272324290fef84841a895ce02eb810eda7ed341dda9a6"
+        },
+        "ready": false,
+        "observedAt": 1797904823977,
+        "divergenceBps": 3578,
+        "expiresAt": 1797904851,
+        "remaining": "0",
+        "expectedRevision": "12"
+      },
+      "sources": {
+        "context": {
+          "szDecimals": 2,
+          "oracle": "110000000000000000000",
+          "mark": "70649000000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "18660000000000000000",
+          "received": 1797904821842
+        },
+        "external": {
+          "height": "0x45846a3",
+          "hash": "0x377bec32aa2c340fad9272324290fef84841a895ce02eb810eda7ed341dda9a6",
+          "time": 1797904821000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "70684000000000000000",
+          "oracle": "110000000000000000000"
+        },
+        "started": 1797904821343,
+        "book": 1797904821082,
+        "bid": {
+          "price": "68943000000000000000",
+          "size": "200000000000000000"
+        },
+        "ask": {
+          "price": "75211000000000000000",
+          "size": "270000000000000000"
+        },
+        "errors": {}
+      },
+      "observed": {
+        "before": "4000000000000000",
+        "after": "3500000000000000",
+        "projected": "3500000000000000",
+        "reduces": true,
+        "position": "0",
+        "free": "0",
+        "at": 1797904821183,
+        "orders": 0
+      },
+      "completed": 1797904823977,
+      "cost": {
+        "requests": 9,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 5,
+          "eth_getCode": 6,
+          "eth_call": 7
+        },
+        "estimatedCU": 402,
+        "headersMs": 601,
+        "successHTTP": 9,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    },
+    {
+      "key": "mainnet",
+      "chain": 99901,
+      "buy": false,
+      "size": "500000000000000",
+      "source": "Hyperliquid Info + HyperEVM L1Read",
+      "started": 1797904842503,
+      "maySign": false,
+      "writes": 0,
+      "state": null,
+      "candles": {
+        "key": "mainnet",
+        "end": 1797904800000,
+        "rmsBps": "9",
+        "count": 6
+      },
+      "oracle": {
+        "issues": [],
+        "market": {
+          "oracle": "64674500",
+          "mark": "64656000",
+          "depth": "257890000000000000000",
+          "time": 1797904842,
+          "spread": "1",
+          "slippage": "4",
+          "funding": "1",
+          "volatility": "9"
+        },
+        "reference": {
+          "price": "64674500",
+          "time": 1797904842,
+          "block": "0x3403dac",
+          "hash": "0xabc9e170748f04d9cf0d82edd3bcc3605665422204d9345b11165ad427e3db0f"
+        },
+        "ready": true,
+        "observedAt": 1797904843620,
+        "divergenceBps": 3,
+        "expiresAt": 1797904872,
+        "calls": {
+          "reporter": "0xe61733af0000000000000000000000000000000000000000000000000000000003dadac40000000000000000000000000000000000000000000000000000000003da928000000000000000000000000000000000000000000000000dfaf154a3e57d0000000000000000000000000000000000000000000000000000000000006b29d9ca0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000900000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000001",
+          "verifier": "0x061550730000000000000000000000000000000000000000000000000000000003dadac4000000000000000000000000000000000000000000000000000000006b29d9ca"
+        }
+      },
+      "sources": {
+        "context": {
+          "szDecimals": 2,
+          "oracle": "64674500000000000000",
+          "mark": "64656000000000000000",
+          "funding": "12500000000000",
+          "issues": [],
+          "index": 159,
+          "openInterest": "19202409560000002400000000",
+          "received": 1797904842721
+        },
+        "external": {
+          "height": "0x3403dac",
+          "hash": "0xabc9e170748f04d9cf0d82edd3bcc3605665422204d9345b11165ad427e3db0f",
+          "time": 1797904842000,
+          "chain": 999,
+          "index": 159,
+          "mark": "64656000000000000000",
+          "oracle": "64674500000000000000"
+        },
+        "started": 1797904842503,
+        "book": 1797904842357,
+        "bid": {
+          "price": "64664000000000000000",
+          "size": "530560000000000000000"
+        },
+        "ask": {
+          "price": "64665000000000000000",
+          "size": "1380000000000000000"
+        },
+        "errors": {}
+      },
+      "completed": 1797904843620,
+      "cost": {
+        "requests": 0,
+        "methods": {},
+        "estimatedCU": 0,
+        "headersMs": 0,
+        "successHTTP": 0,
+        "rateLimits": 0,
+        "retryAt": 0
+      }
+    }
+  ],
+  "samplesNote": "Distinct times and chains. Historical observation calldata has expired. No authorization to sign.",
+  "openMarket": {
+    "previousError": {
+      "at": 1797902368544,
+      "code": "MARKET_NOT_PAUSED",
+      "stage": "snapshot"
+    },
+    "rehearsal": {
+      "profile": "open-v4",
+      "chain": 99801,
+      "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+      "historical": true,
+      "writes": 0,
+      "maySign": false,
+      "stage": "simulated",
+      "paused": false,
+      "sequence": "2",
+      "revision": "10",
+      "block": {
+        "hash": "0xa999dcd98aef5275efe2d96ecf158e0cd04072ae68689868c0dd7efd550a142e",
+        "number": "0x23d25a1",
+        "timestamp": "0x6b29d764"
+      },
+      "ledger": {
+        "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "paused": false,
+        "rows": [
+          {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserves": "4000000000000000",
+            "available": "4000000000000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserves": "5000000",
+            "available": "5000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          }
+        ],
+        "target": "1000000000000000000",
+        "inventoryDeviation": "-996000000000000000",
+        "exposure": {
+          "held": "4000000000000000",
+          "target": "1000000000000000000",
+          "deviation": "-996000000000000000",
+          "net": null,
+          "position": null,
+          "gross": null,
+          "residual": null,
+          "coverageInventoryBps": null,
+          "coverageDeviationBps": null,
+          "freeMargin": null,
+          "minimum": "10000000",
+          "reasons": [
+            "POSITION_UNCONFIRMED",
+            "MARGIN_UNCONFIRMED"
+          ],
+          "maySign": false
+        },
+        "attestedPosition": null,
+        "attestedMargin": null,
+        "residualVsTarget": null,
+        "marginDeficit": true,
+        "nextRead": "observe",
+        "nextSeconds": 120,
+        "tradeAuthorized": false
+      },
+      "risk": {
+        "profile": "open-v4",
+        "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+        "epoch": "1",
+        "sequence": "2",
+        "revision": "10",
+        "block": {
+          "hash": "0xa999dcd98aef5275efe2d96ecf158e0cd04072ae68689868c0dd7efd550a142e",
+          "number": "0x23d25a1",
+          "timestamp": "0x6b29d764"
+        },
+        "inventory": "4000000000000000",
+        "usdc": "5000000",
+        "position": "0",
+        "exposure": "4000000000000000",
+        "margin": "0",
+        "inventoryDeviation": "-996000000000000000",
+        "order": false,
+        "marginDeficit": true,
+        "needsReconciliation": true,
+        "next": "ASSESS_WITNESS",
+        "maySign": false,
+        "writes": 0
+      },
+      "role": "witness",
+      "position": "0",
+      "free": "0",
+      "witness": {
+        "position": "0",
+        "infoTime": 1797904230260,
+        "externalHyperEVM": {
+          "time": 1797904230000,
+          "hash": "0xd60dde04637c859688b95bcef45044194078aae05dc12c422a5e024d22c0dad5",
+          "height": "0x458444a"
+        },
+        "method": "attestPosition",
+        "gas": "214555",
+        "nonce": "0",
+        "simulationBlock": {
+          "hash": "0xec17c1fa9ef4dfe5a210dabfca3fa4fa930ec61d4732ae735c2e189a30f1b355",
+          "number": "0x23d25a5",
+          "timestamp": "0x6b29d767"
+        },
+        "calldataHash": "0xcb0c98247ec086bc0eee99484c358e8c3b42bb110fae54ac41dfd815948ffc69",
+        "balance": "1000000000000000"
+      },
+      "blocked": null,
+      "oldestAgeMs": 2160,
+      "elapsedMs": 3206
+    },
+    "publicRPC": {
+      "network": 99801,
+      "enabled": false,
+      "dryRun": true,
+      "autoHedge": false,
+      "signing": false,
+      "emergency": false,
+      "next": 1797906949826,
+      "breaker": "OPEN",
+      "lastError": {
+        "at": 1797905149826,
+        "code": "RPC_THROTTLED",
+        "stage": "snapshot"
+      },
+      "lastOK": 1797897543304,
+      "busy": false,
+      "auditPending": false
+    },
+    "cycles": [
+      {
+        "at": 1797905149826,
+        "status": "ERROR",
+        "stage": "snapshot",
+        "state": "BLOCKED",
+        "reason": "RPC_THROTTLED"
+      },
+      {
+        "at": 1797904232160,
+        "status": "SIMULATED",
+        "stage": "open-v4",
+        "state": "WAITING_RENEWAL",
+        "reason": null,
+        "block": "0x23d25a1",
+        "paused": false,
+        "gas": {
+          "witness": "1000000000000000"
+        },
+        "available": "0",
+        "position": "0",
+        "belowMinimum": true,
+        "infoAt": 1797904230260,
+        "nativeAt": 1797904230000,
+        "sequence": "2",
+        "nonce": "0",
+        "pendingNonce": "0",
+        "simulationBlock": "0x23d25a5",
+        "infoPosition": "0",
+        "nativePosition": "0",
+        "estimatedGas": "214555",
+        "method": "attestPosition"
+      }
+    ],
+    "authenticatedSnapshot": {
+      "at": "2026-12-22T02:05:25.023Z",
+      "error": null
+    },
+    "projection": {
+      "block": {
+        "number": "0x23d2e1d",
+        "hash": "0x695e5e2127be24ed75b4a54b88ad608bbde9ecec31bf5e67c511aa6f6151bfee",
+        "timestamp": "0x6b29dae4"
+      },
+      "finalized": {
+        "number": "0x23d2a83",
+        "hash": "0x063565cc06c9c6ed49641dd30521d0280a04ba4fab02251930d4ad6c6f4e97b0",
+        "timestamp": "0x6b29d98c"
+      },
+      "at": "2026-12-22T02:05:25.023Z",
+      "provider": "Alchemy",
+      "codeHashes": {
+        "usdc": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+        "wrapped": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+      }
+    },
+    "capital": [
+      {
+        "cursor": 17,
+        "height": 37553817,
+        "hash": "0x46b3ac37c6d5e2be0c940e406cd6853ff50d6caffe55b8da3e9acac4b2c3b437",
+        "tx": "0x42c44d8d5ac1a702da512f15ae13adb7f761b9dfb0bd6c94a06df910a1eb23ce",
+        "idx": 2,
+        "kind": "Capital",
+        "body": {
+          "utc": "2026-12-22T00:53:15.000Z",
+          "fields": [
+            "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "10",
+            [
+              "5000000",
+              "0",
+              "0",
+              "0"
+            ]
+          ]
+        }
+      },
+      {
+        "cursor": 16,
+        "height": 37551978,
+        "hash": "0x0d856f22034e64dd65ca3788c54ba640fb1f9389774c4ce07a184462730dea0c",
+        "tx": "0x141ed9774c876428573fbd2ca6170ac3f0907047335d5142e56bcf855a2c1f16",
+        "idx": 2,
+        "kind": "Capital",
+        "body": {
+          "utc": "2026-12-22T00:40:05.000Z",
+          "fields": [
+            "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "9",
+            [
+              "4000000000000000",
+              "0",
+              "0",
+              "0"
+            ]
+          ]
+        }
+      }
+    ],
+    "indicativeD1": [
+      {
+        "height": 37561756,
+        "hash": "0xbb5931e6c190cb3f6bb38b8eccdf973b20b0cf05b39f7997495d11533a1ba796",
+        "stamp": 1797904224000,
+        "body": {
+          "base": {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserves": "4000000000000000",
+            "available": "4000000000000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          "quote": {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserves": "5000000",
+            "available": "5000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          "unit": "1000000000000000000",
+          "exposure": "-996000000000000000",
+          "target": "1000000000000000000",
+          "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+          "revision": "10",
+          "paused": false,
+          "indicative": {
+            "source": "Hyperliquid Info",
+            "received": 1797904225467,
+            "started": 1797904224896,
+            "index": 135,
+            "mark18": "70513000000000000000",
+            "value": "5282052"
+          },
+          "mark": null,
+          "nav": null
+        }
+      },
+      {
+        "height": 37559635,
+        "hash": "0x45c6307eff769213b38cbf29d990d62d0cd1f6837c376f17a0480b973d6d3c43",
+        "stamp": 1797903340000,
+        "body": {
+          "base": {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserves": "4000000000000000",
+            "available": "4000000000000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          "quote": {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserves": "5000000",
+            "available": "5000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0"
+          },
+          "unit": "1000000000000000000",
+          "exposure": "-996000000000000000",
+          "target": "1000000000000000000",
+          "market": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+          "revision": "10",
+          "paused": false,
+          "indicative": {
+            "source": "Hyperliquid Info",
+            "received": 1797903341351,
+            "started": 1797903340782,
+            "index": 135,
+            "mark18": "66757000000000000000",
+            "value": "5267028"
+          },
+          "mark": null,
+          "nav": null
+        }
+      }
+    ],
+    "markedQueue": [
+      {
+        "height": 37559635,
+        "stamp": 1797903340000,
+        "hash": "0x45c6307eff769213b38cbf29d990d62d0cd1f6837c376f17a0480b973d6d3c43",
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"4000000000000000\",\"available\":\"4000000000000000\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"5000000\",\"available\":\"5000000\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\"},\"unit\":\"1000000000000000000\",\"exposure\":\"-996000000000000000\",\"target\":\"1000000000000000000\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\",\"revision\":\"10\",\"paused\":false,\"indicative\":{\"source\":\"Hyperliquid Info\",\"received\":1797903341351,\"started\":1797903340782,\"index\":135,\"mark18\":\"66757000000000000000\",\"value\":\"5267028\"},\"mark\":null,\"nav\":null}"
+      },
+      {
+        "height": 37561756,
+        "stamp": 1797904224000,
+        "hash": "0xbb5931e6c190cb3f6bb38b8eccdf973b20b0cf05b39f7997495d11533a1ba796",
+        "body": "{\"base\":{\"token\":\"0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234\",\"reserves\":\"4000000000000000\",\"available\":\"4000000000000000\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\"},\"quote\":{\"token\":\"0x7D29d8047B905000459c0E80c34a26CeedcB47b2\",\"reserves\":\"5000000\",\"available\":\"5000000\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\"},\"unit\":\"1000000000000000000\",\"exposure\":\"-996000000000000000\",\"target\":\"1000000000000000000\",\"market\":\"0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067\",\"revision\":\"10\",\"paused\":false,\"indicative\":{\"source\":\"Hyperliquid Info\",\"received\":1797904225467,\"started\":1797904224896,\"index\":135,\"mark18\":\"70513000000000000000\",\"value\":\"5282052\"},\"mark\":null,\"nav\":null}"
+      }
+    ],
+    "indexedEvents": 17
+  },
+  "mainnet": {
+    "assets": {
+      "key": "mainnet",
+      "chain": 99901,
+      "hyper": 999,
+      "block": {
+        "number": "0x1bc617d",
+        "hash": "0x1471ea5094ffd7d0b5367455d4ca7c798df015892e32b127cc716a3c9c473f04",
+        "timestamp": "0x6b29d11e"
+      },
+      "tip": {
+        "number": "0x1bc9ab6",
+        "hash": "0xce2f0cef4dab5ad535e27467a44813c4ee9b535054a7ca8f651e6781f4d1c2bc",
+        "timestamp": "0x6b29da9b"
+      },
+      "tokens": {
+        "WHYPE": {
+          "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+          "decimals": 18,
+          "hash": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+        },
+        "USDC": {
+          "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "decimals": 6,
+          "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+        }
+      },
+      "multicall": {
+        "address": "0xcA11bde05977b3631167028862bE2a173976CA11",
+        "codeHash": "0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891"
+      },
+      "gasPrice": "500150000",
+      "sampledAt": "2026-12-22T02:04:15.695Z",
+      "scope": "FINALIZED_TOKEN_METADATA_AND_CODE",
+      "writes": 0,
+      "maySign": false
+    },
+    "implementation": "0xf098387f303B6bBfE9dA7CB16F70639b76430542",
+    "proposed": {
+      "chain": 99901,
+      "namespace": "balanca/v4/mainnet/99901",
+      "provisionedByThisTool": false,
+      "coordinator": "balanca-automation-mainnet",
+      "database": "balanca-automation-mainnet-db",
+      "durableObject": "MarketCycle",
+      "privateServices": {
+        "WITNESS": "balanca-witness-mainnet",
+        "RECONCILER": "balanca-reconciler-mainnet"
+      },
+      "privatePublicRoutes": [],
+      "coordinatorRpcBinding": "ALCHEMY_MAINNET_API_KEY",
+      "signerSecretsOnCoordinator": false,
+      "initialOperator": "revoked",
+      "initialMarket": "paused"
+    },
+    "writes": 0,
+    "maySign": false
+  },
+  "cloudflare": {
+    "beforePreview": {
+      "hash": "12eb760d151f85f60164d85ff64a7f4e300041ef2aa7ac98e602b249cd9a73c5",
+      "size": 2747358,
+      "version": [
+        {
+          "version_id": "d2ed7b60-5cd6-432f-aa9c-88075215db1f",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        [
+          "d1",
+          "DB",
+          "38cdca82-1a76-4851-b4e3-6a9a2ad12b26",
+          null
+        ],
+        [
+          "service",
+          "LIVE",
+          null,
+          "balanca-automation-testnet"
+        ]
+      ],
+      "cron": [
+        {
+          "cron": "2-59/5 * * * *",
+          "created_on": "2026-12-21T21:13:06.463958Z",
+          "modified_on": "2026-12-21T21:13:06.463958Z"
+        }
+      ]
+    },
+    "beforeCoordinator": {
+      "hash": "57ec87044cac6ffa691d7f7ce36b1a0f8daa7d7b01bb6d4a67b6db64de9b4f79",
+      "size": 203899,
+      "version": [
+        {
+          "version_id": "0c22dac9-6aec-4ce7-a6e3-93d37eb9e126",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        [
+          "secret_text",
+          "ALCHEMY_API_KEY",
+          null,
+          null
+        ],
+        [
+          "secret_text",
+          "ALCHEMY_MAINNET_API_KEY",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "AMM_ADDRESS",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "AUTO_HEDGE_ENABLED",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "AUTOMATION_ENABLED",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "CHAIN_ID",
+          null,
+          null
+        ],
+        [
+          "durable_object_namespace",
+          "CYCLES",
+          null,
+          null
+        ],
+        [
+          "d1",
+          "DB",
+          "fd685b1c-7eec-401b-a9c5-079cd9f17a4e",
+          null
+        ],
+        [
+          "plain_text",
+          "DEDICATED_ACCOUNT",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "DRY_RUN",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "ENVIRONMENT",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "GAS_CEILING",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "HEDGE_MANDATE_ADDRESS",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "MARKET_ID",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "MAX_DAILY_WRITES",
+          null,
+          null
+        ],
+        [
+          "service",
+          "RECONCILER",
+          null,
+          "balanca-reconciler-testnet"
+        ],
+        [
+          "service",
+          "WITNESS",
+          null,
+          "balanca-witness-testnet"
+        ]
+      ],
+      "cron": [
+        {
+          "cron": "*/5 * * * *",
+          "created_on": "2026-12-20T14:23:58.096098Z",
+          "modified_on": "2026-12-20T14:23:58.096098Z"
+        }
+      ]
+    },
+    "coordinator": {
+      "hash": "9b94353e63cc277d92d2bc1989e955b31cae26ee7a946a42d91f9da32aebc675",
+      "size": 223026,
+      "version": [
+        {
+          "version_id": "4b98d189-e87c-4111-8779-177b3cb0fd16",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        [
+          "secret_text",
+          "ALCHEMY_API_KEY",
+          null,
+          null
+        ],
+        [
+          "secret_text",
+          "ALCHEMY_MAINNET_API_KEY",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "AMM_ADDRESS",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "AUTO_HEDGE_ENABLED",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "AUTOMATION_ENABLED",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "CHAIN_ID",
+          null,
+          null
+        ],
+        [
+          "durable_object_namespace",
+          "CYCLES",
+          null,
+          null
+        ],
+        [
+          "d1",
+          "DB",
+          "fd685b1c-7eec-401b-a9c5-079cd9f17a4e",
+          null
+        ],
+        [
+          "plain_text",
+          "DEDICATED_ACCOUNT",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "DRY_RUN",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "ENVIRONMENT",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "GAS_CEILING",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "HEDGE_MANDATE_ADDRESS",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "MARKET_ID",
+          null,
+          null
+        ],
+        [
+          "plain_text",
+          "MAX_DAILY_WRITES",
+          null,
+          null
+        ],
+        [
+          "service",
+          "RECONCILER",
+          null,
+          "balanca-reconciler-testnet"
+        ],
+        [
+          "service",
+          "WITNESS",
+          null,
+          "balanca-witness-testnet"
+        ]
+      ],
+      "cron": [
+        {
+          "cron": "*/5 * * * *",
+          "created_on": "2026-12-20T14:23:58.096098Z",
+          "modified_on": "2026-12-20T14:23:58.096098Z"
+        }
+      ]
+    },
+    "preview": {
+      "hash": "725bdb3f3c79c9fbbde9f3610b3c794c2ec04c35798ed908b4c6d2589fa7198d",
+      "size": 2786835,
+      "version": [
+        {
+          "version_id": "c005ea3b-2121-408f-85bd-41cdc42ca81a",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        [
+          "d1",
+          "DB",
+          "38cdca82-1a76-4851-b4e3-6a9a2ad12b26",
+          null
+        ],
+        [
+          "service",
+          "LIVE",
+          null,
+          "balanca-automation-testnet"
+        ]
+      ],
+      "cron": [
+        {
+          "cron": "2-59/5 * * * *",
+          "created_on": "2026-12-21T21:13:06.463958Z",
+          "modified_on": "2026-12-21T21:13:06.463958Z"
+        }
+      ]
+    },
+    "verified": [
+      {
+        "name": "balanca-automation-testnet",
+        "versions": [
+          {
+            "version_id": "4b98d189-e87c-4111-8779-177b3cb0fd16",
+            "percentage": 100
+          }
+        ],
+        "domain": {
+          "enabled": true,
+          "previews_enabled": false
+        },
+        "flags": {
+          "AUTO_HEDGE_ENABLED": "false",
+          "AUTOMATION_ENABLED": "false",
+          "CHAIN_ID": "99801",
+          "DRY_RUN": "true",
+          "MAX_DAILY_WRITES": "0"
+        },
+        "secrets": [
+          "ALCHEMY_API_KEY",
+          "ALCHEMY_MAINNET_API_KEY"
+        ]
+      },
+      {
+        "name": "balanca-automation-preview",
+        "versions": [
+          {
+            "version_id": "c005ea3b-2121-408f-85bd-41cdc42ca81a",
+            "percentage": 100
+          }
+        ],
+        "domain": {
+          "enabled": true,
+          "previews_enabled": false
+        },
+        "flags": {},
+        "secrets": []
+      },
+      {
+        "name": "balanca-wallet-review-preview",
+        "versions": [
+          {
+            "version_id": "f3ee2f09-de46-4238-8456-5212f89ce3d0",
+            "percentage": 100
+          }
+        ],
+        "domain": {
+          "enabled": true,
+          "previews_enabled": true
+        },
+        "flags": {},
+        "secrets": []
+      },
+      {
+        "name": "balanca-witness-testnet",
+        "versions": [
+          {
+            "version_id": "7471cf28-910f-4b6b-968a-b29791915bf1",
+            "percentage": 100
+          }
+        ],
+        "domain": {
+          "enabled": false,
+          "previews_enabled": false
+        },
+        "flags": {
+          "AUTO_HEDGE_ENABLED": "false",
+          "AUTOMATION_ENABLED": "false",
+          "CHAIN_ID": "99801",
+          "DRY_RUN": "true",
+          "MAX_DAILY_WRITES": "0"
+        },
+        "secrets": [
+          "WITNESS_PRIVATE_KEY"
+        ]
+      },
+      {
+        "name": "balanca-reconciler-testnet",
+        "versions": [
+          {
+            "version_id": "2ac97412-3848-4563-a90a-602256484198",
+            "percentage": 100
+          }
+        ],
+        "domain": {
+          "enabled": false,
+          "previews_enabled": false
+        },
+        "flags": {
+          "AUTO_HEDGE_ENABLED": "false",
+          "AUTOMATION_ENABLED": "false",
+          "CHAIN_ID": "99801",
+          "DRY_RUN": "true",
+          "MAX_DAILY_WRITES": "0"
+        },
+        "secrets": [
+          "RECONCILER_PRIVATE_KEY"
+        ]
+      }
+    ],
+    "databaseControls": [
+      {
+        "stopped": 1,
+        "emergency_stop": 0,
+        "generation": 1
+      }
+    ],
+    "originalStatus": 200,
+    "originalHTML": "ec3d09f6fa9c0afd47a5524358c4e55fdd7d7894215fb09dd664e0bb3338f282",
+    "publicAsset": "/vault/forge-reader.js",
+    "publicAssetSHA256": "2e948392519795bf45a3189cad805c848362375844b3dad72b2370d51ce7952c",
+    "directD1Read": [
+      {
+        "height": 37559635,
+        "hash": "0x45c6307eff769213b38cbf29d990d62d0cd1f6837c376f17a0480b973d6d3c43",
+        "stamp": 1797903340000,
+        "marked": "5267028"
+      },
+      {
+        "height": 37561756,
+        "hash": "0xbb5931e6c190cb3f6bb38b8eccdf973b20b0cf05b39f7997495d11533a1ba796",
+        "stamp": 1797904224000,
+        "marked": "5282052"
+      }
+    ]
+  },
+  "initial": {
+    "node": {
+      "app": {
+        "tests": 254,
+        "pass": 254,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "auto": {
+        "tests": 272,
+        "pass": 272,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    "browsers": [
+      "environments.browser.py",
+      "execution.browser.py",
+      "hardening.browser.py",
+      "live.browser.py",
+      "multi.browser.py",
+      "position.browser.py",
+      "reserve.browser.py",
+      "review.browser.py",
+      "unified.browser.py",
+      "verify.browser.py"
+    ],
+    "allExitCodes": {
+      "build": "0",
+      "app": "0",
+      "auto": "0",
+      "runtime": "0",
+      "post": "0",
+      "runtimepost": "0",
+      "verify": "0",
+      "worker": "0",
+      "environments.browser.py": "0",
+      "integration": "0",
+      "execution.browser.py": "0",
+      "hardening.browser.py": "0",
+      "manual": "0",
+      "live.browser.py": "0",
+      "vault": "0",
+      "visual": "0",
+      "multi.browser.py": "0",
+      "testnet": "0",
+      "mainnet": "0",
+      "local": "0",
+      "localmain": "0",
+      "default": "0",
+      "position.browser.py": "0",
+      "reserve.browser.py": "0",
+      "zero": "0",
+      "review.browser.py": "0",
+      "unified.browser.py": "0",
+      "trading": "0",
+      "verify.browser.py": "0"
+    }
+  },
+  "tests": {
+    "node": {
+      "app": {
+        "tests": 254,
+        "pass": 254,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      },
+      "auto": {
+        "tests": 303,
+        "pass": 303,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0
+      }
+    },
+    "browsers": [
+      "environments.browser.py",
+      "execution.browser.py",
+      "hardening.browser.py",
+      "live.browser.py",
+      "multi.browser.py",
+      "position.browser.py",
+      "reserve.browser.py",
+      "review.browser.py",
+      "unified.browser.py",
+      "verify.browser.py"
+    ],
+    "allExitCodes": {
+      "app": "0",
+      "auto": "0",
+      "environments.browser.py": "0",
+      "execution.browser.py": "0",
+      "hardening.browser.py": "0",
+      "live.browser.py": "0",
+      "multi.browser.py": "0",
+      "position.browser.py": "0",
+      "reserve.browser.py": "0",
+      "review.browser.py": "0",
+      "unified.browser.py": "0",
+      "verify.browser.py": "0"
+    }
+  },
+  "integration": {
+    "build": "0",
+    "app": "0",
+    "auto": "0",
+    "runtime": "0",
+    "post": "0",
+    "runtimepost": "0",
+    "verify": "0",
+    "worker": "0",
+    "integration": "0",
+    "environments.browser.py": "0",
+    "execution.browser.py": "0",
+    "manual": "0",
+    "hardening.browser.py": "0",
+    "vault": "0",
+    "live.browser.py": "0",
+    "visual": "0",
+    "testnet": "0",
+    "multi.browser.py": "0",
+    "mainnet": "0",
+    "local": "0",
+    "localmain": "0",
+    "default": "0",
+    "zero": "0",
+    "position.browser.py": "0",
+    "trading": "0",
+    "reserve.browser.py": "0",
+    "review.browser.py": "0",
+    "unified.browser.py": "0",
+    "verify.browser.py": "0"
+  },
+  "visual": {
+    "count": 128,
+    "identical": 120,
+    "changes": [
+      {
+        "name": "1440x900-Dark-trade",
+        "trading": true,
+        "pixelsChanged": true,
+        "geometryChanged": true,
+        "before": "9466cbd5259d8601dad488359f1c7addfd2694d3871b98ef34a81740d2be3574",
+        "after": "b3596292b7c1a908db83fbde22595da78bdcc09fa6cc13662dc3d74a43e4d62d"
+      },
+      {
+        "name": "1440x900-Light-trade",
+        "trading": true,
+        "pixelsChanged": true,
+        "geometryChanged": true,
+        "before": "840b61dc1e09f9f39e657200227daf15a75a56181613bccb042da69b7e348757",
+        "after": "953024596debabac6d6833465ef73c9c8e8153b2c12cb80b98cee5271901e05b"
+      },
+      {
+        "name": "1920x1080-Dark-trade",
+        "trading": true,
+        "pixelsChanged": true,
+        "geometryChanged": true,
+        "before": "fa65fd592e60e2e00a3594216d475c3252e790309dce62a71107ce859613216b",
+        "after": "cb978683ec160c07e95a7c7dd6b8de62b13eeb2ed7d177bb793f147dba34cbbd"
+      },
+      {
+        "name": "1920x1080-Light-trade",
+        "trading": true,
+        "pixelsChanged": true,
+        "geometryChanged": true,
+        "before": "6396eb89634e5cb8781497517bbe81b068b8f3f6f302ad6c8f9cad78616d1312",
+        "after": "0893f247a3bdbc03e23d9f89401bd775d57a554a8ad62e5a4b6cd90af01717f9"
+      },
+      {
+        "name": "390x844-Dark-trade",
+        "trading": true,
+        "pixelsChanged": true,
+        "geometryChanged": true,
+        "before": "9f40da8c8e9cca13e1f79a20dcf3d307c0d0affcf5841cfa4bdef8cc3f147472",
+        "after": "3964c110ca8a8fbf05b0437618ab89d1319531facc71074226bf10941f64b65f"
+      },
+      {
+        "name": "390x844-Light-trade",
+        "trading": true,
+        "pixelsChanged": true,
+        "geometryChanged": true,
+        "before": "5878bb987b8e1062762cfff25c767b0b6763b35fd184bd7f8967dbeaa30328e4",
+        "after": "2509f646612f046133c3a29adfc687d37446e6c21c9fba9ac7d78f392a111f88"
+      },
+      {
+        "name": "768x1024-Dark-trade",
+        "trading": true,
+        "pixelsChanged": true,
+        "geometryChanged": true,
+        "before": "12a9a69a59adbf8c0e3623eefb14d350b03149dffcf6f9e33e7d7aa05ea8af85",
+        "after": "0262cf4bc011284ed1a1a301496f3b7df57e5574cc1579c151be5ffb7fc9d084"
+      },
+      {
+        "name": "768x1024-Light-trade",
+        "trading": true,
+        "pixelsChanged": true,
+        "geometryChanged": true,
+        "before": "4226040405bdfc9bf4d6652ee8a392f2bf32624c2a19a31df1bb0ffbc2f8ea79",
+        "after": "bf089ad95e5d74bb2c6f74c987ade22dc41816f2993120df18edb46f4c661b64"
+      }
+    ],
+    "unexpected": [],
+    "sameBuildRepeat": 128,
+    "repeatDifferences": 0,
+    "sha256AllComparisons": "aaf88c75da75e5ffb52b0d0652b613ee6c3bd5e8c1fd51f78d6d1976b989bcbf"
+  },
+  "publicBrowser": {
+    "errors": [],
+    "captures": [
+      [
+        "max-Dark-390",
+        0
+      ],
+      [
+        "max-Light-390",
+        0
+      ],
+      [
+        "max-Dark-768",
+        0
+      ],
+      [
+        "max-Light-768",
+        0
+      ],
+      [
+        "max-Dark-1440",
+        0
+      ],
+      [
+        "max-Light-1440",
+        0
+      ],
+      [
+        "max-Dark-1920",
+        0
+      ],
+      [
+        "max-Light-1920",
+        0
+      ]
+    ],
+    "readOnly": true,
+    "open": [
+      "Treasury",
+      "0.004",
+      "5",
+      "Wallet 0.001 WHYPE"
+    ],
+    "overview": "V4 · block 37563519 · On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required. No complete price pair on chain. Mark / oracle gap 34.33% (limit 1%). Position reconciliation also required.",
+    "trading": "V4 · block 37563566 · On-chain market or reference price missing or older than 30 seconds. Reporter and Verifier updates required. No complete price pair on chain. Mark / oracle gap 34.18% (limit 1%). Position reconciliation also required.",
+    "methods": [
+      "eth_chainId",
+      "eth_requestAccounts"
+    ],
+    "capturesSHA256": {
+      "max-Dark-1440.png": "9e7b62609d14926c2759a4c0dff62a450a952bee85b3b5c5196fbe57f7af8038",
+      "max-Dark-1920.png": "b45775c4fbeb1e49e9bc0d584d73488580a8fb5ed92444c7a16acce7dce24fb6",
+      "max-Dark-390.png": "f6e6245222558bd583123487612521b80a0514aa28926ed9a362c73ee4953327",
+      "max-Dark-768.png": "a19d9d69f86531cd3d8cbd566be1e869bc918893c3f35d858bbea7e8655770f7",
+      "max-Light-1440.png": "bd8c130a67a0ff532efdeca29bf6b9cb490c45cb46e98adc8a6098a7b0f1b5bf",
+      "max-Light-1920.png": "2762bcb6ea8c223ee3d35fc25f613f13d7cdaecea0b4b688d1996b36eae5c404",
+      "max-Light-390.png": "fe12cddc1cef2e3b14a9675cd4512cec8255465a99da5d97c54ed8d72d126f2c",
+      "max-Light-768.png": "aa5fed05b9a2ed7eda43fe594bfc65e60b76a4cd1bdd7192ec9663b491015c06",
+      "overview.png": "eba0f48bf4a130b3b1c22edfdd4825ec29fe2fc7deda7768b77971b0982266ee"
+    },
+    "adapter": "address only, no wallet signing"
+  },
+  "privatePolicyLab": {
+    "Miniflare": [
+      99801,
+      99901
+    ],
+    "http": 404,
+    "outboundRequests": 0,
+    "bindings": "Disabled by default, no public deployment"
+  },
+  "localOnly": {
+    "fixture": "Anvil, disposable accounts, local ledgers and simulated external market. These are NOT public receipts.",
+    "testnet": {
+      "labOnly": true,
+      "addresses": "disposable",
+      "launch": {
+        "chain": 99801,
+        "planHash": "0xcbe36ba7f42939428ce28aa03703c9084eab07afcce3de04aded955dadebceb2",
+        "scope": "FINALIZED_PAUSED_CONFIGURATION",
+        "steps": [
+          [
+            "BalancaAMM",
+            3790349
+          ],
+          [
+            "HedgeMandate",
+            3798736
+          ],
+          [
+            "setGuardians",
+            106841
+          ],
+          [
+            "setLimits",
+            48875
+          ],
+          [
+            "setRisk",
+            83309
+          ],
+          [
+            "bindMandate",
+            63066
+          ],
+          [
+            "rotateObserver",
+            118160
+          ],
+          [
+            "configure",
+            59680
+          ]
+        ],
+        "estimate": "8069814",
+        "used": "8069016"
+      },
+      "calls": [
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "wrap",
+          "block": 76,
+          "hash": "0xbd3aabc46b9fa1bdaee49691bab564d81857435833d2a28f3383423b7f80b169",
+          "gas": 75447,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "setLimits",
+          "block": 77,
+          "hash": "0xbafe762149b51a10bec8484c5b0acc6bda2635382d1a99fcda1398b3d0d1db72",
+          "gas": 43275,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "resume",
+          "block": 78,
+          "hash": "0xaed2adcabb4197921ae9c7f05bd25393e189110ae35e89bfa6e2abd8bd7caaae",
+          "gas": 36799,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 79,
+          "hash": "0xab16352a4ac4db756de81c54a923c08b0d0236375c7d5ea29c7a95a01ee35e86",
+          "gas": 53775,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "deposit",
+          "block": 80,
+          "hash": "0x7505a09195fde1d4019abb22aa2c5c8e46b059acd13d021b61ac87e24b6fe854",
+          "gas": 128456,
+          "recovered": true
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 81,
+          "hash": "0x6d83212e78d657468eca4eeff20df5f7c5465fe03e8a87bdbdfc40a453807658",
+          "gas": 45926,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "deposit",
+          "block": 82,
+          "hash": "0x1456dc15fca80b56ce534688410e95229ac2114f1d5af7d002633992c017b65e",
+          "gas": 112837,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "withdraw",
+          "block": 84,
+          "hash": "0xd03062fdfd4b7cbf7dcb3832166c910a2469d7a3f37bdebd882392dbd0eb18a5",
+          "gas": 73977,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "withdraw",
+          "block": 85,
+          "hash": "0x7e6b538336f969dbce0e75750a49a7041a201c4f09d0e7ffff4628f86de57a13",
+          "gas": 87449,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 86,
+          "hash": "0x86df882d04f4722e128d7d408b1c9af52052d1937ff4e4c0174041aa43203b2a",
+          "gas": 53775,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "deposit",
+          "block": 87,
+          "hash": "0xbde3ef4e92ae37adaf6beac28703e88313e0d1bdee534f507125fdc0a0acb9ac",
+          "gas": 128456,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "atomicMarket": true,
+          "hash": "0x8262e0ccce8683ed86528131a16c2cb24491303f9bcd0bb34b4c96ebf7c3e2cc",
+          "gas": "132038",
+          "unchangedRevision": "19"
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "oraclePair": [
+            {
+              "role": "verifier",
+              "hash": "0x54bd17600403f633b6746be48df4d645c5672a53e4005afe0de8b95a26f752ef",
+              "block": "0x5b",
+              "state": "INCLUDED",
+              "gas": 75829,
+              "elapsed": 59
+            },
+            {
+              "role": "reporter",
+              "hash": "0x7504c56b69db83736600dd1cdd0c8ad39ff0834ebf932653f6264e279e168932",
+              "block": "0x5c",
+              "state": "INCLUDED",
+              "gas": 85104,
+              "elapsed": 46
+            }
+          ],
+          "reducingInput": "30355",
+          "increasing": "residual exposure"
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 95,
+          "hash": "0x15868d7d34ec431bbd38efe5ed0efe12c218eebdafaeaa9eef7344f64666e25c",
+          "gas": 45926,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "swap",
+          "block": 96,
+          "hash": "0xba5f9b61a39173cb03dd8a9824da339382211252812249fe0d43c1aedb8e7155",
+          "gas": 255842,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "approve",
+          "block": 97,
+          "hash": "0xc6d57552c565045545655784417e0aef7cea4e356372b6f411aa5205a115dcdf",
+          "gas": 53763,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "swap",
+          "block": 98,
+          "hash": "0x96a67e05df5085b563b69b27e0239e9bbb792a5b79820c86f896e840d0f1d31a",
+          "gas": 203430,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "kind": "pause",
+          "block": 100,
+          "hash": "0xdee86350c3b329a2b21f5c2d574ed6391556c7067b7877c2cadfadf8cf920363",
+          "gas": 54525,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99801,
+          "atomic": true,
+          "hash": "0x8ae2a3e0ac37b25ce8c4365810ec872b245990ab52af14d5d858e34647ebd0df",
+          "gas": "208461",
+          "start": 1797905006,
+          "expiry": 1797905306,
+          "scopeChecks": 9,
+          "margin": "8000000",
+          "expired": true,
+          "unchangedRevision": "21"
+        }
+      ],
+      "browser": [
+        "Browser testnet Approval confirmed · included, finality pending · 0xc961169be7448",
+        "Browser testnet Swap confirmed · included, finality pending · 0xd94a5cb44291613a7",
+        "Browser testnet Approval confirmed · included, finality pending · 0x4f2955f564455",
+        "Browser testnet Swap confirmed · included, finality pending · 0xa6aa2824cd2ad3679",
+        "PASS local browser exact approvals, Overview sell and Trading buy 99801",
+        "PASS V4 liquidity and both swap directions 99801"
+      ]
+    },
+    "mainnet": {
+      "labOnly": true,
+      "addresses": "disposable",
+      "launch": {
+        "chain": 99901,
+        "planHash": "0x59059c391658268d20008001ab368a2b83c5afe282372441b0bdc4bca847baaa",
+        "scope": "FINALIZED_PAUSED_CONFIGURATION",
+        "steps": [
+          [
+            "BalancaAMM",
+            3790349
+          ],
+          [
+            "HedgeMandate",
+            3798736
+          ],
+          [
+            "setGuardians",
+            106841
+          ],
+          [
+            "setLimits",
+            48875
+          ],
+          [
+            "setRisk",
+            83309
+          ],
+          [
+            "bindMandate",
+            63066
+          ],
+          [
+            "rotateObserver",
+            118172
+          ],
+          [
+            "configure",
+            59680
+          ]
+        ],
+        "estimate": "8069826",
+        "used": "8069028",
+        "gasPrice": "500150000",
+        "indicativeWei": "4036123473900000"
+      },
+      "calls": [
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "wrap",
+          "block": 76,
+          "hash": "0xa7ac1b2495dae7adaab7718f184ea25b008af21348d8a6c191c16659c194ed51",
+          "gas": 75447,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "setLimits",
+          "block": 77,
+          "hash": "0x325b91848a56e69b2346bf748603cc715c69ef412382f90e8988e2c5d9a0d6dc",
+          "gas": 43275,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "resume",
+          "block": 78,
+          "hash": "0xeb88cc0cbed80fa95a50a9fe52a1eded164f91b1cdff9b5df51626afc3360607",
+          "gas": 36799,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 79,
+          "hash": "0xfa45e43e30e06e600ee06ffadba78bbedbdc92a9a85c55b0876ae81898ce783f",
+          "gas": 53775,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "deposit",
+          "block": 80,
+          "hash": "0xe7dfc318b6b2f5c67546de5dc4df3869aada218058c8e77b21b3f28bc311be75",
+          "gas": 128456,
+          "recovered": true
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 81,
+          "hash": "0x8944ededb2f99e55133c36e077c2076daa69c51fc9f2c789f615b75688e309a6",
+          "gas": 45926,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "deposit",
+          "block": 82,
+          "hash": "0x3e73b5dcc481bb60ce117cac0ebadbe317da1204a4d19dc4cb9a38f53a896e72",
+          "gas": 112849,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "withdraw",
+          "block": 84,
+          "hash": "0xfd4888cd0aca098781eff78872d675214c5705ac6a99b3cf9968f31b8e75232c",
+          "gas": 73989,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "withdraw",
+          "block": 85,
+          "hash": "0x4f4271a72d33e0eab254d393e3c228ebef67374cfebb7f08d48be29a93cc5b0a",
+          "gas": 87449,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 86,
+          "hash": "0x59ddbdf0295450edda00c1c17a6c2629eb82bf54b8bba8e60f05b7c8a719c889",
+          "gas": 53775,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "deposit",
+          "block": 87,
+          "hash": "0x5c7d642a324110e60030ddb0bb1fecdacc149d8bd0efafe7905d70a540b01da4",
+          "gas": 128456,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "atomicMarket": true,
+          "hash": "0x6535efb85a2350a58e416ec6998365e53516a8cef935948a6c0b09cfe04a34aa",
+          "gas": "132038",
+          "unchangedRevision": "19"
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "oraclePair": [
+            {
+              "role": "verifier",
+              "hash": "0x61bdff351b334533e73b8ddb98f3a0306438001a8884f83c0d8888ee8c1f76fb",
+              "block": "0x5b",
+              "state": "INCLUDED",
+              "gas": 75829,
+              "elapsed": 60
+            },
+            {
+              "role": "reporter",
+              "hash": "0x98ae23201c471d8afef61cdfd22c5b08bf3579173a2d05c141aefbb3d3b2be84",
+              "block": "0x5c",
+              "state": "INCLUDED",
+              "gas": 85104,
+              "elapsed": 45
+            }
+          ],
+          "reducingInput": "30355",
+          "increasing": "residual exposure"
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 95,
+          "hash": "0x77842cc385e942157b717b35a374e8afe0b31a62171989bb2107d1ce880d6599",
+          "gas": 45926,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "swap",
+          "block": 96,
+          "hash": "0x6a9fe9b42e5be0cd3e180ce37b70c6182087f95ceb26f4fb20229b2cbc8bb72e",
+          "gas": 255842,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "approve",
+          "block": 97,
+          "hash": "0x7a28d68b5337f0589b033e59f297c21da4a4edf7b00aa79401e963c7c928b00b",
+          "gas": 53763,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "swap",
+          "block": 98,
+          "hash": "0x248a66aa72000d2cde6d3842d88397d20551275a9778005e0326dd1651a1d3c1",
+          "gas": 203430,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "kind": "pause",
+          "block": 100,
+          "hash": "0x5e02eaf5cf3fad80d09d7e8cc09e5bb9543441649507c0e870a056ca0b70ffee",
+          "gas": 54525,
+          "recovered": false
+        },
+        {
+          "labOnly": true,
+          "chain": 99901,
+          "atomic": true,
+          "hash": "0xefe48074abfbc550cb9f24cd1b4c088a08b5cd8c1d4ed7d623b54deb2bf870b2",
+          "gas": "208461",
+          "start": 1797905090,
+          "expiry": 1797905390,
+          "scopeChecks": 9,
+          "margin": "8000000",
+          "expired": true,
+          "unchangedRevision": "21"
+        }
+      ],
+      "browser": [
+        "Browser mainnet Approval confirmed · included, finality pending · 0x3d6667d749703",
+        "Browser mainnet Swap confirmed · included, finality pending · 0x5b7c9e923bb4adc41",
+        "Browser mainnet Approval confirmed · included, finality pending · 0x3d55bf000ce53",
+        "Browser mainnet Swap confirmed · included, finality pending · 0xdb5a18d45fde5212b",
+        "PASS local browser exact approvals, Overview sell and Trading buy 99901",
+        "PASS V4 liquidity and both swap directions 99901"
+      ]
+    }
+  },
+  "primarySources": [
+    "https://elysium.kinetiq.xyz/docs/blocks-fees-and-ordering.md",
+    "https://elysium.kinetiq.xyz/docs/contract-addresses.md",
+    "https://elysium.kinetiq.xyz/docs/hypercore-market-data.md",
+    "https://elysium.kinetiq.xyz/docs/trading-on-hypercore-from-elysium.md",
+    "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/interacting-with-hypercore",
+    "https://hyperliquid.gitbook.io/hyperliquid-docs/hypercore/oracle"
+  ]
+}
