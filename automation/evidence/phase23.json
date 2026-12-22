@@ -1,0 +1,2027 @@
+{
+  "version": "2.3",
+  "asOf": "2026-12-22T12:38:08.597Z",
+  "verdict": "PARTIAL_AWAITING_TREASURY",
+  "git": {
+    "base": "704a60afd11e56a2e7943b03a71f685223225d50",
+    "branch": "feature/autonomous-protocol-engine",
+    "implementationHead": "e30f9b2352cc4e8e762ce81f3337415fe55a3a99",
+    "implementationTree": "ec9c6d1fb6467d03123eccc550582fb5ca7ff4fd",
+    "commits": [
+      "e30b14e1b286b278d2fb124bf4737f1d11f3c159",
+      "bab409432c9215d8be5a7ae6654a80479e082479",
+      "7b75ee60fd0bef5f316d52ebc57adb8d14d0b24f",
+      "e30f9b2352cc4e8e762ce81f3337415fe55a3a99"
+    ],
+    "mainBeforeAndAtCodePush": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc"
+  },
+  "audit": "Automated source review and tests only. No independent professional audit.",
+  "approval": {
+    "scope": "MANUAL_TREASURY_ONLY",
+    "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+    "chain": 99801,
+    "roles": {
+      "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+      "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+      "recoveryAdmin": "0x698717129dDD6Ea853802a8927E4a590710655D6",
+      "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+      "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+      "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+      "operator": "0x39fFB37776Ca2B8B9AE9642221F88B673c0F066f"
+    },
+    "limits": {
+      "target": "4000000000000000",
+      "maxSize": "500000000000000",
+      "minInventory": "0",
+      "maxInventory": "10000000000000000",
+      "maxGrossExposure": "20000000000000000",
+      "maxSkew": "6000000000000000",
+      "dailyVolumeLimit": "2000000000000000",
+      "maxPosition": "10000000000000000",
+      "maxResidual": "5000000000000000",
+      "minMargin": "10000000",
+      "dailyLimit": "2000000000000000",
+      "nonce": "17"
+    },
+    "predictedOnly": {
+      "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "mandate": "0x495345867327EDC68116497b1e2fF46C788364B0",
+      "proofs": "0x24CDa32933878143D7D9cE55C4084E724fe27889"
+    },
+    "valueWei": "0",
+    "maximumGas": 16400000,
+    "priceCapWei": "120000000",
+    "maxFeeWei": "1968000000000000",
+    "actions": [
+      {
+        "name": "AtomicAMM",
+        "to": null,
+        "dataHash": "0xf4b8f3c765ae67f61ab7e4767cf9b2b1b3aca4f8ed72eb09e0930079fda9e125",
+        "nonce": "17",
+        "gas": 10200000
+      },
+      {
+        "name": "AtomicMandate",
+        "to": null,
+        "dataHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a",
+        "nonce": "18",
+        "gas": 5000000
+      },
+      {
+        "name": "setGuardians",
+        "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+        "dataHash": "0x8886d6f3ee2cd64f27bc4401477b51ca765c0848dd050c37566038b7da969ef1",
+        "nonce": "19",
+        "gas": 200000
+      },
+      {
+        "name": "setLimits",
+        "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+        "dataHash": "0x882d5c1ce318180ac4f793b0f0ec47839bcb0b12e4a93c41c468ad3e15236e37",
+        "nonce": "20",
+        "gas": 200000
+      },
+      {
+        "name": "setRisk",
+        "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+        "dataHash": "0x3a9609f4f95e9da369452179b7a42d34880abe4e4e4433dd7d996bc9467015e5",
+        "nonce": "21",
+        "gas": 200000
+      },
+      {
+        "name": "bindMandate",
+        "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+        "dataHash": "0xe8818f8d9167f3f5074119b2dba5a61d124deade5d1c0561cb3a53f335c9ca96",
+        "nonce": "22",
+        "gas": 200000
+      },
+      {
+        "name": "rotateObserver",
+        "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+        "dataHash": "0x033cc25e00f0392712b1e77db53c051e14a121a484a8999421c4c9a39bc26eca",
+        "nonce": "23",
+        "gas": 200000
+      },
+      {
+        "name": "configure",
+        "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+        "dataHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24",
+        "nonce": "24",
+        "gas": 200000
+      }
+    ],
+    "manifestSHA256": "00dadc24eed7a88bb1dec5c45665dfac209ca58eb1a9a3c779738964c2177872",
+    "excluded": [
+      "recordPilot",
+      "financial signatures",
+      "resume",
+      "capital",
+      "swap",
+      "hedge",
+      "V4 changes",
+      "Mainnet"
+    ]
+  },
+  "public": {
+    "testnet": {
+      "v5": {
+        "chain": 99801,
+        "latest": {
+          "hash": "0x9f9d2042041815630a20b87bea05f74794f2aac5d9058669c78fba1ae5e5cee7",
+          "height": 37654733,
+          "time": 1797943020
+        },
+        "finalized": {
+          "hash": "0x27bc30de7169f82941d09aff8028596d8125e184103d3cddd1a3d9829150e0c6",
+          "height": 37654518,
+          "time": 1797942917
+        },
+        "same": true,
+        "nonce": 17,
+        "pending": 17,
+        "balanceWei": "8209393274040000",
+        "runtime": {
+          "amm": null,
+          "mandate": null,
+          "proofs": null
+        }
+      },
+      "created": [],
+      "submitted": [],
+      "receipts": [],
+      "costWei": null,
+      "signatureCount": 0,
+      "swaps": 0,
+      "reconciliations": 0,
+      "hedges": 0,
+      "v4Before": {
+        "start": 1797940977207,
+        "observed": 1797940988385,
+        "key": "testnet",
+        "chain": 99801,
+        "number": 37650444,
+        "hash": "0xb7fd4ddbcd7ec35db6d11ae3f8cb30bcfea45f9a393836eb43dbb9de72ea33a9",
+        "time": 1797940987,
+        "gasPrice": "100000000",
+        "arbSys": {
+          "address": "0x0000000000000000000000000000000000000064",
+          "id": "99801",
+          "height": "37650444",
+          "parent": "0xd0f611284648af52cb1d9e2fd06ce7c07b5bc6a17125097bb87822773d89ac3d",
+          "arbOS": "116"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "fields": {
+          "paused": "false",
+          "revision": "10",
+          "hedgeMandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+          "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+          "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+          "referenceTime": "0"
+        },
+        "reserves": [
+          {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserve": "4000000000000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0",
+            "actual": "4000000000000000"
+          },
+          {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserve": "5000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0",
+            "actual": "5000000"
+          }
+        ],
+        "writes": 0
+      },
+      "v4After": {
+        "start": 1797942565050,
+        "observed": 1797942572410,
+        "key": "testnet",
+        "chain": 99801,
+        "number": 37653797,
+        "hash": "0x0db4a4ad28030ca859451e39effc781b44a501614d05ee3138486890f02e7099",
+        "time": 1797942570,
+        "gasPrice": "100000000",
+        "arbSys": {
+          "address": "0x0000000000000000000000000000000000000064",
+          "id": "99801",
+          "height": "37653797",
+          "parent": "0x9f8e814560a5d668a0bc634b092ce016ca08f49eb3f58ab443979036bf888cdf",
+          "arbOS": "116"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "fields": {
+          "paused": "false",
+          "revision": "10",
+          "hedgeMandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+          "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+          "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+          "referenceTime": "0"
+        },
+        "reserves": [
+          {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserve": "4000000000000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0",
+            "actual": "4000000000000000"
+          },
+          {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserve": "5000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0",
+            "actual": "5000000"
+          }
+        ],
+        "writes": 0
+      },
+      "simulation": {
+        "scope": "PUBLIC_ETH_CALL_ONLY",
+        "observedAt": 1797941499054,
+        "chain": 99801,
+        "hash": "0xbab5c27c30fae3913cdac277ebb718425b016eaf7a90cdf3b2c744c7817839fc",
+        "number": 37651550,
+        "time": 1797941496,
+        "stale": false,
+        "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+        "nonce": 17,
+        "pending": 17,
+        "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "balanceWei": "8209393274040000",
+        "gasPriceWei": "100000000",
+        "emptyAccounts": [
+          "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+          "0x24CDa32933878143D7D9cE55C4084E724fe27889",
+          "0x495345867327EDC68116497b1e2fF46C788364B0"
+        ],
+        "emptyV5TokenBalances": true,
+        "rolesWithoutCode": 9,
+        "creationGas": 8155638,
+        "runtime": "0x93c82bd1d09a5e9a358bb8e5d93291fc424131b84fc7c223c3d581fb1af2870c",
+        "txSent": 0,
+        "maySign": false
+      },
+      "pacedSimulation": {
+        "scope": "SINGLE_SOURCE_ETH_CALL_ONLY",
+        "maySign": false,
+        "sent": 0,
+        "started": 1797942465827,
+        "elapsedMs": 9027,
+        "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+        "gas": 8155828,
+        "priceWei": 100010000,
+        "block": "0x23e8c5d",
+        "hash": "0x1b57d8abd50ad90fc74df4ab1de68e83e9ce6de88b74c66a63498faabf986e78"
+      },
+      "assets": {
+        "key": "testnet",
+        "chain": 99801,
+        "hyper": 998,
+        "block": {
+          "number": "0x23e7975",
+          "hash": "0xa0f5d27b146bfbfad918de8a21afa57b41bb0287d1dc6c10fab9996e84b25a20",
+          "timestamp": "0x6b2a63e1"
+        },
+        "tip": {
+          "number": "0x23e8141",
+          "hash": "0x90d2af25b39c05cc91797711f564175f048bd95c5883bc14e0c4c9dae5b89d7b",
+          "timestamp": "0x6b2a6776"
+        },
+        "tokens": {
+          "WHYPE": {
+            "address": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "decimals": 18,
+            "hash": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+          },
+          "USDC": {
+            "address": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "decimals": 6,
+            "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+          }
+        },
+        "multicall": {
+          "address": "0xcA11bde05977b3631167028862bE2a173976CA11",
+          "codeHash": "0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891"
+        },
+        "gasPrice": "100000000",
+        "sampledAt": "2026-12-22T12:05:18.571Z",
+        "scope": "FINALIZED_TOKEN_METADATA_AND_CODE",
+        "writes": 0,
+        "maySign": false
+      },
+      "roles": [
+        {
+          "scope": "DIAGNOSTIC_ONLY",
+          "chain": 99801,
+          "version": "2.3",
+          "observations": [
+            {
+              "chain": 99801,
+              "role": "witness",
+              "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+              "expected": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+              "maySign": false,
+              "writes": 0,
+              "identity": "MATCH",
+              "authorizedOnChain": false,
+              "started": 1797942400419,
+              "observedAt": 1797942407420,
+              "contract": "NOT_DEPLOYED",
+              "block": {
+                "number": "0x23e8bd3",
+                "hash": "0x291de62cd30c1eb6075055f7d26e62ad1ebc69155a9be725bc6dffa7cb575793",
+                "time": "0x6b2a6c82"
+              },
+              "prices": {
+                "asset": "HYPE",
+                "index": 135,
+                "szDecimals": 2,
+                "hyperChain": 998,
+                "block": "0x458dbe1",
+                "hash": "0xb05d1e1523ee99e4161a7aab01be4e10432d80bc5440ddeb869c615e36f4ec3b",
+                "time": 1797942401000,
+                "infoAt": 1797942402234,
+                "mark": "66573000000000000000",
+                "oracle": "110000000000000000000",
+                "externalMark": "66572900000000000000",
+                "externalOracle": "110000000000000000000",
+                "funding": "0",
+                "divergenceBps": 3948,
+                "agree": true,
+                "validSpread": false,
+                "sameEconomicSource": true
+              },
+              "orders": 0,
+              "info": {
+                "time": 1797942401424,
+                "position": "0",
+                "margin": "0"
+              },
+              "l1Read": {
+                "time": 1797942401000,
+                "position": "0",
+                "margin": "0"
+              },
+              "issues": [
+                "PRICE_DIVERGENCE",
+                "STALE_CANDLES"
+              ]
+            },
+            {
+              "chain": 99801,
+              "role": "reconciler",
+              "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+              "expected": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+              "maySign": false,
+              "writes": 0,
+              "identity": "MATCH",
+              "authorizedOnChain": false,
+              "started": 1797942400386,
+              "observedAt": 1797942405479,
+              "contract": "NOT_DEPLOYED",
+              "block": {
+                "number": "0x23e8bd3",
+                "hash": "0x291de62cd30c1eb6075055f7d26e62ad1ebc69155a9be725bc6dffa7cb575793",
+                "time": "0x6b2a6c82"
+              },
+              "prices": {
+                "asset": "HYPE",
+                "index": 135,
+                "szDecimals": 2,
+                "hyperChain": 998,
+                "block": "0x458dbe1",
+                "hash": "0xb05d1e1523ee99e4161a7aab01be4e10432d80bc5440ddeb869c615e36f4ec3b",
+                "time": 1797942401000,
+                "infoAt": 1797942401944,
+                "mark": "66573000000000000000",
+                "oracle": "110000000000000000000",
+                "externalMark": "66572900000000000000",
+                "externalOracle": "110000000000000000000",
+                "funding": "0",
+                "divergenceBps": 3948,
+                "agree": true,
+                "validSpread": false,
+                "sameEconomicSource": true
+              },
+              "orders": 0,
+              "info": {
+                "time": 1797942401008,
+                "position": "0",
+                "margin": "0"
+              },
+              "l1Read": {
+                "time": 1797942401000,
+                "position": "0",
+                "margin": "0"
+              },
+              "issues": [
+                "PRICE_DIVERGENCE",
+                "STALE_CANDLES"
+              ]
+            },
+            {
+              "chain": 99801,
+              "role": "reporter",
+              "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+              "expected": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+              "maySign": false,
+              "writes": 0,
+              "identity": "NOT_CONFIGURED",
+              "authorizedOnChain": false,
+              "started": 1797942400359,
+              "observedAt": 1797942404423,
+              "contract": "NOT_DEPLOYED",
+              "block": {
+                "number": "0x23e8bd0",
+                "hash": "0x627dd28a72b8703b4e9aedb1eb64b79531c88ac852d8c83b693d24b6446be093",
+                "time": "0x6b2a6c80"
+              },
+              "prices": {
+                "asset": "HYPE",
+                "index": 135,
+                "szDecimals": 2,
+                "hyperChain": 998,
+                "block": "0x458dbe1",
+                "hash": "0xb05d1e1523ee99e4161a7aab01be4e10432d80bc5440ddeb869c615e36f4ec3b",
+                "time": 1797942401000,
+                "infoAt": 1797942400929,
+                "mark": "66573000000000000000",
+                "oracle": "110000000000000000000",
+                "externalMark": "66572900000000000000",
+                "externalOracle": "110000000000000000000",
+                "funding": "0",
+                "divergenceBps": 3948,
+                "agree": true,
+                "validSpread": false,
+                "sameEconomicSource": true
+              },
+              "orders": 0,
+              "info": {
+                "time": 1797942400420,
+                "position": "0",
+                "margin": "0"
+              },
+              "l1Read": {
+                "time": 1797942401000,
+                "position": "0",
+                "margin": "0"
+              },
+              "issues": [
+                "PRICE_DIVERGENCE",
+                "STALE_CANDLES"
+              ]
+            },
+            {
+              "chain": 99801,
+              "role": "verifier",
+              "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+              "expected": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+              "maySign": false,
+              "writes": 0,
+              "identity": "NOT_CONFIGURED",
+              "authorizedOnChain": false,
+              "started": 1797942400386,
+              "observedAt": 1797942406418,
+              "contract": "NOT_DEPLOYED",
+              "block": {
+                "number": "0x23e8bd0",
+                "hash": "0x627dd28a72b8703b4e9aedb1eb64b79531c88ac852d8c83b693d24b6446be093",
+                "time": "0x6b2a6c80"
+              },
+              "prices": {
+                "asset": "HYPE",
+                "index": 135,
+                "szDecimals": 2,
+                "hyperChain": 998,
+                "block": "0x458dbe1",
+                "hash": "0xb05d1e1523ee99e4161a7aab01be4e10432d80bc5440ddeb869c615e36f4ec3b",
+                "time": 1797942401000,
+                "infoAt": 1797942401024,
+                "mark": "66573000000000000000",
+                "oracle": "110000000000000000000",
+                "externalMark": "66572900000000000000",
+                "externalOracle": "110000000000000000000",
+                "funding": "0",
+                "divergenceBps": 3948,
+                "agree": true,
+                "validSpread": false,
+                "sameEconomicSource": true
+              },
+              "orders": 0,
+              "info": {
+                "time": 1797942400420,
+                "position": "0",
+                "margin": "0"
+              },
+              "l1Read": {
+                "time": 1797942401000,
+                "position": "0",
+                "margin": "0"
+              },
+              "issues": [
+                "PRICE_DIVERGENCE",
+                "STALE_CANDLES"
+              ]
+            }
+          ],
+          "blocked": [
+            "SIGNING_DISABLED",
+            "NO_VERIFIED_GENESIS",
+            "PRICE_DIVERGENCE",
+            "STALE_CANDLES",
+            "REPORTER_NOT_READY",
+            "VERIFIER_NOT_READY"
+          ],
+          "asOf": 1797942407420,
+          "maySign": false,
+          "writes": 0
+        },
+        {
+          "scope": "DIAGNOSTIC_ONLY",
+          "chain": 99801,
+          "version": "2.3",
+          "observations": [
+            {
+              "chain": 99801,
+              "role": "witness",
+              "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+              "expected": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+              "maySign": false,
+              "writes": 0,
+              "identity": "MATCH",
+              "authorizedOnChain": false,
+              "started": 1797942571302,
+              "observedAt": 1797942574747,
+              "contract": "NOT_DEPLOYED",
+              "block": {
+                "number": "0x23e8d27",
+                "hash": "0xe248f5188044e422cc2683f41708b4e7fe68e187cfeb2905dce255c9231352fc",
+                "time": "0x6b2a6d2b"
+              },
+              "prices": {
+                "asset": "HYPE",
+                "index": 135,
+                "szDecimals": 2,
+                "hyperChain": 998,
+                "block": "0x458dc8e",
+                "hash": "0x2954b62825f51465ebb956995ebe10a02b3e26d11db17ef7101ceb1dd9aa7340",
+                "time": 1797942571000,
+                "infoAt": 1797942572352,
+                "mark": "66571200000000000000",
+                "oracle": "110000000000000000000",
+                "externalMark": "66571100000000000000",
+                "externalOracle": "110000000000000000000",
+                "funding": "0",
+                "divergenceBps": 3949,
+                "agree": true,
+                "validSpread": false,
+                "sameEconomicSource": true
+              },
+              "orders": 0,
+              "info": {
+                "time": 1797942571441,
+                "position": "0",
+                "margin": "0"
+              },
+              "l1Read": {
+                "time": 1797942571000,
+                "position": "0",
+                "margin": "0"
+              },
+              "issues": [
+                "PRICE_DIVERGENCE",
+                "STALE_CANDLES"
+              ]
+            },
+            {
+              "chain": 99801,
+              "role": "reconciler",
+              "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+              "expected": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+              "maySign": false,
+              "writes": 0,
+              "identity": "MATCH",
+              "authorizedOnChain": false,
+              "started": 1797942571305,
+              "observedAt": 1797942575011,
+              "contract": "NOT_DEPLOYED",
+              "block": {
+                "number": "0x23e8d27",
+                "hash": "0xe248f5188044e422cc2683f41708b4e7fe68e187cfeb2905dce255c9231352fc",
+                "time": "0x6b2a6d2b"
+              },
+              "prices": {
+                "asset": "HYPE",
+                "index": 135,
+                "szDecimals": 2,
+                "hyperChain": 998,
+                "block": "0x458dc8e",
+                "hash": "0x2954b62825f51465ebb956995ebe10a02b3e26d11db17ef7101ceb1dd9aa7340",
+                "time": 1797942571000,
+                "infoAt": 1797942572371,
+                "mark": "66571200000000000000",
+                "oracle": "110000000000000000000",
+                "externalMark": "66571100000000000000",
+                "externalOracle": "110000000000000000000",
+                "funding": "0",
+                "divergenceBps": 3949,
+                "agree": true,
+                "validSpread": false,
+                "sameEconomicSource": true
+              },
+              "orders": 0,
+              "info": {
+                "time": 1797942571441,
+                "position": "0",
+                "margin": "0"
+              },
+              "l1Read": {
+                "time": 1797942571000,
+                "position": "0",
+                "margin": "0"
+              },
+              "issues": [
+                "PRICE_DIVERGENCE",
+                "STALE_CANDLES"
+              ]
+            },
+            {
+              "chain": 99801,
+              "role": "reporter",
+              "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+              "expected": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+              "maySign": false,
+              "writes": 0,
+              "identity": "NOT_CONFIGURED",
+              "authorizedOnChain": false,
+              "started": 1797942571273,
+              "observedAt": 1797942574761,
+              "contract": "NOT_DEPLOYED",
+              "block": {
+                "number": "0x23e8d26",
+                "hash": "0x84466327ea98e1ca79203357a3f782184e12a6b2175266721bea6ab64c332f57",
+                "time": "0x6b2a6d2b"
+              },
+              "prices": {
+                "asset": "HYPE",
+                "index": 135,
+                "szDecimals": 2,
+                "hyperChain": 998,
+                "block": "0x458dc8e",
+                "hash": "0x2954b62825f51465ebb956995ebe10a02b3e26d11db17ef7101ceb1dd9aa7340",
+                "time": 1797942571000,
+                "infoAt": 1797942572083,
+                "mark": "66571200000000000000",
+                "oracle": "110000000000000000000",
+                "externalMark": "66571100000000000000",
+                "externalOracle": "110000000000000000000",
+                "funding": "0",
+                "divergenceBps": 3949,
+                "agree": true,
+                "validSpread": false,
+                "sameEconomicSource": true
+              },
+              "orders": 0,
+              "info": {
+                "time": 1797942571186,
+                "position": "0",
+                "margin": "0"
+              },
+              "l1Read": {
+                "time": 1797942571000,
+                "position": "0",
+                "margin": "0"
+              },
+              "issues": [
+                "PRICE_DIVERGENCE",
+                "STALE_CANDLES"
+              ]
+            },
+            {
+              "chain": 99801,
+              "role": "verifier",
+              "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+              "expected": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+              "maySign": false,
+              "writes": 0,
+              "identity": "NOT_CONFIGURED",
+              "authorizedOnChain": false,
+              "started": 1797942571302,
+              "observedAt": 1797942575004,
+              "contract": "NOT_DEPLOYED",
+              "block": {
+                "number": "0x23e8d27",
+                "hash": "0xe248f5188044e422cc2683f41708b4e7fe68e187cfeb2905dce255c9231352fc",
+                "time": "0x6b2a6d2b"
+              },
+              "prices": {
+                "asset": "HYPE",
+                "index": 135,
+                "szDecimals": 2,
+                "hyperChain": 998,
+                "block": "0x458dc8e",
+                "hash": "0x2954b62825f51465ebb956995ebe10a02b3e26d11db17ef7101ceb1dd9aa7340",
+                "time": 1797942571000,
+                "infoAt": 1797942572336,
+                "mark": "66571200000000000000",
+                "oracle": "110000000000000000000",
+                "externalMark": "66571100000000000000",
+                "externalOracle": "110000000000000000000",
+                "funding": "0",
+                "divergenceBps": 3949,
+                "agree": true,
+                "validSpread": false,
+                "sameEconomicSource": true
+              },
+              "orders": 0,
+              "info": {
+                "time": 1797942571441,
+                "position": "0",
+                "margin": "0"
+              },
+              "l1Read": {
+                "time": 1797942571000,
+                "position": "0",
+                "margin": "0"
+              },
+              "issues": [
+                "PRICE_DIVERGENCE",
+                "STALE_CANDLES"
+              ]
+            }
+          ],
+          "blocked": [
+            "SIGNING_DISABLED",
+            "NO_VERIFIED_GENESIS",
+            "PRICE_DIVERGENCE",
+            "STALE_CANDLES",
+            "REPORTER_NOT_READY",
+            "VERIFIER_NOT_READY"
+          ],
+          "asOf": 1797942575017,
+          "maySign": false,
+          "writes": 0
+        }
+      ],
+      "controls": {
+        "stopped": 1,
+        "emergency_stop": 0,
+        "generation": 1
+      }
+    },
+    "mainnet": {
+      "probe": {
+        "start": 1797941335614,
+        "observed": 1797941344923,
+        "key": "mainnet",
+        "chain": 99901,
+        "number": 29371379,
+        "hash": "0xf3167b9be68caf7411083f62ed48c9a186dcd77aec365ee6f5c3c84cb969ffd8",
+        "time": 1797941344,
+        "gasPrice": "500000000",
+        "arbSys": {
+          "address": "0x0000000000000000000000000000000000000064",
+          "id": "99901",
+          "height": "29371379",
+          "parent": "0xeeb75d389d2beb25deb5e85fade0ef09ffa6df2a26d6a96bd5e8eda607ac1757",
+          "arbOS": "116"
+        },
+        "writes": 0
+      },
+      "assets": {
+        "key": "mainnet",
+        "chain": 99901,
+        "hyper": 999,
+        "block": {
+          "number": "0x1c02069",
+          "hash": "0x6b304135e86b802fba7aba081c44152543cfc9c4a80af7c0ce04ecbee1401905",
+          "timestamp": "0x6b2a66a2"
+        },
+        "tip": {
+          "number": "0x1c025e3",
+          "hash": "0x6342c94e9d41c52c7a7203c97d3001b712eec01d24893de12f1653135efc975a",
+          "timestamp": "0x6b2a6777"
+        },
+        "tokens": {
+          "WHYPE": {
+            "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+            "decimals": 18,
+            "hash": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+          },
+          "USDC": {
+            "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+            "decimals": 6,
+            "hash": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+          }
+        },
+        "multicall": {
+          "address": "0xcA11bde05977b3631167028862bE2a173976CA11",
+          "codeHash": "0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891"
+        },
+        "gasPrice": "500000000",
+        "sampledAt": "2026-12-22T12:05:21.328Z",
+        "scope": "FINALIZED_TOKEN_METADATA_AND_CODE",
+        "writes": 0,
+        "maySign": false
+      },
+      "prices": {
+        "asset": "HYPE",
+        "index": 159,
+        "szDecimals": 2,
+        "hyperChain": 999,
+        "block": "0x340d279",
+        "hash": "0xe77b4eb690b82bef804e3ea6fb76e238737c0f8f6b551781464a062c8a81ccc5",
+        "time": 1797942310000,
+        "infoAt": 1797942310774,
+        "mark": "65876000000000000000",
+        "oracle": "65903500000000000000",
+        "externalMark": "65886000000000000000",
+        "externalOracle": "65890800000000000000",
+        "funding": "12500000000000",
+        "divergenceBps": 5,
+        "agree": true,
+        "validSpread": true,
+        "sameEconomicSource": true
+      },
+      "historicalOnly": {
+        "chain": 99901,
+        "source": "Alchemy",
+        "asOf": "2026-12-22T12:25:31.534Z",
+        "ageMs": 82897,
+        "stale": true,
+        "scope": "HISTORICAL_ONLY",
+        "maySign": false,
+        "writes": 0,
+        "block": {
+          "number": "0x1c042c7",
+          "hash": "0xa594767abd09179920157a4c96901fe91d29836e863983b133791d19e1f30acc",
+          "timestamp": "0x6b2a6c3b"
+        },
+        "finalized": {
+          "number": "0x1c02069",
+          "hash": "0x6b304135e86b802fba7aba081c44152543cfc9c4a80af7c0ce04ecbee1401905",
+          "timestamp": "0x6b2a66a2"
+        },
+        "arbSys": {
+          "height": "29377223",
+          "id": "99901",
+          "version": "116"
+        },
+        "gapSeconds": 1433,
+        "monitor": null,
+        "protocol": null
+      },
+      "controls": {
+        "stopped": 1,
+        "emergency_stop": 0,
+        "generation": 1
+      },
+      "estimateWei": "6180020000000000",
+      "assumption": "Anvil V5 gas times sampled public gasPrice. No deployment, no Mainnet identities, not a quote."
+    }
+  },
+  "cloudflare": {
+    "workers": [
+      {
+        "name": "balanca-witness-testnet",
+        "version": "337d49fe-7251-43e7-875e-cae1e90c4c0b",
+        "prior": "7471cf28-910f-4b6b-968a-b29791915bf1",
+        "sha256": "fc24b35ba610aa690e0e99bdcb4717d05dbabf3e683074a917860bf281eb72da",
+        "bindings": [
+          "AMM_ADDRESS",
+          "AUTOMATION_ENABLED",
+          "AUTO_HEDGE_ENABLED",
+          "CHAIN_ID",
+          "DEDICATED_ACCOUNT",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "GAS_CEILING",
+          "HEDGE_MANDATE_ADDRESS",
+          "MARKET_ID",
+          "MAX_DAILY_WRITES",
+          "WITNESS_PRIVATE_KEY"
+        ],
+        "number": 16,
+        "deployment": "bfdc62a7-90d3-446f-bef8-e6ebfca667bd",
+        "bytes": 354800,
+        "sub": {
+          "enabled": false,
+          "previews_enabled": false
+        },
+        "versions": [
+          {
+            "version_id": "337d49fe-7251-43e7-875e-cae1e90c4c0b",
+            "percentage": 100
+          }
+        ],
+        "secrets": [
+          "WITNESS_PRIVATE_KEY"
+        ],
+        "controls": {
+          "AUTO_HEDGE_ENABLED": "false",
+          "AUTOMATION_ENABLED": "false",
+          "DRY_RUN": "true",
+          "MAX_DAILY_WRITES": "0"
+        },
+        "good": true,
+        "pre23Version": "7471cf28-910f-4b6b-968a-b29791915bf1",
+        "pre23Sha256": "b71cbd6c222133632fe81d3bd2185158d6ab3103cd211623ab61766a6ed9f8a9"
+      },
+      {
+        "name": "balanca-reconciler-testnet",
+        "version": "519c704c-df23-4e0c-8205-3e6213ff48af",
+        "prior": "2ac97412-3848-4563-a90a-602256484198",
+        "sha256": "4379f2499e4488b9d4c8cc319ce352628ff0dc9304981d03c0042ba60a478ab2",
+        "bindings": [
+          "AMM_ADDRESS",
+          "AUTOMATION_ENABLED",
+          "AUTO_HEDGE_ENABLED",
+          "CHAIN_ID",
+          "DEDICATED_ACCOUNT",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "GAS_CEILING",
+          "HEDGE_MANDATE_ADDRESS",
+          "MARKET_ID",
+          "MAX_DAILY_WRITES",
+          "RECONCILER_PRIVATE_KEY"
+        ],
+        "number": 16,
+        "deployment": "0a4d027b-cdd7-49c7-9e05-e6b4c67c447e",
+        "bytes": 354842,
+        "sub": {
+          "enabled": false,
+          "previews_enabled": false
+        },
+        "versions": [
+          {
+            "version_id": "519c704c-df23-4e0c-8205-3e6213ff48af",
+            "percentage": 100
+          }
+        ],
+        "secrets": [
+          "RECONCILER_PRIVATE_KEY"
+        ],
+        "controls": {
+          "AUTO_HEDGE_ENABLED": "false",
+          "AUTOMATION_ENABLED": "false",
+          "DRY_RUN": "true",
+          "MAX_DAILY_WRITES": "0"
+        },
+        "good": true,
+        "pre23Version": "2ac97412-3848-4563-a90a-602256484198",
+        "pre23Sha256": "c147e869239edbfff2ef67a5921387005ff45dd132a0b12c3c6e8800c621ed1f"
+      },
+      {
+        "name": "balanca-reporter-testnet",
+        "version": "1ff6d406-003b-4e6c-8508-0fe5ede88f11",
+        "prior": "84e06b50-2637-4551-bc30-4141a4f12668",
+        "sha256": "e4c9cd9fa7e7fd638d7a49f41103a689676367ec6e9df99df4311ce4eb4b8817",
+        "bindings": [
+          "AUTOMATION_ENABLED",
+          "AUTO_HEDGE_ENABLED",
+          "CHAIN_ID",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES"
+        ],
+        "number": 2,
+        "deployment": "c1850f8b-a490-4ee4-8d70-4cb45686cfc5",
+        "bytes": 352714,
+        "sub": {
+          "enabled": false,
+          "previews_enabled": false
+        },
+        "versions": [
+          {
+            "version_id": "1ff6d406-003b-4e6c-8508-0fe5ede88f11",
+            "percentage": 100
+          }
+        ],
+        "secrets": [],
+        "controls": {
+          "AUTO_HEDGE_ENABLED": "false",
+          "AUTOMATION_ENABLED": "false",
+          "DRY_RUN": "true",
+          "MAX_DAILY_WRITES": "0"
+        },
+        "good": true,
+        "pre23Version": "84e06b50-2637-4551-bc30-4141a4f12668",
+        "pre23Sha256": "f8be9a35ba7c0c248f33cdf52102131806a05735ef4879a27db2910ea89df060"
+      },
+      {
+        "name": "balanca-verifier-testnet",
+        "version": "f5f35b39-e61d-4907-8059-84b51601e1a1",
+        "prior": "83d96854-dfc8-4c2d-a568-ea1c7e5e446d",
+        "sha256": "207156fdb022d979470179dd674a48dfc49753e7b3cf51896922d27b44b6c754",
+        "bindings": [
+          "AUTOMATION_ENABLED",
+          "AUTO_HEDGE_ENABLED",
+          "CHAIN_ID",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES"
+        ],
+        "number": 2,
+        "deployment": "baeddc9d-97a2-4d0f-99bb-34b2ea059908",
+        "bytes": 352714,
+        "sub": {
+          "enabled": false,
+          "previews_enabled": false
+        },
+        "versions": [
+          {
+            "version_id": "f5f35b39-e61d-4907-8059-84b51601e1a1",
+            "percentage": 100
+          }
+        ],
+        "secrets": [],
+        "controls": {
+          "AUTO_HEDGE_ENABLED": "false",
+          "AUTOMATION_ENABLED": "false",
+          "DRY_RUN": "true",
+          "MAX_DAILY_WRITES": "0"
+        },
+        "good": true,
+        "pre23Version": "83d96854-dfc8-4c2d-a568-ea1c7e5e446d",
+        "pre23Sha256": "1aabb16dcc0fbd6da936b8b0a9207e02f7792a381335a3f89cc0f8462da978d2"
+      },
+      {
+        "name": "balanca-automation-preview",
+        "version": "dce9e3f8-cf5d-4ca5-b69e-5ae3516beb80",
+        "prior": "fe2d2636-0e34-4868-ac2b-450f9500e75a",
+        "sha256": "0cbe8bc432c100f0caf6caa5949207d55a82aa2fb913d491d3b8a513ae0fe131",
+        "bindings": [
+          "DB",
+          "LIVE",
+          "MAINNET_STATUS",
+          "TESTNET_STATUS",
+          "V5_RECONCILER",
+          "V5_REPORTER",
+          "V5_VERIFIER",
+          "V5_WITNESS"
+        ],
+        "number": 19,
+        "deployment": "74231433-000a-43e8-9c9d-7f3ec8c41421",
+        "bytes": 3112484,
+        "sub": {
+          "enabled": true,
+          "previews_enabled": false
+        },
+        "versions": [
+          {
+            "version_id": "dce9e3f8-cf5d-4ca5-b69e-5ae3516beb80",
+            "percentage": 100
+          }
+        ],
+        "secrets": [],
+        "controls": {},
+        "good": true,
+        "pre23Version": "aa6e8cbe-a15c-41fc-881d-7eda96dd9646",
+        "pre23Sha256": "1fcc7b57d7c040bc905365fedfa76a7daeae843713ecc0d4d931a845be79daee"
+      }
+    ],
+    "previewIntermediate": [
+      "d5f4bd7a-981c-446b-894a-091c5dffe098",
+      "fe2d2636-0e34-4868-ac2b-450f9500e75a"
+    ],
+    "previewBindings": [
+      {
+        "name": "V5_WITNESS",
+        "type": "service",
+        "service": "balanca-witness-testnet",
+        "environment": "production",
+        "entrypoint": "V5Read"
+      },
+      {
+        "name": "V5_RECONCILER",
+        "type": "service",
+        "service": "balanca-reconciler-testnet",
+        "environment": "production",
+        "entrypoint": "V5Read"
+      },
+      {
+        "name": "V5_REPORTER",
+        "type": "service",
+        "service": "balanca-reporter-testnet",
+        "environment": "production",
+        "entrypoint": "V5Read"
+      },
+      {
+        "name": "V5_VERIFIER",
+        "type": "service",
+        "service": "balanca-verifier-testnet",
+        "environment": "production",
+        "entrypoint": "V5Read"
+      }
+    ],
+    "release": "READOUT_ONLY",
+    "publicSigning": false,
+    "dbMigration": false,
+    "newResources": 0,
+    "readback": "SHA-256 of each module via content/v2 vs rebuilt source. Binding names, subdomain and 100% versions checked."
+  },
+  "native": {
+    "arbSys": "Read on both Elysium networks",
+    "hyperEvmL1Read": "External only",
+    "EL1Read": "ABI and address unverified",
+    "ElysiumCoreWriter": "ABI and address unverified",
+    "sourceIndependence": "Info and L1Read share HyperCore"
+  },
+  "local": {
+    "scope": "ANVIL_ONLY",
+    "standardInputSHA256": "b3160b27e2798e7f12c5dd550bb0cde246ecf5fb3851883e444c9dea9f1b2c0d",
+    "solcSHA256": "f3e987dc6ecebd4bd350c48edcbc320b46cf9e3109bd3fc3d88f1acaf4c428f7",
+    "compiler": "0.8.30+commit.73712a01",
+    "creationBytesIdentical": [
+      "AtomicAMM",
+      "AtomicProofs",
+      "AtomicMandate"
+    ],
+    "fixtures": {
+      "scope": "ANVIL_ONLY",
+      "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+      "hashes": {
+        "amm": "0x93c82bd1d09a5e9a358bb8e5d93291fc424131b84fc7c223c3d581fb1af2870c",
+        "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+        "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+      },
+      "gas": [
+        8062461,
+        3808226,
+        106852,
+        51525,
+        83309,
+        63174,
+        118195,
+        69002
+      ],
+      "total": 12362744,
+      "genesis": {
+        "marketId": "0x6b2a4c9e60888033ea17b1995dc08f61cd7b000284f975a2ec6ea55d661f157c",
+        "revision": "5",
+        "sequence": "1",
+        "roleEpoch": "1"
+      }
+    },
+    "proxyReplay": {
+      "scope": "ANVIL_ONLY",
+      "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+      "hashes": {
+        "amm": "0x93c82bd1d09a5e9a358bb8e5d93291fc424131b84fc7c223c3d581fb1af2870c",
+        "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+        "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+      },
+      "gas": [
+        8085986,
+        3808226,
+        106852,
+        51525,
+        83309,
+        63174,
+        118195,
+        69002
+      ],
+      "total": 12386269,
+      "genesis": {
+        "marketId": "0x6b2a4c9e60888033ea17b1995dc08f61cd7b000284f975a2ec6ea55d661f157c",
+        "revision": "5",
+        "sequence": "1",
+        "roleEpoch": "1"
+      }
+    },
+    "browserAnvil": {
+      "scope": "ANVIL_ONLY",
+      "planHash": "0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88",
+      "hashes": {
+        "amm": "0x93c82bd1d09a5e9a358bb8e5d93291fc424131b84fc7c223c3d581fb1af2870c",
+        "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+        "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+      },
+      "gas": [
+        8085986,
+        3808226,
+        106852,
+        51525,
+        83309,
+        63174,
+        118195,
+        69002
+      ],
+      "total": 12386269,
+      "genesis": {
+        "marketId": "0x6b2a4c9e60888033ea17b1995dc08f61cd7b000284f975a2ec6ea55d661f157c",
+        "revision": "5",
+        "sequence": "1",
+        "roleEpoch": "1"
+      }
+    },
+    "lostReplyRecovery": "first hash recovered after reload, eight distinct local transactions, paused, zero capital",
+    "labs": {
+      "testnet": {
+        "scope": "ANVIL_ONLY",
+        "chain": 99801,
+        "fixtures": [
+          "tokens",
+          "roles",
+          "arbSys",
+          "exchange",
+          "inclusion delay"
+        ],
+        "v4": {
+          "gas": 8059817,
+          "trades": [
+            {
+              "buy": true,
+              "gas": 873273,
+              "paid": "32888",
+              "output": "500000000000000",
+              "fee": "33",
+              "sequence": "2",
+              "elapsed": 151
+            },
+            {
+              "buy": false,
+              "gas": 649670,
+              "paid": "500000000000000",
+              "output": "32437",
+              "fee": "33",
+              "sequence": "3",
+              "elapsed": 195
+            }
+          ]
+        },
+        "v5": {
+          "gas": 12360040,
+          "trades": [
+            {
+              "buy": true,
+              "gas": 763287,
+              "paid": "32888",
+              "output": "500000000000000",
+              "fee": "33",
+              "sequence": "2",
+              "elapsed": 192
+            },
+            {
+              "buy": false,
+              "gas": 491755,
+              "paid": "500000000000000",
+              "output": "32437",
+              "fee": "33",
+              "sequence": "3",
+              "elapsed": 175
+            }
+          ]
+        },
+        "localPilot": {
+          "scope": "LOCAL_FIXTURES_ONLY",
+          "signatures": 4,
+          "gas": 272501,
+          "hash": "0xbdab1f64c080fe53e67af643a3ccc0a4f648866f3bdbbdcec83af594a1d236d5",
+          "block": 612,
+          "digest": "0x53f0f1acf7f28c4c529fccbc6b6a2241cbb93f0ac2706126f2505794e1294d4d",
+          "estimatedGas": 277487,
+          "finality": "FINALIZED_PAUSED_PROOF",
+          "sequenceUnchanged": true,
+          "paused": true,
+          "elapsedToReceipt": 1757,
+          "assemblyMs": 1604,
+          "inclusionMs": 19
+        },
+        "localReorg": "REPLACED_BLOCK"
+      },
+      "mainnet": {
+        "scope": "ANVIL_ONLY",
+        "chain": 99901,
+        "fixtures": [
+          "tokens",
+          "roles",
+          "arbSys",
+          "exchange",
+          "inclusion delay"
+        ],
+        "v4": {
+          "gas": 8059817,
+          "trades": [
+            {
+              "buy": true,
+              "gas": 873297,
+              "paid": "32888",
+              "output": "500000000000000",
+              "fee": "33",
+              "sequence": "2",
+              "elapsed": 153
+            },
+            {
+              "buy": false,
+              "gas": 649694,
+              "paid": "500000000000000",
+              "output": "32437",
+              "fee": "33",
+              "sequence": "3",
+              "elapsed": 152
+            }
+          ]
+        },
+        "v5": {
+          "gas": 12360040,
+          "trades": [
+            {
+              "buy": true,
+              "gas": 763345,
+              "paid": "32888",
+              "output": "500000000000000",
+              "fee": "33",
+              "sequence": "2",
+              "elapsed": 188
+            },
+            {
+              "buy": false,
+              "gas": 491772,
+              "paid": "500000000000000",
+              "output": "32437",
+              "fee": "33",
+              "sequence": "3",
+              "elapsed": 174
+            }
+          ]
+        },
+        "localPilot": {
+          "scope": "LOCAL_FIXTURES_ONLY",
+          "signatures": 4,
+          "gas": 272571,
+          "hash": "0xe5082bbc6dc2646b22e34c6719c058d57d57ef38ef15f24cda638f2387040602",
+          "block": 612,
+          "digest": "0x7a3a5ea9c1fc188555b0682cc3ce3c596100af2742e367e82b701b4adf70cf7f",
+          "estimatedGas": 277557,
+          "finality": "FINALIZED_PAUSED_PROOF",
+          "sequenceUnchanged": true,
+          "paused": true,
+          "elapsedToReceipt": 1869,
+          "assemblyMs": 1604,
+          "inclusionMs": 20
+        },
+        "localReorg": "REPLACED_BLOCK"
+      }
+    }
+  },
+  "tests": {
+    "before": {
+      "app": {
+        "tests": 254,
+        "pass": 254,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "automation": {
+        "tests": 372,
+        "pass": 372,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "foundry": 35,
+      "browser": 10,
+      "images": 128
+    },
+    "after": {
+      "app": {
+        "tests": 254,
+        "pass": 254,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "automation": {
+        "tests": 415,
+        "pass": 415,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "foundry": 47,
+      "fuzz": 768,
+      "invariantCalls": 2048,
+      "invariantReverts": 0,
+      "browser": [
+        "environments.browser.py",
+        "execution.browser.py",
+        "hardening.browser.py",
+        "live.browser.py",
+        "multi.browser.py",
+        "position.browser.py",
+        "reserve.browser.py",
+        "review.browser.py",
+        "unified.browser.py",
+        "verify.browser.py"
+      ],
+      "pixelIdentical": 128,
+      "geometryIdentical": 128,
+      "previewBrowser": [
+        "manifest SHA-256 00dadc24eed7a88bb1dec5c45665dfac209ca58eb1a9a3c779738964c2177872",
+        "PASS 390 dark denied before signing",
+        "PASS 768 light denied before signing",
+        "PASS 1440 dark denied before signing",
+        "PASS 1920 light denied before signing"
+      ],
+      "setup": {
+        "fixture": true,
+        "reads": 26,
+        "wallet": [
+          "eth_chainId",
+          "eth_requestAccounts",
+          "eth_chainId"
+        ],
+        "layoutChecks": 12,
+        "identities": 9,
+        "exported": true
+      },
+      "privateServices": "PASS four named readouts, private defaults, denied arbitrary calls, unavailable sources, segregated key, sanitized response",
+      "workerd": "PASS workerd, local fixture, seven paced requests, eight methods, zero writes",
+      "suitesFinalExitCodes": {
+        "integration": 0,
+        "manual": 0,
+        "vault": 0,
+        "testnet": 0,
+        "mainnet": 0,
+        "local": 0,
+        "localmain": 0,
+        "default": 0,
+        "zero": 0,
+        "trading": 0,
+        "swap-testnet": 0,
+        "swap-mainnet": 0,
+        "workers": 0,
+        "node": 0,
+        "environments.browser.py": 0,
+        "execution.browser.py": 0,
+        "hardening.browser.py": 0,
+        "live.browser.py": 0,
+        "multi.browser.py": 0,
+        "position.browser.py": 0,
+        "reserve.browser.py": 0,
+        "review.browser.py": 0,
+        "unified.browser.py": 0,
+        "verify.browser.py": 0,
+        "visual": 0,
+        "pixels": 0,
+        "auto": 0,
+        "build": 0,
+        "runtime": 0,
+        "post": 0,
+        "runtimepost": 0,
+        "verify": 0,
+        "worker": 0,
+        "activation": 0,
+        "oracle": 0,
+        "v5-testnet": 0,
+        "v5-mainnet": 0
+      }
+    },
+    "notes": [
+      "Initial V5 integration used wall time after Anvil rollback and reverted on observation time. Fixture synchronized to the EVM clock, both networks rerun.",
+      "Missing token proxy state in early replay. Reconstructed public binaries, implementation and decimals slots at 0x23e85cc. No checks disabled.",
+      "Initial public batch returned -32017, paced read-only batch passed. No retry of any send.",
+      "The invalid-key diagnostic initially indexed the plan rather than roles. Fixed before activating private versions.",
+      "Foundry emitted optional selector-discovery warnings. Invariant actor.step ran 2048 times, zero reverts."
+    ],
+    "replay": {
+      "manifest": "6adaf49f2da63b7c947ef8a8f70923e13b3387de945bbb60671fb85c64c9af77",
+      "rpc": "eebfa466e4553522181fa28b64ce014b6b07bf73811467ff95c1769f7a770be2",
+      "scope": "Historical browser fixtures only"
+    },
+    "visual": [
+      [
+        "1440x900-Dark-balance",
+        "3597ce62abb2887cb90575510343b45dbd0cf692f8a54e89880c4744fd936149"
+      ],
+      [
+        "1440x900-Dark-events",
+        "9118e509b2a712c88028e11afcdb4b3e8acbc4e8a2af7fa8e2c2784f30a7197d"
+      ],
+      [
+        "1440x900-Dark-home",
+        "66b01511925569e995a32a6bdd06bbd3172645f29fbd4c574261b27bc9d63fcf"
+      ],
+      [
+        "1440x900-Dark-loading",
+        "2514c8b59eeca5dd43587b514fcc4d195f4ff9ff4ee6b12f6ebdbd567e4f5654"
+      ],
+      [
+        "1440x900-Dark-lookup-dialog",
+        "7fb980435fe2179cf588e9b4e5dd4d50573d81046cc73e965e4f7dbe54f8a40c"
+      ],
+      [
+        "1440x900-Dark-provider-error",
+        "b970961f559ab84667cdef3245528171ee5f9997115088e07d66c9dd8c23f5ba"
+      ],
+      [
+        "1440x900-Dark-read",
+        "ce41297885cbe859393ca69ff72516405f7cd62f94c6046e29f21366ea64888e"
+      ],
+      [
+        "1440x900-Dark-review-dialog",
+        "0fee3506e3474807974b5832fbaf12ff3c32f80c6528d41f70e99efe7318b43d"
+      ],
+      [
+        "1440x900-Dark-risk",
+        "00c17c659894d561735ca187ed5960d8e712e2efc91af33d797f7225d41ede0f"
+      ],
+      [
+        "1440x900-Dark-settings-dialog",
+        "f1627c7118043a6ed8a362df4adf686d5f9211baa475f37b2e11e2d2b24aea61"
+      ],
+      [
+        "1440x900-Dark-swap-dialog",
+        "4e8f0039cf519fe706582458ea68acb0cf83f8024624611302508ce5dd3757e0"
+      ],
+      [
+        "1440x900-Dark-trade",
+        "d743e71c9ce68c11a8ad603fde426c974998bab191053e22b40cbe982348b428"
+      ],
+      [
+        "1440x900-Dark-unverified",
+        "324cee8c53334b6e4956a312490583b08f345dd8315c9f87e1462278be49e125"
+      ],
+      [
+        "1440x900-Dark-wallet-connected",
+        "208c893bb50628f32143939c8db7726164ccb52e01aaad22c47ad7b8fe446121"
+      ],
+      [
+        "1440x900-Light-balance",
+        "9f9a1cf442dbcd8f565bea916294d949744927c717f48c6a8d004d537e7dd619"
+      ],
+      [
+        "1440x900-Light-events",
+        "37375b666058a947526eff9990751eb87d07a0a0d94a8fa1cf19f0b71bb8884f"
+      ],
+      [
+        "1440x900-Light-home",
+        "5f8f85c39c2e2ea5e75f3d05e9a54156a4eb53bfb59295a5f011fbffbf899e1f"
+      ],
+      [
+        "1440x900-Light-loading",
+        "5d2b7d004222ed4e6cd625c7ad0ed8875f80e7527c13be73085b0ec2e0e63f48"
+      ],
+      [
+        "1440x900-Light-lookup-dialog",
+        "3c3b2ab817e8d023c0889cccc0c1e4fb6a3c2d8126897db501d42cb92000a2c5"
+      ],
+      [
+        "1440x900-Light-provider-error",
+        "479836e37a8dc82928252af19cf6c3de5191c8cfe03998328a777c2a06319d6a"
+      ],
+      [
+        "1440x900-Light-read",
+        "48766b79b4f1148c59c6b794d980149d0ca9efd004a71101e3e9142f503f7fe3"
+      ],
+      [
+        "1440x900-Light-review-dialog",
+        "03c6e1f93cbdaa29699ee6f69148aa7c688548661298701b766a7c27936f8d33"
+      ],
+      [
+        "1440x900-Light-risk",
+        "ca5c2034f39d467e2a0dce0cae7cec6fceacf6fee1a9be60010efb6c19e24d3c"
+      ],
+      [
+        "1440x900-Light-settings-dialog",
+        "c00b6250d900b407ee0bcb67f6e8d0336da61e85586fbf84e54a0b56baa4ce9a"
+      ],
+      [
+        "1440x900-Light-swap-dialog",
+        "11d1870f0409e1420af287c8916a00107d51ac6593e954fa13c616d38aaa6dfc"
+      ],
+      [
+        "1440x900-Light-trade",
+        "f69ab9f1301e632871e94fd7dde241bf5d4d4f25cd5c02c939a37de6b00c73cb"
+      ],
+      [
+        "1440x900-Light-unverified",
+        "eb51f466e651aea6ba5327af6e9498a174839831fba309388bc6e4ca3e8e0205"
+      ],
+      [
+        "1440x900-Light-wallet-connected",
+        "94191d50cd3416e3b85e4857e088bf2f135fd08bab32cfdee17b95fc62be3748"
+      ],
+      [
+        "1440x900-System-home",
+        "69c57471ffa1aa9fc53f474c18ec79cf3b09eff507f7bcaf8240b54d03a5b2a6"
+      ],
+      [
+        "1440x900-System-unverified",
+        "20b83ad868e2d7564641e83d1d985a1a42d2eef40e43f4fa417c9089c84f9c3d"
+      ],
+      [
+        "1440x900-SystemLight-home",
+        "de3f138fb40ddff2d2816b522130e92e6c6b9a2b1e2e62a528f5bcdaf18224c2"
+      ],
+      [
+        "1440x900-SystemLight-unverified",
+        "979a0bf14b0ffc32b49eb60793940dad208eb615fe037455a6715d10175e31b6"
+      ],
+      [
+        "1920x1080-Dark-balance",
+        "0f5a61c2b4e116c401da4cc3f43de4bcb5a0857e29c8c82d2dafcb0dd926f2a9"
+      ],
+      [
+        "1920x1080-Dark-events",
+        "332dcda6d6dc9f3b7df08694c73b72f2a2bfab4180888cef3cbff78646d9a3c3"
+      ],
+      [
+        "1920x1080-Dark-home",
+        "b4d80eef5817addc9f744e6557a4674b6632f77e401d60fa719628ae65ffa919"
+      ],
+      [
+        "1920x1080-Dark-loading",
+        "a3ca393903dead95e2ec996a1a3f95bed54688f01ae7f4a6a0dcd7337bb1b797"
+      ],
+      [
+        "1920x1080-Dark-lookup-dialog",
+        "c67081815a6cc1b18ecaf0bda5b2450db2091181f93f40b82a4820eee3d3cb68"
+      ],
+      [
+        "1920x1080-Dark-provider-error",
+        "5c5aff9d581bf05291a9c27ee613552b31a45c6500a0a977bb73dc8f6ec23f43"
+      ],
+      [
+        "1920x1080-Dark-read",
+        "eb144647aaca1b73b69d413c649205cfef919aeeaa50ea050e9c1faafa9a09d5"
+      ],
+      [
+        "1920x1080-Dark-review-dialog",
+        "e3372d5a239f5e15d357e28118b53eea7d53da615d856129051ff5dd5e4c5a3e"
+      ],
+      [
+        "1920x1080-Dark-risk",
+        "69730f8ea25c2f66926b47da8553c544a09ec6964202dd84b55391766fb2b2c8"
+      ],
+      [
+        "1920x1080-Dark-settings-dialog",
+        "0ed4829e804525482609a69994ef066bb7a9d95fbb6cba457118710dca5b7e48"
+      ],
+      [
+        "1920x1080-Dark-swap-dialog",
+        "7c2fde453c47d01ccca87f443b1f799438bb576b16f219695b3049a00366fa20"
+      ],
+      [
+        "1920x1080-Dark-trade",
+        "426875ad1120bbefe9590c0f93bd27d6014be2566bade05bca92e3cd4d818898"
+      ],
+      [
+        "1920x1080-Dark-unverified",
+        "6b50b58d801d8e19d64779564db47781d2c36692fecb25c735111fe5b206bf75"
+      ],
+      [
+        "1920x1080-Dark-wallet-connected",
+        "d969515133ba854d53dbf4eb1228bd22610177ff36ca8af973b32a35dee4dfd8"
+      ],
+      [
+        "1920x1080-Light-balance",
+        "54b27ed9c31b31bedf2f8d0b1ac0c427dd12a9f589d1532988d47190b252c30f"
+      ],
+      [
+        "1920x1080-Light-events",
+        "ffbb0ead10484408932543670b18a19ef295d828dc035ada7067a51e421e1baa"
+      ],
+      [
+        "1920x1080-Light-home",
+        "f938d05133bd96011cf1645096c9b805c89505632b09d353529bf6f920f14a8a"
+      ],
+      [
+        "1920x1080-Light-loading",
+        "2d17c09afcde21d3099735c9cc82157da807c429cd65755b89cb6b2b417d7a4d"
+      ],
+      [
+        "1920x1080-Light-lookup-dialog",
+        "423aedec754f4be737707aac3a92e96bf0ceaa7cec2b4a0bfb365973327b45c1"
+      ],
+      [
+        "1920x1080-Light-provider-error",
+        "5efd6e8dcdcdde8595853e5ca8d9b06fc172bd7e45eee2630eb376e38f04b544"
+      ],
+      [
+        "1920x1080-Light-read",
+        "b1587d80cd73e6fbe806a78a4b981dc21e3c7fe9620bf3122881250758be6bad"
+      ],
+      [
+        "1920x1080-Light-review-dialog",
+        "87869d4c8386b12690c787a700bb9605411e9f1cbdee5fed20b896e5a757c8b0"
+      ],
+      [
+        "1920x1080-Light-risk",
+        "f1b385c0fdace34d08629a2d71c932eee6d64cd2f9beb70be8f697519fb07d96"
+      ],
+      [
+        "1920x1080-Light-settings-dialog",
+        "cf998ecc925e450957b12a96fa6bdf428b63fd6b752c11528ffc9e0c1e815835"
+      ],
+      [
+        "1920x1080-Light-swap-dialog",
+        "d1bc9b54337e3e00bbde3895b4b848f462639c905ccd860396e81377a4b7d3d7"
+      ],
+      [
+        "1920x1080-Light-trade",
+        "4fb87e5958e6db662698c7fd8a8c7591f1376481590a3205c508e09456e7b0ab"
+      ],
+      [
+        "1920x1080-Light-unverified",
+        "8f93b1618c53041ca18cc26cd2f91135e7f6bf89577fe86620602ab57bcd7fca"
+      ],
+      [
+        "1920x1080-Light-wallet-connected",
+        "158ab1904796ea9bada05a6df138ceb38f1a2775ec2f33fc065c3faf9b635943"
+      ],
+      [
+        "1920x1080-System-home",
+        "1582eb3511cacdd0ac9fbfbc85287c2a36e10e5415fa7222670197cf503b46c9"
+      ],
+      [
+        "1920x1080-System-unverified",
+        "82259352479c5dfd0251c235f978d1e9ccfc60c9dc1295fcf7539334ffbe9683"
+      ],
+      [
+        "1920x1080-SystemLight-home",
+        "f29242c4cd18d0c44c5aadffa7690e0941c9e4130ad3951c153ea52da5119ee3"
+      ],
+      [
+        "1920x1080-SystemLight-unverified",
+        "62adbd17bf200d9287d467f39ef4893a52acf199cc7b12d7988f8da9e278e1c2"
+      ],
+      [
+        "390x844-Dark-balance",
+        "f43d191daa0981bd9dc028b05678fc87f9f5a670bcb716a000b0c1e0c9e96a43"
+      ],
+      [
+        "390x844-Dark-events",
+        "d9be64c38d4c435e3096737180d25f7d24b7008f3be2ff62981c2933d6bdb93c"
+      ],
+      [
+        "390x844-Dark-home",
+        "1f78a2385d8ed3c3e4e59941dc46e51e9103d1dd496fea72243aa6a42b6e6529"
+      ],
+      [
+        "390x844-Dark-loading",
+        "dc7b6b09028d85acff88403a3cde1307c7d9bb4ee3498d221e83a92e355aca82"
+      ],
+      [
+        "390x844-Dark-lookup-dialog",
+        "bcc7536758a91f2e584e11350ed8e63e368f3f2d7be18b01b7d8839f48ae1a77"
+      ],
+      [
+        "390x844-Dark-provider-error",
+        "e8095a7f926c1f87797a0849fae02df77a4450c0fe53ccf330e2120ebfefd7c6"
+      ],
+      [
+        "390x844-Dark-read",
+        "832745b2581aca89d8e7a6ae2a69b730512e43d695bbcf1687efb458fefc1001"
+      ],
+      [
+        "390x844-Dark-review-dialog",
+        "8ca0e3d96b707a01623b9d43806bf1240205703be6f7f75f80be480aed925ca1"
+      ],
+      [
+        "390x844-Dark-risk",
+        "4d38389bc208b72b7a9363b3f23898ab8b6727e6d9131f1b8e52c2e8a6421d50"
+      ],
+      [
+        "390x844-Dark-settings-dialog",
+        "25e47ff792194c5f90326a16d7889e01c3adbf3cec82391fa1bdc48cd5d6c20b"
+      ],
+      [
+        "390x844-Dark-swap-dialog",
+        "080d9e8b0e505a9ac2c9613657de16cb029ff4b5ecfb499f9810f9bcaa78ec01"
+      ],
+      [
+        "390x844-Dark-trade",
+        "7bd7d079f317a93085792593379b6e337683f0624a627ec0f2fde4eb7adf5e06"
+      ],
+      [
+        "390x844-Dark-unverified",
+        "31e1fa29155266961fccd13fa9f0acd8939c95408738ac5e51e409e0ff6a939b"
+      ],
+      [
+        "390x844-Dark-wallet-connected",
+        "938af0cf3418952ed178505547b532360fe4b7e1c8a80cd0fbad56a67101c8a8"
+      ],
+      [
+        "390x844-Light-balance",
+        "98d87e339be7e79f9fe717b20cd3bc7d23350335314c99993f0aacaee858cf23"
+      ],
+      [
+        "390x844-Light-events",
+        "abf8eda351b448d467eb1eaba24545a6e8c396fcbe49c559a3a99d7cea395795"
+      ],
+      [
+        "390x844-Light-home",
+        "642f2c37bbcc8a56b89e62870c049eb1883b55f611333d756858bad686f1e970"
+      ],
+      [
+        "390x844-Light-loading",
+        "541c19b4949efd4e777fec19372df40c72bd3f807d255ebb78bcecc4d1687f41"
+      ],
+      [
+        "390x844-Light-lookup-dialog",
+        "7d045a72b7b9c2a587829683e7a81813cfc61819c0d4cfe09c47432fe1487580"
+      ],
+      [
+        "390x844-Light-provider-error",
+        "d59fa545771aaea1a325cf7a1ea4b43ec7e9f4538f7f8532943169fd45b99e65"
+      ],
+      [
+        "390x844-Light-read",
+        "b874e7b68be00ddeec04568ecda127efdf98128d3c15982129a17c29701db7c1"
+      ],
+      [
+        "390x844-Light-review-dialog",
+        "e1c21c8856c1cd0bb28ea3a4a9757dad5a8c28932f9f30a356154351112e06b5"
+      ],
+      [
+        "390x844-Light-risk",
+        "df3b32466de8f3203e7889fc6fd9509cd7d5622bc326bfe5f6a822e71d783f32"
+      ],
+      [
+        "390x844-Light-settings-dialog",
+        "05d5fe8563c3e1af0bac3ba33fe61ff112c3cae38f3c08b440484334c25c2e3a"
+      ],
+      [
+        "390x844-Light-swap-dialog",
+        "5998de90bc3c2d12b677f51d279fb970db88576387fa24b2f65c437043796aea"
+      ],
+      [
+        "390x844-Light-trade",
+        "8d7daff8055be75b52ff884de6498734cc9d0abc022f5bf7ef1f5fc39c716745"
+      ],
+      [
+        "390x844-Light-unverified",
+        "5c8914ad78c3f499a452253b11e0570f6de251b0a0938a8845b16ceabd7ead41"
+      ],
+      [
+        "390x844-Light-wallet-connected",
+        "4b5c1acd152baea7c352d16d52d10eb0226884b5b4fb09bedd3b6a9057dfdf4a"
+      ],
+      [
+        "390x844-System-home",
+        "3ec699e0091b7b29b0362948d2733d1356793ac391b7f07e2d188c7d04e196e2"
+      ],
+      [
+        "390x844-System-unverified",
+        "e211fe3ae6d6c296abc06a8558c13d10e2f1f4749000aa13d50e5fd3c98458b3"
+      ],
+      [
+        "390x844-SystemLight-home",
+        "93640941306abea7cdd53d482dc81cc60a1a43422d566ec107c32086e1ac465c"
+      ],
+      [
+        "390x844-SystemLight-unverified",
+        "28358fccd597b2c5b944f35864729017de1900af429080fcaab0d784d47ceb23"
+      ],
+      [
+        "768x1024-Dark-balance",
+        "cc6fd25793e27b2d32082d0f43c6ba1e4f716714a36620c19799dfc04bfc612f"
+      ],
+      [
+        "768x1024-Dark-events",
+        "17a2b952fad1c101827a4bda8e42dcc12b769e7ce4dc4f83b94b5101a4dc875f"
+      ],
+      [
+        "768x1024-Dark-home",
+        "7d06115856dba4571a84f682e2123cac96dee7b14872ac87e3e567f6c4d0386d"
+      ],
+      [
+        "768x1024-Dark-loading",
+        "218f196fc253720ede749410063540e921fb70343d9155fdf09e7945541cfa9a"
+      ],
+      [
+        "768x1024-Dark-lookup-dialog",
+        "a7a150bf722b199aa7700c157189cc339450fcbe7e7f00431dcfd2ddf139640e"
+      ],
+      [
+        "768x1024-Dark-provider-error",
+        "cdf94b01f5d3a01c754f63773c212d1970ddc3e1de4ae1c1cc19e783323dc0d0"
+      ],
+      [
+        "768x1024-Dark-read",
+        "4bef8baf334d26346a97f27ce7839747df3cbbba7303b38ddca13043e34d11c4"
+      ],
+      [
+        "768x1024-Dark-review-dialog",
+        "d60f3367a3a0ba4eb0d7269704cf9350f2bf9459738011ed4ec9068cc4b292f9"
+      ],
+      [
+        "768x1024-Dark-risk",
+        "d6e7c1c17b5ff36f82f999b75fbf005e7fe9c3afea866503eaae68cfb879d8ad"
+      ],
+      [
+        "768x1024-Dark-settings-dialog",
+        "d10ae12c4e3244270f677567a4d89f687a46494222ca8d3479bad8738ef5e717"
+      ],
+      [
+        "768x1024-Dark-swap-dialog",
+        "6412d2c7ae485f798a67348dba77a0506cecb198f3b2f4bd676f782aad0eea16"
+      ],
+      [
+        "768x1024-Dark-trade",
+        "525e7217f699eda2851c404812176f96c44cb84ec60c6cfcd8a164e8aa117bec"
+      ],
+      [
+        "768x1024-Dark-unverified",
+        "3592067232a12a9d89e0dd8e780e7b438f49778b9de32629c15143a987a3d346"
+      ],
+      [
+        "768x1024-Dark-wallet-connected",
+        "a1fd72c30ff2c452d356b43dc60007572bcf0deead3f07f9baa25168c81859b7"
+      ],
+      [
+        "768x1024-Light-balance",
+        "4986c94644ef58c92a25f5b0e3c4ea433c1d38083386ee9cb5cda1f5fad850ec"
+      ],
+      [
+        "768x1024-Light-events",
+        "38ef58eaf36d904b0283f303a82c799a867dc6ccb4bc0032d1c025a017325ca7"
+      ],
+      [
+        "768x1024-Light-home",
+        "91ab7fed1c0704c9c5df960cc2259b22d6fb388f3fe30a80a367c01399d07f16"
+      ],
+      [
+        "768x1024-Light-loading",
+        "98528be19aed370c2e60cb2f15cb7ee097cd4df0f83f1e21b8e0427a15b44c45"
+      ],
+      [
+        "768x1024-Light-lookup-dialog",
+        "d7975196db28b31e68fcf775c21a28ff703a7d411a2be103ae736aab1555242f"
+      ],
+      [
+        "768x1024-Light-provider-error",
+        "b28b040b8fac2c7af4d8ee13fe7aa2a4bf83a172b2e57b3f051e3cc8b360886e"
+      ],
+      [
+        "768x1024-Light-read",
+        "173553c07656edab2269a68fb01b852c589ee000cd524a1c1e441a9e28afc8e4"
+      ],
+      [
+        "768x1024-Light-review-dialog",
+        "0891196b66d047e804a0a8ef7f035ec30c034dfa7847ef779619ef49a3ae08d3"
+      ],
+      [
+        "768x1024-Light-risk",
+        "b2970484a95aef41763f82aec8decde27455834366d6cc47ba303adeede39fe3"
+      ],
+      [
+        "768x1024-Light-settings-dialog",
+        "262dcc2853142853c35c531588bb4f2ed6bd45d93382385aaa447428dc766f03"
+      ],
+      [
+        "768x1024-Light-swap-dialog",
+        "1e5a320b80fa79b2820372eae6ccde57bf7633c9d1083083a8cc9597ab99bedf"
+      ],
+      [
+        "768x1024-Light-trade",
+        "df4554f46a1e20871d7c345f7c33ec8ae7fa64c15d39f02d2003213269586803"
+      ],
+      [
+        "768x1024-Light-unverified",
+        "cfff3aa8c151ca387ef155c243484583806b95f2ca54e1a37f797b5642eacc8a"
+      ],
+      [
+        "768x1024-Light-wallet-connected",
+        "9a413fd639c45e7838be2d275c7bee2fd4a2e8fc0c84ce18749ba31fa962b5d8"
+      ],
+      [
+        "768x1024-System-home",
+        "55f81a229093762bf249686afd05e2fa1d60c687b98a14ef6fd92eaae83b5dbc"
+      ],
+      [
+        "768x1024-System-unverified",
+        "8351dda1d29d4f8d201a816279bef3367f484abe305e59d523cebc3fd7608b84"
+      ],
+      [
+        "768x1024-SystemLight-home",
+        "021b3303c3b9115a7648fa602aaa89a3566b4dc4f7c864405e73338f3dd076d1"
+      ],
+      [
+        "768x1024-SystemLight-unverified",
+        "c108416a8712239d2fd74130cc2052c0a88b43b05a5f20e78feea3f79a18a064"
+      ]
+    ]
+  }
+}
