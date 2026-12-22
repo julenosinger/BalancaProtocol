@@ -5,6 +5,17 @@ const R=require('../readiness.cjs'),{config}=require('../../balances/common')
 const {check,fresh,quantity}=require('./finality.cjs')
 const {address}=require('../activation21/identities.cjs')
 const {derive}=require('./derive.cjs')
+const {verifyEvents}=require('../activation21/events.cjs')
+function provenance(name,m){
+ const s=m.settings
+ check(m.compiler.version==='0.8.30+commit.73712a01'&&s.evmVersion==='paris'&&s.viaIR&&s.optimizer.enabled&&
+  s.optimizer.runs===200&&s.metadata.bytecodeHash==='none'&&s.compilationTarget['src/'+name+'.sol']===name,'WRONG_BUILD')
+ check(m.sources['src/'+name+'.sol'],'MISSING_SOURCE')
+ for(const [file,entry] of Object.entries(m.sources)){
+  check(/^(?:src\/(?:generated\/)?|\.\.\/\.\.\/vault\/(?:node_modules\/@openzeppelin\/contracts\/)?)\w[\w/]*\.sol$/.test(file),'WRONG_SOURCE')
+  check(E.keccak256(fs.readFileSync(__dirname+'/'+file))===entry.keccak256,'OUTDATED_ARTIFACT')
+ }
+}
 function artifact(name){
  const x=require('./out/'+name+'.sol/'+name+'.json')
  check(x.deployedBytecode.object.length<=2+24576*2&&x.bytecode.object.length<=2+49152*2,'CODE_SIZE')
@@ -16,6 +27,7 @@ function plan(key,input){
  check(![parent.amm,parent.mandate,...Object.values(r)].includes(address(key,proofs)),'ADDRESS_COLLISION')
  for(const [name,text] of Object.entries(derive()))check(
   fs.readFileSync(__dirname+'/src/generated/'+name+'.sol','utf8')===text,'SOURCE_DRIFT')
+ for(const name of ['AtomicAMM','AtomicMandate','AtomicProofs'])provenance(name,artifact(name).metadata)
  const actions=parent.actions.map((step,i)=>{
   const name=['AtomicAMM','AtomicMandate'][i]||step.name
   const contract=i===0||step.to===parent.amm?'AtomicAMM':'AtomicMandate'
@@ -28,13 +40,15 @@ function plan(key,input){
  })
  return {...parent,revision:5,schema:'balanca.atomic/5',proofs,actions,network:key,capital:'0',paused:true,
   operator:E.ZeroAddress,flag:'REVIEW_ONLY',planHash:E.keccak256(E.AbiCoder.defaultAbiCoder().encode(
-   ['string','uint256','address','uint256','bytes32[]'],['balanca.atomic/5',parent.chain,r.treasury,q.nonce,actions.map(s=>s.dataHash)]))}
+   ['string','uint256','address[9]','uint256','address[3]','bytes32[]'],
+   ['balanca.atomic/5',parent.chain,R.roles.map(k=>r[k]),q.nonce,[parent.amm,parent.mandate,proofs],actions.map(s=>s.dataHash)]))}
 }
 // Check the next action only. Input is an ordered list of previously broadcast hashes.
 // Inject two distinct, trusted read transports. A nonce jump, partial receipt or
 // wrong CREATE destination blocks advancement. A completed plan returns no further action.
 async function next(key,input,previous,read,now=Date.now,peer){
  const p=plan(key,input),step=p.actions[previous.length],from=p.roles.treasury
+ check(Array.isArray(previous)&&previous.every(require('./finality.cjs').hash)&&new Set(previous).size===previous.length,'INVALID_HISTORY')
  check(previous.length<=p.actions.length&&quantity(await read('eth_chainId',[]))===p.chain,'WRONG_STEP')
  const {start,readView,advance,assertPair}=require("./finality.cjs")
  for(let i=0;i<previous.length;i++){
@@ -47,27 +61,26 @@ async function next(key,input,previous,read,now=Date.now,peer){
    if(result.settled){
     const receipt=view.receipt
     if(i<2)check(E.getAddress(receipt.contractAddress)===(i?p.mandate:p.amm),'CREATE_MISMATCH')
-    const iface=new E.Interface(artifact(i===0||a.to===p.amm?'AtomicAMM':'AtomicMandate').abi)
-    const target=a.to||(i?p.mandate:p.amm)
-    const expected=['Paused',null,'Permission','Risk','Limits','MandateBound','PositionInvalidated','Mandate'][i]
-    if(expected)check(receipt.logs.some(l=>!l.removed&&l.transactionHash===hash&&l.blockHash===receipt.blockHash&&
-     E.getAddress(l.address)===target&&iface.parseLog(l)?.name===expected),'MISSING_EVENT')
+    // The eight initial actions keep the exact V4 event sequence, topics and arguments.
+    verifyEvents(p,i,receipt)
    }
    return result
   }))
   assertPair(first,second)
   const tx=await read('eth_getTransactionByHash',[hash])
-  check(tx.hash===hash&&tx.blockHash===first.inclusion.hash&&E.getAddress(tx.from)===from&&BigInt(tx.nonce)===a.nonce&&
+  check(tx.hash===hash&&tx.blockHash===first.inclusion.hash&&tx.blockNumber===first.inclusion.number&&
+   quantity(tx.chainId)===p.chain&&E.getAddress(tx.from)===from&&BigInt(tx.nonce)===a.nonce&&
    E.keccak256(tx.input)===a.dataHash&&BigInt(tx.value)===0n&&(!a.to?tx.to===null:tx.to&&E.getAddress(tx.to)===a.to),'STEP_MISMATCH')
  }
  const head=await read("eth_getBlockByNumber",["latest",false])
  fresh(head,now())
- for(const [i,addr] of [p.amm,p.mandate,p.proofs].entries()){
+ check(await read('eth_getCode',[from,head.number])==='0x','TREASURY_MUST_BE_EOA')
+ await Promise.all([p.amm,p.mandate,p.proofs].map(async (addr,i)=>{
   const code=await read('eth_getCode',[addr,head.number])
   const exists=previous.length>(i===1?1:0)
   if(!exists)check(code==='0x'&&quantity(await read('eth_getTransactionCount',[addr,head.number]))===0,'DUPLICATE_CREATE')
   else runtime(artifact(['AtomicAMM','AtomicMandate','AtomicProofs'][i]),code)
- }
+ }))
  const get=async (addr,name,args=[])=>{
   const iface=new E.Interface(artifact(addr===p.amm?'AtomicAMM':addr===p.mandate?'AtomicMandate':'AtomicProofs').abi)
   const raw=await read('eth_call',[{to:addr,data:iface.encodeFunctionData(name,args)},head.number])
@@ -79,7 +92,9 @@ async function next(key,input,previous,read,now=Date.now,peer){
   const c=config[key],v=p.amm
   const checks=[[v,'paused',true],[v,'proofs',p.proofs],[p.proofs,'vault',v],
    [v,'base',c.eWrap],[v,'usd',c.eUsdc],[v,'unit',10n**18n],[v,'economicExposure',0n],
-   [v,'available',0n,[c.eUsdc]],[v,'target',p.limits.target],[v,'maxSize',p.limits.maxSize],
+   [v,'available',0n,[c.eUsdc]],[v,'available',0n,[c.eWrap]],
+   [v,'roleEpoch',previous.length>=3?1n:0n],[v,'proposedTreasury',E.ZeroAddress],
+   [v,'target',p.limits.target],[v,'maxSize',p.limits.maxSize],
    ...R.roles.slice(0,5).filter(r=>r!=='recoveryAdmin'||previous.length>=3).map(k=>[v,k,p.roles[k]])]
   if(previous.length>=2)checks.push([p.mandate,'vault',v],[p.mandate,'account',p.roles.account],
    [p.mandate,'reconciler',p.roles.reconciler],[p.mandate,'operator',E.ZeroAddress],
@@ -93,7 +108,8 @@ async function next(key,input,previous,read,now=Date.now,peer){
   if(!step)checks.push([p.mandate,'epoch',await get(v,'roleEpoch')],[p.mandate,'active',E.ZeroHash],
    [p.mandate,'pending',0n],[p.mandate,'riskConfigured',true],[p.mandate,'marginFresh',false])
   // Callers may group pinned getters using the existing read scheduler.
-  for(const [addr,name,value,args] of checks)check(await get(addr,name,args)===value,'STATE_MISMATCH_'+name)
+  await Promise.all(checks.map(async ([addr,name,value,args])=>
+   check(await get(addr,name,args)===value,'STATE_MISMATCH_'+name)))
  }
  const canonical=async()=>{
   check((await read('eth_getBlockByNumber',[head.number,false])).hash===head.hash,'REORG')
@@ -105,6 +121,9 @@ async function next(key,input,previous,read,now=Date.now,peer){
    receipts:previous,checkedAt:head.number,paused:true,operator:E.ZeroAddress,maySign:false,writes:0}
  }
  const tx={from,value:step.value,data:step.data,...(step.to?{to:step.to}:{})}
+ const output=await read('eth_call',[tx,head.number])
+ if(step.to)check(output==='0x','SIMULATION_MISMATCH')
+ else runtime(artifact(step.name),output)
  const gas=BigInt(await read('eth_estimateGas',[tx])),price=BigInt(await read('eth_gasPrice',[]))
  check(gas>0n&&price>0n&&BigInt(await read('eth_getBalance',[from,head.number]))>=gas*price,'GAS')
  for(const t of ['latest','pending'])check(BigInt(await read('eth_getTransactionCount',[from,t]))===step.nonce,'NONCE_BUSY')
@@ -132,4 +151,4 @@ if(require.main===module){
  const p=plan(process.argv[2],JSON.parse(fs.readFileSync(process.argv[3],'utf8')))
  console.log(JSON.stringify(p,(_,x)=>typeof x==='bigint'?String(x):x,2))
 }
-module.exports={plan,next,artifact,runtime}
+module.exports={plan,next,artifact,runtime,provenance}

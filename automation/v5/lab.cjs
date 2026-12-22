@@ -69,16 +69,35 @@ async function run(key){
    ['BalancaAMM','HedgeMandate'].map(n=>require('../../vault/forge-build.json').contracts[n+'.sol:'+n])
   const amm=new E.Contract(p.amm,contracts[0].abi,node),h=new E.Contract(p.mandate,contracts[1].abi,node)
   const out=lab['v'+version]={amm:p.amm,mandate:p.mandate,proofs:p.proofs,steps:[],trades:[]}
-  if(v)assert.equal((await v5.next(key,input,[],call)).step.dataHash,p.actions[0].dataHash)
+  // Two routes to the same isolated Anvil exercise validation, not provider independence.
+  const localPeer=(m,args)=>node.send(m,args)
+  if(v){
+   out.planHash=p.planHash
+   assert.notEqual(v5.plan(key,{...input,operator:trader}).planHash,p.planHash)
+   out.preflight=[]
+  }
   for(const a of p.actions){
+   if(v){
+    if(out.steps.length)await call('anvil_mine',['0x42','0x0'])
+    const hashes=out.steps.map(s=>s.hash)
+    const review=await v5.next(key,input,hashes,call,Date.now,localPeer)
+    assert.equal(review.step.dataHash,a.dataHash)
+    assert(!review.maySign&&!review.writes)
+    out.preflight.push({name:a.name,dataHash:a.dataHash,gas:review.gas})
+   }
    const res=await tx(a.from,a.to,a.data)
    assert.equal(BigInt((await call('eth_getTransactionByHash',[res.hash])).nonce),a.nonce)
    out.steps.push({name:a.name,...summary(res)})
   }
   if(v){
    await call('anvil_mine',['0x42','0x0'])
-   // Both transports point to the same Anvil. This exercises the API, not provider independence.
-   const localPeer=(m,args)=>node.send(m,args)
+   const modified=async(m,args)=>{
+    const v=await call(m,args)
+    if(m==='eth_getTransactionReceipt'&&args[0]===out.steps[3].hash)
+     v.logs[0].data=E.ZeroHash
+    return v
+   }
+   await assert.rejects(v5.next(key,input,out.steps.map(s=>s.hash),call,Date.now,modified),/EVENT_MISMATCH/)
    out.localConfiguration=await v5.next(key,input,out.steps.map(s=>s.hash),call,Date.now,localPeer)
    assert.equal(out.localConfiguration.paused,true)
   }

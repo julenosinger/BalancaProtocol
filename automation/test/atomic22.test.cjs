@@ -196,3 +196,22 @@ for(const key of ['testnet','mainnet'])test('edge throttling switches to one com
  assert.equal(r.quorum,false);assert.equal(r.edge.reasons[0],'RPC_THROTTLED')
  assert.equal((await run()).value,null);assert.equal(hits,2)
 })
+test('V5 review refuses stale plans, uncertain sends, duplicate history, identical RPCs and missing budget',()=>{
+ const {guard}=require('../v5/review.cjs'),p={planHash:id('v5')}
+ const intent={reviewedPlan:p.planHash,uncertain:false,hashes:[],maxStepWei:'12'},read=()=>{}
+ assert.equal(guard(p,intent,read),12n)
+ for(const patch of [{reviewedPlan:id('v4')},{uncertain:true},{uncertain:undefined},{hashes:[tx,tx]},
+  {hashes:[tx]},{hashes:[id('1'),'bad']},{maxStepWei:'1e8'},{maxStepWei:0}])
+  assert.throws(()=>guard(p,{...intent,...patch},read,read))
+ assert.equal(guard(p,{...intent,hashes:[tx]},read,()=>{}),12n)
+})
+test('V5 rejects stale compiler output, unknown source roots and wrong settings',()=>{
+ const {provenance}=require('../v5/plan.cjs')
+ const file='src/AtomicProofs.sol',keccak256=E.keccak256(require('node:fs').readFileSync(__dirname+'/../v5/'+file))
+ const m={compiler:{version:'0.8.30+commit.73712a01'},settings:{evmVersion:'paris',viaIR:true,optimizer:{enabled:true,runs:200},
+  metadata:{bytecodeHash:'none'},compilationTarget:{[file]:'AtomicProofs'}},sources:{[file]:{keccak256}}}
+ provenance('AtomicProofs',m)
+ assert.throws(()=>provenance('AtomicProofs',{...m,sources:{[file]:{keccak256:id('stale')}}}),/OUTDATED_ARTIFACT/)
+ assert.throws(()=>provenance('AtomicProofs',{...m,sources:{...m.sources,'../escape.sol':{keccak256}}}),/WRONG_SOURCE/)
+ assert.throws(()=>provenance('AtomicProofs',{...m,settings:{...m.settings,viaIR:false}}),/WRONG_BUILD/)
+})
