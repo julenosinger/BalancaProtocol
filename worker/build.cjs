@@ -22,15 +22,17 @@ const headers={
  'Content-Security-Policy':"default-src 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://testnet-rpc.elysium.kinetiq.xyz https://rpc.elysium.kinetiq.xyz https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz https://gateway-api.circle.com https://gateway-api-testnet.circle.com https://rpc.hyperliquid.xyz https://rpc.hyperliquid-testnet.xyz https://rpc.mainnet.arc.io https://rpc.testnet.arc.io; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'
 }
-const code=buildSync({stdin:{contents:`import {journal} from './worker/journal.mjs'
+const code=buildSync({stdin:{contents:`import {pilot} from './worker/pilot23.mjs'
+import {journal} from './worker/journal.mjs'
 import {protocol,tick} from './worker/protocol.mjs'
 import {wallet} from './worker/wallet.mjs'
 import {activation} from './worker/activation.mjs'
 import {atomic} from './worker/atomic.mjs'
 import {live,market} from './worker/live.mjs'
 const files=${JSON.stringify(files)}
-export default {async scheduled(event,env){await tick(env)},async fetch(req,env){
+export default {async scheduled(event,env){await tick(env)},async fetch(req,env,ctx){
  const path=new URL(req.url).pathname
+ if(path==='/api/v5/pilot')return pilot(req,env,ctx)
  if(path==='/api/wallet')return wallet(req)
  if(path==='/api/atomic')return atomic(req,env)
  if(path==='/api/activation')return activation(req,env)

@@ -19,17 +19,12 @@ const wallet=async rows=>{
  for(let i=0;i<rows.length;i+=5)result.push(...await Promise.all(rows.slice(i,i+5).map(row=>request(...row))))
  return result
 }
-const publicRead=async rows=>{
+const publicRead=require('../automation/v5/batch23.cjs').budget(async rows=>{
  const response=await fetch(p.rpc,{method:'POST',headers:{'Content-Type':'application/json'},
-  signal:AbortSignal.timeout(13000),body:JSON.stringify(rows.map(([method,params],id)=>({id,method,params,jsonrpc:'2.0'})))})
- check(response.ok,'RPC_UNAVAILABLE')
- const r=await response.json()
- return rows.map((_,i)=>{
-  const row=Array.isArray(r)&&r.find(x=>x.id===i)
-  check(row&&!row.error&&'result' in row,'RPC_REJECTED')
-  return row.result
- })
-}
+  signal:AbortSignal.timeout(13000),body:JSON.stringify(rows)})
+ if(!response.ok)throw Object.assign(Error('RPC_UNAVAILABLE'),{status:response.status})
+ return response.json()
+})
 const rpc=[wallet,publicRead]
 function show(){
  const {hashes,uncertain}=read(),a=p.actions[hashes.length]
@@ -86,8 +81,9 @@ async function init(){
   tell('Checking prior receipts, contract code, nonce, balance and gas…')
   const x=await review(p,j.hashes,rpc)
   if(x.complete){tell('All eight transactions finalized. V5 paused and empty. Operator revoked.');return}
-  ticket={index:j.hashes.length,at:Date.now(),gas:x.tx.gas,price:x.tx.gasPrice}
-  $('estimate').textContent='Estimate · '+x.estimate+' gas · wallet limit '+Number(x.tx.gas)+' at '+formatUnits(x.price,9)+' gwei · up to '+formatUnits(BigInt(x.tx.gas)*BigInt(x.price),18)+' HYPE'
+  const a=p.actions[j.hashes.length]
+  ticket={index:j.hashes.length,at:Date.now(),gas:a.gas,price:p.priceCapWei}
+  $('estimate').textContent='Estimate · '+x.estimate+' gas at '+formatUnits(x.price,9)+' gwei. Refreshes at confirmation within '+a.gas+' gas and 0.12 gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
   tell('Simulation passed. Confirm only these parameters in your wallet. Review expires in 60 seconds.')
  })
  $('confirm').onclick=()=>withLock(async()=>{
@@ -95,7 +91,8 @@ async function init(){
   check(prior&&!j.uncertain&&prior.index===j.hashes.length,'REVIEW_AGAIN')
   tell('Rechecking public state before opening the wallet…')
   const x=await review(p,j.hashes,rpc);await account()
-  check(Date.now()-prior.at<60000&&x.tx.gas===prior.gas&&x.tx.gasPrice===prior.price&&JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
+  check(Date.now()-prior.at<60000&&+x.tx.gas<=prior.gas&&BigInt(x.tx.gasPrice)<=BigInt(prior.price)&&JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
+  for(const {block} of x.views)require('../automation/v5/finality.cjs').fresh(block,Date.now())
   j.uncertain=true;save(j)
   let h
   try{h=await request('eth_sendTransaction',[x.tx])}

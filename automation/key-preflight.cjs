@@ -25,7 +25,7 @@ function checkIdentity(role,value,live,expected=pins){
  }
  return who
 }
-const names={witness:'WITNESS_PRIVATE_KEY',reconciler:'RECONCILER_PRIVATE_KEY'}
+const names=typeof ROLE23==='string'?{[ROLE23]:SECRET23}:{witness:'WITNESS_PRIVATE_KEY',reconciler:'RECONCILER_PRIVATE_KEY'}
 function publicPolicy(env,role){
  check(Object.hasOwn(names,role),'UNSUPPORTED_ROLE')
  const {vars,validate}=require('./config.cjs')
