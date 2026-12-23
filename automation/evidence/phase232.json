@@ -1,0 +1,1971 @@
+{
+  "phase": "2.3.2",
+  "branch": "feature/autonomous-protocol-engine",
+  "initial": "278e1bbe461b43bca18868bcec4a7526586c4be5",
+  "implementation": [
+    "9c9c2a7ec094b22738d44392ecacbb94667c516a",
+    "ad572ffd46a9fabb11ff2d5967a7589d634fada8",
+    "360564ea3f28c6f013284850d4a101f6d49fcac3",
+    "69416ff0cfe87607839b01b44e623181f2277910"
+  ],
+  "cloudflare": {
+    "workers": [
+      {
+        "name": "balanca-automation-preview",
+        "prior": "a6c0fbae-348a-4f1f-a0b2-01db3e17bbdd",
+        "current": "57fbf9cc-4a1a-45d4-bfa9-afec750db0bf",
+        "sha256": "d590372008866cb25ed2a8e4abf30017327d808e8ea836185b757d53d866f77b",
+        "match": true,
+        "bindingsUnchanged": true,
+        "bindings": [
+          "DB",
+          "LIVE",
+          "MAINNET_STATUS",
+          "TESTNET_STATUS",
+          "V5_RECONCILER",
+          "V5_REPORTER",
+          "V5_VERIFIER",
+          "V5_WITNESS"
+        ],
+        "workersDev": true
+      },
+      {
+        "name": "balanca-witness-testnet",
+        "prior": "337d49fe-7251-43e7-875e-cae1e90c4c0b",
+        "current": "d6754067-bed3-475e-bde4-7e9952be197c",
+        "sha256": "9a20af8bcec7a9f83ed1ab9f50557c31d7cee3f10d5d69d69214425b4b6e9b1b",
+        "match": true,
+        "bindingsUnchanged": true,
+        "bindings": [
+          "AMM_ADDRESS",
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DEDICATED_ACCOUNT",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "GAS_CEILING",
+          "HEDGE_MANDATE_ADDRESS",
+          "MARKET_ID",
+          "MAX_DAILY_WRITES",
+          "WITNESS_PRIVATE_KEY"
+        ],
+        "workersDev": false
+      },
+      {
+        "name": "balanca-reconciler-testnet",
+        "prior": "519c704c-df23-4e0c-8205-3e6213ff48af",
+        "current": "524a7297-de66-42b5-ad35-f965b9a9f7b2",
+        "sha256": "3a438c10b9bb05689a2d63a2740d20dfd4197804d53f37482e9af0e7ad0df5bf",
+        "match": true,
+        "bindingsUnchanged": true,
+        "bindings": [
+          "AMM_ADDRESS",
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DEDICATED_ACCOUNT",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "GAS_CEILING",
+          "HEDGE_MANDATE_ADDRESS",
+          "MARKET_ID",
+          "MAX_DAILY_WRITES",
+          "RECONCILER_PRIVATE_KEY"
+        ],
+        "workersDev": false
+      },
+      {
+        "name": "balanca-reporter-testnet",
+        "prior": "1ff6d406-003b-4e6c-8508-0fe5ede88f11",
+        "current": "0f8cda9d-16fc-4f47-965b-279ee751a51e",
+        "sha256": "592afa70924e19dbe371bf50f05f0fdc710dc6bb6bdaec6fd2f74ad798a83dcf",
+        "match": true,
+        "bindingsUnchanged": true,
+        "bindings": [
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES"
+        ],
+        "workersDev": false
+      },
+      {
+        "name": "balanca-verifier-testnet",
+        "prior": "f5f35b39-e61d-4907-8059-84b51601e1a1",
+        "current": "b9041b16-c584-4b6f-ae97-c6e171847925",
+        "sha256": "6d3dfe123dbaca3ea0f271aa8368ef5bdaecfaef7eb84702eaee765cda068aa4",
+        "match": true,
+        "bindingsUnchanged": true,
+        "bindings": [
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES"
+        ],
+        "workersDev": false
+      }
+    ],
+    "preview": "https://balanca-automation-preview.julenosinger.workers.dev",
+    "previewBeforeIdentityCostLabels": "fc46a353-4d21-416b-8954-d75deaaf00f2",
+    "unchangedMainnet": [
+      {
+        "name": "balanca-automation-mainnet",
+        "version": "b9d2b221-5897-41d8-ba5a-eb458d5fd73e",
+        "subdomain": false,
+        "bindings": [
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "CYCLES",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES",
+          "ORACLE",
+          "RECONCILER",
+          "WITNESS"
+        ]
+      },
+      {
+        "name": "balanca-oracle-mainnet",
+        "version": "05e33703-3c65-42e1-9776-1228670e5912",
+        "subdomain": false,
+        "bindings": [
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES",
+          "REPORTER",
+          "VERIFIER"
+        ]
+      },
+      {
+        "name": "balanca-reconciler-mainnet",
+        "version": "e0ae5341-7cfb-4fb0-a57e-3f6278ae1971",
+        "subdomain": false,
+        "bindings": [
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES"
+        ]
+      },
+      {
+        "name": "balanca-reporter-mainnet",
+        "version": "e7851d1d-3780-4abe-b96e-0ca648b5bbbd",
+        "subdomain": false,
+        "bindings": [
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES"
+        ]
+      },
+      {
+        "name": "balanca-verifier-mainnet",
+        "version": "c9cc047f-b63d-4cde-96a2-a3123dc20996",
+        "subdomain": false,
+        "bindings": [
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES"
+        ]
+      },
+      {
+        "name": "balanca-witness-mainnet",
+        "version": "366180cc-699f-4e65-b5d6-bf093bb2cfa1",
+        "subdomain": false,
+        "bindings": [
+          "AUTO_HEDGE_ENABLED",
+          "AUTOMATION_ENABLED",
+          "CHAIN_ID",
+          "DB",
+          "DRY_RUN",
+          "ENVIRONMENT",
+          "MAX_DAILY_WRITES"
+        ]
+      }
+    ],
+    "operatorWorkerProvisioned": false,
+    "privateTestnet": {
+      "AUTOMATION_ENABLED": false,
+      "AUTO_HEDGE_ENABLED": false,
+      "DRY_RUN": true,
+      "MAX_DAILY_WRITES": 0
+    },
+    "operationalBundlesPublished": false,
+    "d1MigrationsApplied": false,
+    "quoteServiceBindingsEnabled": false,
+    "intermediateTestnet": [
+      {
+        "name": "balanca-witness-testnet",
+        "id": "df0902e1-0af5-4e3e-b8bf-80edd3d51c52"
+      },
+      {
+        "name": "balanca-reconciler-testnet",
+        "id": "efb87211-ef36-4be8-9ad5-1564bbb129e1"
+      },
+      {
+        "name": "balanca-reporter-testnet",
+        "id": "96b04262-3370-4234-aee8-f218266bf137"
+      },
+      {
+        "name": "balanca-verifier-testnet",
+        "id": "f616340c-3ab0-4f35-9c13-a694589b2627"
+      }
+    ]
+  },
+  "implementationTree": "54bfdaf0bebb1236e24fed1f6fd2e6eec52d4d3c",
+  "implementationPaths": [
+    "automation/activation21/events.cjs",
+    "automation/activation21/expected.cjs",
+    "automation/activation21/public-ethers.mjs",
+    "automation/live.cjs",
+    "automation/test/admin232.test.cjs",
+    "automation/test/ceremony23.cjs",
+    "automation/test/deploy23.py",
+    "automation/test/dual-preview232.py",
+    "automation/test/operation-fixture232.cjs",
+    "automation/test/operational-anvil232.cjs",
+    "automation/test/operations232.test.cjs",
+    "automation/test/operator232.test.cjs",
+    "automation/test/pilot23.test.cjs",
+    "automation/test/portable232.test.cjs",
+    "automation/test/private232.cjs",
+    "automation/test/setup21.py",
+    "automation/test/ux231.cjs",
+    "automation/v5/admin232.cjs",
+    "automation/v5/audit232.cjs",
+    "automation/v5/build232.cjs",
+    "automation/v5/challenge232.cjs",
+    "automation/v5/compiler232.json",
+    "automation/v5/economics232.cjs",
+    "automation/v5/hash23.mjs",
+    "automation/v5/inspect23.cjs",
+    "automation/v5/lab.cjs",
+    "automation/v5/lease232.cjs",
+    "automation/v5/leases232.sql",
+    "automation/v5/manifest23.json",
+    "automation/v5/operations232.cjs",
+    "automation/v5/operator-ethers232.mjs",
+    "automation/v5/operator-service232.mjs",
+    "automation/v5/operator232.cjs",
+    "automation/v5/pack232.cjs",
+    "automation/v5/portable232.cjs",
+    "automation/v5/prepare.cjs",
+    "automation/v5/private23.cjs",
+    "automation/v5/quorum23.cjs",
+    "automation/v5/readout23.mjs",
+    "automation/v5/receipt23.cjs",
+    "automation/v5/rehearse23.cjs",
+    "automation/v5/service232.mjs",
+    "automation/v5/src/AtomicAMM.sol",
+    "automation/v5/state23.cjs",
+    "automation/v5/test/Pilot.t.sol",
+    "automation/v5/token-audit232.cjs",
+    "automation/v5/tokens23.cjs",
+    "automation/v5/treasury23.cjs",
+    "automation/v5/verify232.cjs",
+    "vault/atomic232.cjs",
+    "vault/forge-reader.js",
+    "vault/forge-ui.cjs",
+    "vault/liquidity-ui.cjs",
+    "vault/operation-log.cjs",
+    "vault/operations.cjs",
+    "vault/swap20.cjs",
+    "worker/build.cjs",
+    "worker/deploy23.cjs",
+    "worker/deploy23.html",
+    "worker/identities.cjs",
+    "worker/identities.html",
+    "worker/pilot23.mjs",
+    "worker/treasury-wallet.cjs",
+    "worker/v5quote232.mjs"
+  ],
+  "mainAtStart": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc",
+  "clock": "UTC seconds in EVM headers, milliseconds for sampler timestamps and ISO 8601 in verification jobs",
+  "deployments": {
+    "testnet": {
+      "tokens": {
+        "chain": 99801,
+        "number": 37748148,
+        "block": "0xc74bba5abd699fb57349fb41c94afd8ad8d43ddcbc051ce95daf67cd7c80e4a2",
+        "wrapper": "0x88B0e068f77Cb73157dc27C78C80CbcFDb21e24f",
+        "beacon": "0x03BE231DfF6da11F7E0F320bCCb3eEafaDb54DFF",
+        "usdc": "0x49735D0A84434efE861ACc9C62a4dcF43E53eC81",
+        "decimals": [
+          18,
+          6
+        ],
+        "hashes": {
+          "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+          "0x7D29d8047B905000459c0E80c34a26CeedcB47b2": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+          "0x88B0e068f77Cb73157dc27C78C80CbcFDb21e24f": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f",
+          "0x03BE231DfF6da11F7E0F320bCCb3eEafaDb54DFF": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+          "0x49735D0A84434efE861ACc9C62a4dcF43E53eC81": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+        }
+      },
+      "publicProbe": {
+        "start": 1797989002223,
+        "observed": 1797989009574,
+        "key": "testnet",
+        "chain": 99801,
+        "number": 37752949,
+        "hash": "0xf0dfd85a889361b0daa62b65085d5aaa3f7e57567b7c532d5a491abf40ced7b7",
+        "time": 1797989008,
+        "gasPrice": "100000000",
+        "arbSys": {
+          "address": "0x0000000000000000000000000000000000000064",
+          "id": "99801",
+          "height": "37752949",
+          "parent": "0x09d99f66d00bcde52c4eb8b1fc3a399a4173466198cc774c947cd66f94315e17",
+          "arbOS": "116"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "fields": {
+          "paused": "false",
+          "revision": "10",
+          "hedgeMandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+          "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+          "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+          "referenceTime": "0"
+        },
+        "reserves": [
+          {
+            "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "reserve": "4000000000000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0",
+            "actual": "4000000000000000"
+          },
+          {
+            "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "reserve": "5000000",
+            "committed": "0",
+            "hedge": "0",
+            "fees": "0",
+            "actual": "5000000"
+          }
+        ],
+        "writes": 0
+      },
+      "marketSample": {
+        "chain": 99801,
+        "source": "Alchemy",
+        "started": 1797989011938,
+        "completed": 1797989014797,
+        "maySign": false,
+        "writes": 0,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "100000000000000000000",
+          "mark": "56164500000000000000",
+          "funding": "0",
+          "issues": [],
+          "index": 135,
+          "openInterest": "34680000000000000000",
+          "received": 1797989012647
+        },
+        "externalL1Read": {
+          "height": "0x45994fd",
+          "hash": "0x7927d9f7232520f53ce06af8e8f7a078e484ea9435c035701433535c3be84e41",
+          "time": 1797989012000,
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "position": "0",
+          "free": "0",
+          "chain": 998,
+          "index": 135,
+          "mark": "56164500000000000000",
+          "oracle": "100000000000000000000"
+        },
+        "priceUnits": "1e18",
+        "oracle": {
+          "issues": [
+            "PRICE_DIVERGENCE"
+          ],
+          "ready": false,
+          "divergenceBps": 4384
+        }
+      },
+      "status": "PARTIAL_DEPLOYMENT",
+      "confirmationSource": "Canonical receipt, matching header and transaction index, finalized RPC tag. Single direct RPC audit. Wallet reviews require both views.",
+      "v5": {
+        "chain": 99801,
+        "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+        "source": "https://testnet-rpc.elysium.kinetiq.xyz",
+        "observed": 1797989952996,
+        "head": {
+          "number": 37755269,
+          "hash": "0xccb097583fe6c0c086410f684fc0d137ca816f096acb6ccaac556587a6f7bd75",
+          "time": 1797989946
+        },
+        "finalized": {
+          "number": 37753491,
+          "hash": "0x7952ed58c1684735f473d577e51a9a3ef8f93969b41d9e7244a7cfe28a71389a",
+          "time": 1797989209
+        },
+        "nonce": 18,
+        "pending": 18,
+        "gasWei": "100000000",
+        "balanceWei": "7388947774040000",
+        "runtime": {
+          "amm": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+          "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8",
+          "mandate": null
+        },
+        "steps": [
+          {
+            "name": "AtomicAMM",
+            "nonce": 17,
+            "from": "0x01de545e8fea5ecaab78ec2c09e6d98117f7687d",
+            "address": "0xf68265ee107d6abfc9f03bf1e6268be0edf1c3ac",
+            "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+            "value": "0x0",
+            "inputHash": "0xb234a36eeab6c465dffed4e2157c32c8f0f81353e5f461f7637a0d69c31587da",
+            "status": "0x1",
+            "gas": 8204455,
+            "gasPriceWei": "100000000",
+            "feeWei": "820445500000000",
+            "block": 37752498,
+            "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+            "timestamp": 1797988811,
+            "canonical": true,
+            "finalized": true,
+            "logs": [
+              {
+                "address": "0xf68265ee107d6abfc9f03bf1e6268be0edf1c3ac",
+                "topics": [
+                  "0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258"
+                ],
+                "data": "0x00000000000000000000000001de545e8fea5ecaab78ec2c09e6d98117f7687d"
+              }
+            ]
+          }
+        ],
+        "state": {
+          "paused": true,
+          "revision": "0",
+          "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+          "mandate": "0x0000000000000000000000000000000000000000",
+          "ledger": [
+            {
+              "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+              "actual": "0",
+              "tracked": "0"
+            },
+            {
+              "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+              "actual": "0",
+              "tracked": "0"
+            }
+          ]
+        },
+        "missingNonces": 0,
+        "writes": 0
+      },
+      "v4": {
+        "block": {
+          "hash": "0x0d9813746fc32fa5b2a5d1968c0285446fcb268b5a5f687add8196e55a1fe441",
+          "number": "0x2401080",
+          "timestamp": "0x6b2b2294"
+        },
+        "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+        "mandate": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "2",
+        "marginFresh": false,
+        "positionFresh": false,
+        "minMargin": "10000000",
+        "referenceTime": "0",
+        "referencePrice": "0",
+        "revision": "10",
+        "paused": false
+      },
+      "firstSimulation": {
+        "scope": "SINGLE_SOURCE_ETH_CALL_ONLY",
+        "maySign": false,
+        "sent": 0,
+        "started": 1797988520276,
+        "elapsedMs": 8576,
+        "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+        "gas": 8271575,
+        "priceWei": 100000000,
+        "block": "0x2400be4",
+        "hash": "0x0f65e2e74ff63f075998fc82fb12b90186de00ff0b477eaeebbd4293e68a4a5c"
+      },
+      "sourceVerification": [
+        {
+          "isJobCompleted": true,
+          "verificationId": "e15a3cc9-4de5-4ebf-95f7-d53cc31c2667",
+          "jobStartTime": "2026-12-23T01:27:56Z",
+          "jobFinishTime": "2026-12-23T01:28:11Z",
+          "compilationTime": "7060",
+          "contract": {
+            "match": "match",
+            "creationMatch": "match",
+            "runtimeMatch": "match",
+            "chainId": "99801",
+            "address": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+            "verifiedAt": "2026-12-23T01:28:11Z",
+            "matchId": "63049576"
+          }
+        },
+        {
+          "isJobCompleted": true,
+          "verificationId": "5eb9bddb-5bc5-435b-a3bc-8fa0d54a5b61",
+          "jobStartTime": "2026-12-23T01:28:32Z",
+          "jobFinishTime": "2026-12-23T01:28:35Z",
+          "compilationTime": "2659",
+          "contract": {
+            "match": "match",
+            "creationMatch": "match",
+            "runtimeMatch": "match",
+            "chainId": "99801",
+            "address": "0x24CDa32933878143D7D9cE55C4084E724fe27889",
+            "verifiedAt": "2026-12-23T01:28:35Z",
+            "matchId": "63049596"
+          }
+        }
+      ],
+      "finalizedPolling": [
+        {
+          "observed": 1797989116763,
+          "head": 37753198,
+          "final": 37751197,
+          "finalHash": "0x6960ce1e73b4a7eea3a22f62275da4e1daa2b989a1af9ea89ad0f45d887a2b04",
+          "confirmedNonce": 18,
+          "pending": 18,
+          "canonical": true
+        },
+        {
+          "observed": 1797989153999,
+          "head": 37753308,
+          "final": 37751197,
+          "finalHash": "0x6960ce1e73b4a7eea3a22f62275da4e1daa2b989a1af9ea89ad0f45d887a2b04",
+          "confirmedNonce": 18,
+          "pending": 18,
+          "canonical": true
+        },
+        {
+          "observed": 1797989190867,
+          "head": 37753432,
+          "final": 37751197,
+          "finalHash": "0x6960ce1e73b4a7eea3a22f62275da4e1daa2b989a1af9ea89ad0f45d887a2b04",
+          "confirmedNonce": 18,
+          "pending": 18,
+          "canonical": true
+        },
+        {
+          "observed": 1797989228166,
+          "head": 37753540,
+          "final": 37751197,
+          "finalHash": "0x6960ce1e73b4a7eea3a22f62275da4e1daa2b989a1af9ea89ad0f45d887a2b04",
+          "confirmedNonce": 18,
+          "pending": 18,
+          "canonical": true
+        },
+        {
+          "observed": 1797989265359,
+          "head": 37753634,
+          "final": 37753491,
+          "finalHash": "0x7952ed58c1684735f473d577e51a9a3ef8f93969b41d9e7244a7cfe28a71389a",
+          "confirmedNonce": 18,
+          "pending": 18,
+          "canonical": true
+        }
+      ],
+      "privateDiagnostics": {
+        "scope": "DIAGNOSTIC_ONLY",
+        "chain": 99801,
+        "version": "2.3",
+        "observations": [
+          {
+            "chain": 99801,
+            "role": "witness",
+            "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+            "expected": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+            "maySign": false,
+            "writes": 0,
+            "identity": "MATCH",
+            "authorizedOnChain": false,
+            "started": 1797988985468,
+            "observedAt": 1797988992377,
+            "contract": "PARTIAL_DEPLOYMENT",
+            "prices": {
+              "asset": "HYPE",
+              "index": 135,
+              "szDecimals": 2,
+              "hyperChain": 998,
+              "block": "0x45994e3",
+              "hash": "0xd9b30aa17eabc3c92e466dd5dbf4a33ede2e981c474a5ad2839ccb6ca8e263b0",
+              "time": 1797988986000,
+              "infoAt": 1797988986407,
+              "mark": "56164500000000000000",
+              "oracle": "100000000000000000000",
+              "externalMark": "56164500000000000000",
+              "externalOracle": "100000000000000000000",
+              "funding": "0",
+              "divergenceBps": 4384,
+              "agree": true,
+              "validSpread": false,
+              "sameEconomicSource": true
+            },
+            "orders": 0,
+            "info": {
+              "time": 1797988985503,
+              "position": "0",
+              "margin": "0"
+            },
+            "l1Read": {
+              "time": 1797988986000,
+              "position": "0",
+              "margin": "0"
+            },
+            "issues": [
+              "PRICE_DIVERGENCE"
+            ]
+          },
+          {
+            "chain": 99801,
+            "role": "reconciler",
+            "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+            "expected": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+            "maySign": false,
+            "writes": 0,
+            "identity": "MATCH",
+            "authorizedOnChain": false,
+            "started": 1797988986921,
+            "observedAt": 1797988991543,
+            "contract": "PARTIAL_DEPLOYMENT",
+            "prices": {
+              "asset": "HYPE",
+              "index": 135,
+              "szDecimals": 2,
+              "hyperChain": 998,
+              "block": "0x45994e4",
+              "hash": "0x772a08e7ce76ded59bb29b543f9ee0419b11fb44f712c4467fdbb913bbf0501c",
+              "time": 1797988987000,
+              "infoAt": 1797988987504,
+              "mark": "56164500000000000000",
+              "oracle": "100000000000000000000",
+              "externalMark": "56164500000000000000",
+              "externalOracle": "100000000000000000000",
+              "funding": "0",
+              "divergenceBps": 4384,
+              "agree": true,
+              "validSpread": false,
+              "sameEconomicSource": true
+            },
+            "orders": 0,
+            "info": {
+              "time": 1797988986881,
+              "position": "0",
+              "margin": "0"
+            },
+            "l1Read": {
+              "time": 1797988987000,
+              "position": "0",
+              "margin": "0"
+            },
+            "issues": [
+              "PRICE_DIVERGENCE"
+            ]
+          },
+          {
+            "chain": 99801,
+            "role": "reporter",
+            "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+            "expected": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+            "maySign": false,
+            "writes": 0,
+            "identity": "NOT_CONFIGURED",
+            "authorizedOnChain": false,
+            "started": 1797988988369,
+            "observedAt": 1797988993427,
+            "contract": "PARTIAL_DEPLOYMENT",
+            "prices": {
+              "asset": "HYPE",
+              "index": 135,
+              "szDecimals": 2,
+              "hyperChain": 998,
+              "block": "0x45994e5",
+              "hash": "0xf171c89754efa30d77031a1ecee8bc7b38f403188f1154b950a84c7fe1330a04",
+              "time": 1797988988000,
+              "infoAt": 1797988988932,
+              "mark": "56164500000000000000",
+              "oracle": "100000000000000000000",
+              "externalMark": "56164500000000000000",
+              "externalOracle": "100000000000000000000",
+              "funding": "0",
+              "divergenceBps": 4384,
+              "agree": true,
+              "validSpread": false,
+              "sameEconomicSource": true
+            },
+            "orders": 0,
+            "info": {
+              "time": 1797988988312,
+              "position": "0",
+              "margin": "0"
+            },
+            "l1Read": {
+              "time": 1797988988000,
+              "position": "0",
+              "margin": "0"
+            },
+            "issues": [
+              "PRICE_DIVERGENCE"
+            ]
+          },
+          {
+            "chain": 99801,
+            "role": "verifier",
+            "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+            "expected": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+            "maySign": false,
+            "writes": 0,
+            "identity": "NOT_CONFIGURED",
+            "authorizedOnChain": false,
+            "started": 1797988989822,
+            "observedAt": 1797988993083,
+            "contract": "PARTIAL_DEPLOYMENT",
+            "prices": {
+              "asset": "HYPE",
+              "index": 135,
+              "szDecimals": 2,
+              "hyperChain": 998,
+              "block": "0x45994e6",
+              "hash": "0xb014768af72a71e568fb9beea5e2da9ca84c31e44d891a842a3209d1f6a58dd1",
+              "time": 1797988989000,
+              "infoAt": 1797988990624,
+              "mark": "56164500000000000000",
+              "oracle": "100000000000000000000",
+              "externalMark": "56164500000000000000",
+              "externalOracle": "100000000000000000000",
+              "funding": "0",
+              "divergenceBps": 4384,
+              "agree": true,
+              "validSpread": false,
+              "sameEconomicSource": true
+            },
+            "orders": 0,
+            "info": {
+              "time": 1797988989747,
+              "position": "0",
+              "margin": "0"
+            },
+            "l1Read": {
+              "time": 1797988989000,
+              "position": "0",
+              "margin": "0"
+            },
+            "issues": [
+              "PRICE_DIVERGENCE"
+            ]
+          }
+        ],
+        "blocked": [
+          "SIGNING_DISABLED",
+          "NO_VERIFIED_GENESIS",
+          "PRICE_DIVERGENCE",
+          "REPORTER_NOT_READY",
+          "VERIFIER_NOT_READY"
+        ],
+        "asOf": 1797988993440,
+        "maySign": false,
+        "writes": 0
+      },
+      "nextSimulation": {
+        "source": "https://testnet-rpc.elysium.kinetiq.xyz",
+        "mode": "SINGLE_SOURCE_READ_ONLY",
+        "nonce": 18,
+        "block": 37754753,
+        "hash": "0xc61d77c6e0519a5adf715e516c4ef03be81f1ac446bebc364a1c05c7444b5e99",
+        "observed": 1797989723354,
+        "estimatedGas": 3843343,
+        "gasPriceWei": 100020000,
+        "runtimeReturned": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+        "calldataHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a",
+        "contractExists": false,
+        "writes": 0
+      },
+      "nextReviewCaveat": "RPC_THROTTLED on extended read. Pinned eth_call and estimateGas then succeeded. No second wallet review claimed.",
+      "scope": {
+        "roles": {
+          "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+          "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+          "recoveryAdmin": "0x698717129dDD6Ea853802a8927E4a590710655D6",
+          "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+          "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+          "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+          "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+          "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+          "operator": "0x39fFB37776Ca2B8B9AE9642221F88B673c0F066f"
+        },
+        "limits": {
+          "target": "4000000000000000",
+          "maxSize": "500000000000000",
+          "minInventory": "0",
+          "maxInventory": "10000000000000000",
+          "maxGrossExposure": "20000000000000000",
+          "maxSkew": "6000000000000000",
+          "dailyVolumeLimit": "2000000000000000",
+          "maxPosition": "10000000000000000",
+          "maxResidual": "5000000000000000",
+          "minMargin": "10000000",
+          "dailyLimit": "2000000000000000",
+          "nonce": "17"
+        },
+        "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+        "priceCapWei": "120000000",
+        "expectedRuntime": {
+          "amm": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+          "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+          "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+        },
+        "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+        "proofs": "0x24CDa32933878143D7D9cE55C4084E724fe27889",
+        "mandate": "0x495345867327EDC68116497b1e2fF46C788364B0"
+      },
+      "steps": [
+        {
+          "name": "AtomicAMM",
+          "nonce": "17",
+          "dataHash": "0xb234a36eeab6c465dffed4e2157c32c8f0f81353e5f461f7637a0d69c31587da",
+          "gas": 10200000,
+          "value": "0x0",
+          "to": null,
+          "args": [
+            "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+            "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+            "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+            "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+            "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+            "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+            "4000000000000000",
+            "500000000000000"
+          ]
+        },
+        {
+          "name": "AtomicMandate",
+          "nonce": "18",
+          "dataHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a",
+          "gas": 5000000,
+          "value": "0x0",
+          "to": null,
+          "args": [
+            "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+            "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+            "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383"
+          ]
+        },
+        {
+          "name": "setGuardians",
+          "nonce": "19",
+          "dataHash": "0x8886d6f3ee2cd64f27bc4401477b51ca765c0848dd050c37566038b7da969ef1",
+          "gas": 200000,
+          "value": "0x0",
+          "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+          "args": [
+            "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+            "0x698717129dDD6Ea853802a8927E4a590710655D6"
+          ]
+        },
+        {
+          "name": "setLimits",
+          "nonce": "20",
+          "dataHash": "0x882d5c1ce318180ac4f793b0f0ec47839bcb0b12e4a93c41c468ad3e15236e37",
+          "gas": 200000,
+          "value": "0x0",
+          "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+          "args": [
+            "0",
+            "10000000000000000",
+            "20000000000000000",
+            "6000000000000000",
+            "2000000000000000"
+          ]
+        },
+        {
+          "name": "setRisk",
+          "nonce": "21",
+          "dataHash": "0x3a9609f4f95e9da369452179b7a42d34880abe4e4e4433dd7d996bc9467015e5",
+          "gas": 200000,
+          "value": "0x0",
+          "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+          "args": [
+            "10000000000000000",
+            "5000000000000000",
+            "10000000",
+            "2000000000000000"
+          ]
+        },
+        {
+          "name": "bindMandate",
+          "nonce": "22",
+          "dataHash": "0xe8818f8d9167f3f5074119b2dba5a61d124deade5d1c0561cb3a53f335c9ca96",
+          "gas": 200000,
+          "value": "0x0",
+          "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+          "args": [
+            "0x495345867327EDC68116497b1e2fF46C788364B0"
+          ]
+        },
+        {
+          "name": "rotateObserver",
+          "nonce": "23",
+          "dataHash": "0x033cc25e00f0392712b1e77db53c051e14a121a484a8999421c4c9a39bc26eca",
+          "gas": 200000,
+          "value": "0x0",
+          "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+          "args": [
+            "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+            "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4"
+          ]
+        },
+        {
+          "name": "configure",
+          "nonce": "24",
+          "dataHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24",
+          "gas": 200000,
+          "value": "0x0",
+          "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+          "args": [
+            "0x0000000000000000000000000000000000000000",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    "mainnet": {
+      "tokens": {
+        "chain": 99901,
+        "number": 29696707,
+        "block": "0xf22029d3b33accbfee3cd3bf1db029bf94e7a5389b9e9eb13c9ec5d2c0694a03",
+        "wrapper": "0xf098387f303B6bBfE9dA7CB16F70639b76430542",
+        "beacon": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+        "usdc": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+        "decimals": [
+          18,
+          6
+        ],
+        "hashes": {
+          "0xbA876237B0F021A6c6D852d6c26E107997cC5E81": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+          "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+          "0xf098387f303B6bBfE9dA7CB16F70639b76430542": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f",
+          "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+          "0xbD080eeF044a3E6226757487C5cef33568AfEfD6": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+        }
+      },
+      "publicProbe": {
+        "start": 1797988993599,
+        "observed": 1797988996912,
+        "key": "mainnet",
+        "chain": 99901,
+        "number": 29713496,
+        "hash": "0xccb4ba76691c7fede551fe699166c118187f5fc56e61d836109b7c360c8ed0e5",
+        "time": 1797988996,
+        "gasPrice": "500000000",
+        "arbSys": {
+          "address": "0x0000000000000000000000000000000000000064",
+          "id": "99901",
+          "height": "29713496",
+          "parent": "0xf1e95f20852e96ce00c79df422608882dbdf7636acbeb371c91ea410df8bf759",
+          "arbOS": "116"
+        },
+        "writes": 0
+      },
+      "marketSample": {
+        "chain": 99901,
+        "source": "Hyperliquid Info + HyperEVM L1Read",
+        "started": 1797989000767,
+        "completed": 1797989002002,
+        "maySign": false,
+        "writes": 0,
+        "info": {
+          "szDecimals": 2,
+          "oracle": "67286500000000000000",
+          "mark": "67282000000000000000",
+          "funding": "12500000000000",
+          "issues": [],
+          "index": 159,
+          "openInterest": "19010452639999982000000000",
+          "received": 1797989001018
+        },
+        "externalL1Read": {
+          "height": "0x3418be5",
+          "hash": "0x79de65c798864d2609bfcb15bf083d27d21877659ed110b6938f31628ffd79b7",
+          "time": 1797989000000,
+          "chain": 999,
+          "index": 159,
+          "mark": "67282000000000000000",
+          "oracle": "67269000000000000000"
+        },
+        "priceUnits": "1e18",
+        "oracle": {
+          "issues": [],
+          "ready": true,
+          "divergenceBps": 1
+        }
+      },
+      "status": "AWAITING_MAINNET_IDENTITIES_AND_LIMITS",
+      "deployment": null,
+      "receipts": [],
+      "approvedBudget": null
+    }
+  },
+  "publicExecution": {
+    "ownerTransactionsInThisPlan": 1,
+    "assistantBroadcasts": 0,
+    "v5PublicProof": false,
+    "v5PublicReconciliation": false,
+    "v5PublicSwap": false,
+    "v5PublicHedge": false,
+    "v4Writes": 0
+  },
+  "inputs": {
+    "manifest23.json": "0d1bf0f3d3f972254f20c1dc06f658fa9ae1b5fbc655a2270d1ca8535c2cba3a",
+    "compiler232.json": "95413755c66889602e3b5f6ba44c450fdafb56c4fb5b6b838d32bb8f4ab537e9",
+    "src/AtomicAMM.sol": "adfc799ad975302b912a2fd7573f0984fd27b195be0ae2f50248d34db516d47b",
+    "src/AtomicMandate.sol": "382b16d645c8e29a1dfb1b3aa6bbec3b9b9e689eaa6be70ae1ff1209b6f96de3",
+    "src/AtomicProofs.sol": "a1865db9ea73f81208cde3183da204b03bcf2b93eaee5a9bc2b887ee0629cb72"
+  },
+  "testnetCheckpointUTC": "2026-12-23T01:39:12.996000+00:00",
+  "tests": {
+    "baseline": {
+      "node": 691,
+      "app": 254,
+      "automation": 437,
+      "foundry": 47,
+      "fuzz": 768,
+      "invariantCalls": 2048,
+      "browserSuites": 10,
+      "visual": 128
+    },
+    "final": {
+      "node": 729,
+      "app": 254,
+      "automation": 475,
+      "foundry": 50,
+      "fuzz": 1024,
+      "invariantCalls": 2048,
+      "invariantReverts": 0,
+      "browserSuites": 10,
+      "visual": {
+        "images": 128,
+        "identical": 128,
+        "changed": [],
+        "unexpected": []
+      }
+    },
+    "lastExitBySuite": {
+      "integration": 0,
+      "manual": 0,
+      "vault": 0,
+      "testnet": 0,
+      "mainnet": 0,
+      "local": 0,
+      "localmain": 0,
+      "node": 0,
+      "default": 0,
+      "atomic": 0,
+      "private": 0,
+      "zero": 0,
+      "trading": 0,
+      "environments.browser.py": 0,
+      "ux": 0,
+      "execution.browser.py": 0,
+      "hardening.browser.py": 0,
+      "live.browser.py": 0,
+      "multi.browser.py": 0,
+      "wallet": 0,
+      "position.browser.py": 0,
+      "reserve.browser.py": 0,
+      "review.browser.py": 0,
+      "unified.browser.py": 0,
+      "verify.browser.py": 0,
+      "walletmain": 0,
+      "visual": 0,
+      "v5-testnet": 0,
+      "v5-mainnet": 0,
+      "swap-testnet": 0,
+      "swap-mainnet": 0,
+      "public-setup21": 0,
+      "public-deploy23": 0,
+      "public-market-preview20": 0,
+      "workers": 0,
+      "public-liquidity-preview19": 1,
+      "public-live-preview": 1,
+      "public-dual": 0,
+      "auto": 0,
+      "build": 0,
+      "runtime": 0,
+      "post": 0,
+      "runtimepost": 0,
+      "verify": 0,
+      "worker": 0,
+      "activation": 0,
+      "oracle": 0,
+      "private232": 0,
+      "setup21-final": 0,
+      "dualfinal": 0
+    },
+    "additionalHistoricalLiveFailures": {
+      "liquidity-preview19.py:33": "expects Paused, real state Open",
+      "live-preview.py:70": "expects $0.00 and zero exposure, observed $5.22 and 0.004 HYPE"
+    },
+    "publicPreviewFinal": {
+      "ledger": [
+        "#37755030 · 2026-12-23 01:37:24 UTC",
+        "0.004",
+        "5",
+        "0.1%",
+        "$5.22"
+      ],
+      "net": "0.004 HYPE",
+      "testnet": "Connect the Testnet Treasury and review each transaction before signing.",
+      "mainnet": "Import the public roles.json from Mainnet setup. Use the original file to recover a deployment."
+    },
+    "setupBrowserLocalFixtureOnPreview": {
+      "fixture": true,
+      "reads": 26,
+      "wallet": [
+        "eth_chainId",
+        "eth_requestAccounts",
+        "eth_chainId"
+      ],
+      "layoutChecks": 12,
+      "identities": 9,
+      "exported": true
+    },
+    "localOnly": {
+      "testnet": {
+        "fixtures": [
+          "tokens",
+          "roles",
+          "arbSys",
+          "exchange",
+          "inclusion delay"
+        ],
+        "publicWrites": 0,
+        "evmChain": 99801,
+        "walletCeremonyGas": [
+          8198994,
+          3808248,
+          106852,
+          51525,
+          83309,
+          63196,
+          118195,
+          69024
+        ],
+        "walletTotalGas": 12499343,
+        "operations": [
+          {
+            "mode": "buy",
+            "gas": 491699,
+            "signatures": 4,
+            "hash": "0x0db43193669a36a1c6481f07469523261ef5a3a822f2a6cf30e3b6201fc7590e",
+            "sequence": "3"
+          },
+          {
+            "mode": "sell",
+            "gas": 491642,
+            "signatures": 4,
+            "hash": "0xa7dc21e677d8038c60ef6b49f2b1c197b11e207f8a2eee127f9ff104ee0dafb9",
+            "sequence": "4"
+          },
+          {
+            "mode": "reconcile",
+            "gas": 344588,
+            "signatures": 2,
+            "hash": "0x6448864654e5fedf31ebd49325bcf497fbed670710bc40c5be7237b7fb6dd6ee",
+            "sequence": "5"
+          }
+        ],
+        "reorg": "REORG"
+      },
+      "mainnet": {
+        "fixtures": [
+          "tokens",
+          "roles",
+          "arbSys",
+          "exchange",
+          "inclusion delay"
+        ],
+        "publicWrites": 0,
+        "evmChain": 99901,
+        "walletCeremonyGas": [
+          8199006,
+          3808260,
+          106840,
+          51537,
+          83309,
+          63196,
+          118195,
+          69024
+        ],
+        "walletTotalGas": 12499367,
+        "operations": [
+          {
+            "mode": "buy",
+            "gas": 491774,
+            "signatures": 4,
+            "hash": "0x6a24aa3baf58b571c6df110b0686cdf201157b240695b74eacf0d523640dafa4",
+            "sequence": "3"
+          },
+          {
+            "mode": "sell",
+            "gas": 491708,
+            "signatures": 4,
+            "hash": "0xb4bc1566fecbb1effbca23609519712a5cf1f518f662829ade8d228f1fe65ddd",
+            "sequence": "4"
+          },
+          {
+            "mode": "reconcile",
+            "gas": 344615,
+            "signatures": 2,
+            "hash": "0x26fae01aad932789a09d1e1d47fd55e5eccf0a30f80e31ffd6b4ecfb8699259c",
+            "sequence": "5"
+          }
+        ],
+        "reorg": "REORG"
+      }
+    },
+    "additionalVisualDiffs": [
+      {
+        "case": "deploy-1440-Dark.png",
+        "sizes": [
+          [
+            1060,
+            1222
+          ],
+          [
+            1060,
+            1254
+          ]
+        ]
+      },
+      {
+        "case": "deploy-1440-Light.png",
+        "sizes": [
+          [
+            1060,
+            1222
+          ],
+          [
+            1060,
+            1254
+          ]
+        ]
+      },
+      {
+        "case": "deploy-1440-System.png",
+        "sizes": [
+          [
+            1060,
+            1222
+          ],
+          [
+            1060,
+            1254
+          ]
+        ]
+      },
+      {
+        "case": "deploy-1920-Dark.png",
+        "sizes": [
+          [
+            1060,
+            1222
+          ],
+          [
+            1060,
+            1254
+          ]
+        ]
+      },
+      {
+        "case": "deploy-1920-Light.png",
+        "sizes": [
+          [
+            1060,
+            1222
+          ],
+          [
+            1060,
+            1254
+          ]
+        ]
+      },
+      {
+        "case": "deploy-1920-System.png",
+        "sizes": [
+          [
+            1060,
+            1222
+          ],
+          [
+            1060,
+            1254
+          ]
+        ]
+      },
+      {
+        "case": "deploy-390-Dark.png",
+        "sizes": [
+          [
+            360,
+            1877
+          ],
+          [
+            360,
+            1908
+          ]
+        ]
+      },
+      {
+        "case": "deploy-390-Light.png",
+        "sizes": [
+          [
+            360,
+            1877
+          ],
+          [
+            360,
+            1908
+          ]
+        ]
+      },
+      {
+        "case": "deploy-390-System.png",
+        "sizes": [
+          [
+            360,
+            1877
+          ],
+          [
+            360,
+            1908
+          ]
+        ]
+      },
+      {
+        "case": "deploy-768-Dark.png",
+        "sizes": [
+          [
+            708,
+            1306
+          ],
+          [
+            708,
+            1339
+          ]
+        ]
+      },
+      {
+        "case": "deploy-768-Light.png",
+        "sizes": [
+          [
+            708,
+            1306
+          ],
+          [
+            708,
+            1339
+          ]
+        ]
+      },
+      {
+        "case": "deploy-768-System.png",
+        "sizes": [
+          [
+            708,
+            1306
+          ],
+          [
+            708,
+            1339
+          ]
+        ]
+      },
+      {
+        "case": "liquidity-768-Dark.png",
+        "pixels": 1,
+        "maxChannel": 1
+      },
+      {
+        "case": "swap-390-Dark.png",
+        "pixels": 1,
+        "maxChannel": 1
+      },
+      {
+        "case": "swap-768-Dark.png",
+        "pixels": 15,
+        "maxChannel": 1
+      },
+      {
+        "case": "withdraw-1440-Light.png",
+        "pixels": 1,
+        "maxChannel": 1
+      },
+      {
+        "case": "withdraw-1920-Light.png",
+        "pixels": 1,
+        "maxChannel": 1
+      },
+      {
+        "case": "withdraw-390-Dark.png",
+        "pixels": 1,
+        "maxChannel": 1
+      },
+      {
+        "case": "withdraw-768-System.png",
+        "pixels": 1,
+        "maxChannel": 1
+      }
+    ],
+    "additionalScreens": 60
+  },
+  "visualChecks": {
+    "beforeAfterSha256": {
+      "1440x900-Dark-balance": [
+        "3597ce62abb2887cb90575510343b45dbd0cf692f8a54e89880c4744fd936149",
+        "3597ce62abb2887cb90575510343b45dbd0cf692f8a54e89880c4744fd936149"
+      ],
+      "1440x900-Dark-events": [
+        "46d9e2b9d63621821a20b6edee18f2fde3d381ca619bcd9548b9b1bf95d78e69",
+        "46d9e2b9d63621821a20b6edee18f2fde3d381ca619bcd9548b9b1bf95d78e69"
+      ],
+      "1440x900-Dark-home": [
+        "265f35f6913c76bece1364bf22ee95cc818ddcf9b83acdac85dc036ee051b114",
+        "265f35f6913c76bece1364bf22ee95cc818ddcf9b83acdac85dc036ee051b114"
+      ],
+      "1440x900-Dark-loading": [
+        "2514c8b59eeca5dd43587b514fcc4d195f4ff9ff4ee6b12f6ebdbd567e4f5654",
+        "2514c8b59eeca5dd43587b514fcc4d195f4ff9ff4ee6b12f6ebdbd567e4f5654"
+      ],
+      "1440x900-Dark-lookup-dialog": [
+        "7fb980435fe2179cf588e9b4e5dd4d50573d81046cc73e965e4f7dbe54f8a40c",
+        "7fb980435fe2179cf588e9b4e5dd4d50573d81046cc73e965e4f7dbe54f8a40c"
+      ],
+      "1440x900-Dark-provider-error": [
+        "b970961f559ab84667cdef3245528171ee5f9997115088e07d66c9dd8c23f5ba",
+        "b970961f559ab84667cdef3245528171ee5f9997115088e07d66c9dd8c23f5ba"
+      ],
+      "1440x900-Dark-read": [
+        "a8bb75aa21ec7a9584f7ac1ef1584aad24c9d90d7c17839f34988c599861c6af",
+        "a8bb75aa21ec7a9584f7ac1ef1584aad24c9d90d7c17839f34988c599861c6af"
+      ],
+      "1440x900-Dark-review-dialog": [
+        "0fee3506e3474807974b5832fbaf12ff3c32f80c6528d41f70e99efe7318b43d",
+        "0fee3506e3474807974b5832fbaf12ff3c32f80c6528d41f70e99efe7318b43d"
+      ],
+      "1440x900-Dark-risk": [
+        "ab2d166d1c6d2c8b26310b2d01a112108c7f0c220098ba465496d708f2723603",
+        "ab2d166d1c6d2c8b26310b2d01a112108c7f0c220098ba465496d708f2723603"
+      ],
+      "1440x900-Dark-settings-dialog": [
+        "f1627c7118043a6ed8a362df4adf686d5f9211baa475f37b2e11e2d2b24aea61",
+        "f1627c7118043a6ed8a362df4adf686d5f9211baa475f37b2e11e2d2b24aea61"
+      ],
+      "1440x900-Dark-swap-dialog": [
+        "4e8f0039cf519fe706582458ea68acb0cf83f8024624611302508ce5dd3757e0",
+        "4e8f0039cf519fe706582458ea68acb0cf83f8024624611302508ce5dd3757e0"
+      ],
+      "1440x900-Dark-trade": [
+        "6d05df3936b49057e70354742f816670b41b668f44a069e5fd6db2bae11bfbd9",
+        "6d05df3936b49057e70354742f816670b41b668f44a069e5fd6db2bae11bfbd9"
+      ],
+      "1440x900-Dark-unverified": [
+        "324cee8c53334b6e4956a312490583b08f345dd8315c9f87e1462278be49e125",
+        "324cee8c53334b6e4956a312490583b08f345dd8315c9f87e1462278be49e125"
+      ],
+      "1440x900-Dark-wallet-connected": [
+        "208c893bb50628f32143939c8db7726164ccb52e01aaad22c47ad7b8fe446121",
+        "208c893bb50628f32143939c8db7726164ccb52e01aaad22c47ad7b8fe446121"
+      ],
+      "1440x900-Light-balance": [
+        "9f9a1cf442dbcd8f565bea916294d949744927c717f48c6a8d004d537e7dd619",
+        "9f9a1cf442dbcd8f565bea916294d949744927c717f48c6a8d004d537e7dd619"
+      ],
+      "1440x900-Light-events": [
+        "2e4fd97da19bdcb9d3f88b9032314d770742579c2e1044c8786daf47aef18a71",
+        "2e4fd97da19bdcb9d3f88b9032314d770742579c2e1044c8786daf47aef18a71"
+      ],
+      "1440x900-Light-home": [
+        "efdb87bead67a6502dd91f240eab8443af18e328403ff97e616bc6c7d85761eb",
+        "efdb87bead67a6502dd91f240eab8443af18e328403ff97e616bc6c7d85761eb"
+      ],
+      "1440x900-Light-loading": [
+        "5d2b7d004222ed4e6cd625c7ad0ed8875f80e7527c13be73085b0ec2e0e63f48",
+        "5d2b7d004222ed4e6cd625c7ad0ed8875f80e7527c13be73085b0ec2e0e63f48"
+      ],
+      "1440x900-Light-lookup-dialog": [
+        "3c3b2ab817e8d023c0889cccc0c1e4fb6a3c2d8126897db501d42cb92000a2c5",
+        "3c3b2ab817e8d023c0889cccc0c1e4fb6a3c2d8126897db501d42cb92000a2c5"
+      ],
+      "1440x900-Light-provider-error": [
+        "479836e37a8dc82928252af19cf6c3de5191c8cfe03998328a777c2a06319d6a",
+        "479836e37a8dc82928252af19cf6c3de5191c8cfe03998328a777c2a06319d6a"
+      ],
+      "1440x900-Light-read": [
+        "301384499a5f1900e7b8114684766537c1abccf8bc283f421249d5e2ca9e208d",
+        "301384499a5f1900e7b8114684766537c1abccf8bc283f421249d5e2ca9e208d"
+      ],
+      "1440x900-Light-review-dialog": [
+        "03c6e1f93cbdaa29699ee6f69148aa7c688548661298701b766a7c27936f8d33",
+        "03c6e1f93cbdaa29699ee6f69148aa7c688548661298701b766a7c27936f8d33"
+      ],
+      "1440x900-Light-risk": [
+        "fc0ec31eb0b7c68e2fed1100f4599bd9b08e54603d623d07f1cda41828d037fc",
+        "fc0ec31eb0b7c68e2fed1100f4599bd9b08e54603d623d07f1cda41828d037fc"
+      ],
+      "1440x900-Light-settings-dialog": [
+        "c00b6250d900b407ee0bcb67f6e8d0336da61e85586fbf84e54a0b56baa4ce9a",
+        "c00b6250d900b407ee0bcb67f6e8d0336da61e85586fbf84e54a0b56baa4ce9a"
+      ],
+      "1440x900-Light-swap-dialog": [
+        "11d1870f0409e1420af287c8916a00107d51ac6593e954fa13c616d38aaa6dfc",
+        "11d1870f0409e1420af287c8916a00107d51ac6593e954fa13c616d38aaa6dfc"
+      ],
+      "1440x900-Light-trade": [
+        "ef256fe7e5ef903bbcdb019a1628edc190c7906876b03f9c8c1fc353b05fe896",
+        "ef256fe7e5ef903bbcdb019a1628edc190c7906876b03f9c8c1fc353b05fe896"
+      ],
+      "1440x900-Light-unverified": [
+        "eb51f466e651aea6ba5327af6e9498a174839831fba309388bc6e4ca3e8e0205",
+        "eb51f466e651aea6ba5327af6e9498a174839831fba309388bc6e4ca3e8e0205"
+      ],
+      "1440x900-Light-wallet-connected": [
+        "94191d50cd3416e3b85e4857e088bf2f135fd08bab32cfdee17b95fc62be3748",
+        "94191d50cd3416e3b85e4857e088bf2f135fd08bab32cfdee17b95fc62be3748"
+      ],
+      "1440x900-System-home": [
+        "e3ebee04c75487092191ea067e6c9b2e4b158b6a92dd2f725e073b898d535964",
+        "e3ebee04c75487092191ea067e6c9b2e4b158b6a92dd2f725e073b898d535964"
+      ],
+      "1440x900-System-unverified": [
+        "20b83ad868e2d7564641e83d1d985a1a42d2eef40e43f4fa417c9089c84f9c3d",
+        "20b83ad868e2d7564641e83d1d985a1a42d2eef40e43f4fa417c9089c84f9c3d"
+      ],
+      "1440x900-SystemLight-home": [
+        "bb04276f6c27772ebb25c6955e0612b9c29503a407c93e0347b278345ea72816",
+        "bb04276f6c27772ebb25c6955e0612b9c29503a407c93e0347b278345ea72816"
+      ],
+      "1440x900-SystemLight-unverified": [
+        "979a0bf14b0ffc32b49eb60793940dad208eb615fe037455a6715d10175e31b6",
+        "979a0bf14b0ffc32b49eb60793940dad208eb615fe037455a6715d10175e31b6"
+      ],
+      "1920x1080-Dark-balance": [
+        "0f5a61c2b4e116c401da4cc3f43de4bcb5a0857e29c8c82d2dafcb0dd926f2a9",
+        "0f5a61c2b4e116c401da4cc3f43de4bcb5a0857e29c8c82d2dafcb0dd926f2a9"
+      ],
+      "1920x1080-Dark-events": [
+        "0eabc9e4864c9570062a1cd39440e8f7f57878c0f4b7e8d6b09215b51acc205f",
+        "0eabc9e4864c9570062a1cd39440e8f7f57878c0f4b7e8d6b09215b51acc205f"
+      ],
+      "1920x1080-Dark-home": [
+        "90961cd1fff476a02f76abbe7016808bfbf2c2ad4f748c6cf79272bb4b53cb35",
+        "90961cd1fff476a02f76abbe7016808bfbf2c2ad4f748c6cf79272bb4b53cb35"
+      ],
+      "1920x1080-Dark-loading": [
+        "a3ca393903dead95e2ec996a1a3f95bed54688f01ae7f4a6a0dcd7337bb1b797",
+        "a3ca393903dead95e2ec996a1a3f95bed54688f01ae7f4a6a0dcd7337bb1b797"
+      ],
+      "1920x1080-Dark-lookup-dialog": [
+        "c67081815a6cc1b18ecaf0bda5b2450db2091181f93f40b82a4820eee3d3cb68",
+        "c67081815a6cc1b18ecaf0bda5b2450db2091181f93f40b82a4820eee3d3cb68"
+      ],
+      "1920x1080-Dark-provider-error": [
+        "5c5aff9d581bf05291a9c27ee613552b31a45c6500a0a977bb73dc8f6ec23f43",
+        "5c5aff9d581bf05291a9c27ee613552b31a45c6500a0a977bb73dc8f6ec23f43"
+      ],
+      "1920x1080-Dark-read": [
+        "0a4dcf1fb2cfae7a65f85fa1da407aa3c52de42080bc9b97afec400e364c2808",
+        "0a4dcf1fb2cfae7a65f85fa1da407aa3c52de42080bc9b97afec400e364c2808"
+      ],
+      "1920x1080-Dark-review-dialog": [
+        "e3372d5a239f5e15d357e28118b53eea7d53da615d856129051ff5dd5e4c5a3e",
+        "e3372d5a239f5e15d357e28118b53eea7d53da615d856129051ff5dd5e4c5a3e"
+      ],
+      "1920x1080-Dark-risk": [
+        "8610522129c0550ad930c8e8975d1c08c01b50a9b45990215bedf7efd9de7da0",
+        "8610522129c0550ad930c8e8975d1c08c01b50a9b45990215bedf7efd9de7da0"
+      ],
+      "1920x1080-Dark-settings-dialog": [
+        "0ed4829e804525482609a69994ef066bb7a9d95fbb6cba457118710dca5b7e48",
+        "0ed4829e804525482609a69994ef066bb7a9d95fbb6cba457118710dca5b7e48"
+      ],
+      "1920x1080-Dark-swap-dialog": [
+        "7c2fde453c47d01ccca87f443b1f799438bb576b16f219695b3049a00366fa20",
+        "7c2fde453c47d01ccca87f443b1f799438bb576b16f219695b3049a00366fa20"
+      ],
+      "1920x1080-Dark-trade": [
+        "50a07841449b8dbf9cdab68217c9e626f8eb75ccf94392c8b6d774cc0b3dc0ae",
+        "50a07841449b8dbf9cdab68217c9e626f8eb75ccf94392c8b6d774cc0b3dc0ae"
+      ],
+      "1920x1080-Dark-unverified": [
+        "6b50b58d801d8e19d64779564db47781d2c36692fecb25c735111fe5b206bf75",
+        "6b50b58d801d8e19d64779564db47781d2c36692fecb25c735111fe5b206bf75"
+      ],
+      "1920x1080-Dark-wallet-connected": [
+        "d969515133ba854d53dbf4eb1228bd22610177ff36ca8af973b32a35dee4dfd8",
+        "d969515133ba854d53dbf4eb1228bd22610177ff36ca8af973b32a35dee4dfd8"
+      ],
+      "1920x1080-Light-balance": [
+        "54b27ed9c31b31bedf2f8d0b1ac0c427dd12a9f589d1532988d47190b252c30f",
+        "54b27ed9c31b31bedf2f8d0b1ac0c427dd12a9f589d1532988d47190b252c30f"
+      ],
+      "1920x1080-Light-events": [
+        "383838b9b14155d188f0f8aa52f9656e01dbeb5898eb18fca4aaaf71ec0893ec",
+        "383838b9b14155d188f0f8aa52f9656e01dbeb5898eb18fca4aaaf71ec0893ec"
+      ],
+      "1920x1080-Light-home": [
+        "c715362562a4d9de337fd9a8c1dfa29a8c4d90074efedadeee8e332a87002f2c",
+        "c715362562a4d9de337fd9a8c1dfa29a8c4d90074efedadeee8e332a87002f2c"
+      ],
+      "1920x1080-Light-loading": [
+        "2d17c09afcde21d3099735c9cc82157da807c429cd65755b89cb6b2b417d7a4d",
+        "2d17c09afcde21d3099735c9cc82157da807c429cd65755b89cb6b2b417d7a4d"
+      ],
+      "1920x1080-Light-lookup-dialog": [
+        "423aedec754f4be737707aac3a92e96bf0ceaa7cec2b4a0bfb365973327b45c1",
+        "423aedec754f4be737707aac3a92e96bf0ceaa7cec2b4a0bfb365973327b45c1"
+      ],
+      "1920x1080-Light-provider-error": [
+        "5efd6e8dcdcdde8595853e5ca8d9b06fc172bd7e45eee2630eb376e38f04b544",
+        "5efd6e8dcdcdde8595853e5ca8d9b06fc172bd7e45eee2630eb376e38f04b544"
+      ],
+      "1920x1080-Light-read": [
+        "687ee51597429e1fdff7d68f90574f6af2f8ff4f273581a70bb9743d9a4253e0",
+        "687ee51597429e1fdff7d68f90574f6af2f8ff4f273581a70bb9743d9a4253e0"
+      ],
+      "1920x1080-Light-review-dialog": [
+        "87869d4c8386b12690c787a700bb9605411e9f1cbdee5fed20b896e5a757c8b0",
+        "87869d4c8386b12690c787a700bb9605411e9f1cbdee5fed20b896e5a757c8b0"
+      ],
+      "1920x1080-Light-risk": [
+        "6634bba5f15f09f3f792ac9cad840c8044dcab7482767c0b1826ed6405d0571a",
+        "6634bba5f15f09f3f792ac9cad840c8044dcab7482767c0b1826ed6405d0571a"
+      ],
+      "1920x1080-Light-settings-dialog": [
+        "cf998ecc925e450957b12a96fa6bdf428b63fd6b752c11528ffc9e0c1e815835",
+        "cf998ecc925e450957b12a96fa6bdf428b63fd6b752c11528ffc9e0c1e815835"
+      ],
+      "1920x1080-Light-swap-dialog": [
+        "d1bc9b54337e3e00bbde3895b4b848f462639c905ccd860396e81377a4b7d3d7",
+        "d1bc9b54337e3e00bbde3895b4b848f462639c905ccd860396e81377a4b7d3d7"
+      ],
+      "1920x1080-Light-trade": [
+        "2a7ce41492e86cb3697dafd720524a94b0b9c42bda14788dd3ce330fff0187d2",
+        "2a7ce41492e86cb3697dafd720524a94b0b9c42bda14788dd3ce330fff0187d2"
+      ],
+      "1920x1080-Light-unverified": [
+        "8f93b1618c53041ca18cc26cd2f91135e7f6bf89577fe86620602ab57bcd7fca",
+        "8f93b1618c53041ca18cc26cd2f91135e7f6bf89577fe86620602ab57bcd7fca"
+      ],
+      "1920x1080-Light-wallet-connected": [
+        "158ab1904796ea9bada05a6df138ceb38f1a2775ec2f33fc065c3faf9b635943",
+        "158ab1904796ea9bada05a6df138ceb38f1a2775ec2f33fc065c3faf9b635943"
+      ],
+      "1920x1080-System-home": [
+        "95e41c968b9e47c1e83f22db3e8b3d6c4cd9a432f90304b492388cbc3ba18251",
+        "95e41c968b9e47c1e83f22db3e8b3d6c4cd9a432f90304b492388cbc3ba18251"
+      ],
+      "1920x1080-System-unverified": [
+        "82259352479c5dfd0251c235f978d1e9ccfc60c9dc1295fcf7539334ffbe9683",
+        "82259352479c5dfd0251c235f978d1e9ccfc60c9dc1295fcf7539334ffbe9683"
+      ],
+      "1920x1080-SystemLight-home": [
+        "da0b5dfc75e09dbd9ec1f1ae899c1c1cea7cf26f382eb49472d8ee5d68ebfc21",
+        "da0b5dfc75e09dbd9ec1f1ae899c1c1cea7cf26f382eb49472d8ee5d68ebfc21"
+      ],
+      "1920x1080-SystemLight-unverified": [
+        "62adbd17bf200d9287d467f39ef4893a52acf199cc7b12d7988f8da9e278e1c2",
+        "62adbd17bf200d9287d467f39ef4893a52acf199cc7b12d7988f8da9e278e1c2"
+      ],
+      "390x844-Dark-balance": [
+        "f43d191daa0981bd9dc028b05678fc87f9f5a670bcb716a000b0c1e0c9e96a43",
+        "f43d191daa0981bd9dc028b05678fc87f9f5a670bcb716a000b0c1e0c9e96a43"
+      ],
+      "390x844-Dark-events": [
+        "636eef4fa2bfdf3862c61d634fdfdb7336801b31a9bafac3126a8e81d17740e9",
+        "636eef4fa2bfdf3862c61d634fdfdb7336801b31a9bafac3126a8e81d17740e9"
+      ],
+      "390x844-Dark-home": [
+        "0f722b13eaaeabeb3791eb95e716eee44c2ff0baf434889dfc0151a5a7af57f3",
+        "0f722b13eaaeabeb3791eb95e716eee44c2ff0baf434889dfc0151a5a7af57f3"
+      ],
+      "390x844-Dark-loading": [
+        "dc7b6b09028d85acff88403a3cde1307c7d9bb4ee3498d221e83a92e355aca82",
+        "dc7b6b09028d85acff88403a3cde1307c7d9bb4ee3498d221e83a92e355aca82"
+      ],
+      "390x844-Dark-lookup-dialog": [
+        "bcc7536758a91f2e584e11350ed8e63e368f3f2d7be18b01b7d8839f48ae1a77",
+        "bcc7536758a91f2e584e11350ed8e63e368f3f2d7be18b01b7d8839f48ae1a77"
+      ],
+      "390x844-Dark-provider-error": [
+        "e8095a7f926c1f87797a0849fae02df77a4450c0fe53ccf330e2120ebfefd7c6",
+        "e8095a7f926c1f87797a0849fae02df77a4450c0fe53ccf330e2120ebfefd7c6"
+      ],
+      "390x844-Dark-read": [
+        "4c098bbbcfcc1a41fa08fc4c8322c4b27ecc9b698d3b95831b0c72c0aeb5402b",
+        "4c098bbbcfcc1a41fa08fc4c8322c4b27ecc9b698d3b95831b0c72c0aeb5402b"
+      ],
+      "390x844-Dark-review-dialog": [
+        "8ca0e3d96b707a01623b9d43806bf1240205703be6f7f75f80be480aed925ca1",
+        "8ca0e3d96b707a01623b9d43806bf1240205703be6f7f75f80be480aed925ca1"
+      ],
+      "390x844-Dark-risk": [
+        "aa2a314e06258e3892f2a840a68f8d7f54ef6b5b56783b423e0bac0f63231b63",
+        "aa2a314e06258e3892f2a840a68f8d7f54ef6b5b56783b423e0bac0f63231b63"
+      ],
+      "390x844-Dark-settings-dialog": [
+        "25e47ff792194c5f90326a16d7889e01c3adbf3cec82391fa1bdc48cd5d6c20b",
+        "25e47ff792194c5f90326a16d7889e01c3adbf3cec82391fa1bdc48cd5d6c20b"
+      ],
+      "390x844-Dark-swap-dialog": [
+        "080d9e8b0e505a9ac2c9613657de16cb029ff4b5ecfb499f9810f9bcaa78ec01",
+        "080d9e8b0e505a9ac2c9613657de16cb029ff4b5ecfb499f9810f9bcaa78ec01"
+      ],
+      "390x844-Dark-trade": [
+        "bed26f928736c1ff2cab981d72a676d02ff7cb5fcff3b84380d8d96e241bf9a7",
+        "bed26f928736c1ff2cab981d72a676d02ff7cb5fcff3b84380d8d96e241bf9a7"
+      ],
+      "390x844-Dark-unverified": [
+        "31e1fa29155266961fccd13fa9f0acd8939c95408738ac5e51e409e0ff6a939b",
+        "31e1fa29155266961fccd13fa9f0acd8939c95408738ac5e51e409e0ff6a939b"
+      ],
+      "390x844-Dark-wallet-connected": [
+        "938af0cf3418952ed178505547b532360fe4b7e1c8a80cd0fbad56a67101c8a8",
+        "938af0cf3418952ed178505547b532360fe4b7e1c8a80cd0fbad56a67101c8a8"
+      ],
+      "390x844-Light-balance": [
+        "98d87e339be7e79f9fe717b20cd3bc7d23350335314c99993f0aacaee858cf23",
+        "98d87e339be7e79f9fe717b20cd3bc7d23350335314c99993f0aacaee858cf23"
+      ],
+      "390x844-Light-events": [
+        "fbc5a6ed2e282587b76fa969f019c030ab9e31874837a2cd2b433cc3b70ef39b",
+        "fbc5a6ed2e282587b76fa969f019c030ab9e31874837a2cd2b433cc3b70ef39b"
+      ],
+      "390x844-Light-home": [
+        "10cf5483b197a192644800d83870f2c8d14f26d7ce5da1e65b134ed3f3ef5328",
+        "10cf5483b197a192644800d83870f2c8d14f26d7ce5da1e65b134ed3f3ef5328"
+      ],
+      "390x844-Light-loading": [
+        "541c19b4949efd4e777fec19372df40c72bd3f807d255ebb78bcecc4d1687f41",
+        "541c19b4949efd4e777fec19372df40c72bd3f807d255ebb78bcecc4d1687f41"
+      ],
+      "390x844-Light-lookup-dialog": [
+        "7d045a72b7b9c2a587829683e7a81813cfc61819c0d4cfe09c47432fe1487580",
+        "7d045a72b7b9c2a587829683e7a81813cfc61819c0d4cfe09c47432fe1487580"
+      ],
+      "390x844-Light-provider-error": [
+        "d59fa545771aaea1a325cf7a1ea4b43ec7e9f4538f7f8532943169fd45b99e65",
+        "d59fa545771aaea1a325cf7a1ea4b43ec7e9f4538f7f8532943169fd45b99e65"
+      ],
+      "390x844-Light-read": [
+        "bd2184de2043354b085fb60c3c056b23c3064f70242f39f409e3ca82d981f0e9",
+        "bd2184de2043354b085fb60c3c056b23c3064f70242f39f409e3ca82d981f0e9"
+      ],
+      "390x844-Light-review-dialog": [
+        "e1c21c8856c1cd0bb28ea3a4a9757dad5a8c28932f9f30a356154351112e06b5",
+        "e1c21c8856c1cd0bb28ea3a4a9757dad5a8c28932f9f30a356154351112e06b5"
+      ],
+      "390x844-Light-risk": [
+        "cda78c9f74d2c3a54a237d1afb6cc0447da64b7d76d31034f4a63196122c8858",
+        "cda78c9f74d2c3a54a237d1afb6cc0447da64b7d76d31034f4a63196122c8858"
+      ],
+      "390x844-Light-settings-dialog": [
+        "05d5fe8563c3e1af0bac3ba33fe61ff112c3cae38f3c08b440484334c25c2e3a",
+        "05d5fe8563c3e1af0bac3ba33fe61ff112c3cae38f3c08b440484334c25c2e3a"
+      ],
+      "390x844-Light-swap-dialog": [
+        "5998de90bc3c2d12b677f51d279fb970db88576387fa24b2f65c437043796aea",
+        "5998de90bc3c2d12b677f51d279fb970db88576387fa24b2f65c437043796aea"
+      ],
+      "390x844-Light-trade": [
+        "6992c23cb8966a962d11933c4914d823a0a76b69d2de033ce34431f23f4f2ded",
+        "6992c23cb8966a962d11933c4914d823a0a76b69d2de033ce34431f23f4f2ded"
+      ],
+      "390x844-Light-unverified": [
+        "5c8914ad78c3f499a452253b11e0570f6de251b0a0938a8845b16ceabd7ead41",
+        "5c8914ad78c3f499a452253b11e0570f6de251b0a0938a8845b16ceabd7ead41"
+      ],
+      "390x844-Light-wallet-connected": [
+        "4b5c1acd152baea7c352d16d52d10eb0226884b5b4fb09bedd3b6a9057dfdf4a",
+        "4b5c1acd152baea7c352d16d52d10eb0226884b5b4fb09bedd3b6a9057dfdf4a"
+      ],
+      "390x844-System-home": [
+        "f520f13c3fdcf979bd747fb7b6b837640f1b931a161ddd7fed31b80eaabf0206",
+        "f520f13c3fdcf979bd747fb7b6b837640f1b931a161ddd7fed31b80eaabf0206"
+      ],
+      "390x844-System-unverified": [
+        "e211fe3ae6d6c296abc06a8558c13d10e2f1f4749000aa13d50e5fd3c98458b3",
+        "e211fe3ae6d6c296abc06a8558c13d10e2f1f4749000aa13d50e5fd3c98458b3"
+      ],
+      "390x844-SystemLight-home": [
+        "25fe76df4ccce7c1e758c58820c865856d29b98dd3fe33e0189a389e42413c41",
+        "25fe76df4ccce7c1e758c58820c865856d29b98dd3fe33e0189a389e42413c41"
+      ],
+      "390x844-SystemLight-unverified": [
+        "28358fccd597b2c5b944f35864729017de1900af429080fcaab0d784d47ceb23",
+        "28358fccd597b2c5b944f35864729017de1900af429080fcaab0d784d47ceb23"
+      ],
+      "768x1024-Dark-balance": [
+        "cc6fd25793e27b2d32082d0f43c6ba1e4f716714a36620c19799dfc04bfc612f",
+        "cc6fd25793e27b2d32082d0f43c6ba1e4f716714a36620c19799dfc04bfc612f"
+      ],
+      "768x1024-Dark-events": [
+        "6a94114c1e8faa37b7b545ad8618f59e089196ae13bd2c9d15ee10a4afcdc73b",
+        "6a94114c1e8faa37b7b545ad8618f59e089196ae13bd2c9d15ee10a4afcdc73b"
+      ],
+      "768x1024-Dark-home": [
+        "3917e9db60a8f7f74ae64c3a50577c033848a0d2a076a1c8302e7119aac55c93",
+        "3917e9db60a8f7f74ae64c3a50577c033848a0d2a076a1c8302e7119aac55c93"
+      ],
+      "768x1024-Dark-loading": [
+        "218f196fc253720ede749410063540e921fb70343d9155fdf09e7945541cfa9a",
+        "218f196fc253720ede749410063540e921fb70343d9155fdf09e7945541cfa9a"
+      ],
+      "768x1024-Dark-lookup-dialog": [
+        "a7a150bf722b199aa7700c157189cc339450fcbe7e7f00431dcfd2ddf139640e",
+        "a7a150bf722b199aa7700c157189cc339450fcbe7e7f00431dcfd2ddf139640e"
+      ],
+      "768x1024-Dark-provider-error": [
+        "cdf94b01f5d3a01c754f63773c212d1970ddc3e1de4ae1c1cc19e783323dc0d0",
+        "cdf94b01f5d3a01c754f63773c212d1970ddc3e1de4ae1c1cc19e783323dc0d0"
+      ],
+      "768x1024-Dark-read": [
+        "caab4fad10135d3efde46a09f891dd9053ae59ae460de79353e5d869ecd6a888",
+        "caab4fad10135d3efde46a09f891dd9053ae59ae460de79353e5d869ecd6a888"
+      ],
+      "768x1024-Dark-review-dialog": [
+        "d60f3367a3a0ba4eb0d7269704cf9350f2bf9459738011ed4ec9068cc4b292f9",
+        "d60f3367a3a0ba4eb0d7269704cf9350f2bf9459738011ed4ec9068cc4b292f9"
+      ],
+      "768x1024-Dark-risk": [
+        "e6db2b75ff79b38dc61af723c621fd7e4a8be1c0d0602b7d55514a22377e6823",
+        "e6db2b75ff79b38dc61af723c621fd7e4a8be1c0d0602b7d55514a22377e6823"
+      ],
+      "768x1024-Dark-settings-dialog": [
+        "d10ae12c4e3244270f677567a4d89f687a46494222ca8d3479bad8738ef5e717",
+        "d10ae12c4e3244270f677567a4d89f687a46494222ca8d3479bad8738ef5e717"
+      ],
+      "768x1024-Dark-swap-dialog": [
+        "6412d2c7ae485f798a67348dba77a0506cecb198f3b2f4bd676f782aad0eea16",
+        "6412d2c7ae485f798a67348dba77a0506cecb198f3b2f4bd676f782aad0eea16"
+      ],
+      "768x1024-Dark-trade": [
+        "6bf7459d34f34190fd27882ba9f9358d355061b001c66a874c12acb67965c3ee",
+        "6bf7459d34f34190fd27882ba9f9358d355061b001c66a874c12acb67965c3ee"
+      ],
+      "768x1024-Dark-unverified": [
+        "3592067232a12a9d89e0dd8e780e7b438f49778b9de32629c15143a987a3d346",
+        "3592067232a12a9d89e0dd8e780e7b438f49778b9de32629c15143a987a3d346"
+      ],
+      "768x1024-Dark-wallet-connected": [
+        "a1fd72c30ff2c452d356b43dc60007572bcf0deead3f07f9baa25168c81859b7",
+        "a1fd72c30ff2c452d356b43dc60007572bcf0deead3f07f9baa25168c81859b7"
+      ],
+      "768x1024-Light-balance": [
+        "4986c94644ef58c92a25f5b0e3c4ea433c1d38083386ee9cb5cda1f5fad850ec",
+        "4986c94644ef58c92a25f5b0e3c4ea433c1d38083386ee9cb5cda1f5fad850ec"
+      ],
+      "768x1024-Light-events": [
+        "474eaf5805853e63cb1fd89f123a8f4ed8912da5b0bfa3fbf672e2370ef7d3f3",
+        "474eaf5805853e63cb1fd89f123a8f4ed8912da5b0bfa3fbf672e2370ef7d3f3"
+      ],
+      "768x1024-Light-home": [
+        "5b7769031ef9c83093bdbd53c156bb7c054b796828b334e8b7b506db0d6c6680",
+        "5b7769031ef9c83093bdbd53c156bb7c054b796828b334e8b7b506db0d6c6680"
+      ],
+      "768x1024-Light-loading": [
+        "98528be19aed370c2e60cb2f15cb7ee097cd4df0f83f1e21b8e0427a15b44c45",
+        "98528be19aed370c2e60cb2f15cb7ee097cd4df0f83f1e21b8e0427a15b44c45"
+      ],
+      "768x1024-Light-lookup-dialog": [
+        "d7975196db28b31e68fcf775c21a28ff703a7d411a2be103ae736aab1555242f",
+        "d7975196db28b31e68fcf775c21a28ff703a7d411a2be103ae736aab1555242f"
+      ],
+      "768x1024-Light-provider-error": [
+        "b28b040b8fac2c7af4d8ee13fe7aa2a4bf83a172b2e57b3f051e3cc8b360886e",
+        "b28b040b8fac2c7af4d8ee13fe7aa2a4bf83a172b2e57b3f051e3cc8b360886e"
+      ],
+      "768x1024-Light-read": [
+        "4008719f05a62425e64385b91628adf51aac2171626f186967501e63dd9d7f22",
+        "4008719f05a62425e64385b91628adf51aac2171626f186967501e63dd9d7f22"
+      ],
+      "768x1024-Light-review-dialog": [
+        "0891196b66d047e804a0a8ef7f035ec30c034dfa7847ef779619ef49a3ae08d3",
+        "0891196b66d047e804a0a8ef7f035ec30c034dfa7847ef779619ef49a3ae08d3"
+      ],
+      "768x1024-Light-risk": [
+        "086a4c80fa6a5dae8a433c4431d9048c6c95d9e8d69ccc431aa412cff41507a9",
+        "086a4c80fa6a5dae8a433c4431d9048c6c95d9e8d69ccc431aa412cff41507a9"
+      ],
+      "768x1024-Light-settings-dialog": [
+        "262dcc2853142853c35c531588bb4f2ed6bd45d93382385aaa447428dc766f03",
+        "262dcc2853142853c35c531588bb4f2ed6bd45d93382385aaa447428dc766f03"
+      ],
+      "768x1024-Light-swap-dialog": [
+        "1e5a320b80fa79b2820372eae6ccde57bf7633c9d1083083a8cc9597ab99bedf",
+        "1e5a320b80fa79b2820372eae6ccde57bf7633c9d1083083a8cc9597ab99bedf"
+      ],
+      "768x1024-Light-trade": [
+        "3250d052b6341ad62c116d7a6332accd38be4bd1361e4be5a720918c34f770dd",
+        "3250d052b6341ad62c116d7a6332accd38be4bd1361e4be5a720918c34f770dd"
+      ],
+      "768x1024-Light-unverified": [
+        "cfff3aa8c151ca387ef155c243484583806b95f2ca54e1a37f797b5642eacc8a",
+        "cfff3aa8c151ca387ef155c243484583806b95f2ca54e1a37f797b5642eacc8a"
+      ],
+      "768x1024-Light-wallet-connected": [
+        "9a413fd639c45e7838be2d275c7bee2fd4a2e8fc0c84ce18749ba31fa962b5d8",
+        "9a413fd639c45e7838be2d275c7bee2fd4a2e8fc0c84ce18749ba31fa962b5d8"
+      ],
+      "768x1024-System-home": [
+        "7c5b9a7bb463049e8a0f8fd901a5f7527bc2ea8c80edd26fa0c50a8c4de073e4",
+        "7c5b9a7bb463049e8a0f8fd901a5f7527bc2ea8c80edd26fa0c50a8c4de073e4"
+      ],
+      "768x1024-System-unverified": [
+        "8351dda1d29d4f8d201a816279bef3367f484abe305e59d523cebc3fd7608b84",
+        "8351dda1d29d4f8d201a816279bef3367f484abe305e59d523cebc3fd7608b84"
+      ],
+      "768x1024-SystemLight-home": [
+        "0a3aa744579845bb16d74f62f986e843b8e16a6a48526cb78beb1420b43291ee",
+        "0a3aa744579845bb16d74f62f986e843b8e16a6a48526cb78beb1420b43291ee"
+      ],
+      "768x1024-SystemLight-unverified": [
+        "c108416a8712239d2fd74130cc2052c0a88b43b05a5f20e78feea3f79a18a064",
+        "c108416a8712239d2fd74130cc2052c0a88b43b05a5f20e78feea3f79a18a064"
+      ]
+    },
+    "previewPng": {
+      "Add.png": "5a19e95aa16d80b1dfefc098726887651aba3130c87b94deb6b851ed2cf1c875",
+      "mainnet-light-1440.png": "68ea5da6624d1babfd99510b868caa64dc584f09dcb351eb7efbff1b539e9864"
+    }
+  }
+}
