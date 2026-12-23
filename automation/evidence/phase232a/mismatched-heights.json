@@ -1,0 +1,938 @@
+{
+  "origin": "https://balanca-automation-preview.julenosinger.workers.dev",
+  "started": "2026-12-23T02:43:22.906Z",
+  "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+  "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+  "numbered": true,
+  "reload": false,
+  "accountFixture": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+  "rpc": "https://testnet-rpc.elysium.kinetiq.xyz",
+  "provider": "@metamask/providers BaseProvider, no keys",
+  "calls": [
+    {
+      "phase": "loading",
+      "source": "wallet",
+      "ms": 4249,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "loading",
+      "source": "wallet",
+      "ms": 376,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBalance"
+        }
+      ]
+    },
+    {
+      "phase": "loading",
+      "source": "public",
+      "ms": 7740,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x2404276",
+          "blockHash": "0xa18657688d12587fe64a34839d3d449672edb428d7033a1dcea846fbc8ee616d",
+          "timestamp": "0x6b2b3558"
+        }
+      ]
+    },
+    {
+      "phase": "loading",
+      "source": "public",
+      "ms": 1406,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "loading",
+      "source": "public",
+      "ms": 763,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2404276",
+          "height": "0x2404276",
+          "blockHash": "0xa18657688d12587fe64a34839d3d449672edb428d7033a1dcea846fbc8ee616d",
+          "timestamp": "0x6b2b3558"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 2691,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 383,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "public",
+      "ms": 1416,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_getTransactionReceipt"
+        },
+        {
+          "method": "eth_getTransactionByHash"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "public",
+      "ms": 765,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "safe",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "finalized",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "height": "0x2400eb2",
+          "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+          "timestamp": "0x6b2b21cb"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "public",
+      "ms": 726,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x24041d1",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "public",
+      "ms": 738,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x240429d",
+          "blockHash": "0xbcfc3121c9e086dfe8dff3914a5d7c1d435c11ca8bfef4fa15d5efbc15cb2c9e",
+          "timestamp": "0x6b2b3562"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 5315,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionReceipt"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 6058,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionByHash"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 2503,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "height": "0x2400eb2",
+          "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+          "timestamp": "0x6b2b21cb"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 374,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "height": "0x2400eb2",
+          "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+          "timestamp": "0x6b2b21cb"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 383,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x24037d8",
+          "height": "0x24037d8",
+          "blockHash": "0xf68c5984f447c11b51dd775a237a44741669c3efa004a4208f56cbacdaa7abd2",
+          "timestamp": "0x6b2b3188"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 359,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x24042ab",
+          "blockHash": "0xdeb57d95ce08e1c173fe2452b0f70ccf765c5a04cca2aa4d37bf755b0df6e2b8",
+          "timestamp": "0x6b2b3567"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 379,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 385,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 378,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 744,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 362,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "height": "0x2400eb2",
+          "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+          "timestamp": "0x6b2b21cb"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 374,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "height": "0x2400eb2",
+          "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+          "timestamp": "0x6b2b21cb"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 360,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x24037d8",
+          "height": "0x24037d8",
+          "blockHash": "0xf68c5984f447c11b51dd775a237a44741669c3efa004a4208f56cbacdaa7abd2",
+          "timestamp": "0x6b2b3188"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 759,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "safe",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "finalized",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "height": "0x2400eb2",
+          "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+          "timestamp": "0x6b2b21cb"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 383,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x24042b5",
+          "blockHash": "0xc69fb806d7ddc7c99b2c53c961aaeaf13ac594fcfc5e66f16c78273d07d84ff5",
+          "timestamp": "0x6b2b356a"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 726,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x24041d1",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 743,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x24042bb",
+          "blockHash": "0x6d940e309ee7c399995bbcc00af0f2acf4bc262075e83be1db4a772b91c24e12",
+          "timestamp": "0x6b2b356c"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 374,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 356,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 755,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x24042be",
+          "blockHash": "0x48c475b9b4284873b09d435afd14e34260ba21686ebd6adbb52564ef6aff80d7",
+          "timestamp": "0x6b2b356d"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 2849,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x24042c6",
+          "blockHash": "0xec504ede203735de761acecbbf6b532d91575d7806e28a09b693b9393d383ea1",
+          "timestamp": "0x6b2b356f"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 2873,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 369,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 694,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 372,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 363,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 371,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 374,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_call",
+          "selector": "0x09a18635",
+          "height": "0x24042be"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 371,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 1540,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 355,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_call",
+          "selector": "0x09a18635",
+          "height": "0x24042be"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 1802,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 360,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 383,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 737,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 365,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getStorageAt"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 380,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getStorageAt"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 370,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBalance"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 799,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_call",
+          "selector": "0x09a18635",
+          "height": "0x24042be"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x09a18635",
+          "height": "0x24042be"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 373,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 461,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_call",
+          "selector": "CREATE",
+          "height": "0x24042be",
+          "runtime": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+          "inputHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a",
+          "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 396,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_call",
+          "selector": "0x252dba42",
+          "height": "0x24042be"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 361,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x24042be",
+          "height": "0x24042be",
+          "blockHash": "0x48c475b9b4284873b09d435afd14e34260ba21686ebd6adbb52564ef6aff80d7",
+          "timestamp": "0x6b2b356d"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 372,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 383,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 1188,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getStorageAt"
+        },
+        {
+          "method": "eth_getStorageAt"
+        },
+        {
+          "method": "eth_getBalance"
+        },
+        {
+          "method": "eth_call",
+          "selector": "CREATE",
+          "height": "0x24042be",
+          "runtime": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+          "inputHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a",
+          "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+        },
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 364,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_gasPrice"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 443,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_estimateGas",
+          "estimate": 3842867
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 769,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_call",
+          "selector": "0x252dba42",
+          "height": "0x24042be"
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "public",
+      "ms": 802,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x24042be",
+          "height": "0x24042be",
+          "blockHash": "0x48c475b9b4284873b09d435afd14e34260ba21686ebd6adbb52564ef6aff80d7",
+          "timestamp": "0x6b2b356d"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_gasPrice"
+        },
+        {
+          "method": "eth_estimateGas",
+          "estimate": 3842867
+        }
+      ]
+    },
+    {
+      "phase": "review",
+      "source": "wallet",
+      "ms": 357,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    }
+  ],
+  "forbidden": [],
+  "errors": [],
+  "bundle": "7c2879b2e18269bd1d09680357f66d50b1500c41da4eb79611395c40d42e2185",
+  "anchor": {
+    "source": "Alchemy",
+    "chain": 99801,
+    "scope": "HISTORICAL_ONLY",
+    "finalized": {
+      "number": "0x24037d8",
+      "hash": "0xf68c5984f447c11b51dd775a237a44741669c3efa004a4208f56cbacdaa7abd2",
+      "timestamp": "0x6b2b3188"
+    },
+    "asOf": "2026-12-23T02:40:34.863Z"
+  },
+  "recovery": "Finalized transaction recovered.",
+  "recoveredHeader": "Finalized steps 1 of 8 · check the current nonce and code with Check & simulate.",
+  "reviewMs": 13594,
+  "review": {
+    "status": "Simulation passed. Confirm only these parameters in your wallet. Review expires in 180 seconds.",
+    "step": "Step 2 of 8",
+    "estimate": "Estimate · 3842867 gas at 0.10001 gwei · block 37765822\nWallet request · 4419298 gas at 0.10001 gwei · approved ceiling 5000000 gas and 0.12 gwei · absolute maximum 0.0006 HYPE",
+    "countdown": "Review · 3:00 remaining",
+    "action": "Create AtomicMandate\nAtomicMandate · nonce 18 · 0 HYPE\nNew contract · 0x495345867327EDC68116497b1e2fF46C788364B0\nArguments (raw units)\n0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC\n0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73\n0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383\nCalldata hash · 0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a\nGas limit ceiling · 5,000,000",
+    "discovery": "Verified block 37765822 · finalized steps 1 of 8 · Treasury nonce 18 · no pending nonce conflict.",
+    "connection": "● Treasury connected · Elysium Testnet 99801"
+  },
+  "enabled": true
+}

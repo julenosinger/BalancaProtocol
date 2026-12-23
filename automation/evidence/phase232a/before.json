@@ -1,0 +1,944 @@
+{
+  "started": 1797992343424,
+  "mode": "same",
+  "origin": "https://balanca-automation-preview.julenosinger.workers.dev",
+  "readOnly": true,
+  "ownerAddressProvidedForAccounts": true,
+  "logs": [
+    {
+      "phase": "load",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 7512,
+      "ms": 3516,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "load",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 11033,
+      "ms": 365,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBalance"
+        }
+      ]
+    },
+    {
+      "phase": "load",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 7498,
+      "ms": 7847,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "block": "0x240324f",
+          "hash": "0x30463fb2f1233a58372700cdb4978c189ae72f6a74c2ead270f142cc8d34ffa6"
+        }
+      ]
+    },
+    {
+      "phase": "load",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 15767,
+      "ms": 1470,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "load",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 17661,
+      "ms": 764,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x240324f",
+          "block": "0x240324f",
+          "hash": "0x30463fb2f1233a58372700cdb4978c189ae72f6a74c2ead270f142cc8d34ffa6"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 20011,
+      "ms": 5185,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 25200,
+      "ms": 353,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 25199,
+      "ms": 1472,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "block": "0x2403265",
+          "hash": "0xa86d9b79d0658cc2c46955147c3d6a0d13d635584e3718df829faf4d19df967b"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "safe",
+          "block": "0x2402d75",
+          "hash": "0x72bd15358db870940e46559d964f7092efa0f85e102f827111d105fd3325b1b2"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "finalized",
+          "block": "0x2402d75",
+          "hash": "0x72bd15358db870940e46559d964f7092efa0f85e102f827111d105fd3325b1b2"
+        },
+        {
+          "method": "eth_getTransactionReceipt",
+          "block": "0x2400eb2",
+          "hash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99"
+        },
+        {
+          "method": "eth_getTransactionByHash",
+          "block": "0x2400eb2",
+          "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 27095,
+      "ms": 758,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2402d75",
+          "block": "0x2402d75",
+          "hash": "0x72bd15358db870940e46559d964f7092efa0f85e102f827111d105fd3325b1b2"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "block": "0x2400eb2",
+          "hash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 25201,
+      "ms": 4589,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "block": "0x240326c",
+          "hash": "0xe4e59d667b5ca3eed8eb52259370c2d179bfe22640025e8c0480085e0efee1ca"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 25202,
+      "ms": 4607,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "safe",
+          "block": "0x2402d75",
+          "hash": "0x72bd15358db870940e46559d964f7092efa0f85e102f827111d105fd3325b1b2"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 25204,
+      "ms": 4613,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "finalized",
+          "block": "0x2402d75",
+          "hash": "0x72bd15358db870940e46559d964f7092efa0f85e102f827111d105fd3325b1b2"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 25205,
+      "ms": 5295,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getTransactionReceipt",
+          "block": "0x2400eb2",
+          "hash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 30503,
+      "ms": 3332,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getTransactionByHash",
+          "block": "0x2400eb2",
+          "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 33844,
+      "ms": 377,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2402d75",
+          "block": "0x2402d75",
+          "hash": "0x72bd15358db870940e46559d964f7092efa0f85e102f827111d105fd3325b1b2"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 33844,
+      "ms": 3291,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "block": "0x2400eb2",
+          "hash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 37140,
+      "ms": 352,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "block": "0x2403277",
+          "hash": "0x4fdf8b4ab7657a518c7022486a59fa3cde0d7158f641a4829621b91d777ee312"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 37139,
+      "ms": 369,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 37138,
+      "ms": 738,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "block": "0x2403278",
+          "hash": "0x82741c0f22cacd9efa5a914ca1cdee6836c97b7b542bafab2231ad7781e03aef"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_gasPrice"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 38298,
+      "ms": 1419,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x09a18635"
+        },
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 37140,
+      "ms": 3043,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 37142,
+      "ms": 3044,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_gasPrice"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 37140,
+      "ms": 3063,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 40207,
+      "ms": 357,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 40207,
+      "ms": 377,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getTransactionCount"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 40204,
+      "ms": 734,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 40204,
+      "ms": 1030,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 40205,
+      "ms": 1080,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 40141,
+      "ms": 1475,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x09a18635"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getStorageAt"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x313ce567"
+        },
+        {
+          "method": "eth_getStorageAt"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x313ce567"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 41288,
+      "ms": 356,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 41287,
+      "ms": 374,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x09a18635"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 41287,
+      "ms": 376,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 41289,
+      "ms": 380,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x09a18635"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 41289,
+      "ms": 733,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42025,
+      "ms": 355,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42027,
+      "ms": 355,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getStorageAt"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42026,
+      "ms": 374,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getStorageAt"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42026,
+      "ms": 389,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x313ce567"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42025,
+      "ms": 740,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42038,
+      "ms": 735,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x5c60da1b"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x5001f3b5",
+          "code": -32017
+        },
+        {
+          "method": "eth_call",
+          "selector": "0xd63a6ccd"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0xfbfa77cf"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x452a9320"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x010ec441"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x2b7ac3f3",
+          "code": -32017
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x5c975abb"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42769,
+      "ms": 356,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x313ce567"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42770,
+      "ms": 371,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x5c60da1b"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42771,
+      "ms": 374,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x5001f3b5"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42771,
+      "ms": 376,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0xd63a6ccd"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 42771,
+      "ms": 386,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0xfbfa77cf"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43158,
+      "ms": 353,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x010ec441"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43159,
+      "ms": 366,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x5c975abb"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43159,
+      "ms": 371,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x2b7ac3f3"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43158,
+      "ms": 386,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x452a9320"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43159,
+      "ms": 396,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x61d027b3"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43562,
+      "ms": 357,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x7cc96380"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43562,
+      "ms": 366,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBalance"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43561,
+      "ms": 372,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x6d1f016e"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43562,
+      "ms": 375,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x435d53f2"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43562,
+      "ms": 381,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x179e9fe0"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 43945,
+      "ms": 885,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "CREATE"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "via": "testnet-rpc.elysium.kinetiq.xyz",
+      "t": 44375,
+      "ms": 752,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_call",
+          "selector": "0x5c60da1b"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x5001f3b5"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0xd63a6ccd"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0xfbfa77cf"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x452a9320"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x010ec441"
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x2b7ac3f3",
+          "code": -32017
+        },
+        {
+          "method": "eth_call",
+          "selector": "0x5c975abb"
+        }
+      ]
+    },
+    {
+      "phase": "review1",
+      "ms": 25175,
+      "state": {
+        "status": "RPC THROTTLED",
+        "step": "Step 2 of 8",
+        "estimate": "",
+        "countdown": "",
+        "action": "Create AtomicMandate\nAtomicMandate · nonce 18 · 0 HYPE\nNew contract · 0x495345867327EDC68116497b1e2fF46C788364B0\nArguments (raw units)\n0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC\n0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73\n0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383\nCalldata hash · 0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a\nGas limit ceiling · 5,000,000",
+        "discovery": "Block 37761615 · AMM / proofs / mandate · matching code / matching code / absent · Treasury nonce 18 · pending 18 · Verify finality in review.",
+        "connection": "● Treasury connected · Elysium Testnet 99801",
+        "enabled": false
+      }
+    },
+    {
+      "phase": "review1",
+      "via": "MetaMask BaseProvider / testnet-rpc.elysium.kinetiq.xyz",
+      "t": 44841,
+      "ms": 369,
+      "status": 200,
+      "rows": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2403277",
+          "block": "0x2403277",
+          "hash": "0x4fdf8b4ab7657a518c7022486a59fa3cde0d7158f641a4829621b91d777ee312"
+        }
+      ]
+    }
+  ],
+  "writes": [],
+  "errors": []
+}

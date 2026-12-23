@@ -1,0 +1,204 @@
+{
+  "origin": "https://balanca-automation-preview.julenosinger.workers.dev",
+  "started": "2026-12-23T02:45:54.768Z",
+  "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+  "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+  "numbered": true,
+  "reload": false,
+  "accountFixture": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+  "rpc": "https://testnet-rpc.elysium.kinetiq.xyz",
+  "provider": "@metamask/providers BaseProvider, no keys",
+  "calls": [
+    {
+      "phase": "loading",
+      "source": "wallet",
+      "ms": 5228,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "loading",
+      "source": "wallet",
+      "ms": 387,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBalance"
+        }
+      ]
+    },
+    {
+      "phase": "loading",
+      "source": "public",
+      "ms": 774,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x2404498",
+          "blockHash": "0xd078dac64f5ffa0addf7e9bebbb79eca8a346f977520216dedce45e5df2c9a57",
+          "timestamp": "0x6b2b35f6"
+        }
+      ]
+    },
+    {
+      "phase": "loading",
+      "source": "public",
+      "ms": 1465,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getTransactionCount"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        },
+        {
+          "method": "eth_getCode"
+        }
+      ]
+    },
+    {
+      "phase": "loading",
+      "source": "public",
+      "ms": 736,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2404498",
+          "height": "0x2404498",
+          "blockHash": "0xd078dac64f5ffa0addf7e9bebbb79eca8a346f977520216dedce45e5df2c9a57",
+          "timestamp": "0x6b2b35f6"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 6192,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 383,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "public",
+      "ms": 1439,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_chainId"
+        },
+        {
+          "method": "eth_getTransactionReceipt"
+        },
+        {
+          "method": "eth_getTransactionByHash"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "public",
+      "ms": 737,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "safe",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "finalized",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        },
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x2400eb2",
+          "height": "0x2400eb2",
+          "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+          "timestamp": "0x6b2b21cb"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "public",
+      "ms": 721,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "0x24041d1",
+          "height": "0x24041d1",
+          "blockHash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+          "timestamp": "0x6b2b3513"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "public",
+      "ms": 759,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getBlockByNumber",
+          "tag": "latest",
+          "height": "0x24044c1",
+          "blockHash": "0x1cc1eab3a2cb6a418d739e9f1bb72337ca975f9b27fedbee5582c042ee7509e8",
+          "timestamp": "0x6b2b3603"
+        }
+      ]
+    },
+    {
+      "phase": "recover",
+      "source": "wallet",
+      "ms": 11385,
+      "http": 200,
+      "calls": [
+        {
+          "method": "eth_getTransactionReceipt"
+        }
+      ]
+    }
+  ],
+  "forbidden": [],
+  "errors": [],
+  "bundle": "239a676fc147a83cb6207f96ef311eb653334e7364f93094ee2569625ccddfb5",
+  "recovery": "Receipts · Wallet RPC · eth_getTransactionByHash · 12001 ms · attempt 1 — Read timed out. Check the provider and retry the review."
+}
