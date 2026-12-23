@@ -1,0 +1,49 @@
+'use strict'
+// Display only local labels and numeric RPC metadata. Never echo provider
+// messages, calldata, stack traces, RPC URLs or extension configuration.
+function context(r){
+ if(!r)return ''
+ return [r.stage,r.source,r.method,r.tag,r.selector,r.http&&'HTTP '+r.http,
+  r.code!=null&&'RPC '+r.code,r.ms!=null&&r.ms+' ms',r.attempt&&'attempt '+r.attempt].filter(Boolean).join(' · ')
+}
+const action={
+ RPC_THROTTLED:'Rate limit reached. Wait before checking again. Keep the journal and do not resend.',
+ RPC_TIMEOUT:'Read timed out. Check the provider and retry the review.',
+ RPC_UNAVAILABLE:'Read unavailable. Check the selected RPC and retry the review.',
+ RPC_INCOMPLETE:'Incomplete or mismatched RPC response. Retry with a healthy provider.',
+ RPC_REJECTED:'Read rejected. Check the RPC for this chain and its supported methods.',
+ WALLET_UNAVAILABLE:'Unlock or reconnect the Treasury and resolve any open wallet prompt.',
+ UNSUPPORTED_READ:'This provider cannot perform the required read. Select a compatible Elysium RPC.',
+ SIMULATION_REVERTED:'Simulation reverted. Recheck the plan and contract state before continuing.',
+ CHECK_FINALITY:'Finalized checkpoint unavailable. Check the Elysium RPC and retry. Do not resend.',
+ FINALITY_NOT_VERIFIED:'Waiting for finalized inclusion on both views. Check again later. Do not resend.',
+ FINALITY_REGRESSED:'Finalized height moved backwards. Stop and verify both providers.',
+ REORG:'Block or receipt changed. Stop and verify the transaction in the explorer.',
+ INVALID_FINALITY:'Inconsistent chain headers. Wait for coherent finality before checking again.',
+ STALE_BLOCK:'The live block exceeded its freshness window. Check your clock and RPC latency, then review again.',
+ NONCE_BUSY_OR_ALREADY_SENT:'Nonce changed or pending. Check the Treasury in the explorer. Recover by hash, never resend.',
+ WRONG_CODE_OR_DUPLICATE:'Unexpected contract code. Check for an existing deployment before continuing.',
+ RECEIPT_PENDING:'Transaction not found on both providers. Verify the hash and wait. Do not resend.',
+ TRANSACTION_MISMATCH:'Transaction does not match this step. Verify the hash, chain and Treasury.',
+ REVERTED_STOP:'Transaction reverted. Stop and check the nonce. Do not resend.',
+ INVALID_HASH:'Enter a new transaction hash for this step only.',
+ GAS_LIMIT:'Gas or price outside the approved limits. Review again when network conditions allow.',
+ INSUFFICIENT_BUDGET:'Insufficient Treasury gas balance for the remaining approved steps.',
+ REVIEW_AGAIN:'Review changed or expired. Check & simulate again.',
+ PARAMETERS_CHANGED_REVIEW_AGAIN:'Transaction parameters changed. Check & simulate again.',
+ RECOVER_BY_HASH:'Submission uncertain. Recover this step by hash. No retry.',
+ RECONNECT_TREASURY:'Reconnect the authorized Treasury before continuing.',
+ OTHER_TAB_ACTIVE:'Another tab is reviewing this deployment. Return to that tab.'
+}
+function explain(e){
+ if(e?.code===4001)return 'Wallet request rejected.'
+ const m=e?.message
+ const msg=Object.hasOwn(action,m)?action[m]:
+  /^STATE_CHANGED_[a-zA-Z]+\(\)$/.test(m)?'Contract state mismatch · '+m.slice(14):
+  /^(?:BAD_|WRONG_|SWITCH_TO_|CONNECT_THE_|UNEXPECTED_|INVALID_)[A-Z_]+$/.test(m)||
+  /^(?:DUPLICATE|CAPITAL_PRESENT|TX_NOT_IN_BLOCK|MULTICALL_CHANGED|GAS_OUT_OF_SCOPE|TOKEN_CHANGED|IMPLEMENTATION_CHANGED|PROXY_CHANGED|SIMULATION_FAILED|STORAGE_REQUIRED|BROWSER_LOCKS_REQUIRED|EVENT_MISMATCH|DIFFERENT_PLAN_PENDING)$/.test(m)?
+  m.replaceAll('_',' '):'Unable to validate this step. Check the journal and provider before reviewing again.'
+ const at=e?.pending?'Included '+e.pending.included+' · finalized '+e.pending.finalized:''
+ return [context(e?.rpc||e?.view),at,msg].filter(Boolean).join(' — ')
+}
+module.exports={context,explain}

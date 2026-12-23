@@ -1,5 +1,5 @@
 'use strict'
-const {decode,review,verifyHistory}=require('../automation/v5/treasury23.cjs')
+const {decode,review,verifyHistory,invalidate}=require('../automation/v5/treasury23.cjs')
 const {hash,check}=require('../automation/v5/finality.cjs')
 const {formatUnits}=require('../automation/readonly-ethers.mjs')
 const $=id=>document.getElementById(id),media=matchMedia('(prefers-color-scheme: light)')
@@ -30,18 +30,26 @@ const read=()=>JSON.parse(localStorage.getItem(key)||'{"hashes":[],"uncertain":f
 function save(x){localStorage.setItem(key,JSON.stringify(x));check(JSON.stringify(read())===JSON.stringify(x),'STORAGE_REQUIRED')}
 function reset(){ticket=null;$('countdown').textContent='';$('confirm').disabled=true;$('estimate').textContent=''}
 const request=(method,params=[])=>session.request(method,params)
-const wallet=async rows=>{
- const result=[]
- for(let i=0;i<rows.length;i+=5)result.push(...await Promise.all(rows.slice(i,i+5).map(row=>request(...row))))
- return result
+const {budget,walletReads,timed}=require('../automation/v5/batch23.cjs')
+const {context,explain}=require('../automation/v5/diagnostics232a.cjs')
+function progress(info){
+ if(!busy||info?.stage==='Discovery')return
+ tell(typeof info==='string'?info:'Retrying read · '+context(info))
 }
-const publicRead=require('../automation/v5/batch23.cjs').budget(async rows=>{
+const wallet=walletReads(request,{progress})
+const publicRead=budget(async(rows,single)=>{
  const response=await fetch(p.rpc,{method:'POST',headers:{'Content-Type':'application/json'},
-  signal:AbortSignal.timeout(13000),body:JSON.stringify(rows)})
- if(!response.ok)throw Object.assign(Error('RPC_UNAVAILABLE'),{status:response.status})
+  signal:AbortSignal.timeout(10000),body:JSON.stringify(single?rows[0]:rows)})
+ if(!response.ok)throw Object.assign(Error('RPC_UNAVAILABLE'),{status:response.status,
+  retryAfter:Number(response.headers.get('Retry-After'))*1000})
  return response.json()
-})
+},undefined,{size:6,spacing:260,progress})
 const rpc=[wallet,publicRead]
+const options={progress,async checkpoint(){
+ const r=await fetch('/api/activation?network='+p.network,{cache:'no-store',signal:AbortSignal.timeout(10000)}).catch(()=>null)
+ check(r?.ok,'CHECK_FINALITY')
+ return (await r.json()).authenticatedCheckpoint
+}}
 function show(){
  const {hashes,uncertain}=read(),a=p.actions[hashes.length]
  $('step').textContent=a?'Step '+(hashes.length+1)+' of 8':'Verify final state'
@@ -55,12 +63,14 @@ function show(){
   a.href=(main?'https://elysium.kinetiq.xyz/tx/':'https://testnet.elysium.kinetiq.xyz/tx/')+h;a.textContent=(i+1)+'. '+h+' ↗';a.target='_blank';a.rel='noopener'
   $('receipts').append(a,document.createElement('br'))
  })
+ $('recover').disabled=busy||!session?.ready()
  $('review').disabled=busy||!!openLease()||uncertain||!session?.ready()
  if(uncertain||openLease())tell('Submission uncertain. Recover this step by hash. No retry.')
 }
 async function account(version){
  check(session.ready()&&session.version()===version,'RECONNECT_TREASURY')
- const [[a],chain]=await Promise.all([request('eth_accounts'),request('eth_chainId')])
+ const [[a],[chain]]=await Promise.all([timed(request('eth_accounts')).catch(()=>{throw Error('RECONNECT_TREASURY')}),
+  wallet([['eth_chainId',[]]],'Wallet network')])
  check(a?.toLowerCase()===p.roles.treasury.toLowerCase(),'CONNECT_THE_'+label.toUpperCase()+'_TREASURY')
  check(+chain===p.chain&&session.version()===version&&session.ready(),'SWITCH_TO_ELYSIUM_'+label.toUpperCase())
 }
@@ -72,6 +82,7 @@ function buttons(){
 async function withLock(fn){
  if(busy)return
  const version=session.version()
+ let failure
  busy=true;buttons()
  try{
   check(navigator.locks,'BROWSER_LOCKS_REQUIRED')
@@ -82,9 +93,10 @@ async function withLock(fn){
   })
  }catch(e){
   reset()
-  tell(e.code===4001?'Wallet request rejected.':/^[A-Z0-9_]+$/.test(e.message)?e.message.replaceAll('_',' '):'Check wallet, network and finality. Submission will never be retried automatically.')
+  failure=explain(e)
  }finally{
   busy=false;buttons()
+  if(failure)tell((openLease()||read().uncertain?'Submission uncertain. Recover this step by hash. No retry. ':'')+failure)
  }
 }
 const adminWindow=180000
@@ -109,10 +121,10 @@ function estimate(x){
   ' gas and '+formatUnits(p.priceCapWei,9)+' gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
  session.balance()
 }
+const simulate=(hashes,version)=>review(p,hashes,rpc,Date.now,{...options,checkAccount:()=>account(version)})
 async function validate(prior,version){
  check(prior&&ticket===prior&&prior.version===version&&prior.journal===JSON.stringify(read()),'REVIEW_AGAIN')
- const x=await review(p,read().hashes,rpc)
- await account(version)
+ const x=await simulate(read().hashes,version)
  check(ticket===prior&&Date.now()>=prior.at&&Date.now()-prior.at<adminWindow&&prior.journal===JSON.stringify(read()),'REVIEW_AGAIN')
  for(const {block} of x.views)require('../automation/v5/finality.cjs').fresh(block,Date.now())
  // Keep the reviewed envelope exactly. Volatile estimates can move inside it.
@@ -121,12 +133,12 @@ async function validate(prior,version){
  return x
 }
 async function discover(){
- const addresses=[p.amm,p.proofs,p.mandate]
- const [chain,b]=await publicRead([['eth_chainId',[]],['eth_getBlockByNumber',['latest',false]]])
+ const addresses=[p.amm,p.proofs,p.mandate],discoverRead=q=>publicRead(q,'Discovery')
+ const [chain,b]=await discoverRead([['eth_chainId',[]],['eth_getBlockByNumber',['latest',false]]])
  check(+chain===p.chain,'WRONG_CHAIN')
- const [n,k,...codes]=await publicRead([['eth_getTransactionCount',[p.roles.treasury,b.number]],
+ const [n,k,...codes]=await discoverRead([['eth_getTransactionCount',[p.roles.treasury,b.number]],
   ['eth_getTransactionCount',[p.roles.treasury,'pending']],...addresses.map(a=>['eth_getCode',[a,b.number]])])
- const [again]=await publicRead([['eth_getBlockByNumber',[b.number,false]]])
+ const [again]=await discoverRead([['eth_getBlockByNumber',[b.number,false]]])
  check(again.hash===b.hash,'REORG')
  require('../automation/v5/finality.cjs').fresh(b,Date.now())
  const matches=codes.map((x,i)=>x==='0x'?'absent':require('../automation/v5/hash23.mjs').keccak256(x)===
@@ -143,9 +155,9 @@ async function init(plan){
  $('scope').textContent=['Treasury · '+p.roles.treasury,'Predicted AMM · '+p.amm,'Predicted mandate · '+p.mandate,'Predicted proofs · '+p.proofs,
   'Plan · '+p.planHash,'Total ceiling · '+formatUnits(BigInt(p.priceCapWei)*16400000n,18)+' HYPE at '+formatUnits(p.priceCapWei,9)+' gwei. Stop if the wallet exceeds these limits.'].join('\n')
  $('roles').textContent=JSON.stringify({roles:p.roles,limits:p.limits,operator:p.operator},null,2)
- discover().catch(()=>{$('discovery').textContent='Public state unavailable. Check & simulate will retry.'})
+ discover().catch(e=>{$('discovery').textContent=explain(e)})
  tell('Connect the '+label+' Treasury and review each transaction before signing.');show()
- session=require('./treasury-wallet.cjs').attach(p,()=>{reset();$('review').disabled=true},message=>{tell(message);buttons()})
+ session=require('./treasury-wallet.cjs').attach(p,()=>{invalidate(rpc);reset();$('recover').disabled=$('review').disabled=true},message=>{tell(message);buttons()})
  buttons()
  setInterval(tick,500)
  $('review').onclick=()=>withLock(async version=>{
@@ -153,8 +165,7 @@ async function init(plan){
   const j=read()
   check(!j.uncertain&&!openLease(),'RECOVER_BY_HASH')
   tell('Checking prior receipts, contract code, nonce, balance and gas…')
-  const x=await review(p,j.hashes,rpc)
-  await account(version)
+  const x=await simulate(j.hashes,version)
   check(JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
   if(x.complete){
    const record={input:{chain:p.chain,...p.roles,...p.limits},price:p.priceCapWei,hashes:j.hashes,planHash:p.planHash}
@@ -166,6 +177,7 @@ async function init(plan){
    $('status').append(link)
    return
   }
+  for(const {block} of x.views)require('../automation/v5/finality.cjs').fresh(block,Date.now())
   ticket={index:j.hashes.length,journal:JSON.stringify(j),version,at:Date.now(),tx:x.tx}
   estimate(x);tick()
   tell('Simulation passed. Confirm only these parameters in your wallet. Review expires in 180 seconds.')
@@ -189,11 +201,11 @@ async function init(plan){
   const h=$('tx').value.trim().toLowerCase(),j=read()
   check(hash(h)&&!j.hashes.includes(h),'INVALID_HASH')
   tell('Confirming the transaction and its finalized block…')
-  await verifyHistory(p,[...j.hashes,h],rpc)
+  await verifyHistory(p,[...j.hashes,h],rpc,Date.now,options)
   await account(version);check(JSON.stringify(j)===JSON.stringify(read()),"REVIEW_AGAIN")
   settle(j,h);$('tx').value='';tell('Finalized transaction recovered.')
  })
- window.addEventListener('storage',event=>{if(event.key===key||event.key===lockKey||event.key===null){reset();tell('Journal changed. Review again.');buttons()}})
+ window.addEventListener('storage',event=>{if(event.key===key||event.key===lockKey||event.key===null){invalidate(rpc);reset();tell('Journal changed. Review again.');buttons()}})
 }
 const load=async url=>{
  const r=await fetch(url,{cache:'no-store'})

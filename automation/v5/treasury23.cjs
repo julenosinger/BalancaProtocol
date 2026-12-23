@@ -28,50 +28,127 @@ function inspectReceipt(p,i,hash,r,tx){
   l.transactionHash===hash&&l.blockNumber===r.blockNumber&&l.data===a.logs[j].data&&
   JSON.stringify(l.topics)===JSON.stringify(a.logs[j].topics)),'EVENT_MISMATCH')
 }
-async function verifyHistory(p,history,rpc,clock=Date.now){
+
+const {Interface}=require('./hash23.mjs')
+const {address:multicall,codeHash}=require('../group.cjs')
+const aggregate=new Interface(['function aggregate((address target,bytes callData)[]) returns(uint256,bytes[])',
+ 'function getCurrentBlockTimestamp() view returns(uint256)','function getChainId() view returns(uint256)'])
+const block=t=>['eth_getBlockByNumber',[t,false]]
+const cache=new WeakMap()
+function invalidate(rpc){cache.set(rpc,{})}
+async function both(rpc,stage,fn){
+ // Wait for both paths to drain even on error. No orphaned requests on retry.
+ const results=await Promise.allSettled(rpc.map(async(batch,j)=>{
+  try{return await fn(batch,j)}
+  catch(e){
+   if(e instanceof Error&&!e.rpc)e.view={source:j?'Public RPC':'Wallet RPC',stage}
+   throw e
+  }
+ }))
+ for(const v of results)if(v.status==='rejected')throw v.reason
+ return results.map(v=>v.value)
+}
+async function verifyHistory(p,history,rpc,clock=Date.now,{checkpoint,progress=()=>{}}={}){
  check(history.length<=8&&history.every(F.hash)&&new Set(history).size===history.length,'BAD_HISTORY')
  check(rpc.length===2&&rpc[0]!==rpc[1],'SECOND_PROVIDER_REQUIRED')
- if(!history.length)return
- const reports=await Promise.all(rpc.map(async(batch,j)=>{
-  const heads=['latest','safe','finalized'].map(x=>['eth_getBlockByNumber',[x,false]])
-  const [chainId,latest,safe,finalized,...rows]=await batch([['eth_chainId',[]],...heads,
-   ...history.flatMap(h=>[['eth_getTransactionReceipt',[h]],['eth_getTransactionByHash',[h]]])])
-  check(+chainId===p.chain&&finalized,'CHECK_FINALITY')
-  const heights=new Set([safe?.number,finalized.number].filter(Boolean))
-  for(let i=0;i<history.length;i++){
-   const r=rows[2*i]
-   check(r,'RECEIPT_PENDING')
+ if(!history.length)return []
+ const key=[p.chain,p.planHash,p.roles.treasury].join('/')
+ const previous=cache.get(rpc)
+ const hit=previous?.key===key&&previous.providers.every((v,i)=>rpc[i]===v)&&
+  previous.history.every((h,i)=>history[i]===h)?previous:null
+ // Only an already settled pair can skip raw receipt and creation input downloads.
+ // Neither a persistent journal nor a server flag is trusted as a checkpoint.
+ const now=clock(),reuse=hit&&now>=hit.at&&now-hit.at<120000
+ progress(reuse?'Rechecking finalized blocks…':'Checking deployment receipts and finality…')
+ const reports=await both(rpc,'Finality',async(batch,j)=>{
+  const prior=hit?.reports[j]
+  const verifiedCount=reuse?hit.history.length:0
+  const missing=history.slice(verifiedCount).flatMap(h=>[['eth_getTransactionReceipt',[h]],['eth_getTransactionByHash',[h]]])
+  const [chainId,...rows]=await batch([['eth_chainId',[]],...missing],'Receipts')
+  check(+chainId===p.chain,'WRONG_CHAIN')
+  const receipts=history.map((tx,i)=>{
+   if(i<verifiedCount)return prior.receipts[i]
+   const j=2*(i-verifiedCount),r=rows[j]
+   check(r&&rows[j+1],'RECEIPT_PENDING')
    check(r.status!=='0x0','REVERTED_STOP')
-   inspectReceipt(p,i,history[i],r,rows[2*i+1])
-   heights.add(r.blockNumber)
+   inspectReceipt(p,i,tx,r,rows[j+1])
+   const {transactionHash,transactionIndex,blockNumber,blockHash,status}=r
+   F.quantity(blockNumber);F.quantity(transactionIndex)
+   return {transactionHash,transactionIndex,blockNumber,blockHash,status}
+  })
+  const heights=[...new Set(receipts.map(r=>r.blockNumber))]
+  // Optional safe is never used in lieu of finalized. Some wallets reject
+  // named tags. Only a separately attested finalized tag may replace one.
+  let safe,finalized,blocks
+  try{
+   ;[safe,finalized,...blocks]=await batch([block('safe'),block('finalized'),...heights.map(block)],'Finality')
+  }catch(e){
+   if(e.message!=='UNSUPPORTED_READ'||!['safe','finalized'].includes(e.rpc?.tag))throw e
+   if(e.rpc.tag==='safe'){
+    try{[finalized]=await batch([block('finalized')],'Finality')}
+    catch(x){if(x.message!=='UNSUPPORTED_READ'||x.rpc?.tag!=='finalized')throw x}
+   }
+   blocks=await batch(heights.map(block),'Inclusion')
   }
-  const blocks=await batch([...heights].map(t=>['eth_getBlockByNumber',[t,false]]))
-  const at=t=>blocks[[...heights].indexOf(t)]
-  for(const h of [safe,finalized].filter(Boolean))check(at(h.number)?.hash===h.hash,'REORG')
-  return history.map((tx,i)=>{
-   const receipt=rows[2*i],block=at(receipt.blockNumber)
-   const result=F.advance(F.start(p.chain,tx,null,String(j)),{chainId,tx,receipt,block,latest,safe,finalized},clock())
+  if(!finalized&&j===0&&checkpoint){
+   progress('Checking the independent finalized checkpoint…')
+   const c=await checkpoint()
+   check(c?.chain===p.chain&&c.source==='Alchemy'&&c.scope==='HISTORICAL_ONLY'&&c.maySign===false&&c.writes===0,'CHECK_FINALITY')
+   finalized=c.finalized
+  }
+  check(finalized,'CHECK_FINALITY')
+  F.header(finalized)
+  if(safe)F.header(safe)
+  const anchors=[...new Set([safe?.number,finalized.number,prior?.finalized.number].filter(Boolean))]
+  const headers=await batch(anchors.map(block),'Canonical blocks')
+  const [latest]=await batch([block('latest')],'History head')
+  for(const tag of [safe,finalized,prior?.finalized].filter(Boolean)){
+   const b=headers[anchors.indexOf(tag.number)]
+   check(b?.number===tag.number&&b.hash===tag.hash&&b.timestamp===tag.timestamp,'REORG')
+  }
+  if(prior)check(+finalized.number>=+prior.finalized.number,'FINALITY_REGRESSED')
+  const results=history.map((tx,i)=>{
+   const receipt=receipts[i],inclusion=blocks[heights.indexOf(receipt.blockNumber)]
+   if(prior?.receipts[i])check(prior.receipts[i].blockHash===receipt.blockHash&&prior.receipts[i].blockNumber===receipt.blockNumber,'REORG')
+   const result=F.advance(F.start(p.chain,tx,null,String(j)),
+    {chainId,tx,receipt,block:inclusion,latest,safe,finalized},clock())
    check(!result.quarantine&&result.canonical,'REORG')
+   if(!result.settled)throw Object.assign(Error('FINALITY_NOT_VERIFIED'),
+    {pending:{included:+receipt.blockNumber,finalized:+finalized.number}})
    return result
   })
- }))
- for(let i=0;i<history.length;i++)F.assertPair(reports[0][i],reports[1][i])
- return reports[0].map(x=>x.inclusion)
+  return {results,receipts,finalized}
+ })
+ for(let i=0;i<history.length;i++)F.assertPair(reports[0].results[i],reports[1].results[i])
+ if(reports[0].finalized.number===reports[1].finalized.number)
+  check(reports[0].finalized.hash===reports[1].finalized.hash,'REORG')
+ if(previous===cache.get(rpc))cache.set(rpc,{key,history:history.slice(),providers:rpc.slice(),at:reuse?hit.at:clock(),reports})
+ return reports[0].results.map(x=>({...x.inclusion}))
 }
-async function review(p,history,rpc,clock=Date.now){
- const included=await verifyHistory(p,history,rpc,clock)
+
+// Only fixed no-argument, caller-independent getters. The CREATE, administrative
+// eth_call, token reconciliation and gas estimate are always direct sender calls.
+function group(getters,p){
+ const entries=getters.map(g=>[g.to,g.data])
+ for(const name of ['getChainId','getCurrentBlockTimestamp'])entries.push([multicall,aggregate.encodeFunctionData(name)])
+ const data=aggregate.encodeFunctionData('aggregate',[entries])
+ function unpack(raw,b){
+  const [height,values]=aggregate.decodeFunctionResult('aggregate',raw)
+  check(height>0n&&values.length===entries.length&&aggregate.encodeFunctionResult('aggregate',[height,values])===raw.toLowerCase()&&
+   BigInt(values.at(-2))===BigInt(p.chain)&&BigInt(values.at(-1))===BigInt(b.timestamp),'INVALID_GETTER_BATCH')
+  return values.slice(0,-2)
+ }
+ return {data,unpack}
+}
+async function review(p,history,rpc,clock=Date.now,options={}){
+ const included=await verifyHistory(p,history,rpc,clock,options)
  const i=history.length,a=p.actions[i],from=p.roles.treasury
  const tx=a?{from,data:a.data,value:a.value,...(a.to?{to:a.to}:{})}:null
- const sample=async batch=>{
-  const [chain,b,n,k,price]=await batch([['eth_chainId',[]],['eth_getBlockByNumber',['latest',false]],
-   ['eth_getTransactionCount',[from,'latest']],['eth_getTransactionCount',[from,'pending']],['eth_gasPrice',[]]])
-  check(+chain===p.chain,'WRONG_CHAIN')
-  F.fresh(b,clock())
-  if(a)check(+n===+a.nonce&&n===k,'NONCE_BUSY_OR_ALREADY_SENT')
-  const t=b.number,q=[],tests=[]
+
+ const sample=async(batch,b)=>{
+  const t=b.number,q=[],tests=[],getters=[]
   function read(method,args,test,fail){q.push([method,args]);tests.push(x=>check(test(x),fail))}
-  const eq=(to,name,value,arg='')=>read('eth_call',[{to,data:id(name).slice(0,10)+arg},t],
-   x=>/^0x[0-9a-f]{64}$/.test(x)&&BigInt(x)===BigInt(value),'STATE_CHANGED_'+name)
+  const eq=(to,name,value)=>getters.push({to,name,data:id(name).slice(0,10),value})
   for(const key of ['amm','proofs','mandate']){
    const exists=i>(key==='mandate'?1:0)
    read('eth_getCode',[p[key],t],x=>exists?keccak256(x)===p.expectedRuntime[key]:x==='0x','WRONG_CODE_OR_DUPLICATE')
@@ -111,20 +188,58 @@ async function review(p,history,rpc,clock=Date.now){
    read('eth_getBalance',[from,t],x=>BigInt(x)>=BigInt(p.priceCapWei)*BigInt(p.actions.slice(i).reduce((s,a)=>s+a.gas,0)),'INSUFFICIENT_BUDGET')
    read('eth_call',[tx,t],x=>i<2?keccak256(x)===p.expectedRuntime[i?'mandate':'amm']:x==='0x','SIMULATION_FAILED')
   }
-  // The time budget includes both RPC views. Do not authorize a stale block.
-  const responses=await batch(q)
+
+  // Verify the helper's pinned runtime at this exact height. Anvil and chains
+  // without the helper execute the same checks individually.
+  const helper=q.length
+  read('eth_getCode',[multicall,t],x=>x==='0x'||keccak256(x)===codeHash,'MULTICALL_CHANGED')
+  const responses=await batch(q,'Code, reserves and simulation')
   check(responses.length===tests.length,'RPC_INCOMPLETE')
   tests.forEach((fn,index)=>fn(responses[index]))
-  const [again,gas]=await batch([['eth_getBlockByNumber',[t,false]],...(a?[['eth_estimateGas',[tx]]]:[])])
-  check(again.hash===b.hash,'REORG')
   F.fresh(b,clock())
-  if(a)check(+gas>0&&+gas<=a.gas&&+price>0&&+price<=+p.priceCapWei,'GAS_LIMIT')
+  const packed=responses[helper]!=='0x',g=group(getters,p)
+  const calls=packed?[['eth_call',[{to:multicall,data:g.data},t]]]:getters.map(({to,data})=>['eth_call',[{to,data},t]])
+  const results=await batch(calls,'Roles and limits')
+  const values=packed?g.unpack(results[0],b):results
+  check(values.length===getters.length,'RPC_INCOMPLETE')
+  getters.forEach(({name,value},idx)=>check(/^0x[0-9a-f]{64}$/i.test(values[idx])&&
+    BigInt(values[idx])===BigInt(value),'STATE_CHANGED_'+name))
+  const [again,live,pending,price,gas]=await batch([block(t),['eth_getTransactionCount',[from,'latest']],
+   ['eth_getTransactionCount',[from,'pending']],...(a?[['eth_gasPrice',[]],['eth_estimateGas',[tx]]]:[])],'Nonce and gas')
+  check(again?.number===t&&again.hash===b.hash&&again.timestamp===b.timestamp,'REORG')
+  check(F.quantity(live)===+p.limits.nonce+i&&live===pending,'NONCE_BUSY_OR_ALREADY_SENT')
+  F.fresh(b,clock())
+  if(a)check(F.quantity(gas)>0&&+gas<=a.gas&&F.quantity(price)>0&&+price<=+p.priceCapWei,'GAS_LIMIT')
   return {gas:+gas,price:+price,block:b}
  }
- const views=await Promise.all(rpc.map(sample))
+ let views
+ for(let n=0;n<2;n++){
+  try{
+   options.progress?.(n?'Block expired. Refreshing all live checks…':'Simulating on a fresh block with both providers…')
+   const heads=await both(rpc,'Live block',async batch=>{
+    const [chain,h,nonce,pending]=await batch([['eth_chainId',[]],block('latest'),
+     ['eth_getTransactionCount',[from,'latest']],['eth_getTransactionCount',[from,'pending']]],'Live block')
+    check(+chain===p.chain,'WRONG_CHAIN')
+    check(F.quantity(nonce)===+p.limits.nonce+i&&nonce===pending,'NONCE_BUSY_OR_ALREADY_SENT')
+    F.fresh(h,clock())
+    return h
+   })
+   const b=heads.reduce((x,y)=>+x.number<=+y.number?x:y)
+   check(heads.every(h=>h.number!==b.number||h.hash===b.hash)&&included.every(x=>+b.number>=+x.number),'REORG')
+   F.fresh(b,clock())
+   views=await both(rpc,'Simulation',batch=>sample(batch,b))
+   // A slow extension can consume the rest of this block's usable life.
+   // Include its final identity check in the bounded live resample.
+   await options.checkAccount?.()
+   F.fresh(b,clock())
+   break
+  }catch(e){
+   if(n||e.message!=='STALE_BLOCK')throw e
+  }
+ }
  if(!a)return {included,complete:true}
  const estimate=Math.max(...views.map(x=>x.gas)),price=Math.max(...views.map(x=>x.price))
  return {included,estimate,price,views,tx:{...tx,nonce:toQuantity(a.nonce),chainId:toQuantity(p.chain),
   gas:toQuantity(Math.min(a.gas,Math.ceil(estimate*1.15))),gasPrice:toQuantity(price)}}
 }
-module.exports={decode,inspectReceipt,review,verifyHistory}
+module.exports={decode,inspectReceipt,review,verifyHistory,invalidate}

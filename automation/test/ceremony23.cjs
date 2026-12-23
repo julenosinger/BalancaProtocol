@@ -4,6 +4,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
 const {execFileSync}=require('node:child_process'),{keccak256}=require('../../vault/node_modules/ethers')
 module.exports=async function ceremony(p,call){
  assert(/^anvil/i.test(await call('web3_clientVersion')))
+ const stress=process.env.V5_STRESS==='1',injected=new Set(),timings=[]
+ if(stress&&process.env.V5_MULTICALL){
+  const {code}=JSON.parse(require('node:fs').readFileSync(process.env.V5_MULTICALL))
+  const {codeHash,address}=require('../group.cjs')
+  assert.equal(keccak256(code),codeHash)
+  await call('anvil_setCode',[address,code])
+ }
+ const delay=ms=>new Promise(r=>setTimeout(r,ms))
  const source=execFileSync(process.execPath,['worker/build.cjs'],{maxBuffer:6e6})
  const app=(await import('data:text/javascript;base64,'+source.toString('base64'))).default
  const browser=await chromium.launch({executablePath:process.env.CHROME})
@@ -24,14 +32,33 @@ module.exports=async function ceremony(p,call){
     return route.fulfill({status:v.status,headers:Object.fromEntries(v.headers),body:await v.text()})
    }
    if(r.url().startsWith(p.rpc)&&r.method()==='POST'){
-    const rows=await Promise.all(r.postDataJSON().map(async({id,method,params})=>({id,jsonrpc:'2.0',result:await read(method,params)})))
+    const jobs=r.postDataJSON()
+    if(stress){
+     await delay(170)
+     const status=history.length===1?429:history.length===4?503:null
+     if(status&&!injected.has(status)&&jobs.some(x=>x.method==='eth_getTransactionReceipt')){
+      injected.add(status)
+      return route.fulfill({status,body:'',headers:{'Access-Control-Allow-Origin':origin}})
+     }
+    }
+    const rows=await Promise.all(jobs.map(async({id,method,params})=>{
+     const step='throttled-'+history.length
+     if(stress&&history.length>0&&history.length<8&&method==='eth_call'&&!injected.has(step)){
+      injected.add(step)
+      return {id,jsonrpc:'2.0',error:{code:-32017,message:'Rate limited (local test)'}}
+     }
+     return {id,jsonrpc:'2.0',result:await read(method,params)}
+    }))
     return route.fulfill({json:rows,headers:{'Access-Control-Allow-Origin':origin}})
    }
    return route.abort()
   })
   await page.exposeFunction('localWallet',async({method,params})=>{
    if(['eth_accounts','eth_requestAccounts'].includes(method))return [p.roles.treasury]
-   if(method!=='eth_sendTransaction')return read(method,params)
+   if(method!=='eth_sendTransaction'){
+    if(stress)await delay(method==='eth_getTransactionByHash'?330:100)
+    return read(method,params)
+   }
    const a=p.actions[history.length],tx=params[0]
    assert.equal(keccak256(tx.data),a.dataHash);assert.equal(+tx.nonce,+a.nonce);assert.equal(tx.from,p.roles.treasury)
    assert(+tx.gas<=a.gas&&+tx.gasPrice<=+p.priceCapWei&&+tx.value===0)
@@ -40,7 +67,16 @@ module.exports=async function ceremony(p,call){
    if(history.length===1)throw Error('SIMULATED_LOST_REPLY')
    return h
   })
-  await page.addInitScript(()=>{window.ethereum={request:x=>window.localWallet(x)}})
+  await page.addInitScript(stress=>{
+   let failed=false
+   window.ethereum={request:async x=>{
+    if(stress&&!failed&&x.method==='eth_estimateGas'){
+     failed=true
+     throw Object.assign(Error('Internal JSON-RPC error'),{code:-32603,data:{originalError:{code:-32017}}})
+    }
+    return window.localWallet(x)
+   }}
+  },stress)
   const main=p.chain===99901
   const loadMain=async()=>{
    await page.setInputFiles('#rolesFile',{name:'roles.json',mimeType:'application/json',
@@ -61,7 +97,10 @@ module.exports=async function ceremony(p,call){
   }
   for(let i=0;i<8;i++){
    await mine()
+   const t=Date.now()
    await page.click('#review');await wait(/Simulation passed/)
+   timings.push(Date.now()-t)
+   assert(await page.isEnabled('#confirm'))
    assert.equal(history.length,i)
    assert.match(await page.innerText('#countdown'),/Review · (3:00|2:59) remaining/)
    if(!i){
@@ -85,6 +124,11 @@ module.exports=async function ceremony(p,call){
   await mine();await page.click('#review');await wait(/All eight/)
   assert(await page.isDisabled('#confirm'));assert.equal(new Set(history).size,8)
   assert.deepEqual(errors,[])
+  if(stress){
+   assert(injected.has(429)&&injected.has(503))
+   for(let i=1;i<8;i++)assert(injected.has('throttled-'+i))
+   console.error(JSON.stringify({scope:'Browser loopback only',injected:[...injected],reviewMs:timings}))
+  }
   return history
  }finally{await browser.close()}
 }
