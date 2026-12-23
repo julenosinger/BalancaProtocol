@@ -104,6 +104,23 @@ test('232a stalled extension does not get another request, rejection and revert 
  }
  assert.equal(attempts,5)
 })
+test('232a only historical transaction and receipt reads have the cold wallet download budget',async()=>{
+ const slow=()=>new Promise(r=>setTimeout(()=>r('value'),25))
+ const send=walletReads(slow,{timeout:4,historyTimeout:400})
+ const tx=['eth_getTransactionByHash',[h]],receipt=['eth_getTransactionReceipt',[h]]
+ assert.deepEqual(await send([tx,receipt],'Receipts'),['value','value'])
+ await assert.rejects(send([read],'Receipts'),/RPC_TIMEOUT/)
+ await assert.rejects(send([tx],'Live block'),/RPC_TIMEOUT/)
+})
+test('232a settled generic internal error on a receipt has one retry, specific rejection has none',async()=>{
+ const q=[['eth_getTransactionByHash',[h]]]
+ for(const [error,retries] of [[{code:-32603},1],[{code:-32603,data:{originalError:{code:4001}}},0]]){
+  let attempts=0
+  const send=walletReads(async()=>{attempts++;throw error},{sleep:skip})
+  await assert.rejects(send(q,'Receipts'))
+  assert.equal(attempts,1+retries)
+ }
+})
 test('232a diagnostics name stage, transport, method, tag, code and latency without echoing arbitrary messages',()=>{
  const e=fault('Wallet RPC',['eth_getBlockByNumber',['finalized',false]],'Finality',
   {code:-32603,data:{originalError:{code:-32017,message:'secret https://private-provider'}}},752,2)

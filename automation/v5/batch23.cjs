@@ -87,7 +87,7 @@ function timed(task,ms=12000){
 }
 // Providers accept individual EIP-1193 requests. Limit active requests, drain
 // before changing stages and share cooldown within a wallet view.
-function walletReads(request,{sleep=wait,timeout=12000,progress=()=>{}}={}){
+function walletReads(request,{sleep=wait,timeout=12000,historyTimeout=25000,progress=()=>{}}={}){
  let until=0,tail=Promise.resolve()
  async function read(q,stage){
   const result=[]
@@ -95,16 +95,23 @@ function walletReads(request,{sleep=wait,timeout=12000,progress=()=>{}}={}){
   async function lane(){
    while(!failure&&cursor<q.length){
     const i=cursor++,[method,params]=q[i]
+    // A cold extension may need to download a large creation input by hash.
+    // Only these historical reads have a separate deadline. No live state
+    // or user prompt can borrow this budget.
+    const historical=stage==='Receipts'&&['eth_getTransactionReceipt','eth_getTransactionByHash'].includes(method)
     for(let n=1;!failure;n++){
      if(until>Date.now())await sleep(until-Date.now())
      if(failure)return
      const t=Date.now()
-     try{result[i]=await timed(request(method,params),timeout);break}
+     try{result[i]=await timed(request(method,params),historical?historyTimeout:timeout);break}
      catch(e){
       const f=fault('Wallet RPC',q[i],stage,e,Date.now()-t,n)
       // An extension may still own an unanswered request. Never pile up
       // more wallet requests when its timer has elapsed.
       if(e?.name==='TimeoutError'){failure=f;return}
+      // A returned internal error has settled. Retry the immutable lookup
+      // once, but never suppress a more specific nested provider rejection.
+      if(historical&&f.rpc.code===-32603&&f.message==='RPC_REJECTED'&&n===1)f.transient=true
       try{until=Math.max(until,Date.now()+retry(f,n));progress(f.rpc)}
       catch(err){failure=err;return}
      }
