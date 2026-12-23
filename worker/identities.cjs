@@ -1,7 +1,7 @@
 'use strict'
 const M=require('../automation/activation21/identities.cjs')
 const R=require('../multi/registry.js')
-const {formatUnits}=require('../automation/activation21/public-ethers.mjs')
+const {formatUnits,getCreateAddress}=require('../automation/activation21/public-ethers.mjs')
 const $=x=>document.getElementById(x)
 const hints={
  treasury:'Owner controlled · Deploys contracts and manages capital',
@@ -123,14 +123,16 @@ async function verify(save=false){
   say('Checking Elysium Mainnet…',false,'result')
   const view=await M.treasuryView(owner,R.rpc(R.get('mainnet'),controller.signal,undefined,'verify'))
   if(id!==version)return
-  const scenario=BigInt(view.price)*8069814n
+  const fee=BigInt(view.price),scenario=fee*12499367n
+  const proofs=getCreateAddress({from:view.amm,nonce:1})
   say(['Block '+view.height+' · nonce '+view.nonce,'Balance '+formatUnits(view.balance,18)+' HYPE',
-   'Illustrative eight-step cost '+formatUnits(scenario,18)+' HYPE (8,069,814 lab gas × current price)',
-   'Predicted BalancaAMM '+view.amm,'Predicted HedgeMandate '+view.mandate].join('\n'),false,'result')
+   'V5 estimate · '+formatUnits(scenario,18)+' HYPE (12,499,367 lab gas × current price)',
+   'V4 estimate · '+formatUnits(fee*8069814n,18)+' HYPE (8,069,814 lab gas × current price)',
+   'Predicted AMM '+view.amm,'Predicted mandate '+view.mandate,'Predicted AtomicProofs (V5 only) '+proofs].join('\n'),false,'result')
   if(save){
-   if(Object.values(fields).includes(view.amm)||Object.values(fields).includes(view.mandate))throw Error('ADDRESS_COLLISION')
+   if([view.amm,view.mandate,proofs].some(a=>Object.values(fields).includes(a)))throw Error('ADDRESS_COLLISION')
    download('roles.json',{...fields,nonce:view.nonce})
-   say('Unsigned input exported. '+(BigInt(view.balance)<scenario?'Balance below the estimated cost. ':'')+'Run the local deployment rehearsal before approval.')
+   say('Unsigned input exported. '+(BigInt(view.balance)<scenario?'Balance below the V5 estimate. ':'')+'Keep this file to recover the same plan. Review the fee ceiling and simulate each step in the deployment assistant.')
   }
  }catch(e){if(id===version){say(explain(e),true,'result');if(save){$('risk').open=true;say(explain(e),true)}}}
  finally{if(id===version)$('check').disabled=$('export').disabled=false}

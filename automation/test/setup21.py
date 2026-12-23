@@ -58,6 +58,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as temp:
  with p.expect_download(timeout=20000) as d:p.click('#export')
  d.value.save_as(path)
  fields=json.loads(path.read_text())
+ summary=p.inner_text('#result')
+ assert 'V5 estimate · 0.000000000012499367 HYPE' in summary
+ assert 'V4 estimate · 0.000000000008069814 HYPE' in summary
+ assert 'Predicted AtomicProofs (V5 only)' in summary and 'Balance below the V5 estimate.' in p.inner_text('#notice')
  assert fields['chain']==99901 and fields['nonce']=='0' and fields['minMargin']=='1000000' and fields['target']=='1000000000000000000'
  p.evaluate("cb.accountsChanged([])")
  assert p.input_value('#treasury')=='' and 'Predicted' not in p.inner_text('#result')
