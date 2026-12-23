@@ -26,6 +26,13 @@ function settle(j,h){
  localStorage.removeItem(lockKey)
 }
 const tell=s=>$('status').textContent=s
+// Discovery runs once in the background. It must not overwrite a later
+// journal update or contradict a fully verified review.
+let discoveryRevision=0
+function deploymentState(message){
+ discoveryRevision++
+ $('discovery').textContent=message
+}
 const read=()=>JSON.parse(localStorage.getItem(key)||'{"hashes":[],"uncertain":false}')
 function save(x){localStorage.setItem(key,JSON.stringify(x));check(JSON.stringify(read())===JSON.stringify(x),'STORAGE_REQUIRED')}
 function reset(){ticket=null;$('countdown').textContent='';$('confirm').disabled=true;$('estimate').textContent=''}
@@ -116,6 +123,8 @@ function tick(){
 function estimate(x){
  const a=p.actions[ticket.index],tx=ticket.tx
  ticket.refresh=Date.now()+45000
+ deploymentState('Verified block '+Number(x.views[0].block.number)+' · finalized steps '+x.included.length+
+  ' of 8 · Treasury nonce '+a.nonce+' · no pending nonce conflict.')
  $('estimate').textContent='Estimate · '+x.estimate+' gas at '+formatUnits(x.price,9)+' gwei · block '+Number(x.views[0].block.number)+
   '\nWallet request · '+Number(tx.gas)+' gas at '+formatUnits(BigInt(tx.gasPrice),9)+' gwei · approved ceiling '+a.gas+
   ' gas and '+formatUnits(p.priceCapWei,9)+' gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
@@ -143,7 +152,7 @@ async function discover(){
  require('../automation/v5/finality.cjs').fresh(b,Date.now())
  const matches=codes.map((x,i)=>x==='0x'?'absent':require('../automation/v5/hash23.mjs').keccak256(x)===
    p.expectedRuntime[['amm','proofs','mandate'][i]]?'matching code':'unexpected code')
- $('discovery').textContent='Block '+Number(b.number)+' · AMM / proofs / mandate · '+matches.join(' / ')+
+ return 'Block '+Number(b.number)+' · AMM / proofs / mandate · '+matches.join(' / ')+
   ' · Treasury nonce '+Number(n)+' · pending '+Number(k)+
   (n!==k?' · Wait for pending transactions.':BigInt(n)!==BigInt(p.limits.nonce)+BigInt(read().hashes.length)?
   ' · Recover missing receipts before continuing.':' · Verify finality in review.')
@@ -155,7 +164,8 @@ async function init(plan){
  $('scope').textContent=['Treasury · '+p.roles.treasury,'Predicted AMM · '+p.amm,'Predicted mandate · '+p.mandate,'Predicted proofs · '+p.proofs,
   'Plan · '+p.planHash,'Total ceiling · '+formatUnits(BigInt(p.priceCapWei)*16400000n,18)+' HYPE at '+formatUnits(p.priceCapWei,9)+' gwei. Stop if the wallet exceeds these limits.'].join('\n')
  $('roles').textContent=JSON.stringify({roles:p.roles,limits:p.limits,operator:p.operator},null,2)
- discover().catch(e=>{$('discovery').textContent=explain(e)})
+ const initial=discoveryRevision
+ discover().catch(explain).then(message=>{if(discoveryRevision===initial)deploymentState(message)})
  tell('Connect the '+label+' Treasury and review each transaction before signing.');show()
  session=require('./treasury-wallet.cjs').attach(p,()=>{invalidate(rpc);reset();$('recover').disabled=$('review').disabled=true},message=>{tell(message);buttons()})
  buttons()
@@ -170,6 +180,7 @@ async function init(plan){
   if(x.complete){
    const record={input:{chain:p.chain,...p.roles,...p.limits},price:p.priceCapWei,hashes:j.hashes,planHash:p.planHash}
    localStorage.setItem('balanca.v5.verified.'+p.chain,JSON.stringify(record))
+   deploymentState('All eight receipts and the final deployment state verified.')
    tell('All eight transactions finalized. V5 paused with no accounted reserves. Operator revoked. ')
    const link=document.createElement('a')
    link.href='/?v5='+p.chain+'#'+p.network+'/overview'
@@ -194,6 +205,7 @@ async function init(plan){
   catch(e){if(e.code===4001)settle(j);throw e}
   check(hash(h),'RECOVER_BY_HASH')
   settle(j,h)
+  deploymentState('Step '+j.hashes.length+' submitted. Check finality before continuing.')
   tell('Submitted. Wait for finality and check the next step before continuing.')
  })
  $('recover').onclick=()=>withLock(async version=>{
@@ -203,9 +215,11 @@ async function init(plan){
   tell('Confirming the transaction and its finalized block…')
   await verifyHistory(p,[...j.hashes,h],rpc,Date.now,options)
   await account(version);check(JSON.stringify(j)===JSON.stringify(read()),"REVIEW_AGAIN")
-  settle(j,h);$('tx').value='';tell('Finalized transaction recovered.')
+  settle(j,h);$('tx').value=''
+  deploymentState('Finalized steps '+j.hashes.length+' of 8 · check the current nonce and code with Check & simulate.')
+  tell('Finalized transaction recovered.')
  })
- window.addEventListener('storage',event=>{if(event.key===key||event.key===lockKey||event.key===null){invalidate(rpc);reset();tell('Journal changed. Review again.');buttons()}})
+ window.addEventListener('storage',event=>{if(event.key===key||event.key===lockKey||event.key===null){invalidate(rpc);reset();deploymentState('Deployment changed in another tab.');tell('Journal changed. Review again.');buttons()}})
 }
 const load=async url=>{
  const r=await fetch(url,{cache:'no-store'})

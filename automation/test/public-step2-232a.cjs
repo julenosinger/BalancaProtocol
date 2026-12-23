@@ -104,6 +104,8 @@ async function run(){
   result.recovery=await page.innerText('#status')
   console.log(result.recovery)
   assert.match(result.recovery,/Finalized transaction recovered/)
+  result.recoveredHeader=await page.innerText('#discovery')
+  assert.match(result.recoveredHeader,/Finalized steps 1 of 8/)
   if(reload){phase='reload';await page.reload();await ready()}
   assert.equal(await page.innerText('#step'),'Step 2 of 8')
   assert((await page.innerText('#receipts')).includes(h))
@@ -118,6 +120,7 @@ async function run(){
   await page.screenshot({path:path+'.png',fullPage:true})
   console.log(result.review.status,result.enabled,result.review.estimate)
   assert(result.enabled)
+  assert.match(result.review.discovery,/finalized steps 1 of 8 · Treasury nonce 18/)
   assert.match(result.review.action,/Create AtomicMandate[\s\S]+nonce 18/)
   for(const source of ['wallet','public']){
    const calls=result.calls.filter(r=>r.phase==='review'&&r.source===source).flatMap(r=>r.calls)

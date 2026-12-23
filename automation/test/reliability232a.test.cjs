@@ -24,7 +24,7 @@ function fixture(){
    if(method==='eth_getTransactionByHash')return tx
    if(method==='eth_getTransactionCount')return at==='pending'?v.pending||'0x12':'0x12'
    if(method==='eth_getBlockByNumber'){
-    if(tag==='latest')return {...b(200),timestamp:toQuantity(Math.floor(t/1000)-(v.age||0))}
+    if(tag==='latest')return {...b(200),timestamp:toQuantity(Math.floor(t/1000)-(stage==='Live block'?v.age||0:0))}
     if(v.unsupported?.includes(tag))throw fault('Wallet RPC',[method,[tag,false]],stage,{code:4200},200,1)
     if(tag==='safe'||tag==='finalized')return v[tag]?b(v[tag]):null
     if(+tag===v.replaced)return {...b(+tag),hash:id('reorg')}
@@ -156,6 +156,22 @@ test('232a old inputs can take longer than 15 seconds but cannot authorize an ex
  await x.check()
  x.views[0].slow=0;x.views[1].age=15
  await assert.rejects(x.run(),/STALE_BLOCK/)
+ for(const v of x.views)assert.equal(v.calls.filter(q=>q[0]==='Live block').length,2)
+})
+test('232a a stale live sample restarts both views once without repeating historical downloads',async()=>{
+ const x=fixture()
+ x.views[1].age=18
+ let attempts=0
+ await assert.rejects(review(p,[h],x.rpc,()=>1700000000000,{progress:s=>{
+  if(s.startsWith('Block expired')){
+   attempts++;x.views[1].age=0;x.views[1].pending='0x13'
+  }
+ }}),/NONCE_BUSY_OR_ALREADY_SENT/)
+ assert.equal(attempts,1)
+ for(const v of x.views){
+  assert.equal(v.calls.filter(q=>q[0]==='Live block').length,2)
+  assert.equal(v.calls.filter(q=>q.includes('eth_getTransactionReceipt')).length,1)
+ }
 })
 test('232a wallet receipt unavailable, reverted or tampered cannot advance the step',async()=>{
  for(const [value,re] of [[null,/PENDING/],[{status:'0x0'},/REVERTED/],[{gasUsed:'0xffffff'},/GAS_OUT_OF_SCOPE/]]){

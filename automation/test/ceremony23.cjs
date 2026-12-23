@@ -101,6 +101,7 @@ module.exports=async function ceremony(p,call){
    await page.click('#review');await wait(/Simulation passed/)
    timings.push(Date.now()-t)
    assert(await page.isEnabled('#confirm'))
+   assert((await page.innerText('#discovery')).includes('finalized steps '+i+' of 8'))
    assert.equal(history.length,i)
    assert.match(await page.innerText('#countdown'),/Review · (3:00|2:59) remaining/)
    if(!i){
@@ -118,6 +119,7 @@ module.exports=async function ceremony(p,call){
     await page.reload();if(main)await loadMain();await wait(/Submission uncertain/)
     assert(await page.isDisabled('#confirm'))
     await mine();await page.fill('#tx',history[0]);await page.click('#recover');await wait(/transaction recovered/)
+    assert.match(await page.innerText('#discovery'),/Finalized steps 1 of 8/)
    }else await wait(/Submitted/)
    assert.equal(history.length,i+1)
   }
