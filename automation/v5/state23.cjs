@@ -14,7 +14,7 @@ const a=abi(['paused:bool','revision:uint256','roleEpoch:uint256','proofs:addres
 const h=abi(['vault:address','witness:address','reconciler:address','account:address','operator:address','epoch:uint256','expiry:uint64',
  'maxOrder:uint128','marketId:bytes32','sequence:uint256','lastObservation:uint256','pending:int256','active:bytes32','position:int256',
  'first:address,bytes32,uint256,int128,uint128,uint64,bytes32','riskConfigured:bool','minMargin:uint128'])
-async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined,p.network)){
+async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined,p.network),trader=null){
  const read=io.direct
  const [b,id]=await Promise.all([read('eth_getBlockByNumber',['latest',false]),read('eth_chainId',[])])
  check(+id===p.chain&&C.hash(b.parentHash),'WRONG_CHAIN')
@@ -27,7 +27,7 @@ async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined
   check(code[i]!=='0x','PARTIAL_DEPLOYMENT')
   check(keccak256(code[i])===p.expectedRuntime[k],'BYTECODE_MISMATCH')
  }
- const call=grouped(read,a,h,scope),out={block:b,chain:p.chain,amm:p.amm,mandate:p.mandate,trader:p.roles.treasury}
+ const call=grouped(read,a,h,scope),out={block:b,chain:p.chain,amm:p.amm,mandate:p.mandate,trader:trader||p.roles.treasury}
  const jobs=[]
  for(const [address,iface] of [[p.amm,a],[p.mandate,h]]){
   iface.forEachFunction(fn=>jobs.push(call('eth_call',[{to:address,data:fn.selector},tag]).then(raw=>{
@@ -37,15 +37,44 @@ async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined
   })))
  }
  const nonce=new Interface(['function nonces(address) returns (uint256)','function reconcile(address) returns(uint256,uint256)'])
- jobs.push(read('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('nonces',[p.roles.treasury])},tag])
+ jobs.push(read('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('nonces',[out.trader])},tag])
   .then(x=>out.nonce=nonce.decodeFunctionResult('nonces',x)[0]))
  for(const t of p.tokens)jobs.push(read('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('reconcile',[t])},tag])
-  .then(x=>check(nonce.decodeFunctionResult('reconcile',x)[1]===0n,'CAPITAL_PRESENT')))
+  .then(x=>{
+   const [actual,tracked]=nonce.decodeFunctionResult('reconcile',x)
+   check(actual>=tracked,'DEFICIT')
+   if(!trader)check(tracked===0n,'CAPITAL_PRESENT')
+  }))
+ if(trader){
+  const fields=new Interface(['function market() view returns(uint128 oracle,uint128 mark,uint128 depth,uint64 time,uint16 spread,uint16 volatility,uint16 slippage,int16 funding)',
+   'function volumeDay() view returns(uint256)','function target() view returns(uint128)','function available(address) view returns(uint128)','function ledger(address) view returns(uint128,uint128,uint128,uint128)',
+   'function maxGrossExposure() view returns(uint128)','function maxSkew() view returns(uint128)','function minInventory() view returns(uint128)',
+   'function maxInventory() view returns(uint128)','function dailyVolumeLimit() view returns(uint256)','function dailyVolume() view returns(uint256)',
+   'function maxResidual() view returns(uint128)','function maxPosition() view returns(uint128)','function dailyLimit() view returns(uint128)'])
+  const extra=grouped(read,fields,fields,scope)
+  const get=async(k,args=[])=>{
+   const to=['maxResidual','maxPosition','dailyLimit'].includes(k)?p.mandate:p.amm
+   const raw=await extra('eth_call',[{to,data:fields.encodeFunctionData(k,args)},tag])
+   return fields.decodeFunctionResult(k,raw)
+  }
+  for(const k of ['volumeDay','target','maxGrossExposure','maxSkew','minInventory','maxInventory','dailyVolumeLimit','dailyVolume','maxPosition','maxResidual','dailyLimit'])
+   jobs.push(get(k).then(([v])=>out[k]=v))
+  jobs.push(get('market').then(row=>out.market={time:row.time,depth:row.depth}))
+  for(const [i,t] of p.tokens.entries())jobs.push(Promise.all([get('available',[t]),get('ledger',[t])]).then(([[available],[reserves,committed,hedge,fees]])=>{
+   check(available===reserves-committed-hedge,'LEDGER_MISMATCH')
+   out[i?'quote':'baseLedger']={reserves,available,fees}
+  }))
+ }
  await Promise.all(jobs)
  await C.canonical(read,b)
  fresh(b,Date.now())
  check(out.proofs===p.proofs&&out.hedgeMandate===p.mandate&&out.vault===p.amm&&out.base===p.tokens[0]&&out.usd===p.tokens[1],'WRONG_TARGET')
- for(const [k,v] of Object.entries(p.roles))check(out[k]===(k==='operator'?ZeroAddress:v),'ROLE_MISMATCH')
+ for(const [k,v] of Object.entries(p.roles))check(out[k]===(k==='operator'&&(!trader||out[k]===ZeroAddress)?ZeroAddress:v),'ROLE_MISMATCH')
+ if(trader){
+  check(out.marketId===p.genesis.marketId&&out.proposedTreasury===ZeroAddress&&out.riskConfigured&&out.epoch===out.roleEpoch,'ACTIVE_STATE_CHANGED')
+  for(const [k,v] of Object.entries(p.limits))if(k!=='nonce')check(BigInt(v)===out[k],'LIMIT_CHANGED')
+  return {...out,status:'VERIFIED_V5',verified:true,planHash:p.planHash}
+ }
  check(out.paused&&out.proposedTreasury===ZeroAddress&&out.active===ZeroHash&&out.pending===0n&&out.firstEvidence===ZeroHash&&
   out.position===0n&&out.economicExposure===0n&&out.pilotDigest===ZeroHash&&out.nonce===0n&&out.riskConfigured&&
   out.expiry===0n&&out.maxOrder===0n&&out.lastObservation===0n&&out.referenceTime===0n&&out.consumed===0n&&
@@ -56,8 +85,8 @@ async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined
 async function collect(p=release){
  const spec=profiles[p.network]
  check(spec.network.chain===p.chain&&spec.hyper.chain===p.source.chain&&spec.index===p.source.asset&&
-  spec.deployment?.account===p.roles.account,'SOURCE_IDENTITY')
- const [t,c]=await Promise.all([L.observe(p.network),L.candles(p.network).catch(()=>null)])
+  p.roles.account&&p.network===spec.network.env,'SOURCE_IDENTITY')
+ const [t,c]=await Promise.all([L.observe(p.network,fetch,L.external,p),L.candles(p.network).catch(()=>null)])
  const x=inspectTape(t,spec)
  check(t.account?.user===p.roles.account&&t.orders?.user===p.roles.account&&t.external.account===p.roles.account,'UNVERIFIED_ACCOUNT')
  const result=propose(t,c,spec,BigInt(p.limits.maxSize))

@@ -53,7 +53,7 @@ function derive(p,order,state,samples,now){
  check((BigInt(f.spread)+1n)/2n+BigInt(f.volatility)+BigInt(f.slippage)+(carry<0n?-carry:carry)+34n<=500n,'RISK_EDGE')
  return prepared
 }
-function signer({plan,role,control,ownRead,readState,canonical,reserve,wallet,clock=Date.now}){
+function signer({plan,role,control,ownRead,readState,canonical,reserve,lookup,record,seen,wallet,clock=Date.now}){
  const p=copy(plan)
  async function gate(){
   const ctl=await control()
@@ -69,24 +69,33 @@ function signer({plan,role,control,ownRead,readState,canonical,reserve,wallet,cl
    const x=copy({t,c})
    validateSample(p,x,clock())
    held={grant:g.grant,fingerprint:fingerprint(x)}
+   if(record)await record(g.grant,held.fingerprint)
    return x
   },
   async seal(request){
    const {samples,order,block,grant}=copy(request)
    const g=await gate()
-   check(held&&grant===g.grant&&held.grant===grant&&held.fingerprint===fingerprint(samples[role]),'SUBSTITUTED_SOURCE')
+   const evidence=fingerprint(samples[role])
+   check(grant===g.grant&&(held?held.grant===grant&&held.fingerprint===evidence:!!lookup),'SUBSTITUTED_SOURCE')
    const state=await readState()
    fresh(state.block,clock());fresh(block,clock())
    check(+state.block.number>=+block.number&&state.block.number!==undefined&&await canonical(block,samples),'REORG')
    const data=derive(p,order,{...state,stop:g.stop,breaker:g.breaker,block},samples,clock())
    const {domain,types,value,digest}=data.typed[role]
    const key=['pilot',p.chain,p.planHash,role,order.nonce,order.sequence].join('/')
-   // Durable compare-and-insert. A crash or timeout consumes this attempt, never retry.
-   check(await reserve(key,grant,digest)===true,'DUPLICATE_OR_UNCERTAIN')
-   check(fingerprint(await gate())===fingerprint(g),'GRANT_CHANGED')
+   if(!held){
+    const row=await lookup(key)
+    check(row&&row.digest===digest&&row.grant_id===grant&&row.generation===g.generation&&row.evidence===evidence||seen&&await seen(grant,evidence),'SUBSTITUTED_SOURCE')
+   }
+   // Validate all time bounds before reserving. The contract deadline, not
+   // the shorter review timeout, governs recovery of an abandoned proof.
    const expiry=Math.min(g.end,Number(order.deadline)*1000,...roles.map(k=>samples[k].t.started+15000),
     Number(data.pair.info.observedAt)*1000+15000,Number(data.prices.feed.time)*1000+15000)
    check(clock()+2000<expiry,'EXPIRED')
+   const deadline=Number(order.deadline)*1000
+   check(deadline<=g.end,'GRANT_CHANGED')
+   check(await reserve(key,grant,digest,{deadline,evidence,blockTime:+state.block.timestamp*1000,generation:g.generation})===true,'DUPLICATE_OR_UNCERTAIN')
+   check(fingerprint(await gate())===fingerprint(g),'GRANT_CHANGED')
    let signature
    try{signature=await wallet.signTypedData(domain,types,value)}catch{throw Error('SIGNING_FAILED')}
    check(fingerprint(await gate())===fingerprint(g)&&clock()<expiry,'GRANT_CHANGED')
@@ -94,15 +103,18 @@ function signer({plan,role,control,ownRead,readState,canonical,reserve,wallet,cl
   }
  })
 }
-async function aggregate({plan:p,services,readState,grant,clock=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
- const started=clock(),samples={}
- samples.witness=await services.witness.observe()
- await wait(1550)
- await Promise.all(roles.slice(1).map(async k=>{samples[k]=await services[k].observe()}))
- const state=await readState(),block=state.block
- const order={trader:p.roles.treasury,buy:true,size:'0',maxIn:'0',minOut:'0',nonce:'0',version:String(state.revision),
+async function aggregate({plan:p,services,readState,grant,isolateSurplus=false,save,resume,clock=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+ const started=clock(),samples=resume?.samples||{}
+ if(!resume){
+  samples.witness=await services.witness.observe()
+  await wait(1550)
+  await Promise.all(roles.slice(1).map(async k=>{samples[k]=await services[k].observe()}))
+ }
+ const state=await readState(),block=resume?.block||state.block
+ const order=resume?.order||{trader:p.roles.treasury,buy:true,size:'0',maxIn:'0',minOut:'0',nonce:'0',version:String(state.revision),
   sequence:String(BigInt(state.sequence)+1n),height:+block.number-1,anchor:block.parentHash,deadline:Math.floor(clock()/1000)+12}
- const data=derive(p,order,state,samples,clock())
+ const data=derive(p,order,{...state,block},samples,clock())
+ if(save)await save(copy({order,block,samples,grant}))
  const replies=await Promise.all(roles.map(k=>services[k].seal({order,block,samples,grant})))
  const signatures=replies.map(({role,digest,signature,expiry},i)=>{
   const x=data.typed[roles[i]]
@@ -110,7 +122,7 @@ async function aggregate({plan:p,services,readState,grant,clock=Date.now,wait=ms
    clock()+1500<expiry,'INVALID_OR_EXPIRED_SIGNATURE')
   return signature
  })
- return {method:'recordPilot',order,pair:data.pair,prices:data.prices,signatures,expiresAt:Math.min(...replies.map(r=>r.expiry)),
+ return {method:'recordPilot',isolateSurplus,order,pair:data.pair,prices:data.prices,signatures,expiresAt:Math.min(...replies.map(r=>r.expiry)),
   scope:data.typed.scope,elapsed:clock()-started,writes:0}
 }
 module.exports={roles,signer,aggregate,derive,allowed,validateSample,copy}

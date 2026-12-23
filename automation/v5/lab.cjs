@@ -213,6 +213,7 @@ async function run(key){
    out.reorg=F.advance(journal,await F.readView(journal,batch),Date.now())
    assert.equal(out.reorg.state,'REORG');assert.equal(await h.sequence(),2n);assert.equal(await amm.nonces(trader),1n)
    assert.equal(await amm.economicExposure(),3500000000000000n)
+   if(process.env.V5_MULTICALL)out.operational=await require('../test/operational-anvil232.cjs')({key,input,people,call,trader,amm,h,anchor,tx})
   }
  }
  console.log(JSON.stringify(lab,(_,x)=>typeof x==='bigint'?String(x):x))

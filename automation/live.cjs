@@ -79,9 +79,12 @@ function fills(list,start,end){
  }
  return {start,end,complete:list.length<2000,rows}
 }
-async function observe(key,request=fetch,readExternal=external){
+async function observe(key,request=fetch,readExternal=external,release){
  check(contexts.includes(key),'INVALID_ENVIRONMENT')
- const spec=profiles[key],{network,index,deployment:p}=spec
+ const source=profiles[key]
+ if(release)check(release.schema==='balanca.atomic/5'&&release.chain===source.network.chain&&release.network===key&&
+  release.roles?.account&&release.source?.chain===source.hyper.chain&&release.source.asset===source.index,'SOURCE_IDENTITY')
+ const spec=release?{...source,deployment:{account:release.roles.account}}:source,{network,index,deployment:p}=spec
  const started=Date.now(),signal=AbortSignal.timeout(11500)
  const query=(type,args={})=>json(network.infoURL,{type,...args},signal,request)
  const result={key,chain:network.chain,index,coin:'HYPE',started,errors:{}}

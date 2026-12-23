@@ -22,7 +22,7 @@ function candidate(plan,order,state,first,tape,candles,now=Date.now()){
   order.trader===state.trader&&BigInt(order.nonce)===BigInt(state.nonce)&&BigInt(order.sequence)===BigInt(state.sequence)+1n&&
   BigInt(order.version)===BigInt(state.revision),'STATE_CHANGED')
  check(order.deadline*1000>now&&order.deadline*1000<=now+30000,'DEADLINE')
- for(const k of Object.keys(plan.roles))check(state[k]===(k==='operator'?E.ZeroAddress:plan.roles[k]),'WRONG_ROLE')
+ for(const k of Object.keys(plan.roles))check(state[k]===(k==='operator'&&(pilot||state.operator===E.ZeroAddress)?E.ZeroAddress:plan.roles[k]),'WRONG_ROLE')
  const recent=t=>Number.isSafeInteger(t)&&t<=now&&now-t<15000
  for(const input of [first,tape]){
   const x=input.external

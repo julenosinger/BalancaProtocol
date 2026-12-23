@@ -14,7 +14,10 @@ export class V5Read extends WorkerEntrypoint {
    return {...b,error:'DENIED'}
   const identity=guard.checkIdentity(e[SECRET23],role,plan.roles,plan.roles[role],computeAddress)
   try{
-   if(!flight)flight=source.status().finally(()=>flight=null)
+   // Stagger the four diagnostic requests before taking a timestamp. There is
+   // no shared market sample or cached authorization between signing roles.
+   if(!flight)flight=new Promise(r=>setTimeout(r,({witness:0,reconciler:1450,reporter:2900,verifier:4350})[role]))
+    .then(()=>source.status()).finally(()=>flight=null)
    const observation=await flight
    return {...b,identity,authorizedOnChain:observation.contract==='PAUSED_GENESIS',...observation}
   }catch{return {...b,identity,error:'UNAVAILABLE'}}
