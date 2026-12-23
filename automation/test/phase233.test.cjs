@@ -117,3 +117,29 @@ test('233 public route can never redirect a grant to a different plan or network
  assert.equal((await (await quote(request(99801,E.ZeroHash),env)).json()).error,'WRONG_RELEASE')
  assert.equal((await (await quote(request(99901,p.planHash),env)).json()).error,'NO_AUTHORIZED_QUORUM')
 })
+const {packageFor,pilotAmount}=require('../v5/activation233.cjs')
+test('233 public preflight regenerates only the exact authorized package in memory',()=>{
+ const {plan}=packageFor('testnet',archive)
+ assert.deepEqual(plan.expectedRuntime,p.expectedRuntime)
+ assert.equal(plan.amm,p.amm)
+ assert.equal(plan.proofs,p.proofs)
+ assert.equal(plan.mandate,p.mandate)
+ assert.equal(plan.priceCapWei,p.priceCapWei)
+})
+test('233 Testnet receipts cannot seed a Mainnet activation',()=>{
+ assert.throws(()=>packageFor('mainnet',archive),/WRONG_CHAIN/)
+})
+test('233 a substituted receipt cannot change the Treasury record',()=>{
+ const altered=structuredClone(archive)
+ altered.hashes[4]=E.id('wrong hash')
+ altered.history[4].tx=altered.hashes[4]
+ assert.throws(()=>packageFor('testnet',altered),/WRONG_TESTNET_RECORD/)
+})
+test('233 dust protection considers the full edge and uses WHYPE wei and micro USDC',()=>{
+ const {proposed,floor}=pilotAmount(p.limits.maxSize,50000000n)
+ assert.equal(proposed,10n**12n)
+ assert.ok(floor*47500000n/10n**18n>=2n)
+ assert.ok((floor-1n)*47500000n/10n**18n<2n)
+ assert.throws(()=>pilotAmount(1n,50000000n),/SIZE_LIMIT/)
+ assert.throws(()=>pilotAmount(10n**18n,0n),/NO_PRICE/)
+})
