@@ -1,0 +1,316 @@
+{
+  "scope": "V5 deployment assistant, read-only verification of public networks",
+  "code": {
+    "base": "6ca59d56605f88326e40a9c236affb3088186fd4",
+    "commit": "eab3416b6de20f05f4187f1c24c14a167931194b",
+    "branch": "feature/autonomous-protocol-engine"
+  },
+  "preview": {
+    "origin": "https://balanca-automation-preview.julenosinger.workers.dev",
+    "worker": "balanca-automation-preview",
+    "version": "c983611d-9fdb-42ff-83a9-959add965c84",
+    "versionNumber": 29,
+    "traffic": 100,
+    "deployment": "780e9496-58df-4be1-a94e-308d0e39d763",
+    "sha256": "eab8175bb90d7a7862fbabc978a4f4205fe266a33bd47f5369842b840624ebb8",
+    "previousVersion": "a2f584db-90fc-4274-9546-2c39997eab22",
+    "previousSha256": "737130efce23a126ff7e485ee6cb55a4880605dcdd249bce42651fa3f4eaa1c3",
+    "http200MatchingLocalSha256": {
+      "/v5/deploy.js": "929e3c954b90a7feb0eaa1fdd6857a31cfbee7588c98ebe68ba1000277045ba2",
+      "/v5/mainnet": "9e80fb3d790f06740f3732be3711db6381c50a2f4df280154f50e3316dc3dc3f",
+      "/v5/testnet": "a2e46d97d2f1b78659227e508702e550019f57bff9c2701e9d8d7d41c6d44e39",
+      "/v5/compiler.json": "95413755c66889602e3b5f6ba44c450fdafb56c4fb5b6b838d32bb8f4ab537e9",
+      "/v5/manifest.json": "0d1bf0f3d3f972254f20c1dc06f658fa9ae1b5fbc655a2270d1ca8535c2cba3a",
+      "/": "a0821311bc319243438774845a63dcdb9ea08cbc62a1ba01c2efcaf9fb8b70ca",
+      "/vault/forge-reader.js": "9eae1f103ca4c937389ca516aa0dd119dc8cf7aa85a58eba0bc238bead817212",
+      "/mainnet/setup": "fb9b2ab4c85b51d64f86a90f2f5b65b0d24b1fa74ddbdd73343bf11820cddcee"
+    }
+  },
+  "mainnet": {
+    "chain": 99901,
+    "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+    "treasury": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+    "priceCeilingWei": "600000000",
+    "budgetWei": "9840000000000000",
+    "actualWei": "6056956778030000",
+    "remainingBudgetWei": "3783043221970000",
+    "ownerAcknowledgment": "Historical only. The original authorization and the noncompliant status of the signed parameters are unchanged.",
+    "matchedAt": "2026-12-23T23:31:00.558Z",
+    "checks": [
+      "https://rpc.elysium.kinetiq.xyz",
+      "https://elysium.kinetiq.xyz/api?module=proxy",
+      "https://balanca-automation-preview.julenosinger.workers.dev/api/activation?network=mainnet (Alchemy finalized checkpoint only)"
+    ],
+    "finalized": {
+      "number": 30256730,
+      "hash": "0xdde000d3e9418a98f2a085d1e848042845f0fe5661c33ff1d785db077396d8d0",
+      "utc": "2026-12-23T23:08:54Z",
+      "headSamples": [
+        {
+          "number": 30258944,
+          "utc": "2026-12-23T23:15:22Z",
+          "lagSeconds": 388
+        },
+        {
+          "number": 30264096,
+          "utc": "2026-12-23T23:30:51Z",
+          "lagSeconds": 1317
+        }
+      ]
+    },
+    "runtime": [
+      {
+        "name": "AtomicAMM",
+        "address": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+        "keccak256": "0x033afaa6ac67e33d651b58e56bdc8853c4c4ab6fe2bde36b6ae3cbc6f215e875"
+      },
+      {
+        "name": "AtomicProofs",
+        "address": "0x80f295C45c05010b5AB7756827F47CFFd01e8743",
+        "keccak256": "0x843bccb3c136416b9df9c3680e5592d6c8b48c5aab626d4027c5a61679ca04c8"
+      },
+      {
+        "name": "AtomicMandate",
+        "address": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+        "keccak256": "0x8a34e24aed274d4ded47ec05acdde69089150cb64db74b8fde430b1422964f83"
+      }
+    ],
+    "receipts": [
+      {
+        "name": "AtomicAMM",
+        "nonce": 0,
+        "hash": "0x46c8a9749f7f297ceb31e31726ddd6e6ab3edb1f8430fb6e5834d87e6df75cc7",
+        "block": 30173250,
+        "blockHash": "0x7e1d4b6303438231300c02472bbfeef9e053c0b4a4121a108b08765702c3cfce",
+        "inputHash": "0x95717c07c704df97f77e7f814c19ee53e840160b67439554dafbb96500e2a03e",
+        "events": [
+          "Paused"
+        ],
+        "status": 1,
+        "canonical": true,
+        "finalized": true,
+        "signedHashAndSenderVerified": true,
+        "transactionType": 2,
+        "originalWalletRequest": null,
+        "gasLimitCeiling": 10200000,
+        "signedGas": 12394979,
+        "gasUsed": 8197095,
+        "maxFeePerGas": "715000000",
+        "maxPriorityFeePerGas": "0",
+        "baseFeePerGas": "500100000",
+        "gasPrice": "500100000",
+        "effectiveGasPrice": "500100000",
+        "feeWei": "4099367209500000",
+        "maxPotentialWei": "8862409985000000",
+        "deviations": [
+          "SIGNED_GAS_LIMIT",
+          "SIGNED_PRICE_CAP"
+        ]
+      },
+      {
+        "name": "AtomicMandate",
+        "nonce": 1,
+        "hash": "0xddfd85edf821f4a6fc33ee6afb93ed3d38ca0abc635cdc6db472ee61aa83d17c",
+        "block": 30188071,
+        "blockHash": "0x0d4e69cbd4f2c946b9ea832c51f2154cb58094163dda77d9fab17ac364cb1ab1",
+        "inputHash": "0xddf0afaa37c825ced3321215ce2460743a2d663f0b8b0b33d2c4a76da2d2a442",
+        "events": [],
+        "status": 1,
+        "canonical": true,
+        "finalized": true,
+        "signedHashAndSenderVerified": true,
+        "transactionType": 2,
+        "originalWalletRequest": null,
+        "gasLimitCeiling": 5000000,
+        "signedGas": 5759577,
+        "gasUsed": 3808324,
+        "maxFeePerGas": "715300000",
+        "maxPriorityFeePerGas": "0",
+        "baseFeePerGas": "500000000",
+        "gasPrice": "500000000",
+        "effectiveGasPrice": "500000000",
+        "feeWei": "1904162000000000",
+        "maxPotentialWei": "4119825428100000",
+        "deviations": [
+          "SIGNED_GAS_LIMIT",
+          "SIGNED_PRICE_CAP"
+        ]
+      },
+      {
+        "name": "setGuardians",
+        "nonce": 2,
+        "hash": "0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+        "block": 30199684,
+        "blockHash": "0x9853ca742ea888b69207a9798d8e746e7d367be6432de9f1e482b9dd1ecf6661",
+        "inputHash": "0x211bf8686deba1248b931d1e755a1f514ed2b0ea87b2454c8372ff142a602e56",
+        "events": [
+          "Permission",
+          "Permission"
+        ],
+        "status": 1,
+        "canonical": true,
+        "finalized": true,
+        "signedHashAndSenderVerified": true,
+        "transactionType": 2,
+        "originalWalletRequest": null,
+        "gasLimitCeiling": 200000,
+        "signedGas": 161790,
+        "gasUsed": 106853,
+        "maxFeePerGas": "715100000",
+        "maxPriorityFeePerGas": "10000",
+        "baseFeePerGas": "500000000",
+        "gasPrice": "500010000",
+        "effectiveGasPrice": "500010000",
+        "feeWei": "53427568530000",
+        "maxPotentialWei": "115696029000000",
+        "deviations": [
+          "SIGNED_PRICE_CAP"
+        ]
+      }
+    ],
+    "step4": {
+      "name": "setLimits",
+      "network": 99901,
+      "nonce": 3,
+      "pendingNonce": 3,
+      "selector": "0x0a92d9a7",
+      "valueWei": "0",
+      "dataHash": "0x8b43f545f32186c610e6a878ce7a2695edb75ce9315df6b3e13189313d53136f",
+      "args": [
+        "0",
+        "100000000000000000",
+        "200000000000000000",
+        "60000000000000000",
+        "20000000000000000"
+      ],
+      "gasCeiling": 200000,
+      "priceCeilingWei": "600000000",
+      "gasEstimate": 51943,
+      "proposedGas": 59735,
+      "proposedMaximumWei": "35841000000000",
+      "simulationOnly": true,
+      "confirmClicked": false,
+      "signed": false,
+      "sent": false
+    }
+  },
+  "browserChecks": {
+    "note": "Published Chromium reviews via an isolated EIP-1193 address fixture using @metamask/providers. Live public network reads. The wallet fixture and browser use the same public RPC URL. Explorer and authenticated checkpoint compared separately. No user wallet or private key.",
+    "previous": [
+      {
+        "case": "omitted maxFeePerGas and maxPriorityFeePerGas on wallet path",
+        "started": "2026-12-23T23:16:01.756Z",
+        "reviewMs": 8662,
+        "confirmEnabled": false,
+        "message": "Fee records disagree between providers. Verify the receipt before continuing. Never resend."
+      },
+      {
+        "case": "all fields present",
+        "reviewMs": 16150,
+        "confirmEnabled": true,
+        "block": 30259596
+      }
+    ],
+    "currentMainnet": [
+      {
+        "case": "clean profile and reload",
+        "block": 30265268,
+        "reviewMs": 24638,
+        "suggestionWei": "500100000",
+        "priorityWei": "0",
+        "estimatedCostWei": "25976694300000",
+        "finalizedSteps": 3,
+        "confirmEnabled": true,
+        "writeRequests": 0
+      },
+      {
+        "case": "existing journal, same two fields omitted on wallet path",
+        "block": 30265505,
+        "reviewMs": 20554,
+        "suggestionWei": "500250000",
+        "priorityWei": "250000",
+        "estimatedCostWei": "25984485750000",
+        "finalizedSteps": 3,
+        "confirmEnabled": true,
+        "writeRequests": 0
+      },
+      {
+        "case": "existing journal, wallet declines safe and finalized block tags",
+        "block": 30266066,
+        "reviewMs": 15493,
+        "suggestionWei": "500050000",
+        "priorityWei": "0",
+        "estimatedCostWei": "25974097150000",
+        "finalizedSteps": 3,
+        "confirmEnabled": true,
+        "writeRequests": 0
+      }
+    ],
+    "currentTestnet": {
+      "chain": 99801,
+      "finalizedSteps": 8,
+      "reviewMs": 19057,
+      "confirmEnabled": false,
+      "writeRequests": 0,
+      "paused": true,
+      "accountedReservesZero": true,
+      "operatorRevoked": true
+    },
+    "publishedTabsPerNetwork": [
+      "liquidity",
+      "overview",
+      "balance",
+      "trading",
+      "risk",
+      "activity"
+    ]
+  },
+  "regressions": {
+    "initialNode": [
+      254,
+      532
+    ],
+    "finalNode": [
+      254,
+      557
+    ],
+    "newNode": 25,
+    "foundry": 50,
+    "fuzz": 1024,
+    "invariantCalls": 2048,
+    "invariantReverts": 0,
+    "browserSuites": 10,
+    "uxChecks": 60,
+    "visual": {
+      "pairs": 128,
+      "different": 0,
+      "viewports": [
+        "1920x1080",
+        "1440x900",
+        "768x1024",
+        "390x844"
+      ],
+      "scope": "Historical V4 application replay only, excludes new deployment gas controls"
+    },
+    "anvilOnly": {
+      "legacyNetworks": [
+        99801,
+        99901
+      ],
+      "typedNetworks": [
+        99801,
+        99901
+      ],
+      "stepsPerCeremony": 8,
+      "scenarios": [
+        "wallet rejection",
+        "recovery after lost reply",
+        "HTTP 429 and 503",
+        "RPC -32017",
+        "fee changes",
+        "V4 and V5 swaps in both directions"
+      ]
+    }
+  },
+  "publicTransactionsSubmitted": 0
+}
