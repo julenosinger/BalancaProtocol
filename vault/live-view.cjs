@@ -45,7 +45,7 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
  const {market,account,funds,inventory,limits,controls,reconciliation}=rowsFor(x)
  dashboard.project(x,c)
  $('summaryEmpty').hidden=true
- const state=s?s.paused?'Paused':'Open at snapshot':x.key==='mainnet'?'No verified V4 deployment':'Pool unavailable'
+ const state=s?s.paused?'Paused':'Open at snapshot':x.key==='mainnet'?(x.atomic?'No verified V5 deployment':'No verified V4 deployment'):'Pool unavailable'
  const src=s?(s.historical?'Snapshot · ':'')+s.provider+' · #'+s.height+' · '+date(s.stamp):c.name+' · '+state
  put('protocolSource',src)
  put('positionStatus',s?reconciliation+' · Exchange observations do not grant contract protection.':state)
@@ -61,6 +61,10 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
  else put('custodyBalances',state+'. Wallet assets are shown separately.')
  metrics('coreMetrics',{...market,...account})
  const notes=$('protocolNotes')
+ if(location.protocol==='https:'&&['testnet','mainnet'].includes(c.key)&&tab==='eventsTab'){
+  const link=element('a',notes,x.atomic?'Open separate V4 history ↗':'Open V5 history ↗')
+  link.href=(x.atomic?'/':'/?v5='+c.chain)+'#'+c.key+'/activity'
+ }
  element('small',notes,exchange+' · '+ext)
  if(x.arb)element('small',notes,'ArbSys · ArbOS '+x.arb.version+' · '+x.arb.id+' · #'+x.arb.height)
  if(s)element('small',notes,'Pool reserves and dedicated margin are separate from your wallet. '+(s.paused?'Swaps, deposits and withdrawals are paused. ':'')+
@@ -85,7 +89,8 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
    if(d?.nav!=null)pool.push({height:row.height,value:d.nav})
   }
   if(pool.length>1)renderSeries('Pool value · USDC',pool,6)
-  element('small',notes,'D1 · '+a.history.length+' observations · '+a.events.length+' indexed events.')
+  if(x.atomic)element('small',notes,'V5 · '+a.events.length+' deployment receipts · V4 reserves are held separately.')
+  else element('small',notes,'D1 · '+a.history.length+' observations · '+a.events.length+' indexed events.')
  }
  if(!['tradeTab','riskTab','eventsTab'].includes(tab))return
  if(tab==='eventsTab'&&a?.cursors?.length)element('small',notes,'D1 · indexed through '+a.cursors.map(r=>'#'+r.height).join(' / ')+'.')

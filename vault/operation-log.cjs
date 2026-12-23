@@ -20,6 +20,7 @@ function journal(storage,chain,from){
   ensure(!pending(),'Previous submission pending. Check its receipt before signing.')
   ensure(!rows.some(r=>BigInt(r.nonce)>=BigInt(p.nonce)),'Nonce already used. Refresh the wallet.')
   const row={chain,kind:p.kind,nonce:p.nonce,tx:p.tx,amm:p.amm,revision:p.revision,created:Date.now(),hash:null}
+  if(p.version===5)row.version=5
   if(p.atomic)row.atomic={...p.atomic,id:p.simulation}
   put(row)
   return row
@@ -68,6 +69,29 @@ function event(row,receipt){
   return same(a[0],tx.from)
  })
 }
+const position=new Interface(['function sequence() view returns(uint256)'])
+async function settlement(raw,row,r){
+ // The two Capital logs describe this swap. End-of-block state may include
+ // another trade, so compare revision / nonce floors, not exact equality.
+ const p=row.atomic,base=BigInt(row.revision)+4n
+ const read=async(name,args=[],to=row.amm,i=abi)=>i.decodeFunctionResult(name,
+  await raw('eth_call',[{to,data:i.encodeFunctionData(name,args)},r.blockNumber]))
+ const [[nonce],[revision],[mandate],[sequence],...tokens]=await Promise.all([
+  read('nonces',[row.tx.from]),read('revision'),read('hedgeMandate'),read('sequence',[],p.mandate,position),
+  ...p.tokens.map(async(token,index)=>{
+   const rev=base+BigInt(index+1)
+   const log=r.logs.filter(l=>!l.removed&&same(l.address,row.amm)&&same(l.transactionHash,row.hash)&&
+    same(l.blockHash,r.blockHash)).map(l=>abi.parseLog(l)).filter(e=>e?.name==='Capital'&&same(e.args[0],token)&&e.args[1]===rev)
+   ensure(log.length===1,'V5 reserve change missing.')
+   const [[reserves,committed,hedge,fees],[available],[actual,tracked]]=await Promise.all(
+    ['ledger','available','reconcile'].map(k=>read(k,[token])))
+   ensure(actual>=tracked&&tracked===reserves+fees&&available===reserves-committed-hedge,'V5 settlement imbalance.')
+   return {token,postTrade:log[0].args[2].map(String),available:String(available),actual:String(actual),tracked:String(tracked)}
+  })])
+ ensure(same(mandate,p.mandate)&&nonce>BigInt(p.nonce)&&sequence>=BigInt(p.sequence)&&revision>=base+2n,
+  'V5 settlement state inconsistent.')
+ return {revision:String(revision),nonce:String(nonce),sequence:String(sequence),tokens}
+}
 async function receipt(raw,row,hash=row.hash){
  ensure(validHash(hash),'Enter a valid transaction hash.')
  const [chain,tx,r]=await Promise.all([raw('eth_chainId'),raw('eth_getTransactionByHash',[hash]),raw('eth_getTransactionReceipt',[hash])])
@@ -88,6 +112,7 @@ async function receipt(raw,row,hash=row.hash){
    abi.decodeFunctionResult(k,await raw('eth_call',[{to:row.amm,data:abi.encodeFunctionData(k)},r.blockNumber]))[0]))
   ensure(values.every((v,i)=>v===args[i]),'Reference state differs at inclusion.')
  }else ensure(reverted||event(next,r),row.atomic?'V5 checkpoint, swap or atomic trade event missing.':'Expected V4 or ERC-20 event missing. Inspect the receipt.')
+ if(!reverted&&row.atomic?.tokens)next.settlement=await settlement(raw,row,r)
  const finalized=!!final&&BigInt(final.number)>=BigInt(r.blockNumber)&&
   same((await raw('eth_getBlockByNumber',[final.number,false]))?.hash,final.hash)
  ensure(same((await raw('eth_getBlockByNumber',[r.blockNumber,false]))?.hash,r.blockHash),'Block reorganized · recover the receipt.')
@@ -113,7 +138,7 @@ async function dispatch({s,p,provider,log,valid,handoff}){
  ensure(BigInt(current)===BigInt(p.nonce)&&BigInt(nonce)===BigInt(p.nonce),'Pending nonce changed. Review again.')
  ensure(head?.hash===s.b.hash&&BigInt(rev)===s.revision&&output===p.simulation,'Contract changed. Review again.')
  fresh(s)
- const attempt=log.reserve(p)
+ const attempt=log.reserve(s.plan?{...p,version:5}:p)
  let hash
  try{
   hash=await handoff(provider,{method:'eth_sendTransaction',params:[{...tx,nonce:p.nonce,chainId:'0x'+p.chain.toString(16)}]})

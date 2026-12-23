@@ -44,6 +44,12 @@ module.exports=async function check({key,input,people,call,trader,amm,h,anchor,t
     r=await tx(trader,p.amm,q.tx.data)
     const row={kind:q.kind,tx:q.tx,amm:p.amm,atomic:{...q.atomic,id},revision:String(st.revision),hash:r.hash}
     assert(L.event(row,r.receipt))
+    const sent=await call('eth_getTransactionByHash',[r.hash])
+    const verified=await L.receipt(call,{...row,nonce:sent.nonce,chain:p.chain})
+    assert(verified.included&&!verified.reverted)
+    assert.equal(verified.settlement.tokens.length,2)
+    assert.equal(BigInt(verified.settlement.sequence),st.sequence+1n)
+    assert.equal(BigInt(verified.settlement.revision),st.revision+6n)
     assert(!L.event(row,{...r.receipt,logs:r.receipt.logs.slice(0,-1)}))
     await assert.rejects(call('eth_call',[q.tx,'latest']))
    }

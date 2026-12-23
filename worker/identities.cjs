@@ -127,9 +127,16 @@ async function verify(save=false){
   const proofs=getCreateAddress({from:view.amm,nonce:1})
   say(['Block '+view.height+' · nonce '+view.nonce,'Balance '+formatUnits(view.balance,18)+' HYPE',
    'V5 estimate · '+formatUnits(scenario,18)+' HYPE (12,499,367 lab gas × current price)',
+   'Latest wallet rehearsal · '+formatUnits(fee*12499379n,18)+' HYPE (12,499,379 local gas). Re-estimate each step on-chain.',
    'V4 estimate · '+formatUnits(fee*8069814n,18)+' HYPE (8,069,814 lab gas × current price)',
    'Predicted AMM '+view.amm,'Predicted mandate '+view.mandate,'Predicted AtomicProofs (V5 only) '+proofs].join('\n'),false,'result')
   if(save){
+   const call=R.rpc(R.get('mainnet'),controller.signal,undefined,'verify')
+   const tag='0x'+view.height.toString(16)
+   const [code,count,header]=await Promise.all([call('eth_getCode',[proofs,tag]),call('eth_getTransactionCount',[proofs,tag]),call('eth_getBlockByNumber',[tag,false])])
+   if(id!==version)return
+   if(header?.hash!==view.hash||Date.now()-view.stamp>=15000)throw Error('REORG')
+   if(code!=='0x'||count!=='0x0')throw Error('ADDRESS_COLLISION')
    if([view.amm,view.mandate,proofs].some(a=>Object.values(fields).includes(a)))throw Error('ADDRESS_COLLISION')
    download('roles.json',{...fields,nonce:view.nonce})
    say('Unsigned input exported. '+(BigInt(view.balance)<scenario?'Balance below the V5 estimate. ':'')+'Keep this file to recover the same plan. Review the fee ceiling and simulate each step in the deployment assistant.')

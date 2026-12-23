@@ -21,15 +21,19 @@ const stream=Live.connect({
  read:async(c,signal)=>{
   const v5=Atomic.selected(c)
   const checkpoint=v5?Atomic.release(c,signal).then(m=>require('./operations.cjs').open(ChainRegistry,c,signal,m))
-   .then(s=>require('./operations.cjs').readProjection(s)).catch(()=>null):null
+   .then(s=>require('./operations.cjs').readProjection(s)).catch(e=>{
+    if(!signal.aborted&&c.key===$('netSelect').value)reading=e.temporary?'Read delayed · retrying':'V5 verification pending'
+    return null
+   }):null
   const r=await fetch('/api/live?network='+c.key,{cache:'no-store',credentials:'omit',redirect:'error',
-   signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])})
-  check(r.ok,'Read unavailable')
+   signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])}).catch(e=>{if(!v5)throw e})
+  const body=r?.ok?await r.json().catch(()=>null):null
+  check(body||v5,'Read unavailable')
   if(v5){
    const row=await checkpoint
    if(!signal.aborted&&c.key===$('netSelect').value&&row&&row.height>=(direct?.height||0))direct=row
   }
-  return r.json()
+  return body||{chain:c.chain,network:c.key,maySign:false,writes:0,lastError:'OBSERVER_UNAVAILABLE'}
  },
  changed:x=>{
   if(live||source||working||$('forgeManifest').files.length)return
@@ -127,7 +131,7 @@ const liquidity=require('./liquidity-ui.cjs').mount({
   return manifests.get(key)
  },
  async update(s,signal){
-  if(!publicView||source||$('forgeManifest').files.length||publicView.market?.address!==s.a.address)return
+  if(!publicView||source||$('forgeManifest').files.length||(!s.plan||publicView.market)&&publicView.market?.address!==s.a.address)return
   const row=await require('./operations.cjs').readProjection(s)
   if(signal.aborted||!publicView||row.chain!==publicView.chain||row.height<=(publicView.market?.height??0))return
   direct=row

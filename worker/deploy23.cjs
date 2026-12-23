@@ -1,5 +1,5 @@
 'use strict'
-const {decode,review,verifyHistory,invalidate}=require('../automation/v5/treasury23.cjs')
+const {decode,review,verifyHistory,invalidate,handoff}=require('../automation/v5/treasury23.cjs')
 const {hash,check}=require('../automation/v5/finality.cjs')
 const {formatUnits}=require('../automation/readonly-ethers.mjs')
 const $=id=>document.getElementById(id),media=matchMedia('(prefers-color-scheme: light)')
@@ -9,7 +9,7 @@ const notes=['Create AtomicAMM and its AtomicProofs verifier','Create AtomicMand
  'Set inventory and swap limits','Set position, residual, margin and daily limits','Bind this V5 mandate permanently',
  'Set V5 Reconciler and Witness · V4 is unaffected','Confirm Operator revocation']
 const main=location.pathname==='/v5/mainnet',label=main?'Mainnet':'Testnet'
-let p,key,lockKey,session,busy=false,ticket=null
+let p,key,lockKey,session,busy=false,ticket=null,archive=null
 const openLease=()=>localStorage.getItem(lockKey)
 function hold(j){
  check(!openLease(),'RECOVER_BY_HASH')
@@ -33,8 +33,30 @@ function deploymentState(message){
  discoveryRevision++
  $('discovery').textContent=message
 }
-const read=()=>JSON.parse(localStorage.getItem(key)||'{"hashes":[],"uncertain":false}')
-function save(x){localStorage.setItem(key,JSON.stringify(x));check(JSON.stringify(read())===JSON.stringify(x),'STORAGE_REQUIRED')}
+const stored=()=>JSON.parse(localStorage.getItem(key)||'{"hashes":[],"uncertain":false}')
+function read(){
+ const j=stored()
+ // A release can supply missing public hashes, never settle a local uncertainty,
+ // replace a conflicting record or create authority for the next transaction.
+ if(!archive||j.uncertain||openLease()||!j.hashes.every((h,i)=>archive.hashes[i]===h))return j
+ return {...j,hashes:archive.hashes}
+}
+function showCosts(fees){
+ const out=$('costs')
+ out.hidden=false
+ const values=['Finalized fees · '+formatUnits(fees.feeWei,18)+' of '+formatUnits(fees.ceilingWei,18)+' HYPE']
+ for(const row of fees.rows){
+  const limit=p.actions[row.step-1].gas
+  if(row.deviations.length||row.changed.length||row.compliance==='INCOMPLETE')values.push(
+   'Step '+row.step+' · '+(row.deviations.length?'Outside policy':row.compliance==='INCOMPLETE'?'Incomplete gas data':'Wallet edits')+
+   ' · signed gas '+(row.gasLimit??'unknown')+' / '+limit+' · used '+row.used+
+   ' · paid '+formatUnits(row.effectiveWei,9)+' gwei · cap '+formatUnits(p.priceCapWei,9)+
+   ' · fee '+formatUnits(row.feeWei,18)+' HYPE'+(row.changed.length?' · wallet changed '+row.changed.join(', '):''))
+ }
+ if(fees.incidents.length)values.push('Review these exceptions with the Treasury. Finality does not change the authorization. Do not resubmit.')
+ out.textContent=values.join('\n')
+}
+function save(x){localStorage.setItem(key,JSON.stringify(x));check(JSON.stringify(stored())===JSON.stringify(x),'STORAGE_REQUIRED')}
 function reset(){ticket=null;$('countdown').textContent='';$('confirm').disabled=true;$('estimate').textContent=''}
 const request=(method,params=[])=>session.request(method,params)
 const {budget,walletReads,timed}=require('../automation/v5/batch23.cjs')
@@ -70,7 +92,7 @@ function show(){
   a.href=(main?'https://elysium.kinetiq.xyz/tx/':'https://testnet.elysium.kinetiq.xyz/tx/')+h;a.textContent=(i+1)+'. '+h+' ↗';a.target='_blank';a.rel='noopener'
   $('receipts').append(a,document.createElement('br'))
  })
- $('recover').disabled=busy||!session?.ready()
+ $('recover').disabled=busy||!session?.ready()||!a
  $('review').disabled=busy||!!openLease()||uncertain||!session?.ready()
  if(uncertain||openLease())tell('Submission uncertain. Recover this step by hash. No retry.')
 }
@@ -130,7 +152,7 @@ function estimate(x){
   ' gas and '+formatUnits(p.priceCapWei,9)+' gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
  session.balance()
 }
-const simulate=(hashes,version)=>review(p,hashes,rpc,Date.now,{...options,checkAccount:()=>account(version)})
+const simulate=(hashes,version)=>review(p,hashes,rpc,Date.now,{...options,handoffs:read().handoffs,checkAccount:()=>account(version)})
 async function validate(prior,version){
  check(prior&&ticket===prior&&prior.version===version&&prior.journal===JSON.stringify(read()),'REVIEW_AGAIN')
  const x=await simulate(read().hashes,version)
@@ -161,12 +183,24 @@ async function init(plan){
  p=plan
  lockKey='balanca.v5.submit.'+p.chain+'.'+p.roles.treasury.toLowerCase()
  key='balanca.v5.journal.'+p.planHash
- $('scope').textContent=['Treasury · '+p.roles.treasury,'Predicted AMM · '+p.amm,'Predicted mandate · '+p.mandate,'Predicted proofs · '+p.proofs,
+ $('scope').textContent=['Treasury · '+p.roles.treasury,'AtomicAMM · '+p.amm,'AtomicMandate · '+p.mandate,'AtomicProofs · '+p.proofs,
   'Plan · '+p.planHash,'Total ceiling · '+formatUnits(BigInt(p.priceCapWei)*16400000n,18)+' HYPE at '+formatUnits(p.priceCapWei,9)+' gwei. Stop if the wallet exceeds these limits.'].join('\n')
  $('roles').textContent=JSON.stringify({roles:p.roles,limits:p.limits,operator:p.operator},null,2)
+ if(!main){
+  try{
+   const row=JSON.parse(await load('/api/v5/release?network=testnet'))
+   if(row.planHash===p.planHash&&row.input.chain===p.chain&&row.hashes.length===8&&row.hashes.every(hash))archive=row
+  }catch{} // Local rehearsals and networks without a published record still verify all nonces.
+ }
+ if(archive&&archive.history&&read().hashes.length===8){
+  showCosts(require('../automation/v5/treasury23.cjs').reconcileFees(p,archive.history,read().handoffs))
+  $('costs').textContent='Published checkpoint · #'+archive.finalized.height+' · recheck with both providers.\n'+$('costs').textContent
+  $('review').textContent='Verify final state'
+ }
  const initial=discoveryRevision
  discover().catch(explain).then(message=>{if(discoveryRevision===initial)deploymentState(message)})
- tell('Connect the '+label+' Treasury and review each transaction before signing.');show()
+ tell(read().hashes.length===8?'Connect the Treasury to verify existing receipts. No wallet signature needed.':
+  'Connect the '+label+' Treasury and review each transaction before signing.');show()
  session=require('./treasury-wallet.cjs').attach(p,()=>{invalidate(rpc);reset();$('recover').disabled=$('review').disabled=true},message=>{tell(message);buttons()})
  buttons()
  setInterval(tick,500)
@@ -177,17 +211,20 @@ async function init(plan){
   tell('Checking prior receipts, contract code, nonce, balance and gas…')
   const x=await simulate(j.hashes,version)
   check(JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
+  if(x.included.length)showCosts(x.fees)
   if(x.complete){
-   const record={input:{chain:p.chain,...p.roles,...p.limits},price:p.priceCapWei,hashes:j.hashes,planHash:p.planHash}
+   const history=x.included.map(({number,hash,bill},i)=>({tx:j.hashes[i],height:+number,hash,bill,name:p.actions[i].name}))
+   const record={input:{chain:p.chain,...p.roles,...p.limits},price:p.priceCapWei,hashes:j.hashes,planHash:p.planHash,history,gas:x.fees}
    localStorage.setItem('balanca.v5.verified.'+p.chain,JSON.stringify(record))
    deploymentState('All eight receipts and the final deployment state verified.')
-   tell('All eight transactions finalized. V5 paused with no accounted reserves. Operator revoked. ')
+   tell('All eight transactions finalized. V5 paused with no accounted reserves. Operator revoked. '+(x.fees.incidents.length?'Fee exceptions recorded. ':''))
    const link=document.createElement('a')
    link.href='/?v5='+p.chain+'#'+p.network+'/overview'
    link.textContent='Open verified V5 ↗'
    $('status').append(link)
    return
   }
+  check(!archive,'DEPLOYMENT_RECORDED')
   for(const {block} of x.views)require('../automation/v5/finality.cjs').fresh(block,Date.now())
   ticket={index:j.hashes.length,journal:JSON.stringify(j),version,at:Date.now(),tx:x.tx}
   estimate(x);tick()
@@ -199,11 +236,14 @@ async function init(plan){
   check(prior&&prior.index===j.hashes.length,'REVIEW_AGAIN')
   tell('Rechecking public state before opening the wallet…')
   await validate(prior,version)
+  check(!archive,'DEPLOYMENT_RECORDED')
+  const tx={...prior.tx}
+  j.handoffs={...j.handoffs,[prior.index]:handoff(p,prior.index,tx)}
   reset();hold(j)
   let h
-  try{h=await request('eth_sendTransaction',[prior.tx])}
+  try{h=await request('eth_sendTransaction',[tx])}
   catch(e){if(e.code===4001)settle(j);throw e}
-  check(hash(h),'RECOVER_BY_HASH')
+  check(hash(h)&&!j.hashes.includes(h),'RECOVER_BY_HASH')
   settle(j,h)
   deploymentState('Step '+j.hashes.length+' submitted. Check finality before continuing.')
   tell('Submitted. Wait for finality and check the next step before continuing.')
@@ -213,9 +253,11 @@ async function init(plan){
   const h=$('tx').value.trim().toLowerCase(),j=read()
   check(hash(h)&&!j.hashes.includes(h),'INVALID_HASH')
   tell('Confirming the transaction and its finalized block…')
-  await verifyHistory(p,[...j.hashes,h],rpc,Date.now,options)
+  check(j.hashes.length<8&&(!archive||archive.hashes[j.hashes.length]===h),'TRANSACTION_MISMATCH')
+  const entries=await verifyHistory(p,[...j.hashes,h],rpc,Date.now,options)
   await account(version);check(JSON.stringify(j)===JSON.stringify(read()),"REVIEW_AGAIN")
   settle(j,h);$('tx').value=''
+  showCosts(require('../automation/v5/treasury23.cjs').reconcileFees(p,entries,j.handoffs))
   deploymentState('Finalized steps '+j.hashes.length+' of 8 · check the current nonce and code with Check & simulate.')
   tell('Finalized transaction recovered.')
  })

@@ -223,7 +223,7 @@ async function readProjection(s){
  }))
  state.dailyVolume=(await s.a.read('dailyVolume'))[0]
  ensure((await s.raw('eth_getBlockByNumber',[s.b.tag,false]))?.hash===s.b.hash,'Changed reserve checkpoint.')
- return {address:s.a.address,account:state.account,base:s.base,quote:s.quote,target:s.target,fee:s.FEE,minimum:s.minMargin,cap:s.maxSize,
+ return {deploymentEvents:s.deploymentEvents,arb:s.arb,address:s.a.address,account:state.account,base:s.base,quote:s.quote,target:s.target,fee:s.FEE,minimum:s.minMargin,cap:s.maxSize,
   height:s.b.height,stamp:s.b.time,paused:s.paused,state,provider:s.plan?'V5 · Elysium RPC':'Elysium RPC',chain:s.c.chain,hash:s.b.hash}
 }
 function project(x,m,now=Date.now()){

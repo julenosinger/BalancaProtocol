@@ -100,17 +100,17 @@ function mount(){
   clearTimeout(timer);probe?.abort();probe=null;at=0;signers='Unverified'
  }
  function readRoles(c){
-  if(location.protocol==='file:'||c.key!=='testnet'||Date.now()-at<90000)return
+  if(location.protocol==='file:'||!['testnet','mainnet'].includes(c.key)||Date.now()-at<90000)return
   at=Date.now()
   probe=new AbortController()
   const {signal}=probe
-  fetch('/api/v5/pilot',{credentials:'omit',signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])}).then(r=>r.json()).then(data=>{
+  fetch('/api/v5/pilot'+(c.key==='mainnet'?'?network=mainnet':''),{credentials:'omit',signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])}).then(r=>r.json()).then(data=>{
    if(signal.aborted||data.chain!==c.chain||data.scope!=='DIAGNOSTIC_ONLY')return
    const list=['reporter','verifier','witness','reconciler'].map(role=>{
     const entry=data.observations.find(o=>o.chain===c.chain&&o.role===role&&o.maySign===false&&o.writes===0)
     return role+' '+(entry?.identity==='MATCH'?'matched':['MISSING','NOT_CONFIGURED'].includes(entry?.identity)?'missing':'unverified')
    })
-   signers=list.join(' · ')
+   signers=data.blocked?.includes('RELEASE_REQUIRED')?'Mainnet release not registered':list.join(' · ')+(data.quorumBinding===false?' · proof service disabled':'')
    put('pilotRoles',signers)
   }).catch(()=>{if(!signal.aborted)put('pilotRoles','Diagnostic unavailable')})
  }
@@ -155,13 +155,21 @@ function mount(){
    'Open HYPE orders':x?.orders?.hype,'Pending · excluded':unit(num(g?.pending)),
    'Funding rate':x?.funding==null?'—':display(x.funding*100n,18,7)+'%',
    'Reconciliation':!g?'Unverified':reconciled?'Current':Number(g.firstAt)?'Witness pending':Number(g.positionAt)?'Expired':'Invalidated',
+   ...(x?.atomic?{'ArbSys parent':x.arb?.parent?'Verified at #'+x.arb.height:'Unconfirmed'}:{}),
    'Operator':g?.operator==null?'—':BigInt(g.operator)===0n?'Revoked':'Configured'})
   limits(g,spot,pos,free,net,skew)
+  const refRisk=require('../automation/v5/readiness233.cjs').stress(chain,x?.reference,x?.freshInfo?x.mark:null,stale?null:net,now)
+  const stress=refRisk?{
+   'CoinGecko · HYPE/USD':unit(refRisk.px,'USD')+' · '+when(x.reference.at),
+   'Independent market check':refRisk.diff==null?'Awaiting live mark':refRisk.diff?'Investigate gap before rebalancing':'Within 1% of mark',
+   '24h move / stress scenario':display(BigInt(x.reference.changeBps),2)+'% / '+display(BigInt(refRisk.shock),2)+'% adverse',
+   'Scenario loss · estimate':refRisk.loss==null?'Awaiting verified exposure':cash(refRisk.loss)
+  }:{}
   fill('qualityLive',{'Hyperliquid mark':unit(x?.mark??obs.price,'USD'),'Oracle price':unit(x?.oracle??v?.core?.oracle,'USD'),
    'Mark / oracle gap':priceGap(x?.mark??v?.core?.mark,x?.oracle??v?.core?.oracle),'Info sample':when(x?.stamp??obs.time),
    'HyperEVM L1Read':x?.freshL1?unit(x.lmark,'USD'):'Stale or unavailable',
    'Cross-check':!x?.freshL1||!x.freshInfo||x.sourceGap==null?'Unconfirmed':x.sourceGap?'Divergent':'Within 1%',
-   'Price quality':x?.quality||'Unverified','On-chain reference':ref,'RPC status':x?.error||reading||(m?stale?'Stale':m.provider||'Verified block':x?'No verified pool':'Unavailable')})
+   ...stress,'Price quality':x?.quality||'Unverified','On-chain reference':ref,'RPC status':x?.error||reading||(m?stale?'Stale':m.provider||'Verified block':x?'No verified pool':'Unavailable')})
   fill('riskWarnings',{'Emergency Stop':controls?controls.emergency?'Active':'Off':'Unverified','RPC breaker':controls?.breaker,
    'Price divergence':x?.gap==null?'—':x.quality,'Margin':free==null||min==null?'Unverified':free<min?'Below minimum':'Above or at floor',
    'Mandate limits':g?.riskBreach==null?'—':g.riskBreach?'Review required':'Within limits at read',
@@ -173,6 +181,7 @@ function mount(){
   values={inventory:spot,margin:free,position:pos,floor:min,price:obs.price}
   scenarioPanel(values)
   const expires=[m?.stamp+30000,until+1,Number(g?.referenceTime)*1000+30001,obs.time+15000,x?.accountTime+15000].filter(t=>t>now)
+  if(refRisk)expires.push(x.reference.at+120000)
   if(expires.length)timer=setTimeout(()=>render(tab,view,verified,reading),Math.min(...expires)-now+1)
  }
 }

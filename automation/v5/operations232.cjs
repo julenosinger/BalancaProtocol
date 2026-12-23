@@ -133,7 +133,12 @@ async function aggregate({plan:p,permit:v,services,readState,clock=Date.now,wait
  if(resume)check(fingerprint(challenge)===fingerprint(resume),'CHANGED_ROUND')
  const d=derive(p,v,s,samples,block,clock())
  if(save)await save(challenge)
- const results=await Promise.all(list.map(k=>services[k].seal(challenge)))
+ // Drain all lanes before releasing the private sessions. A timed-out
+ // peer may have already reserved a digest. Only that round can resume.
+ const sealed=await Promise.allSettled(list.map(async k=>services[k].seal(challenge)))
+ const failed=sealed.find(x=>x.status==='rejected')
+ if(failed)throw failed.reason
+ const results=sealed.map(x=>x.value)
  const signatures=results.map(({role,digest,signature,expiry},i)=>{
   const x=d.typed[list[i]]
   check(role===list[i]&&x.digest===digest&&E.verifyTypedData(x.domain,x.types,x.value,signature)===p.roles[role]&&

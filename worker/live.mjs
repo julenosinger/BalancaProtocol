@@ -1,4 +1,5 @@
 // Fixed service binding. The public application never receives provider credentials.
+import {benchmark} from './stress233.mjs'
 import Registry from '../multi/registry.js'
 import {postRotation as deployment} from '../automation/config.cjs'
 const names=['testnet','mainnet']
@@ -42,7 +43,7 @@ export async function live(req,env){
   if(row?.network!==key||row.address!==p.amm||cursors.results.length!==2)throw Error('Market unavailable')
   return {registered:p.amm,cursors:cursors.results,events:events.results,history:history.results}
  }
- const [view,archive]=await Promise.all([read().catch(()=>({...empty,lastError:'OBSERVER_UNAVAILABLE'})),
-   p?index().catch(()=>({indexError:'INDEX_UNAVAILABLE'})):null])
- return reply({...view,...archive})
+ const [view,archive,reference]=await Promise.all([read().catch(()=>({...empty,lastError:'OBSERVER_UNAVAILABLE'})),
+   p?index().catch(()=>({indexError:'INDEX_UNAVAILABLE'})):null,key==='mainnet'?benchmark():null])
+ return reply({...view,...archive,...(reference?{reference}:{})})
 }

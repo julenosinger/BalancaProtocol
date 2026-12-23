@@ -1,0 +1,293 @@
+{
+  "input": {
+    "chain": 99801,
+    "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+    "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+    "recoveryAdmin": "0x698717129dDD6Ea853802a8927E4a590710655D6",
+    "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+    "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+    "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+    "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+    "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+    "operator": "0x39fFB37776Ca2B8B9AE9642221F88B673c0F066f",
+    "target": "4000000000000000",
+    "maxSize": "500000000000000",
+    "minInventory": "0",
+    "maxInventory": "10000000000000000",
+    "maxGrossExposure": "20000000000000000",
+    "maxSkew": "6000000000000000",
+    "dailyVolumeLimit": "2000000000000000",
+    "maxPosition": "10000000000000000",
+    "maxResidual": "5000000000000000",
+    "minMargin": "10000000",
+    "dailyLimit": "2000000000000000",
+    "nonce": "17"
+  },
+  "price": "120000000",
+  "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+  "hashes": [
+    "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+    "0x42f6d90202cc0fc5d3388462c8450704f5e0202fff1939984edf7ab235a5b8c8",
+    "0x1e0acb4f36a2a0a44dfefa7a5b71d96738ea6d5153059a4239ca06f723138891",
+    "0x583484e2a4dcd99c0155f96e1515de150066f13293990bdd49003e113f3fbff1",
+    "0x307b182537852533780f9615967f0939ae2dfd80a401403b952d03171ca301cc",
+    "0x8dc655834ddff6a53f3282104d6bb1a86d1c56f52368757b82b0449fb903efd0",
+    "0x27dff4afe4b01eec62e5aa9555c053a718ff043c2353d1dad5a39739ed81f0b1",
+    "0xf75f6ccf9bf3ca3f00f8f905799b5e037b19fdd7d77af65eedd17fb8c3f352f6"
+  ],
+  "finalized": {
+    "height": 37875098,
+    "hash": "0x88120747940e6e15921c94c338c37ffb94b801610e327d6691efd3eb0ea881aa"
+  },
+  "gas": {
+    "feeWei": "1252993080000000",
+    "excessPriceWei": "691060000000",
+    "ceilingWei": "1968000000000000",
+    "incidents": [
+      1,
+      2,
+      8
+    ]
+  },
+  "history": [
+    {
+      "name": "AtomicAMM",
+      "tx": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+      "nonce": 17,
+      "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "inputHash": "0xb234a36eeab6c465dffed4e2157c32c8f0f81353e5f461f7637a0d69c31587da",
+      "height": 37752498,
+      "hash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+      "idx": 1,
+      "utc": "2026-12-23T01:20:11.000Z",
+      "events": [
+        "Paused"
+      ],
+      "bill": {
+        "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+        "step": 1,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "12407355",
+        "used": "8204455",
+        "maxWei": "100000000",
+        "priorityWei": "100000000",
+        "effectiveWei": "100000000",
+        "feeWei": "820445500000000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_GAS_LIMIT"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "AtomicMandate",
+      "tx": "0x42f6d90202cc0fc5d3388462c8450704f5e0202fff1939984edf7ab235a5b8c8",
+      "nonce": 18,
+      "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+      "inputHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a",
+      "height": 37855686,
+      "hash": "0x1c4f3f5da6411da1f00096830b71a8543a98fcaa5aeb2638f405c1daf7de6dfb",
+      "idx": 1,
+      "utc": "2026-12-23T13:18:35.000Z",
+      "events": [],
+      "bill": {
+        "hash": "0x42f6d90202cc0fc5d3388462c8450704f5e0202fff1939984edf7ab235a5b8c8",
+        "step": 2,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "5765895",
+        "used": "3812074",
+        "maxWei": "100000000",
+        "priorityWei": "100000000",
+        "effectiveWei": "100000000",
+        "feeWei": "381207400000000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_GAS_LIMIT"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "setGuardians",
+      "tx": "0x1e0acb4f36a2a0a44dfefa7a5b71d96738ea6d5153059a4239ca06f723138891",
+      "nonce": 19,
+      "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "inputHash": "0x8886d6f3ee2cd64f27bc4401477b51ca765c0848dd050c37566038b7da969ef1",
+      "height": 37857991,
+      "hash": "0x0f741b462b483b6bae6f67e78161509d2f39edcd7b8006b376e80fe023ddf7f6",
+      "idx": 1,
+      "utc": "2026-12-23T13:38:50.000Z",
+      "events": [
+        "Permission",
+        "Permission"
+      ],
+      "bill": {
+        "hash": "0x1e0acb4f36a2a0a44dfefa7a5b71d96738ea6d5153059a4239ca06f723138891",
+        "step": 3,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "161937",
+        "used": "106933",
+        "maxWei": "100000000",
+        "priorityWei": "100000000",
+        "effectiveWei": "100000000",
+        "feeWei": "10693300000000",
+        "excessPriceWei": "0",
+        "deviations": [],
+        "compliance": "WITHIN_SCOPE"
+      }
+    },
+    {
+      "name": "setLimits",
+      "tx": "0x583484e2a4dcd99c0155f96e1515de150066f13293990bdd49003e113f3fbff1",
+      "nonce": 20,
+      "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "inputHash": "0x882d5c1ce318180ac4f793b0f0ec47839bcb0b12e4a93c41c468ad3e15236e37",
+      "height": 37860008,
+      "hash": "0x8172d0f4925b69aae1a7bcdc143c68f95fcfb2d3cb53237668590f3197ede053",
+      "idx": 1,
+      "utc": "2026-12-23T13:55:48.000Z",
+      "events": [
+        "Risk"
+      ],
+      "bill": {
+        "hash": "0x583484e2a4dcd99c0155f96e1515de150066f13293990bdd49003e113f3fbff1",
+        "step": 4,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "78080",
+        "used": "51644",
+        "maxWei": "100000000",
+        "priorityWei": "100000000",
+        "effectiveWei": "100000000",
+        "feeWei": "5164400000000",
+        "excessPriceWei": "0",
+        "deviations": [],
+        "compliance": "WITHIN_SCOPE"
+      }
+    },
+    {
+      "name": "setRisk",
+      "tx": "0x307b182537852533780f9615967f0939ae2dfd80a401403b952d03171ca301cc",
+      "nonce": 21,
+      "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+      "inputHash": "0x3a9609f4f95e9da369452179b7a42d34880abe4e4e4433dd7d996bc9467015e5",
+      "height": 37861328,
+      "hash": "0x707a0129f771b104a615885ccfa86b258d893ebfb3f6df7fae8d9e796729ad88",
+      "idx": 1,
+      "utc": "2026-12-23T14:07:25.000Z",
+      "events": [
+        "Limits"
+      ],
+      "bill": {
+        "hash": "0x307b182537852533780f9615967f0939ae2dfd80a401403b952d03171ca301cc",
+        "step": 5,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "126543",
+        "used": "83426",
+        "maxWei": "100000000",
+        "priorityWei": "100000000",
+        "effectiveWei": "100000000",
+        "feeWei": "8342600000000",
+        "excessPriceWei": "0",
+        "deviations": [],
+        "compliance": "WITHIN_SCOPE"
+      }
+    },
+    {
+      "name": "bindMandate",
+      "tx": "0x8dc655834ddff6a53f3282104d6bb1a86d1c56f52368757b82b0449fb903efd0",
+      "nonce": 22,
+      "to": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "inputHash": "0xe8818f8d9167f3f5074119b2dba5a61d124deade5d1c0561cb3a53f335c9ca96",
+      "height": 37863194,
+      "hash": "0xbea866f149010cb229251957bd7d6a343e5a2cf37e6c67a0cebe668c31fed180",
+      "idx": 2,
+      "utc": "2026-12-23T14:23:12.000Z",
+      "events": [
+        "MandateBound"
+      ],
+      "bill": {
+        "hash": "0x8dc655834ddff6a53f3282104d6bb1a86d1c56f52368757b82b0449fb903efd0",
+        "step": 6,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "96186",
+        "used": "63272",
+        "maxWei": "100000000",
+        "priorityWei": "100000000",
+        "effectiveWei": "100000000",
+        "feeWei": "6327200000000",
+        "excessPriceWei": "0",
+        "deviations": [],
+        "compliance": "WITHIN_SCOPE"
+      }
+    },
+    {
+      "name": "rotateObserver",
+      "tx": "0x27dff4afe4b01eec62e5aa9555c053a718ff043c2353d1dad5a39739ed81f0b1",
+      "nonce": 23,
+      "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+      "inputHash": "0x033cc25e00f0392712b1e77db53c051e14a121a484a8999421c4c9a39bc26eca",
+      "height": 37865014,
+      "hash": "0x073524831f83d0e49d5d36a9f19bcafd44e8464e1fa58f93a61f621d6eb0ace1",
+      "idx": 1,
+      "utc": "2026-12-23T14:38:59.000Z",
+      "events": [
+        "PositionInvalidated",
+        "Mandate"
+      ],
+      "bill": {
+        "hash": "0x27dff4afe4b01eec62e5aa9555c053a718ff043c2353d1dad5a39739ed81f0b1",
+        "step": 7,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "179042",
+        "used": "118289",
+        "maxWei": "100000000",
+        "priorityWei": "100000000",
+        "effectiveWei": "100000000",
+        "feeWei": "11828900000000",
+        "excessPriceWei": "0",
+        "deviations": [],
+        "compliance": "WITHIN_SCOPE"
+      }
+    },
+    {
+      "name": "configure",
+      "tx": "0xf75f6ccf9bf3ca3f00f8f905799b5e037b19fdd7d77af65eedd17fb8c3f352f6",
+      "nonce": 24,
+      "to": "0x495345867327EDC68116497b1e2fF46C788364B0",
+      "inputHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24",
+      "height": 37867640,
+      "hash": "0x48ddba1027dacf1745a1f098d3b05e8d71c2552961f76ffa8764740b1eb90c1d",
+      "idx": 1,
+      "utc": "2026-12-23T15:01:52.000Z",
+      "events": [
+        "Mandate"
+      ],
+      "bill": {
+        "hash": "0xf75f6ccf9bf3ca3f00f8f905799b5e037b19fdd7d77af65eedd17fb8c3f352f6",
+        "step": 8,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "105015",
+        "used": "69106",
+        "maxWei": "130000000",
+        "priorityWei": "100000000",
+        "effectiveWei": "130000000",
+        "feeWei": "8983780000000",
+        "excessPriceWei": "691060000000",
+        "deviations": [
+          "SIGNED_PRICE_CAP",
+          "EFFECTIVE_PRICE"
+        ],
+        "compliance": "DEVIATION"
+      }
+    }
+  ]
+}

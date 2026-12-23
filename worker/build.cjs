@@ -30,7 +30,8 @@ const headers={
  'Content-Security-Policy':"default-src 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://testnet-rpc.elysium.kinetiq.xyz https://rpc.elysium.kinetiq.xyz https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz https://gateway-api.circle.com https://gateway-api-testnet.circle.com https://rpc.hyperliquid.xyz https://rpc.hyperliquid-testnet.xyz https://rpc.mainnet.arc.io https://rpc.testnet.arc.io; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'
 }
-const code=buildSync({stdin:{contents:`import {quote as atomicQuote} from './worker/v5quote232.mjs'
+const code=buildSync({stdin:{contents:`import testnetRelease from './automation/v5/testnet-history233.json'
+import {quote as atomicQuote} from './worker/v5quote232.mjs'
 import {pilot} from './worker/pilot23.mjs'
 import {journal} from './worker/journal.mjs'
 import {protocol,tick} from './worker/protocol.mjs'
@@ -45,10 +46,10 @@ export default {async scheduled(event,env){await tick(env)},async fetch(req,env,
  if(path==='/api/v5/release'&&req.method==='GET'){
   const network=new URL(req.url).searchParams.get('network')
   const id=network==='mainnet'?99901:network==='testnet'?99801:null
-  const record=id===99901?env.MAINNET_V5_PUBLIC:id===99801?env.TESTNET_V5_PUBLIC:null
+  const record=id===99901?env.MAINNET_V5_PUBLIC:id===99801?JSON.stringify(testnetRelease):null
   if(id&&record){
-   const {input,hashes,price,planHash}=JSON.parse(record)
-   if(input.chain===id&&hashes?.length===8)return Response.json({input,hashes,price,planHash},{headers:{'Cache-Control':'no-store'}})
+   const {input,hashes,price,planHash,history,gas,finalized}=JSON.parse(record)
+   if(input.chain===id&&hashes?.length===8)return Response.json({input,hashes,price,planHash,history,gas,finalized},{headers:{'Cache-Control':'no-store'}})
   }
   return Response.json({error:'NO_VERIFIED_RELEASE'},{status:404})
  }

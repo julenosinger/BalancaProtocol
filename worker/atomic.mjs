@@ -1,13 +1,14 @@
 // Preview only. No submitted user hash, RPC URL or arbitrary RPC method.
-// These unrelated network transactions measure tag progression, not protocol success.
+// Prefer the released deployment receipt to an unrelated finality sample.
 import F from '../automation/v5/finality.cjs'
 import P from '../automation/v5/pool.cjs'
 import B from '../balances/common.js'
 import C from '../automation/chain.cjs'
 import {checkpoint} from './activation.mjs'
 
+import release from '../automation/v5/testnet-history233.json' with {type:'json'}
 const examples={
- testnet:'0xdb5bcc9670894828a60a00148f8c488ec4e636d7626949bbc5aa53890322d15e',
+ testnet:release.hashes[7],
  mainnet:'0x49a711bac2f3eba1ac592c2c2b7949bb322b2c3833a2c97fdd9be3758c7f8705'
 }
 const contexts=new Map()
@@ -25,8 +26,8 @@ export async function atomic(req,env){
  const key=/^\?network=(testnet|mainnet)$/.exec(new URL(req.url).search)?.[1]
  if(req.method!=='GET'||!key)return reply(400,{error:'INVALID_REQUEST'})
  const s=context(key),chain=B.config[key].chain
- const base={network:key,chain,version:'2.2',writes:0,maySign:false,profile:'V5_LAB_ONLY',
-  sample:'UNRELATED_NETWORK_TRANSACTION',hash:examples[key],priceWindow:30,positionWindow:300}
+ const base={network:key,chain,version:'2.3.3',writes:0,maySign:false,profile:key==='testnet'?'V5_CONFIGURATION':'NETWORK_FINALITY',
+  sample:key==='testnet'?'CONFIGURE':'UNRELATED_NETWORK_TRANSACTION',hash:examples[key],priceWindow:30,positionWindow:300}
  const response=await s.pool.run('sample',[s.direct,{name:'Alchemy'}],async(send,name,signal)=>{
   if(name==='Alchemy'){
    const view=await checkpoint(env.LIVE,key,chain)

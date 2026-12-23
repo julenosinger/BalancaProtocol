@@ -4,7 +4,7 @@
 const {post,config}=require('../../balances/common.js')
 const E=require('../../vault/node_modules/ethers')
 const {check,hash}=require('./finality.cjs')
-const {inspectReceipt}=require('./treasury23.cjs')
+const {assessReceipt}=require('./treasury23.cjs')
 const {budget}=require('./batch23.cjs')
 async function audit(p,hashes,read=budget(rows=>post(config[p.network].elysium,rows,undefined,24000))){
  check(hash(p.planHash)&&hashes.every(hash)&&new Set(hashes).size===hashes.length&&hashes.length<=8,'INVALID_HISTORY')
@@ -26,11 +26,11 @@ async function audit(p,hashes,read=budget(rows=>post(config[p.network].elysium,r
  for(const [i,h] of hashes.entries()){
   const [r,t]=await read([['eth_getTransactionReceipt',[h]],['eth_getTransactionByHash',[h]]])
   check(r&&t,'RECEIPT_UNAVAILABLE')
-  inspectReceipt(p,i,h,r,t)
+  const bill=assessReceipt(p,i,h,r,t)
   const [header]=await read([get(r.blockNumber)])
   check(header.hash===r.blockHash&&header.transactions[+r.transactionIndex]===h&&+header.number<=+at,'BLOCK_CHANGED')
   const name=p.actions[i].name
-  steps.push({name,nonce:+t.nonce,from:t.from,address:t.to||r.contractAddress,hash:h,value:t.value,
+  steps.push({name,bill,nonce:+t.nonce,from:t.from,address:t.to||r.contractAddress,hash:h,value:t.value,
    inputHash:E.keccak256(t.input),status:r.status,gas:+r.gasUsed,gasPriceWei:String(BigInt(r.effectiveGasPrice)),
    feeWei:String(BigInt(r.gasUsed)*BigInt(r.effectiveGasPrice)),block:+r.blockNumber,blockHash:r.blockHash,
    timestamp:+header.timestamp,canonical:true,finalized:+finalized.number>=+header.number,logs:r.logs.map(l=>({address:l.address,topics:l.topics,data:l.data}))})

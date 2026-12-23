@@ -60,7 +60,9 @@ function mount({context,manifest,after,lock,update}){
   try{rows=log().list()}catch{return}
   for(const row of rows.slice(0,tab==='eventsTab'?30:4)){
    const line=document.createElement('div'),text=document.createElement('span')
-   text.textContent=L.status(row)+(row.included?' · #'+Number(row.block)+' · '+stamp(row.stamp):' · '+stamp(row.created))
+   const target=row.amm===s?.a.address||row.amm===context().view?.market?.address
+   const scope=selection==='V5'||row.atomic||row.version===5?(row.atomic||row.version===5||target&&selection==='V5'?'V5 · ':'Other market · '):''
+   text.textContent=scope+L.status(row)+(row.included?' · #'+Number(row.block)+' · '+stamp(row.stamp):' · '+stamp(row.created))
    line.append(text)
    if(L.validHash(row.hash)){
     const a=document.createElement('a')
@@ -398,7 +400,8 @@ function mount({context,manifest,after,lock,update}){
   const {buy,size}=panel.input()
   let q
   if(fresh.plan){
-   ensure(!fresh.paused,'V5 · Market paused.')
+   const blockers=require('../automation/v5/readiness233.cjs').constraints(fresh,buy,size,context().view)
+   ensure(!blockers.length,'V5 · '+blockers.join(' · ')+'.')
    const A=require('./atomic232.cjs')
    const key=[fresh.c.chain,fresh.plan.planHash,who,buy,size,fresh.revision].join('/')
    if(!atomicQuote||atomicQuote.key!==key||atomicQuote.proof.expires<=Date.now()+1600){
@@ -501,6 +504,13 @@ function mount({context,manifest,after,lock,update}){
       return
      }
     }
+   }
+   if(quote&&selection==='V5'&&!who){
+    const {buy,size}=panel.input()
+    const current=s||await read(c,signal)
+    const reasons=require('../automation/v5/readiness233.cjs').constraints(current,buy,size,context().view)
+    if(valid())put(target,'V5 · '+(reasons.length?reasons.join(' · '):'Connect a wallet for a trader-bound quote.'))
+    retry(20000);return
    }
    ensure(who,'Connect the required wallet.')
    if(swap&&!quote)ensure(!$('forgeTrader').value.trim()||getAddress($('forgeTrader').value.trim())===account,'Use the connected trader address.')

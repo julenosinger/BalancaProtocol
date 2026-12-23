@@ -75,9 +75,12 @@ export class V5Coordinator extends WorkerEntrypoint {
     const journal=Journal.journal(this.env.DB,plan,v)
     const resume=await journal.resume(await state(v.trader))
     const bundle=await O.aggregate({plan,permit:v,services,readState:state,resume,save:journal.save})
-    const current=await store.get()
-    F.check(current.grant_id===v.grant&&current.generation===v.generation&&current.stopped===0&&
-     current.emergency_stop===0&&Date.now()<bundle.expires,'STOPPED')
+    // Re-read the grant and state after the partial-signature recovery window.
+    const [current,end]=await Promise.all([store.get(),state(v.trader)])
+    F.check(end.verified&&!end.paused&&String(end.revision)===String(v.revision)&&String(end.nonce)===String(v.nonce)&&
+     end.sequence+1n===BigInt(v.sequence)&&end.planHash===v.plan&&end.roleEpoch===end.epoch,'STATE_CHANGED')
+    const allowed=O.validate(plan,current,await store.policy(current.grant_id),Date.now())
+    F.check(current.role==='coordinator'&&JSON.stringify(allowed)===JSON.stringify(v)&&Date.now()+1000<bundle.expires,'STOPPED')
     return bundle
    }finally{for(const s of Object.values(services))s[Symbol.dispose]?.()}
   }catch(e){return {error:['STATE_CHANGED','EXPIRED','STOPPED','PRICE_DIVERGENCE','INSUFFICIENT_MARGIN','LIQUIDITY','DAILY_VOLUME','SCOPE','MISSING_GRANT','UNORDERED','SUBSTITUTED_SOURCE','STALE_SOURCE','ACCOUNT_CHANGED','RISK_EDGE','PRICE_DISAGREEMENT','REORG','TREASURY_BOUNDS','SIGNER_DISABLED'].includes(e.message)?e.message:'PROOF_UNAVAILABLE'}}
