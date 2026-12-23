@@ -1,0 +1,633 @@
+{
+  "phase": "2.3.2A",
+  "branch": "feature/autonomous-protocol-engine",
+  "initial": "a265105bbedea700ebb52159c7dedfcfae53961e",
+  "implementation": [
+    "dee808ddab0754ef6df5b7c52f4a92f999d0a00e",
+    "3002ae9360b2ac96a9d19ad0e0a7c41e50c2ba39",
+    "25c936902dff4c01f1491026c98166787f1308c5",
+    "0820481aaf7bbd7e664f8f3348c712ab8b11943a"
+  ],
+  "originalMain": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc",
+  "preview": "https://balanca-automation-preview.julenosinger.workers.dev/v5/testnet",
+  "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+  "chain": 99801,
+  "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+  "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+  "proofs": "0x24CDa32933878143D7D9cE55C4084E724fe27889",
+  "predictedMandate": "0x495345867327EDC68116497b1e2fF46C788364B0",
+  "remainingNonces": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "first": {
+    "chain": 99801,
+    "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+    "source": "https://testnet-rpc.elysium.kinetiq.xyz",
+    "observed": 1797992176444,
+    "head": {
+      "number": 37761128,
+      "hash": "0x882acfff220acc240f15a3ff7530259b90b3177a1284ce735ad82b330d3d0a20",
+      "time": 1797992169
+    },
+    "finalized": {
+      "number": 37760373,
+      "hash": "0x72bd15358db870940e46559d964f7092efa0f85e102f827111d105fd3325b1b2",
+      "time": 1797991932
+    },
+    "nonce": 18,
+    "pending": 18,
+    "gasWei": "100000000",
+    "balanceWei": "17388947774040000",
+    "runtime": {
+      "amm": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+      "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8",
+      "mandate": null
+    },
+    "steps": [
+      {
+        "name": "AtomicAMM",
+        "nonce": 17,
+        "from": "0x01de545e8fea5ecaab78ec2c09e6d98117f7687d",
+        "address": "0xf68265ee107d6abfc9f03bf1e6268be0edf1c3ac",
+        "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+        "value": "0x0",
+        "inputHash": "0xb234a36eeab6c465dffed4e2157c32c8f0f81353e5f461f7637a0d69c31587da",
+        "status": "0x1",
+        "gas": 8204455,
+        "gasPriceWei": "100000000",
+        "feeWei": "820445500000000",
+        "block": 37752498,
+        "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+        "timestamp": 1797988811,
+        "canonical": true,
+        "finalized": true,
+        "logs": [
+          {
+            "address": "0xf68265ee107d6abfc9f03bf1e6268be0edf1c3ac",
+            "topics": [
+              "0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258"
+            ],
+            "data": "0x00000000000000000000000001de545e8fea5ecaab78ec2c09e6d98117f7687d"
+          }
+        ]
+      }
+    ],
+    "state": {
+      "paused": true,
+      "revision": "0",
+      "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+      "mandate": "0x0000000000000000000000000000000000000000",
+      "ledger": [
+        {
+          "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+          "actual": "0",
+          "tracked": "0"
+        },
+        {
+          "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+          "actual": "0",
+          "tracked": "0"
+        }
+      ]
+    },
+    "missingNonces": 0,
+    "writes": 0
+  },
+  "last": {
+    "chain": 99801,
+    "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+    "source": "https://testnet-rpc.elysium.kinetiq.xyz",
+    "observed": 1797994283279,
+    "head": {
+      "number": 37767220,
+      "hash": "0x7c69e21bb6f881c489e2e62d00fb98d1c2d6ecabde30adfdc7737de4d6c48dd2",
+      "time": 1797994277
+    },
+    "finalized": {
+      "number": 37765585,
+      "hash": "0xd7272af497a3a05dc6d70a4d8c2ba68e3b216d6c87df51d99c8040794a80188c",
+      "time": 1797993747
+    },
+    "nonce": 18,
+    "pending": 18,
+    "gasWei": "100000000",
+    "balanceWei": "17388947774040000",
+    "runtime": {
+      "amm": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+      "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8",
+      "mandate": null
+    },
+    "steps": [
+      {
+        "name": "AtomicAMM",
+        "nonce": 17,
+        "from": "0x01de545e8fea5ecaab78ec2c09e6d98117f7687d",
+        "address": "0xf68265ee107d6abfc9f03bf1e6268be0edf1c3ac",
+        "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+        "value": "0x0",
+        "inputHash": "0xb234a36eeab6c465dffed4e2157c32c8f0f81353e5f461f7637a0d69c31587da",
+        "status": "0x1",
+        "gas": 8204455,
+        "gasPriceWei": "100000000",
+        "feeWei": "820445500000000",
+        "block": 37752498,
+        "blockHash": "0x886175459dc09d4108bb10b60e4f156a5564ba9e6351f5cd9fa098ac89b7cd99",
+        "timestamp": 1797988811,
+        "canonical": true,
+        "finalized": true,
+        "logs": [
+          {
+            "address": "0xf68265ee107d6abfc9f03bf1e6268be0edf1c3ac",
+            "topics": [
+              "0x62e78cea01bee320cd4e420270b5ea74000d11b0c9f74754ebdbfc544b05a258"
+            ],
+            "data": "0x00000000000000000000000001de545e8fea5ecaab78ec2c09e6d98117f7687d"
+          }
+        ]
+      }
+    ],
+    "state": {
+      "paused": true,
+      "revision": "0",
+      "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+      "mandate": "0x0000000000000000000000000000000000000000",
+      "ledger": [
+        {
+          "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+          "actual": "0",
+          "tracked": "0"
+        },
+        {
+          "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+          "actual": "0",
+          "tracked": "0"
+        }
+      ]
+    },
+    "missingNonces": 0,
+    "writes": 0
+  },
+  "originalAssistant": {
+    "started": "2026-12-23T02:19:03.424Z",
+    "trace": "phase232a/before.json",
+    "hashSource": "First receipt hash supplied to a clean, isolated browser journal. Address only, no signer.",
+    "failed": [
+      {
+        "phase": "review1",
+        "via": "testnet-rpc.elysium.kinetiq.xyz",
+        "t": 42038,
+        "ms": 735,
+        "status": 200,
+        "rows": [
+          {
+            "method": "eth_call",
+            "selector": "0x5c60da1b"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x5001f3b5",
+            "code": -32017
+          },
+          {
+            "method": "eth_call",
+            "selector": "0xd63a6ccd"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0xfbfa77cf"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x452a9320"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x010ec441"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x2b7ac3f3",
+            "code": -32017
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x5c975abb"
+          }
+        ]
+      },
+      {
+        "phase": "review1",
+        "via": "testnet-rpc.elysium.kinetiq.xyz",
+        "t": 44375,
+        "ms": 752,
+        "status": 200,
+        "rows": [
+          {
+            "method": "eth_call",
+            "selector": "0x5c60da1b"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x5001f3b5"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0xd63a6ccd"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0xfbfa77cf"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x452a9320"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x010ec441"
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x2b7ac3f3",
+            "code": -32017
+          },
+          {
+            "method": "eth_call",
+            "selector": "0x5c975abb"
+          }
+        ]
+      }
+    ],
+    "review": {
+      "phase": "review1",
+      "ms": 25175,
+      "state": {
+        "status": "RPC THROTTLED",
+        "step": "Step 2 of 8",
+        "estimate": "",
+        "countdown": "",
+        "action": "Create AtomicMandate\nAtomicMandate · nonce 18 · 0 HYPE\nNew contract · 0x495345867327EDC68116497b1e2fF46C788364B0\nArguments (raw units)\n0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC\n0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73\n0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383\nCalldata hash · 0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a\nGas limit ceiling · 5,000,000",
+        "discovery": "Block 37761615 · AMM / proofs / mandate · matching code / matching code / absent · Treasury nonce 18 · pending 18 · Verify finality in review.",
+        "connection": "● Treasury connected · Elysium Testnet 99801",
+        "enabled": false
+      }
+    }
+  },
+  "intermediateFindings": [
+    {
+      "version": "cd364346-2ff7-4ed6-a0f0-915c777ca538",
+      "test": "named wallet tags unavailable",
+      "appReviewEnabled": true,
+      "proofCheckPassed": false,
+      "reason": "Public finalized tip was ahead of Alchemy. Review lacked cross-check of the lower finalized header on the faster path.",
+      "evidence": "phase232a/mismatched-heights.json"
+    },
+    {
+      "version": "cd364346-2ff7-4ed6-a0f0-915c777ca538",
+      "test": "wallet RPC cold lookup",
+      "appReviewEnabled": false,
+      "proofCheckPassed": false,
+      "reason": "Receipts · Wallet RPC · eth_getTransactionByHash · 12001 ms · attempt 1 — Read timed out. Check the provider and retry the review.",
+      "evidence": "phase232a/cold-receipt.json"
+    }
+  ],
+  "publicReview": [
+    {
+      "name": "verified",
+      "started": "2026-12-23T02:49:22.339Z",
+      "bundle": "51affa31cc95fd404f08cc13be17fd9f6eb63ba26a45def4c0350cf24d37e917",
+      "trace": "phase232a/verified.json",
+      "reload": true,
+      "numberedOnly": false,
+      "recovery": "Finalized transaction recovered.",
+      "reviewMs": 12225,
+      "simulationBlockHash": "0x2fec20e340fd8044ca22c5fee70be503f3d2cd05bbf4f58518e9c4a0099d1ded",
+      "create": [
+        {
+          "path": "wallet",
+          "requestMs": 483,
+          "block": 37766942,
+          "runtimeHash": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+          "inputHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a"
+        },
+        {
+          "path": "public",
+          "requestMs": 865,
+          "block": 37766942,
+          "runtimeHash": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+          "inputHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a"
+        }
+      ],
+      "estimates": [
+        {
+          "path": "wallet",
+          "requestMs": 434,
+          "gas": 3842867
+        },
+        {
+          "path": "public",
+          "requestMs": 793,
+          "gas": 3842867
+        }
+      ],
+      "status": "Simulation passed. Confirm only these parameters in your wallet. Review expires in 180 seconds.",
+      "estimate": "Estimate · 3842867 gas at 0.1002 gwei · block 37766942\nWallet request · 4419298 gas at 0.1002 gwei · approved ceiling 5000000 gas and 0.12 gwei · absolute maximum 0.0006 HYPE",
+      "enabled": true,
+      "refresh": {
+        "enabled": true,
+        "status": "Simulation passed. Original transaction and deadline preserved.",
+        "countdown": "Review · 1:59 remaining"
+      },
+      "errors": [],
+      "denied": []
+    },
+    {
+      "name": "fallback",
+      "started": "2026-12-23T02:48:36.718Z",
+      "bundle": "51affa31cc95fd404f08cc13be17fd9f6eb63ba26a45def4c0350cf24d37e917",
+      "trace": "phase232a/fallback.json",
+      "reload": false,
+      "numberedOnly": true,
+      "finalizedAnchor": {
+        "source": "Alchemy",
+        "chain": 99801,
+        "scope": "HISTORICAL_ONLY",
+        "finalized": {
+          "number": "0x24037d8",
+          "hash": "0xf68c5984f447c11b51dd775a237a44741669c3efa004a4208f56cbacdaa7abd2",
+          "timestamp": "0x6b2b3188"
+        },
+        "asOf": "2026-12-23T02:40:34.863Z"
+      },
+      "recovery": "Finalized transaction recovered.",
+      "reviewMs": 15601,
+      "simulationBlockHash": "0xfc1ad3c742410a24ca9ffbed1445e622fffc384c0dde5cf5a48cbc3aafbc57e1",
+      "create": [
+        {
+          "path": "wallet",
+          "requestMs": 481,
+          "block": 37766749,
+          "runtimeHash": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+          "inputHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a"
+        },
+        {
+          "path": "public",
+          "requestMs": 863,
+          "block": 37766749,
+          "runtimeHash": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+          "inputHash": "0x1b30097dbdea228b6a4afa4f1e1952a23fb2370c4fc7b3ba3f712ec180b0392a"
+        }
+      ],
+      "estimates": [
+        {
+          "path": "wallet",
+          "requestMs": 441,
+          "gas": 3842867
+        },
+        {
+          "path": "public",
+          "requestMs": 803,
+          "gas": 3842867
+        }
+      ],
+      "status": "Simulation passed. Confirm only these parameters in your wallet. Review expires in 180 seconds.",
+      "estimate": "Estimate · 3842867 gas at 0.1 gwei · block 37766749\nWallet request · 4419298 gas at 0.1 gwei · approved ceiling 5000000 gas and 0.12 gwei · absolute maximum 0.0006 HYPE",
+      "enabled": true,
+      "errors": [],
+      "denied": []
+    }
+  ],
+  "broadcasts": 0,
+  "signatures": 0,
+  "scope": "Isolated Playwright profiles. Public address supplied to MetaMask BaseProvider, wallet RPC and browser RPC are separate paths to Elysium. Alchemy independently corroborates historical finality only. No owner extension or wallet authorization.",
+  "cloudflare": {
+    "worker": "balanca-automation-preview",
+    "previous": "57fbf9cc-4a1a-45d4-bfa9-afec750db0bf",
+    "previousModule": "d590372008866cb25ed2a8e4abf30017327d808e8ea836185b757d53d866f77b",
+    "intermediate": [
+      "6c058569-4795-49cf-bc01-385099a3f220",
+      "c21c496c-474f-4fe4-9848-ca33cfa36919",
+      "cd364346-2ff7-4ed6-a0f0-915c777ca538"
+    ],
+    "version": "4a84e285-9b55-4ee1-9c66-5db60da81b3f",
+    "deployment": "d4cdb42d-cf6b-44a8-ba36-949e8629720b",
+    "percentage": 100,
+    "sha256": "4b909a7aa52aefe4d8abdf36235246d574e02e1ce95b1f0d8047010f35d6147d",
+    "identicalToBuild": true,
+    "unchangedBindings": [
+      "DB",
+      "LIVE",
+      "MAINNET_STATUS",
+      "TESTNET_STATUS",
+      "V5_RECONCILER",
+      "V5_REPORTER",
+      "V5_VERIFIER",
+      "V5_WITNESS"
+    ],
+    "settingsMatched": true
+  },
+  "assets": [
+    {
+      "path": "/v5/deploy.js",
+      "before": "ca25c5879d5952770efdc44ede3e81e5dc5708a3794597d3bca2c8f4b4a72468",
+      "after": "51affa31cc95fd404f08cc13be17fd9f6eb63ba26a45def4c0350cf24d37e917",
+      "live": "51affa31cc95fd404f08cc13be17fd9f6eb63ba26a45def4c0350cf24d37e917"
+    },
+    {
+      "path": "/v5/testnet",
+      "before": "6edc6d26bfa8a5b7696593821596660665143faa5da84cd5507ea3dfc95e70dc",
+      "after": "6edc6d26bfa8a5b7696593821596660665143faa5da84cd5507ea3dfc95e70dc",
+      "live": "6edc6d26bfa8a5b7696593821596660665143faa5da84cd5507ea3dfc95e70dc"
+    },
+    {
+      "path": "/v5/mainnet",
+      "before": "8b0796d04e06c83e7e967744165620c60453f98d43280e2932b4556465db8dd0",
+      "after": "8b0796d04e06c83e7e967744165620c60453f98d43280e2932b4556465db8dd0",
+      "live": "8b0796d04e06c83e7e967744165620c60453f98d43280e2932b4556465db8dd0"
+    },
+    {
+      "path": "/v5/manifest.json",
+      "before": "0d1bf0f3d3f972254f20c1dc06f658fa9ae1b5fbc655a2270d1ca8535c2cba3a",
+      "after": "0d1bf0f3d3f972254f20c1dc06f658fa9ae1b5fbc655a2270d1ca8535c2cba3a",
+      "live": "0d1bf0f3d3f972254f20c1dc06f658fa9ae1b5fbc655a2270d1ca8535c2cba3a"
+    },
+    {
+      "path": "/v5/compiler.json",
+      "before": "95413755c66889602e3b5f6ba44c450fdafb56c4fb5b6b838d32bb8f4ab537e9",
+      "after": "95413755c66889602e3b5f6ba44c450fdafb56c4fb5b6b838d32bb8f4ab537e9",
+      "live": "95413755c66889602e3b5f6ba44c450fdafb56c4fb5b6b838d32bb8f4ab537e9"
+    },
+    {
+      "path": "/",
+      "before": "a0821311bc319243438774845a63dcdb9ea08cbc62a1ba01c2efcaf9fb8b70ca",
+      "after": "a0821311bc319243438774845a63dcdb9ea08cbc62a1ba01c2efcaf9fb8b70ca",
+      "live": "a0821311bc319243438774845a63dcdb9ea08cbc62a1ba01c2efcaf9fb8b70ca"
+    }
+  ],
+  "tests": {
+    "baseline": {
+      "node": 729,
+      "app": 254,
+      "automation": 475,
+      "foundry": 50,
+      "browser": 10,
+      "reference": 128
+    },
+    "final": {
+      "node": 749,
+      "app": 254,
+      "automation": 495,
+      "foundry": 50,
+      "fuzz": 1024,
+      "invariantCalls": 2048,
+      "invariantReverts": 0,
+      "browser": {
+        "environments.browser.py": "0",
+        "execution.browser.py": "0",
+        "hardening.browser.py": "0",
+        "live.browser.py": "0",
+        "multi.browser.py": "0",
+        "position.browser.py": "0",
+        "reserve.browser.py": "0",
+        "review.browser.py": "0",
+        "unified.browser.py": "0",
+        "verify.browser.py": "0"
+      },
+      "visual": "Images 128 differences 0 []",
+      "walletAndUx": 60,
+      "denial": [
+        "manifest SHA-256 0d1bf0f3d3f972254f20c1dc06f658fa9ae1b5fbc655a2270d1ca8535c2cba3a",
+        "PASS 390 dark denied before signing",
+        "PASS 768 light denied before signing",
+        "PASS 1440 dark denied before signing",
+        "PASS 1920 light denied before signing"
+      ]
+    },
+    "stress": [
+      {
+        "scope": "ANVIL_ONLY",
+        "injected": [
+          429,
+          "throttled-1",
+          "throttled-2",
+          "throttled-3",
+          503,
+          "throttled-4",
+          "throttled-5",
+          "throttled-6",
+          "throttled-7"
+        ],
+        "reviewMs": [
+          3810,
+          5346,
+          5820,
+          5323,
+          6324,
+          5813,
+          5798,
+          5864
+        ],
+        "network": "testnet",
+        "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+        "hashes": {
+          "amm": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+          "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+          "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+        },
+        "gas": [
+          8198994,
+          3808248,
+          106852,
+          51525,
+          83309,
+          63196,
+          118195,
+          69024
+        ],
+        "total": 12499343,
+        "genesis": {
+          "marketId": "0x6b2a4c9e60888033ea17b1995dc08f61cd7b000284f975a2ec6ea55d661f157c",
+          "revision": "5",
+          "sequence": "1",
+          "roleEpoch": "1"
+        }
+      },
+      {
+        "scope": "ANVIL_ONLY",
+        "injected": [
+          429,
+          "throttled-1",
+          "throttled-2",
+          "throttled-3",
+          503,
+          "throttled-4",
+          "throttled-5",
+          "throttled-6",
+          "throttled-7"
+        ],
+        "reviewMs": [
+          3810,
+          5804,
+          5828,
+          5848,
+          6348,
+          5846,
+          6336,
+          5841
+        ],
+        "network": "mainnet",
+        "planHash": "0xccb44f08efb89f640e08d74bef7025208e1b11752c22946c3bef222e7c0d0096",
+        "hashes": {
+          "amm": "0x7466e0acecd78a62198a1ec55473b9d1766aa33756733169d9450a06670feb3d",
+          "mandate": "0xa2741f25c8b018b104453c4d1005d3983c94c8b2d230c97b2166a92bfec6100c",
+          "proofs": "0xa35868490139da6ece06e8e7ea4283a6402b8326c7212183a1fea2d84fbd5df8"
+        },
+        "gas": [
+          8199018,
+          3808248,
+          106840,
+          51537,
+          83309,
+          63184,
+          118183,
+          69024
+        ],
+        "total": 12499343,
+        "genesis": {
+          "marketId": "0xd588e3dabb8c3c24d29a3e31a0f19fa84fe1fd6c4683e4543375233f733591d1",
+          "revision": "5",
+          "sequence": "1",
+          "roleEpoch": "1"
+        }
+      }
+    ],
+    "v4Ui": {
+      "ledger": [
+        "#37765348 · 2026-12-23 02:40:44 UTC",
+        "0.004",
+        "5",
+        "0.1%",
+        "$5.22"
+      ],
+      "net": "0.004 HYPE",
+      "testnet": "Connect the Testnet Treasury and review each transaction before signing.",
+      "mainnet": "Import the public roles.json from Mainnet setup. Use the original file to recover a deployment."
+    }
+  },
+  "fileSHA256": {
+    "before.json": "b82d109358f415a974b0752b218f7a42439497485fa84a7c70c276991698c6cf",
+    "cold-receipt.json": "2d2a46bda0f1f3f7c431dd50f5d75175ae6d8bd6562dba055cfb44b3ba897942",
+    "fallback.json": "a9a50dd833100ce51c8aeac32e0df639e9502a8826aa9acaa0f550b19e692f50",
+    "mismatched-heights.json": "9991c494e8be1e00fbc68ee50cfdf2d6aad333102544fbea24d29f6351674ce1",
+    "step2-before.png": "906f3b20347e8d44b842cf9ecf1bc8eb4aabd93314d638953e995c009cdb82c2",
+    "step2-fallback.png": "00448bdfaaab76c2ca50578709de1f072f54122bf4a698d55e61e65fb876b017",
+    "step2-verified.png": "9ebaa8b71bbabe45d0520f3fe6608f6647226e3daa12d63903d0d26dacb5c525",
+    "verified.json": "76a121daad3c426ab77201c5b05c9aee91a3db074267261f48b72db063bea8f4"
+  }
+}
