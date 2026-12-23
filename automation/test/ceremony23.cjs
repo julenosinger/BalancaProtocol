@@ -41,10 +41,18 @@ module.exports=async function ceremony(p,call){
    return h
   })
   await page.addInitScript(()=>{window.ethereum={request:x=>window.localWallet(x)}})
-  await page.goto(origin+'/v5/testnet')
+  const main=p.chain===99901
+  const loadMain=async()=>{
+   await page.setInputFiles('#rolesFile',{name:'roles.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({chain:p.chain,...p.roles,...p.limits},(_,v)=>typeof v==='bigint'?String(v):v))})
+   await page.fill('#priceCap','0.6');await page.click('#usePlan')
+   await page.locator('#scope').filter({hasText:p.planHash}).waitFor()
+  }
+  await page.goto(origin+'/v5/'+p.network)
+  if(main)await loadMain()
   const status=page.locator('#status')
   const wait=async regex=>{try{await page.locator('#status').filter({hasText:regex}).waitFor()}catch{throw Error(await status.textContent())}}
-  await wait(/Connect the Testnet/)
+  await wait(main?/Connect the Mainnet/:/Connect the Testnet/)
   await page.click('#connect');await wait(/Treasury connected/)
   const mine=async()=>{
    await call('anvil_mine',['0x42','0x0'])
@@ -68,7 +76,7 @@ module.exports=async function ceremony(p,call){
    await page.click('#confirm')
    if(!i){
     await wait(/Submission uncertain/)
-    await page.reload();await wait(/Submission uncertain/)
+    await page.reload();if(main)await loadMain();await wait(/Submission uncertain/)
     assert(await page.isDisabled('#confirm'))
     await mine();await page.fill('#tx',history[0]);await page.click('#recover');await wait(/transaction recovered/)
    }else await wait(/Submitted/)

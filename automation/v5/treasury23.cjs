@@ -3,7 +3,7 @@
 const F=require('./finality.cjs'),{check}=F
 const {keccak256,id,getAddress,toQuantity}=require('./hash23.mjs')
 const {pins}=require('../config.cjs')
-const digest='0x5774e78b29fac748e0fda7a9ca61a468aa47bf7d88fd6131a86aa31c8c5f6df2'
+const digest='0xa098c6ed318a7dce7e4f18817cf683d1a69bec196f020f459ad5fb456e95cc7c'
 const zero='0x'+'0'.repeat(40)
 function decode(raw){
  check(id(raw)===digest,'PACKAGE_CHANGED')
@@ -80,9 +80,12 @@ async function review(p,history,rpc,clock=Date.now){
   read('eth_getCode',[from,t],x=>x==='0x','UNEXPECTED_TREASURY_CODE')
   for(const [j,token] of p.tokens.entries()){
    read('eth_getCode',[token,t],x=>keccak256(x)===(j?pins.code.usd:pins.code.base),'TOKEN_CHANGED')
-   eq(token,'balanceOf(address)',0,p.amm.slice(2).padStart(64,'0'))
+   // A CREATE address may have received ERC-20s from anyone. Check the
+   // authenticated vault ledger, never treat such surplus as Treasury capital.
+   if(i)read('eth_call',[{to:p.amm,data:id('reconcile(address)').slice(0,10)+token.slice(2).padStart(64,'0')},t],
+    x=>/^0x[0-9a-f]{64}0{64}$/.test(x),'CAPITAL_PRESENT')
   }
-  const T=require('./tokens23.cjs')
+  const T=require('./tokens23.cjs').resolve(p.chain)
   for(const [addr,hash] of Object.entries(T.code))read('eth_getCode',[addr,t],x=>keccak256(x)===hash,'IMPLEMENTATION_CHANGED')
   for(const [j,slot,addr] of [[0,T.wrapSlot,T.wrapper],[1,T.beaconSlot,T.beacon]]){
    read('eth_getStorageAt',[p.tokens[j],slot,t],x=>BigInt(x)===BigInt(addr),'PROXY_CHANGED')
@@ -90,10 +93,15 @@ async function review(p,history,rpc,clock=Date.now){
   }
   eq(T.beacon,'implementation()',T.usdc)
   if(i){
+   eq(p.amm,'base()',p.tokens[0]);eq(p.amm,'usd()',p.tokens[1]);eq(p.proofs,'vault()',p.amm)
+   eq(p.amm,'guardian()',p.roles.guardian);eq(p.amm,'reporter()',p.roles.reporter);eq(p.amm,'verifier()',p.roles.verifier)
+   if(i>=3)eq(p.amm,'recoveryAdmin()',p.roles.recoveryAdmin)
    eq(p.amm,'paused()',1);eq(p.amm,'treasury()',from);eq(p.amm,'proposedTreasury()',zero)
    eq(p.amm,'revision()',[0,0,0,1,2,2,3,4,5][i]);eq(p.amm,'proofs()',p.proofs)
    eq(p.amm,'hedgeMandate()',i>=6?p.mandate:zero)
    if(i>1){
+    eq(p.mandate,'vault()',p.amm);eq(p.mandate,'account()',p.roles.account);eq(p.mandate,'reconciler()',p.roles.reconciler)
+    eq(p.mandate,'marketId()',p.genesis.marketId)
     eq(p.mandate,'operator()',zero);eq(p.mandate,'sequence()',i>=7?1:0)
     eq(p.mandate,'epoch()',i===8?1:0)
     eq(p.mandate,'witness()',i>=7?p.roles.witness:p.roles.guardian)
@@ -103,6 +111,7 @@ async function review(p,history,rpc,clock=Date.now){
    read('eth_getBalance',[from,t],x=>BigInt(x)>=BigInt(p.priceCapWei)*BigInt(p.actions.slice(i).reduce((s,a)=>s+a.gas,0)),'INSUFFICIENT_BUDGET')
    read('eth_call',[tx,t],x=>i<2?keccak256(x)===p.expectedRuntime[i?'mandate':'amm']:x==='0x','SIMULATION_FAILED')
   }
+  // The time budget includes both RPC views. Do not authorize a stale block.
   const responses=await batch(q)
   check(responses.length===tests.length,'RPC_INCOMPLETE')
   tests.forEach((fn,index)=>fn(responses[index]))

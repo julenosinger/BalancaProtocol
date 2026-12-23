@@ -35,9 +35,11 @@ contract AtomicAMM is AtomicCore {
         super._unpause();
     }
 
-    function _empty(address token) private view {
+    function _empty(address token, bool isolate) private view {
         (uint256 actual, uint256 tracked) = reconcile(token);
-        require(actual == 0 && tracked == 0, "pilot capital");
+        // Only Treasury deposits create inventory. Unsolicited tokens have no
+        // claims, no price impact and cannot be swept by this function.
+        require(tracked == 0 && (isolate || actual == 0), "pilot capital");
     }
 
     // Separate one-shot receipt for a paused deployment. It cannot write an oracle,
@@ -48,10 +50,31 @@ contract AtomicAMM is AtomicCore {
         AtomicProofs.Prices calldata m,
         bytes[4] calldata sig
     ) external onlyTreasury whenPaused nonReentrant returns (bytes32 digest) {
+        return _pilot(o, p, m, sig, false);
+    }
+
+    // Explicit Treasury opt-in to tolerate unaccounted ERC-20 surplus.
+    // Both selectors share the same one-shot digest, domain and risk checks.
+    function recordIsolatedPilot(
+        AtomicProofs.Order calldata o,
+        AtomicProofs.Pair calldata p,
+        AtomicProofs.Prices calldata m,
+        bytes[4] calldata sig
+    ) external onlyTreasury whenPaused nonReentrant returns (bytes32) {
+        return _pilot(o, p, m, sig, true);
+    }
+
+    function _pilot(
+        AtomicProofs.Order calldata o,
+        AtomicProofs.Pair calldata p,
+        AtomicProofs.Prices calldata m,
+        bytes[4] calldata sig,
+        bool isolate
+    ) private returns (bytes32 digest) {
         require(pilotDigest == 0 && proposedTreasury == address(0), "pilot closed");
         require(o.trader == msg.sender && o.buy && o.size == 0 && o.maxIn == 0 && o.minOut == 0, "pilot only");
-        _empty(base);
-        _empty(usd);
+        _empty(base, isolate);
+        _empty(usd, isolate);
         AtomicMandate(address(hedgeMandate)).checkPilot(p.info, p.read);
         bytes32 scope = proofs.verifyPosition(o, p, sig[0], sig[1]);
         bytes32 prices = proofs.verifyPrices(scope, m, sig[2], sig[3]);

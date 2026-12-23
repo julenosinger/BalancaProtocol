@@ -10,4 +10,12 @@ const code={
  [beacon]:'0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c',
  [usdc]:'0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd'
 }
-module.exports={wrapSlot,beaconSlot,wrapper,beacon,usdc,code}
+// Each network's proxy words and implementation hashes were re-read in token-audit232.
+const mainnet={wrapper:'0xf098387f303B6bBfE9dA7CB16F70639b76430542',beacon:'0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E',
+ usdc:'0xbD080eeF044a3E6226757487C5cef33568AfEfD6'}
+function resolve(chain){
+ if(chain===99801)return {wrapSlot,beaconSlot,wrapper,beacon,usdc,code}
+ if(chain!==99901)throw Error('WRONG_CHAIN')
+ return {wrapSlot,beaconSlot,...mainnet,code:{[mainnet.wrapper]:code[wrapper],[mainnet.beacon]:code[beacon],[mainnet.usdc]:code[usdc]}}
+}
+module.exports={wrapSlot,beaconSlot,wrapper,beacon,usdc,code,resolve}

@@ -34,6 +34,38 @@ contract PilotTest is AtomicBase {
         v.recordPilot(o, p, m, sig);
     }
 
+    function testFuzzIsolatedSurplusNeverCreditsReserve(uint96 extra) public {
+        emptyPilot();
+        uint256 amount = uint256(extra) + 1;
+        base.mint(address(v), amount);
+        usd.transfer(address(v), 1);
+        uint256 nonce = v.nonces(address(this));
+        bytes32 digest = v.recordIsolatedPilot(o, p, m, sig);
+        (uint256 actual, uint256 tracked) = v.reconcile(address(base));
+        require(digest != 0 && actual == amount && tracked == 0);
+        require(v.available(address(usd)) == 0 && v.economicExposure() == 0);
+        require(v.paused() && v.nonces(address(this)) == nonce);
+        vm.expectRevert("pilot closed");
+        v.recordPilot(o, p, m, sig);
+    }
+
+    function testIsolatedRejectsTrackedCapital() public {
+        v.pause();
+        prepare(true, 0);
+        o.trader = address(this);
+        o.maxIn = 0;
+        o.minOut = 0;
+        vm.expectRevert("pilot capital");
+        v.recordIsolatedPilot(o, p, m, sig);
+    }
+
+    function testIsolatedOnlyTreasury() public {
+        emptyPilot();
+        vm.prank(trader);
+        vm.expectRevert();
+        v.recordIsolatedPilot(o, p, m, sig);
+    }
+
     function testPilotForbidsRelayer() public {
         emptyPilot();
         vm.prank(trader);

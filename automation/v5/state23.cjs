@@ -40,7 +40,7 @@ async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined
  jobs.push(read('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('nonces',[p.roles.treasury])},tag])
   .then(x=>out.nonce=nonce.decodeFunctionResult('nonces',x)[0]))
  for(const t of p.tokens)jobs.push(read('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('reconcile',[t])},tag])
-  .then(x=>check(nonce.decodeFunctionResult('reconcile',x).every(v=>v===0n),'CAPITAL_PRESENT')))
+  .then(x=>check(nonce.decodeFunctionResult('reconcile',x)[1]===0n,'CAPITAL_PRESENT')))
  await Promise.all(jobs)
  await C.canonical(read,b)
  fresh(b,Date.now())

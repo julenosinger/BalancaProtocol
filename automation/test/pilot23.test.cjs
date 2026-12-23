@@ -19,7 +19,8 @@ function fixture(){
 test('23 package is independent, hash pinned, zero value, exact price and gas limits',()=>{
  const {pins}=require('../config.cjs')
  assert.throws(()=>decode(raw.replace('99801','99901')),/PACKAGE/)
- assert.equal(release.planHash,'0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88')
+ assert.notEqual(release.planHash,'0xff725b474c1e85e2bd03904fbe4472491ca01a9c1e6ab34597bb1e24735b4c88')
+ assert.equal(release.planHash,'0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9')
  assert.equal(release.proofs,E.getCreateAddress({from:release.amm,nonce:1}))
  assert.equal(release.actions.reduce((x,a)=>x+BigInt(a.gas)*BigInt(release.priceCapWei),0n),E.parseEther('0.001968'))
  for(const a of release.actions)assert(![pins.amm,pins.mandate].includes(a.to)&&a.value==='0x0')

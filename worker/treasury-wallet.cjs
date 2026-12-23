@@ -1,11 +1,13 @@
 'use strict'
 // Provider names are labels, never proof of identity. The same network wallet
 // adapter used by Overview owns account validation and network selection.
-const network=require('../networks.js').testnet
+const networks=require('../networks.js')
 const {formatUnits}=require('../automation/readonly-ethers.mjs')
 const $=id=>document.getElementById(id)
 const same=(a,b)=>typeof a==='string'&&a.toLowerCase()===b.toLowerCase()
 function attach(plan,invalidate,notify){
+ const network=networks[plan.network],label=plan.network==='mainnet'?'Mainnet':'Testnet'
+ if(network.chain!==plan.chain)throw Error('WRONG_CHAIN')
  const providers=new Map(),select=$('provider')
  const checked=new Set()
  let active,version=0,connected=false,engine,detach=()=>{},prompt=false,chosen=false
@@ -44,7 +46,7 @@ function attach(plan,invalidate,notify){
     if(method==='eth_accounts'){
      address=answer?.[0]
      if(id===version&&/^0x[0-9a-f]{40}$/i.test(address))$('connectedAccount').textContent=address
-     if(address&&!same(address,plan.roles.treasury)){reason='Select the TESTNET TREASURY shown in the plan.';throw Error('ROLE')}
+     if(address&&!same(address,plan.roles.treasury)){reason='Select the '+label.toUpperCase()+' TREASURY shown in the plan.';throw Error('ROLE')}
     }
     return answer
    }catch(e){
@@ -64,10 +66,10 @@ function attach(plan,invalidate,notify){
     }
     return
    }
-   report('Treasury connected · Elysium Testnet 99801',true)
-   if(ask)notify('Treasury connected · 99801')
-   else notify('Treasury connected · 99801. Check the plan before starting a review.')
-   try{localStorage.setItem('balanca.v5.provider',entry.label)}catch{}
+   report('Treasury connected · Elysium '+label+' '+plan.chain,true)
+   if(ask)notify('Treasury connected · '+plan.chain)
+   else notify('Treasury connected · '+plan.chain+'. Check the plan before starting a review.')
+   try{localStorage.setItem('balanca.v5.provider.'+plan.chain,entry.label)}catch{}
    balance()
   })
   engine.connect(adapter,ask).finally(()=>{if(version===id)prompt=false})
@@ -86,7 +88,7 @@ function attach(plan,invalidate,notify){
   providers.set(provider,entry)
   select.add(new Option(entry.label,entry.id))
   let preferred
-  try{preferred=localStorage.getItem('balanca.v5.provider')}catch{}
+  try{preferred=localStorage.getItem('balanca.v5.provider.'+plan.chain)}catch{}
   if(!chosen&&!prompt&&(!active||!connected&&(preferred===entry.label||checked.has(active.provider)&&!$('connection').textContent.includes('Checking')))){
    active=entry
    if(provider.on||provider.selectedAddress||preferred===entry.label)switchWallet(entry,false)

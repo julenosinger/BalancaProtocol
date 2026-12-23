@@ -14,6 +14,14 @@ files['/v5/testnet']=files['/mainnet/setup'].split('<main class="setup">')[0]
  .replace('/mainnet/identities.js','/v5/deploy.js').replace('Mainnet setup','Experimental V5')
  .replace('/#mainnet/overview','/#testnet/overview').replace('Elysium Mainnet · 99901','Elysium Testnet · 99801')
  +'<main class="setup">'+fs.readFileSync('worker/deploy23.html','utf8')
+files['/v5/mainnet']=files['/v5/testnet'].replaceAll('Testnet','Mainnet').replaceAll('99801','99901')
+ .replace('/#testnet/overview','/#mainnet/overview').replace('V4 remains active.', 'No Testnet assets are used.')
+ .replace('<a href="/v5/manifest.json">Review deployment manifest ↗</a>','<a href="/mainnet/setup">Set up nine identities ↗</a>')
+ .replace('<div id="scope"',`<label>Public roles.json from Mainnet setup<input id="rolesFile" type="file" accept=".json"></label>
+ <label>Maximum gas price (gwei)<input id="priceCap" inputmode="decimal" placeholder="Enter your ceiling"></label>
+ <div class="buttons"><button id="usePlan">Load &amp; check plan</button><button disabled id="downloadPlan">Export manifest</button></div><div id="scope"`)
+files['/v5/compiler.json']=fs.readFileSync('automation/v5/compiler232.json','utf8')
+require('../automation/v5/portable232.cjs').compiler(files['/v5/compiler.json'])
 files['/v5/manifest.json']=fs.readFileSync('automation/v5/manifest23.json','utf8')
 files['/v5/deploy.js']=buildSync({entryPoints:['worker/deploy23.cjs'],bundle:true,platform:'browser',
  target:'es2022',minify:true,write:false,legalComments:'inline'}).outputFiles[0].text

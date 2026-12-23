@@ -3,21 +3,7 @@
 const E=require('../../vault/node_modules/ethers')
 const {a,h,hash}=require('../chain.cjs')
 const {check}=require('../config.cjs')
-function expected(plan){
- const {roles:r,limits:q,mandate}=plan
- const revoked=['Mandate',[E.ZeroAddress,0n,0n]]
- return [
-  [['Paused',[r.treasury]]],
-  [],
-  [['Permission',[E.encodeBytes32String('guardians'),r.guardian,1n]],
-   ['Permission',[E.encodeBytes32String('recovery'),r.recoveryAdmin,1n]]],
-  [['Risk',[q.minInventory,q.maxInventory,q.maxGrossExposure,q.maxSkew,q.dailyVolumeLimit]]],
-  [['Limits',[q.maxPosition,q.maxResidual,q.minMargin,q.dailyLimit]]],
-  [['MandateBound',[mandate]]],
-  [['PositionInvalidated',[r.treasury,0n]],revoked],
-  [revoked]
- ]
-}
+const {expected}=require('./expected.cjs')
 function verifyEvents(plan,index,receipt){
  const eventList=expected(plan)[index]
  const target=plan.actions[index].to||(index?plan.mandate:plan.amm)

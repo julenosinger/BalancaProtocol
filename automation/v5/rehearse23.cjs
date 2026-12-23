@@ -4,23 +4,30 @@ const E=require('../../vault/node_modules/ethers'),{check}=require('./finality.c
 const {plan,artifact,runtime}=require('./plan.cjs')
 const {verifyEvents}=require('../activation21/events.cjs')
 const {config}=require('../../balances/common')
-const input=require('./testnet23.json')
+const key=process.argv.includes('--mainnet-lab')?'mainnet':'testnet'
+// Mainnet laboratory identities are ephemeral. No Testnet wallet or transaction is reused.
+const input=key==='testnet'?require('./testnet23.json'):{
+ ...Object.fromEntries(require('../activation21/identities.cjs').roles.map(k=>[k,E.Wallet.createRandom().address])),
+ chain:99901,nonce:'0',target:'3000000000000000',maxSize:'300000000000000',minInventory:'0',
+ maxInventory:'9000000000000000',maxGrossExposure:'18000000000000000',maxSkew:'6000000000000000',
+ dailyVolumeLimit:'1200000000000000',maxPosition:'8000000000000000',maxResidual:'4000000000000000',
+ minMargin:'11000000',dailyLimit:'1500000000000000'}
 const json=o=>JSON.stringify(o,(_,x)=>typeof x==='bigint'?String(x):x,2)
 const client=new E.JsonRpcProvider('http://127.0.0.1:18689',undefined,{cacheTimeout:-1})
 const call=(method,params=[])=>client.send(method,params)
 async function run(){
- const p=plan('testnet',input),from=p.roles.treasury,c=config.testnet
+ const p=plan(key,input),from=p.roles.treasury,c=config[key]
  check(/^anvil/i.test(await call('web3_clientVersion'))&&+(await call('eth_chainId'))===p.chain&&
   (await call('eth_blockNumber'))==='0x0','LOCAL_ONLY')
  const f=n=>require('./out/Atomic.t.sol/'+n+'.json')
  const [deployer]=await client.listAccounts()
  if(process.argv.includes('--wallet')){
   // Local replay, using verified proxy bytecode from a pinned public block, no public signing.
-  const T=require('./tokens23.cjs'),{post}=require('../../balances/common')
+  const T=require('./tokens23.cjs').resolve(p.chain),{post}=require('../../balances/common')
   const accounts=[c.eWrap,c.eUsdc,...Object.keys(T.code)]
   const slots=[[c.eWrap,'0x38'],[c.eUsdc,'0x38'],[c.eUsdc,'0xce']]
   const rows=await post(c.elysium,[...accounts.map(a=>['eth_getCode',a]),...slots.map(s=>['eth_getStorageAt',...s])]
-   .map(([method,...params],id)=>({id,method,params:[...params,'0x23e85cc'],jsonrpc:'2.0'})),undefined,30000)
+   .map(([method,...params],id)=>({id,method,params:[...params,key==='testnet'?'0x23e85cc':E.toQuantity(29696707)],jsonrpc:'2.0'})),undefined,30000)
   for(const [i,[addr,k]] of slots.entries())await call('anvil_setStorageAt',[addr,E.toBeHex(k,32),rows.find(x=>x.id===accounts.length+i).result])
   for(const [id,addr] of accounts.entries())await call('anvil_setCode',[addr,rows.find(x=>x.id===id).result])
   for(const [addr,k,val] of [[c.eWrap,E.toBeHex(BigInt(E.id("eip1967.proxy.admin"))-1n,32),deployer.address],[c.eWrap,T.wrapSlot,T.wrapper],[c.eUsdc,T.beaconSlot,T.beacon],[T.beacon,E.toBeHex(1,32),T.usdc]]){
@@ -37,7 +44,10 @@ async function run(){
  await call('anvil_impersonateAccount',[from])
  const gas=[],hashes={},history=[]
  const wizard=require('./treasury23.cjs')
- const release=process.argv.includes('--wallet')?wizard.decode(require('fs').readFileSync(__dirname+'/manifest23.json','utf8')):null
+ const portable=require('./portable232.cjs')
+ const release=process.argv.includes('--wallet')?(key==='testnet'?wizard.decode(require('fs').readFileSync(__dirname+'/manifest23.json','utf8')):
+  portable.generate(key,input,require('./compiler232.json'),'600000000')):null
+ if(release)check(release.planHash===p.planHash,'BROWSER_HASH')
  const route=qs=>Promise.all(qs.map(([m,v])=>call(m,v)))
  const providers=[route,qs=>route(qs)] // Same disposable node, not independent public evidence.
  const review=async()=>{
@@ -71,11 +81,12 @@ async function run(){
  for(const [key,name] of Object.entries({amm:'AtomicAMM',mandate:'AtomicMandate',proofs:'AtomicProofs'})){
   const code=await client.getCode(p[key])
   hashes[key]=runtime(artifact(name),code)
+  if(release)check(hashes[key]===release.expectedRuntime[key],'RUNTIME_HASH')
  }
  const v=new E.Contract(p.amm,artifact('AtomicAMM').abi,client),h=new E.Contract(p.mandate,artifact('AtomicMandate').abi,client)
  check(await v.paused()&&await v.proofs()===p.proofs&&await v.hedgeMandate()===p.mandate&&await h.operator()===E.ZeroAddress&&
   await h.sequence()===1n&&await h.witness()===input.witness&&await h.epoch()===1n,'GENESIS')
- return {scope:'ANVIL_ONLY',planHash:p.planHash,hashes,gas,total:gas.reduce((x,y)=>x+y),
+ return {scope:'ANVIL_ONLY',network:key,planHash:p.planHash,hashes,gas,total:gas.reduce((x,y)=>x+y),
   genesis:{marketId:await h.marketId(),revision:await v.revision(),sequence:await h.sequence(),roleEpoch:await v.roleEpoch()}}
 }
 run().then(x=>console.log(json(x))).catch(e=>{console.error(String(e.stack).slice(0,400));process.exitCode=1}).finally(()=>client.destroy())

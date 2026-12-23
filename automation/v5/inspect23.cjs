@@ -20,7 +20,7 @@ async function inspect(){
  const token=new E.Interface(['function balanceOf(address) view returns (uint256)'])
  const [wh,us,w,u]=await batch(...[pins.base,pins.usd].map(a=>['eth_getCode',a,t]),
   ...[pins.base,pins.usd].map(to=>['eth_call',{to,data:token.encodeFunctionData('balanceOf',[p.amm])},t]))
- check(E.keccak256(wh)===pins.code.base&&E.keccak256(us)===pins.code.usd&&!BigInt(w)&&!BigInt(u),'TOKEN')
+ check(E.keccak256(wh)===pins.code.base&&E.keccak256(us)===pins.code.usd&&[w,u].every(v=>/^0x[0-9a-f]{64}$/.test(v)),'TOKEN')
  const [code,gas,again]=await batch(['eth_call',tx,t],['eth_estimateGas',tx,t],['eth_getBlockByNumber',t,false])
  check(again.hash===h.hash,'REORG')
  const observedAt=Date.now()
@@ -28,7 +28,7 @@ async function inspect(){
  try{fresh(h,observedAt)}catch{stale=true}
  return {scope:'PUBLIC_ETH_CALL_ONLY',observedAt,chain:+chain,hash:h.hash,number:+t,time:+h.timestamp,stale,planHash:p.planHash,
   nonce:+nonce,pending:+pending,treasury:from,balanceWei:String(BigInt(balance)),gasPriceWei:String(BigInt(price)),
-  emptyAccounts:addresses,emptyV5TokenBalances:true,rolesWithoutCode:9,creationGas:+gas,runtime:runtime(artifact('AtomicAMM'),code),
+  emptyAccounts:addresses,emptyV5TokenBalances:!BigInt(w)&&!BigInt(u),untracked:[String(BigInt(w)),String(BigInt(u))],rolesWithoutCode:9,creationGas:+gas,runtime:runtime(artifact('AtomicAMM'),code),
   txSent:0,maySign:false}
 }
 if(require.main===module)inspect().then(x=>console.log(JSON.stringify(x,null,2))).catch(e=>{console.error(String(e.message).slice(0,120));process.exitCode=1})

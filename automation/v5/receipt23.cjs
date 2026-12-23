@@ -16,7 +16,7 @@ async function simulate(p,state,q,call,clock=Date.now){
  const typed=messages(p,q.order,q.pair,q.prices,state)
  const digest=keccak256(AbiCoder.defaultAbiCoder().encode(['bytes32','bytes32'],[typed.scope,typed.reporter.value.payload]))
  const tx={from:p.roles.treasury,to:p.amm,value:'0x0',
-  data:iface().encodeFunctionData('recordPilot',[q.order,q.pair,q.prices,q.signatures])}
+  data:iface().encodeFunctionData(q.isolateSurplus===true?'recordIsolatedPilot':'recordPilot',[q.order,q.pair,q.prices,q.signatures])}
  const [id,raw,gas]=await Promise.all([call('eth_chainId',[]),call('eth_call',[tx,b.number]),call('eth_estimateGas',[tx])])
  check(+id===p.chain&&raw===digest&&+gas>0&&Number.isSafeInteger(+gas),'SIMULATION_FAILED')
  const again=await call('eth_getBlockByNumber',[b.number,false])

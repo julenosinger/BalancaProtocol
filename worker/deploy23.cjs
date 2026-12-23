@@ -8,7 +8,23 @@ $('theme').onchange=colors;media.addEventListener('change',colors);colors()
 const notes=['Create AtomicAMM and its AtomicProofs verifier','Create AtomicMandate','Set Guardian and Recovery Admin',
  'Set inventory and swap limits','Set position, residual, margin and daily limits','Bind this V5 mandate permanently',
  'Set V5 Reconciler and Witness · V4 is unaffected','Confirm Operator revocation']
-let p,key,session,busy=false,ticket=null
+const main=location.pathname==='/v5/mainnet',label=main?'Mainnet':'Testnet'
+let p,key,lockKey,session,busy=false,ticket=null
+const openLease=()=>localStorage.getItem(lockKey)
+function hold(j){
+ check(!openLease(),'RECOVER_BY_HASH')
+ localStorage.setItem(lockKey,JSON.stringify({plan:p.planHash,index:j.hashes.length}))
+ j.uncertain=true
+ save(j)
+}
+function settle(j,h){
+ const prior=JSON.parse(openLease()||'null')
+ if(prior)check(prior.plan===p.planHash&&prior.index===j.hashes.length,'DIFFERENT_PLAN_PENDING')
+ if(h)j.hashes.push(h)
+ j.uncertain=false
+ save(j)
+ localStorage.removeItem(lockKey)
+}
 const tell=s=>$('status').textContent=s
 const read=()=>JSON.parse(localStorage.getItem(key)||'{"hashes":[],"uncertain":false}')
 function save(x){localStorage.setItem(key,JSON.stringify(x));check(JSON.stringify(read())===JSON.stringify(x),'STORAGE_REQUIRED')}
@@ -36,17 +52,17 @@ function show(){
  hashes.forEach((h,i)=>{
   check(hash(h),'INVALID_HASH')
   const a=document.createElement('a')
-  a.href='https://testnet.elysium.kinetiq.xyz/tx/'+h;a.textContent=(i+1)+'. '+h+' ↗';a.target='_blank';a.rel='noopener'
+  a.href=(main?'https://elysium.kinetiq.xyz/tx/':'https://testnet.elysium.kinetiq.xyz/tx/')+h;a.textContent=(i+1)+'. '+h+' ↗';a.target='_blank';a.rel='noopener'
   $('receipts').append(a,document.createElement('br'))
  })
- $('review').disabled=busy||uncertain||!session?.ready()
- if(uncertain)tell('Submission uncertain. Recover this step by hash. No retry.')
+ $('review').disabled=busy||!!openLease()||uncertain||!session?.ready()
+ if(uncertain||openLease())tell('Submission uncertain. Recover this step by hash. No retry.')
 }
 async function account(version){
  check(session.ready()&&session.version()===version,'RECONNECT_TREASURY')
  const [[a],chain]=await Promise.all([request('eth_accounts'),request('eth_chainId')])
- check(a?.toLowerCase()===p.roles.treasury.toLowerCase(),'CONNECT_THE_TESTNET_TREASURY')
- check(+chain===p.chain&&session.version()===version&&session.ready(),'SWITCH_TO_ELYSIUM_TESTNET')
+ check(a?.toLowerCase()===p.roles.treasury.toLowerCase(),'CONNECT_THE_'+label.toUpperCase()+'_TREASURY')
+ check(+chain===p.chain&&session.version()===version&&session.ready(),'SWITCH_TO_ELYSIUM_'+label.toUpperCase())
 }
 function buttons(){
  for(const k of ['review','recover','connect','provider'])$(k).disabled=busy
@@ -59,7 +75,7 @@ async function withLock(fn){
  busy=true;buttons()
  try{
   check(navigator.locks,'BROWSER_LOCKS_REQUIRED')
-  await navigator.locks.request(key,{ifAvailable:true},async lock=>{
+  await navigator.locks.request(lockKey,{ifAvailable:true},async lock=>{
    check(lock,'OTHER_TAB_ACTIVE')
    await account(version)
    await fn(version)
@@ -90,7 +106,7 @@ function estimate(x){
  ticket.refresh=Date.now()+45000
  $('estimate').textContent='Estimate · '+x.estimate+' gas at '+formatUnits(x.price,9)+' gwei · block '+Number(x.views[0].block.number)+
   '\nWallet request · '+Number(tx.gas)+' gas at '+formatUnits(BigInt(tx.gasPrice),9)+' gwei · approved ceiling '+a.gas+
-  ' gas and 0.12 gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
+  ' gas and '+formatUnits(p.priceCapWei,9)+' gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
  session.balance()
 }
 async function validate(prior,version){
@@ -104,20 +120,38 @@ async function validate(prior,version){
   JSON.stringify({...x.tx,gas:prior.tx.gas,gasPrice:prior.tx.gasPrice})===JSON.stringify(prior.tx),'PARAMETERS_CHANGED_REVIEW_AGAIN')
  return x
 }
-async function init(){
- p=decode(await (await fetch('/v5/manifest.json',{cache:'no-store'})).text())
+async function discover(){
+ const addresses=[p.amm,p.proofs,p.mandate]
+ const [chain,b]=await publicRead([['eth_chainId',[]],['eth_getBlockByNumber',['latest',false]]])
+ check(+chain===p.chain,'WRONG_CHAIN')
+ const [n,k,...codes]=await publicRead([['eth_getTransactionCount',[p.roles.treasury,b.number]],
+  ['eth_getTransactionCount',[p.roles.treasury,'pending']],...addresses.map(a=>['eth_getCode',[a,b.number]])])
+ const [again]=await publicRead([['eth_getBlockByNumber',[b.number,false]]])
+ check(again.hash===b.hash,'REORG')
+ require('../automation/v5/finality.cjs').fresh(b,Date.now())
+ const matches=codes.map((x,i)=>x==='0x'?'absent':require('../automation/v5/hash23.mjs').keccak256(x)===
+   p.expectedRuntime[['amm','proofs','mandate'][i]]?'matching code':'unexpected code')
+ $('discovery').textContent='Block '+Number(b.number)+' · AMM / proofs / mandate · '+matches.join(' / ')+
+  ' · Treasury nonce '+Number(n)+' · pending '+Number(k)+
+  (n!==k?' · Wait for pending transactions.':BigInt(n)!==BigInt(p.limits.nonce)+BigInt(read().hashes.length)?
+  ' · Recover missing receipts before continuing.':' · Verify finality in review.')
+}
+async function init(plan){
+ p=plan
+ lockKey='balanca.v5.submit.'+p.chain+'.'+p.roles.treasury.toLowerCase()
  key='balanca.v5.journal.'+p.planHash
  $('scope').textContent=['Treasury · '+p.roles.treasury,'Predicted AMM · '+p.amm,'Predicted mandate · '+p.mandate,'Predicted proofs · '+p.proofs,
-  'Plan · '+p.planHash,'Total ceiling · 0.001968 HYPE at 0.12 gwei. Stop if the wallet exceeds these limits.'].join('\n')
+  'Plan · '+p.planHash,'Total ceiling · '+formatUnits(BigInt(p.priceCapWei)*16400000n,18)+' HYPE at '+formatUnits(p.priceCapWei,9)+' gwei. Stop if the wallet exceeds these limits.'].join('\n')
  $('roles').textContent=JSON.stringify({roles:p.roles,limits:p.limits,operator:p.operator},null,2)
- tell('Connect the Testnet Treasury and review each transaction before signing.');show()
+ discover().catch(()=>{$('discovery').textContent='Public state unavailable. Check & simulate will retry.'})
+ tell('Connect the '+label+' Treasury and review each transaction before signing.');show()
  session=require('./treasury-wallet.cjs').attach(p,()=>{reset();$('review').disabled=true},message=>{tell(message);buttons()})
  buttons()
  setInterval(tick,500)
  $('review').onclick=()=>withLock(async version=>{
   reset()
   const j=read()
-  check(!j.uncertain,'RECOVER_BY_HASH')
+  check(!j.uncertain&&!openLease(),'RECOVER_BY_HASH')
   tell('Checking prior receipts, contract code, nonce, balance and gas…')
   const x=await review(p,j.hashes,rpc)
   await account(version)
@@ -129,16 +163,16 @@ async function init(){
  })
  $('confirm').onclick=()=>withLock(async version=>{
   const prior=ticket,j=read()
-  check(!j.uncertain,'RECOVER_BY_HASH')
+  check(!j.uncertain&&!openLease(),'RECOVER_BY_HASH')
   check(prior&&prior.index===j.hashes.length,'REVIEW_AGAIN')
   tell('Rechecking public state before opening the wallet…')
   await validate(prior,version)
-  reset();j.uncertain=true;save(j)
+  reset();hold(j)
   let h
   try{h=await request('eth_sendTransaction',[prior.tx])}
-  catch(e){if(e.code===4001){j.uncertain=false;save(j)}throw e}
+  catch(e){if(e.code===4001)settle(j);throw e}
   check(hash(h),'RECOVER_BY_HASH')
-  j.hashes.push(h);j.uncertain=false;save(j)
+  settle(j,h)
   tell('Submitted. Wait for finality and check the next step before continuing.')
  })
  $('recover').onclick=()=>withLock(async version=>{
@@ -148,8 +182,39 @@ async function init(){
   tell('Confirming the transaction and its finalized block…')
   await verifyHistory(p,[...j.hashes,h],rpc)
   await account(version);check(JSON.stringify(j)===JSON.stringify(read()),"REVIEW_AGAIN")
-  j.hashes.push(h);j.uncertain=false;save(j);$('tx').value='';tell('Finalized transaction recovered.')
+  settle(j,h);$('tx').value='';tell('Finalized transaction recovered.')
  })
- window.addEventListener('storage',event=>{if(event.key===key||event.key===null){reset();tell('Journal changed. Review again.');buttons()}})
+ window.addEventListener('storage',event=>{if(event.key===key||event.key===lockKey||event.key===null){reset();tell('Journal changed. Review again.');buttons()}})
 }
-init().catch(()=>tell('Unable to verify the deployment package or local journal. No action available.'))
+const load=async url=>{
+ const r=await fetch(url,{cache:'no-store'})
+ check(r.ok,'PACKAGE_UNAVAILABLE')
+ return r.text()
+}
+if(main){
+ const input=$('rolesFile'),price=$('priceCap'),use=$('usePlan')
+ tell('Import the public roles.json from Mainnet setup. Use the original file to recover a deployment.')
+ use.onclick=async()=>{
+  use.disabled=true
+  try{
+   const file=input.files[0]
+   check(file&&file.size<12000,'PUBLIC_ROLES_FILE_REQUIRED')
+   const {compiler,generate}=require('../automation/v5/portable232.cjs')
+   const data=JSON.parse(await file.text())
+   const fee=require('../automation/activation21/public-ethers.mjs').parseUnits(price.value.trim(),9).toString()
+   const plan=generate('mainnet',data,compiler(await load('/v5/compiler.json')),fee)
+   input.disabled=price.disabled=true
+   await init(plan)
+   $('downloadPlan').disabled=false
+   $('downloadPlan').onclick=()=>{
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(plan,null,2)],{type:'application/json'}))
+    a.download='balanca-v5-'+plan.chain+'-'+plan.planHash+'.json';a.click()
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+   }
+  }catch(e){
+   use.disabled=!!p
+   tell(/^[A-Z_]+$/.test(e.message)?e.message.replaceAll('_',' '):'Check the public identities, limits, nonce and gas price ceiling.')
+  }
+ }
+}else load('/v5/manifest.json').then(decode).then(init).catch(()=>tell('Unable to verify the deployment package or local journal. No action available.'))

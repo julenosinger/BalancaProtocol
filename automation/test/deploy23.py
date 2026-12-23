@@ -16,7 +16,7 @@ with sync_playwright() as api:
   methods.push(method);if(method==='eth_requestAccounts'||method==='eth_accounts')return ['0x0000000000000000000000000000000000001234'];throw Error('DENIED')}}""")
   r=page.goto(url,timeout=55000)
   assert r.ok and '/v5/deploy.js' in r.text()
-  expect(page.locator('#scope')).to_contain_text('ff725b47',timeout=45000)
+  expect(page.locator('#scope')).to_contain_text('527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9',timeout=45000)
   assert not errors and page.locator('#confirm').is_disabled()
   assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth')
   page.locator('#connect').click()
