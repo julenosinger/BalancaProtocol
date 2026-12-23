@@ -24,9 +24,9 @@ function mount({context,manifest,after,lock,update}){
  let tab,network,from,selection,selected,s,w,action,controller=new AbortController(),run=0
  let checking=false,busy=false,updating=false,following=false,edited=false,lastPoll=0,backoff=0,notice='',dirty=false
  const side=()=>$('lpToken').value
- let quoteTimer,quoteEpoch=0,lastQuote=0
+ let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote
  function cancelQuote(){
-  clearTimeout(quoteTimer);quoteEpoch++;panel.clear()
+  clearTimeout(quoteTimer);quoteEpoch++;atomicQuote=null;panel.clear()
  }
  function schedule(delay=650){
   clearTimeout(quoteTimer)
@@ -172,7 +172,7 @@ function mount({context,manifest,after,lock,update}){
   const owner=from&&from===role,stop=from&&from===guardian
   const stale=r&&Date.now()-r.stamp>=30000
   const value=(k,d)=>r?display(r[k][d],k==='base'?18:6,6):'—'
-  put('lpNetwork','WHYPE / USDC · '+network.family+' '+network.name)
+  put('lpNetwork','WHYPE / USDC · '+network.family+' '+network.name+(selection==='V5'?' · V5':''))
   for(const [id,key] of [['Total','reserves'],['Available','available'],['Committed','committed']]){
    put('lp'+id,r?value('base',key)+' WHYPE':'—')
    put('lp'+id+'Usd',r?value('quote',key)+' USDC':'—')
@@ -183,7 +183,7 @@ function mount({context,manifest,after,lock,update}){
   put('lpValue',dollars(nav,6));$('lpValue').title='Reserves only · WHYPE at Hyperliquid mark, excluding accrued fees.'
   put('lpFee',r?.fee!=null?display(BigInt(r.fee),2)+'%':'—')
   put('lpStatus',r?(r.paused?'Paused':'Open')+(stale?' · stale':''):'Unavailable')
-  put('lpBlock',r?(stale?'Last known · ':'')+'#'+r.height+' · '+stamp(r.stamp):network.key==='mainnet'?'No verified V4 deployment · import a manifest in Settings.':'Waiting for a verified V4 market.')
+  put('lpBlock',r?(stale?'Last known · ':'')+'#'+r.height+' · '+stamp(r.stamp):selection==='V5'?'Awaiting V5 verification.':network.key==='mainnet'?'No verified V4 deployment · import a manifest in Settings.':'Waiting for a verified V4 market.')
   put('lpRole',owner?'Treasury':stop?'Guardian':from?compact(from):'Wallet not connected')
   $('lpConnect').hidden=!!from
   put('lpConnect',$('accountMenu').classList.contains('wrong')?'Switch network':'Connect wallet')
@@ -248,7 +248,7 @@ function mount({context,manifest,after,lock,update}){
   if(!active()||busy||updating||checking||document.hidden)return
   const observed=context().view?.market
   // A stale monitor snapshot must not require wallet connection or interaction.
-  if(!from&&(!observed||selection||Date.now()-(s?.b.time??observed.stamp)<20000))return
+  if(selection!=='V5'&&!from&&(!observed||selection||Date.now()-(s?.b.time??observed.stamp)<20000))return
   if(!selection&&!selected&&network.key!=='testnet')return
   if(!force&&Date.now()-lastPoll<Math.min(60000,(from?12000:20000)*2**backoff))return
   const id=run,token=side(),signal=controller.signal,withdrawOnly=action==='withdraw'
@@ -396,17 +396,38 @@ function mount({context,manifest,after,lock,update}){
  }
  async function swapPlan(fresh,mode,who,signal,prior){
   const {buy,size}=panel.input()
-  const q=await O.trade(fresh,who,buy,size,prior)
+  let q
+  if(fresh.plan){
+   ensure(!fresh.paused,'V5 · Market paused.')
+   const A=require('./atomic232.cjs')
+   const key=[fresh.c.chain,fresh.plan.planHash,who,buy,size,fresh.revision].join('/')
+   if(!atomicQuote||atomicQuote.key!==key||atomicQuote.proof.expires<=Date.now()+1600){
+    ensure(!prior,'V5 proof expired. Review a new quote.')
+    const proof=await A.fetchProof(fresh,who,buy,size,signal)
+    ensure(!signal.aborted,'Selection changed.')
+    atomicQuote={key,proof}
+   }
+   q=await A.trade(fresh,who,buy,size,atomicQuote.proof)
+  }else q=await O.trade(fresh,who,buy,size,prior)
   ensure(Date.now()<q.until,'Quote expired. Request a fresh quote.')
   if(mode==='forgeQuote'){
    const enough=q.w.balance>=q.required&&q.w.allowance>=q.required
    const [gas,price]=enough?await Promise.all([fresh.raw('eth_estimateGas',[q.tx]),fresh.raw('eth_gasPrice')]).catch(()=>[]):[]
+   if(fresh.plan&&enough){
+    const simulation=await fresh.raw('eth_call',[q.tx,'latest'])
+    ensure(/^0x[0-9a-f]{64}$/i.test(simulation)&&BigInt(simulation)>0n,'V5 simulation failed.')
+   }
    q.detail['Network fee']=gas&&price?fmt(BigInt(gas)*BigInt(price))+' HYPE':enough?'Unavailable':'Rechecked after approval'
-   return {unsigned:true,expires:q.until,
+   return {unsigned:true,atomic:!!fresh.plan,expires:q.until,
     next:q.w.balance<q.required?null:enough?'sendSwap':'approveSwap',detail:q.detail,gas:gas?String(BigInt(gas)):null,request:q.tx,block:fresh.b.height,
     status:q.w.balance<q.required?'Insufficient balance':!enough?'Approval required':!gas?'Contract quote · simulation pending':'Contract quote · rechecked at review'}
   }
   ensure(q.w.balance>=q.required,'Insufficient token balance.')
+  if(fresh.plan){
+   if(mode==='approveSwap')return {...O.approval(fresh,who,q.v,q.w.allowance,q.required),until:q.until}
+   ensure(q.w.allowance>=q.required,'Approval required.')
+   return q
+  }
   const view=context().view
   let evidence
   if(view?.market?.address===fresh.a.address&&view.market.account===fresh.h.values.account&&view.freshInfo&&
@@ -443,6 +464,7 @@ function mount({context,manifest,after,lock,update}){
    ensure(c&&c.family==='Elysium','Choose the deployed market.')
    const who=account||(quote&&$('forgeTrader').value.trim()?getAddress($('forgeTrader').value.trim()):null)
    if(prices){
+    ensure(selection!=='V5','V5 uses independent atomic proofs. No V4 oracle transactions are required.')
     $('priceStatus').hidden=false
     put(target,'Checking Hyperliquid Info and HyperEVM L1Read…')
     const view=await Swap.remote(c,false,1n,signal)
@@ -524,7 +546,7 @@ function mount({context,manifest,after,lock,update}){
     ...p.detail,'Estimated gas':BigInt(p.gas),'Estimated network fee':fmt(BigInt(p.gas)*BigInt(p.price))+' HYPE',
     'Native value':fmt(BigInt(p.tx.value))+' HYPE','Pending nonce':BigInt(p.nonce),'Block / revision':p.block.height+' / '+p.revision,Simulation:'Passed · eth_call'}
    const approved=await TxReview.ask({prepared:true,rows,
-    notice:p.kind==='swap'?'V4 · Inclusion must precede expiry. Sources and simulation are rechecked before signing.':undefined,
+    notice:p.kind==='swap'?(fresh.plan?'V5 · Four signed proofs. Wallet confirmation and inclusion must precede expiry.':'V4 · Inclusion must precede expiry. Sources and simulation are rechecked before signing.'):undefined,
     data:{...p.tx,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:true})
    if(approved===TxReview.refresh){renew=true;return}
    if(!approved)return

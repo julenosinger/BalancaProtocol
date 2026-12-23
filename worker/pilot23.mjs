@@ -11,6 +11,7 @@ async function read(env){
  }))
  const reasons=new Set(['SIGNING_DISABLED'])
  for(const row of rows){
+  if(row.planHash!=='0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9')reasons.add('PLAN_MISMATCH')
   if(row.error)reasons.add(row.error)
   if(!row.authorizedOnChain)reasons.add('NO_VERIFIED_GENESIS')
   if(row.identity!=='MATCH')reasons.add(row.role.toUpperCase()+'_NOT_READY')

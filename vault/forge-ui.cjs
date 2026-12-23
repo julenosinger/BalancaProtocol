@@ -13,13 +13,22 @@ const json=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v,2)
 const Dashboard=require('./dashboard.cjs')
 const dashboard=Dashboard.mount(checkQuote)
 const Live=require('./live-view.cjs')
+const Atomic=require('./atomic232.cjs')
+const choseV5=()=>['testnet','mainnet'].includes($('netSelect').value)&&Atomic.selected(ChainRegistry.get($('netSelect').value))
 let publicView=null,reading='',direct=null
 const web=/^https?:$/.test(location.protocol)
 const stream=Live.connect({
  read:async(c,signal)=>{
+  const v5=Atomic.selected(c)
+  const checkpoint=v5?Atomic.release(c,signal).then(m=>require('./operations.cjs').open(ChainRegistry,c,signal,m))
+   .then(s=>require('./operations.cjs').readProjection(s)).catch(()=>null):null
   const r=await fetch('/api/live?network='+c.key,{cache:'no-store',credentials:'omit',redirect:'error',
    signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])})
   check(r.ok,'Read unavailable')
+  if(v5){
+   const row=await checkpoint
+   if(!signal.aborted&&c.key===$('netSelect').value&&row&&row.height>=(direct?.height||0))direct=row
+  }
   return r.json()
  },
  changed:x=>{
@@ -30,8 +39,10 @@ const stream=Live.connect({
    x.key==='mainnet'?'Market data only · no verified V4 deployment.':'Pool verification unavailable · retrying.')
   reading=''
   const expanded=new Set([...$('protocolHistory').querySelectorAll('details[open]')].map(d=>d.dataset.log))
-  if(direct&&x.market?.height>=direct.height)direct=null
-  publicView=require('./operations.cjs').project(x,direct)
+  const v5=Atomic.selected(ChainRegistry.get(x.key))
+  if(!v5&&direct&&x.market?.height>=direct.height)direct=null
+  publicView=v5?Atomic.project(x,direct):require('./operations.cjs').project(x,direct)
+  if(v5)put('forgeStatus',direct?'Verified V5 · #'+direct.height:'V5 verification unavailable. Check the deployment and retry.')
   render()
   for(const d of $('protocolHistory').querySelectorAll('details'))if(expanded.has(d.dataset.log))d.open=true
  }
@@ -95,8 +106,9 @@ function positionStatus(state){
 }
 const manifests=new Map()
 const liquidity=require('./liquidity-ui.cjs').mount({
- context:()=>({view:publicView,verified:live,tab,selection:$('forgeManifest').files[0]||source}),
+ context:()=>({view:publicView,verified:live,tab,selection:choseV5()?'V5':$('forgeManifest').files[0]||source}),
  async manifest(c,signal){
+  if(Atomic.selected(c))return Atomic.release(c,signal)
   if(source)return source
   const file=$('forgeManifest').files[0]
   if(file){
@@ -119,7 +131,7 @@ const liquidity=require('./liquidity-ui.cjs').mount({
   const row=await require('./operations.cjs').readProjection(s)
   if(signal.aborted||!publicView||row.chain!==publicView.chain||row.height<=(publicView.market?.height??0))return
   direct=row
-  publicView=require('./operations.cjs').project(publicView,row)
+  publicView=s.plan?Atomic.project(publicView,row):require('./operations.cjs').project(publicView,row)
   render()
  },
  after(){
@@ -316,6 +328,7 @@ function invalidate(clear){
 window.addEventListener('balanca-tab',e=>{tab=e.detail;dashboard.tab(tab);render()})
 const storageKey=()=> 'balanca-pending-manifest:'+ $('netSelect').value
 function restore(){
+ if(choseV5())return
  try{
   const saved=sessionStorage.getItem(storageKey())
   if(saved&&!source&&saved.length<=1048576){
@@ -346,6 +359,7 @@ async function api(c,address,data,before,signal){
 }
 const same=(id,c)=>check(epoch===id&&c.key===$('netSelect').value,'Network or market changed')
 async function load(c,id,manifest){
+ check(!Atomic.selected(c),'Return to the V4 application before importing a V4 manifest.')
  const pin=[current,prior,previous,legacy].find(x=>x.info.projectId===manifest?.contracts?.[0]?.projectId)
  check(pin,'Incompatible manifest · unexpected project or compiler')
  const signal=controller.signal

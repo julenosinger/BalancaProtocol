@@ -73,6 +73,11 @@ async function prefill(call,block,c,rows,build){
 }
 async function open(registry,c,signal,manifest,progress=()=>{}){
  ensure(c.wrapped&&c.usdc,'Verify the token pair first.')
+ if(manifest?.v5===true){
+  const A=require('./atomic232.cjs')
+  ensure(A.selected(c)&&manifest===await A.release(c,signal),'V5 deployment selection changed.')
+  return A.open(registry,c,signal,manifest)
+ }
  const session=await snapshot(registry,c,signal,manifest,pin,progress,prefill)
  const {block:b,call}=session
  try{
@@ -219,7 +224,7 @@ async function readProjection(s){
  state.dailyVolume=(await s.a.read('dailyVolume'))[0]
  ensure((await s.raw('eth_getBlockByNumber',[s.b.tag,false]))?.hash===s.b.hash,'Changed reserve checkpoint.')
  return {address:s.a.address,account:state.account,base:s.base,quote:s.quote,target:s.target,fee:s.FEE,minimum:s.minMargin,cap:s.maxSize,
-  height:s.b.height,stamp:s.b.time,paused:s.paused,state,provider:'Elysium RPC',chain:s.c.chain,hash:s.b.hash}
+  height:s.b.height,stamp:s.b.time,paused:s.paused,state,provider:s.plan?'V5 · Elysium RPC':'Elysium RPC',chain:s.c.chain,hash:s.b.hash}
 }
 function project(x,m,now=Date.now()){
  if(!x||!m||m.chain!==x.chain||!x.market||m.address!==x.market.address||m.account!==x.market.account||

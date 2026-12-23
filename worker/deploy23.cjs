@@ -156,7 +156,16 @@ async function init(plan){
   const x=await review(p,j.hashes,rpc)
   await account(version)
   check(JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
-  if(x.complete){tell('All eight transactions finalized. V5 paused and empty. Operator revoked.');return}
+  if(x.complete){
+   const record={input:{chain:p.chain,...p.roles,...p.limits},price:p.priceCapWei,hashes:j.hashes,planHash:p.planHash}
+   localStorage.setItem('balanca.v5.verified.'+p.chain,JSON.stringify(record))
+   tell('All eight transactions finalized. V5 paused with no accounted reserves. Operator revoked. ')
+   const link=document.createElement('a')
+   link.href='/?v5='+p.chain+'#'+p.network+'/overview'
+   link.textContent='Open verified V5 ↗'
+   $('status').append(link)
+   return
+  }
   ticket={index:j.hashes.length,journal:JSON.stringify(j),version,at:Date.now(),tx:x.tx}
   estimate(x);tick()
   tell('Simulation passed. Confirm only these parameters in your wallet. Review expires in 180 seconds.')

@@ -1,5 +1,5 @@
 'use strict'
-const {getAddress}=require('ethers')
+const {getAddress,Interface}=require('ethers')
 const {fresh,abi,erc,ensure,wrapper,verifyWrap}=require('./operations.cjs')
 const validHash=h=>/^0x[0-9a-f]{64}$/i.test(h)&&BigInt(h)>0n
 const same=(a,b)=>a?.toLowerCase()===b?.toLowerCase()
@@ -20,6 +20,7 @@ function journal(storage,chain,from){
   ensure(!pending(),'Previous submission pending. Check its receipt before signing.')
   ensure(!rows.some(r=>BigInt(r.nonce)>=BigInt(p.nonce)),'Nonce already used. Refresh the wallet.')
   const row={chain,kind:p.kind,nonce:p.nonce,tx:p.tx,amm:p.amm,revision:p.revision,created:Date.now(),hash:null}
+  if(p.atomic)row.atomic={...p.atomic,id:p.simulation}
   put(row)
   return row
  }
@@ -33,7 +34,23 @@ function match(row,tx,hash){
   same(tx.to,row.tx.to)&&same(tx.input,row.tx.data)&&BigInt(tx.chainId)===BigInt(row.chain)&&
   BigInt(tx.value)===BigInt(row.tx.value)&&BigInt(tx.nonce)===BigInt(row.nonce),'Hash does not match the recorded transaction.')
 }
+const events=new Interface(['event AtomicTrade(bytes32 indexed scope,bytes32 indexed id,bytes32 prices)',
+ 'event Checkpoint(bytes32 indexed scope,uint256 sequence,bytes32 info,bytes32 read)'])
+function verifiedTrade(row,receipt){
+ const p=row.atomic
+ ensure(row.kind==='swap'&&same(row.tx.to,row.amm)&&validHash(p.id),'Invalid V5 receipt target.')
+ const logs=receipt.logs.filter(l=>same(l.address,row.amm)&&!l.removed&&same(l.transactionHash,row.hash)&&same(l.blockHash,receipt.blockHash))
+ const matches=(contract,name,test)=>logs.filter(l=>{
+  const e=contract.parseLog(l)
+  return e?.name===name&&test(e.args)
+ }).length===1
+ return matches(events,'Checkpoint',a=>a.scope===p.scope&&a.sequence===BigInt(p.sequence)&&a.info===p.info&&a.read===p.read)&&
+  matches(events,'AtomicTrade',a=>a.scope===p.scope&&a.id===p.id&&a.prices===p.prices)&&
+  matches(abi,'Swap',a=>a.id===p.id&&same(a.trader,row.tx.from)&&a.buy===p.buy&&a.size===BigInt(p.size)&&
+   a.quote.input===BigInt(p.input)&&a.quote.output===BigInt(p.output)&&a.quote.version===BigInt(row.revision)+4n&&a.quote.fee===BigInt(p.fee))
+}
 function event(row,receipt){
+ if(row.atomic)return verifiedTrade(row,receipt)
  const {kind,tx}=row,i=['wrap','unwrap'].includes(kind)?wrapper:kind==='approve'?erc:abi,args=i.decodeFunctionData(kind==='wrap'?'deposit':kind==='unwrap'?'withdraw':kind,tx.data)
  const name={observe:'Observation',wrap:'Transfer',unwrap:'Transfer',deposit:'Capital',withdraw:'Capital',resume:'Unpaused',pause:'Paused',approve:'Approval',swap:'Swap',setLimits:'Risk'}[kind]
  return receipt.logs.some(l=>{
@@ -70,7 +87,7 @@ async function receipt(raw,row,hash=row.hash){
   const values=await Promise.all(['referencePrice','referenceTime'].map(async k=>
    abi.decodeFunctionResult(k,await raw('eth_call',[{to:row.amm,data:abi.encodeFunctionData(k)},r.blockNumber]))[0]))
   ensure(values.every((v,i)=>v===args[i]),'Reference state differs at inclusion.')
- }else ensure(reverted||event(next,r),'Expected V4 or ERC-20 event missing. Inspect the receipt.')
+ }else ensure(reverted||event(next,r),row.atomic?'V5 checkpoint, swap or atomic trade event missing.':'Expected V4 or ERC-20 event missing. Inspect the receipt.')
  const finalized=!!final&&BigInt(final.number)>=BigInt(r.blockNumber)&&
   same((await raw('eth_getBlockByNumber',[final.number,false]))?.hash,final.hash)
  ensure(same((await raw('eth_getBlockByNumber',[r.blockNumber,false]))?.hash,r.blockHash),'Block reorganized · recover the receipt.')

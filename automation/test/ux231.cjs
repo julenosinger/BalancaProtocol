@@ -127,7 +127,7 @@ async function run(){
      })
     },plan.roles.treasury)
     await page.goto(origin+'/v5/testnet')
-    await page.waitForFunction(()=>document.getElementById('scope').textContent.includes('ff725b4'))
+    await page.waitForFunction(()=>document.getElementById('scope').textContent.includes('0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9'))
     if(!before){
      await page.waitForFunction(()=>gasBalance.textContent.includes('0.0078125'))
      assert.equal(await page.innerText('#connectedAccount'),plan.roles.treasury)
