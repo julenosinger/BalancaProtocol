@@ -1,6 +1,7 @@
 'use strict'
 const {decode,review,verifyHistory,invalidate,handoff}=require('../automation/v5/treasury23.cjs')
 const {hash,check}=require('../automation/v5/finality.cjs')
+const Recovery=require('../automation/v5/recovery233a.cjs'),Gas=require('../automation/v5/gas233a.cjs')
 const {formatUnits}=require('../automation/readonly-ethers.mjs')
 const $=id=>document.getElementById(id),media=matchMedia('(prefers-color-scheme: light)')
 function colors(){document.body.classList.toggle('light',$('theme').value==='Light'||$('theme').value==='System'&&media.matches)}
@@ -35,11 +36,24 @@ function deploymentState(message){
 }
 const stored=()=>JSON.parse(localStorage.getItem(key)||'{"hashes":[],"uncertain":false}')
 function read(){
- const j=stored()
- // A release can supply missing public hashes, never settle a local uncertainty,
- // replace a conflicting record or create authority for the next transaction.
- if(!archive||j.uncertain||openLease()||!j.hashes.every((h,i)=>archive.hashes[i]===h))return j
- return {...j,hashes:archive.hashes}
+ return Recovery.recover(p,stored(),openLease(),archive)
+}
+const wei=x=>formatUnits(BigInt(x),18),gwei=x=>formatUnits(BigInt(x),9)
+function priceWei(text){
+ const s=text.trim().replace(',','.')
+ check(/^\d+(?:\.\d{1,9})?$/.test(s),'GAS_LIMIT')
+ return require('../automation/activation21/public-ethers.mjs').parseUnits(s,9).toString()
+}
+function settings(){
+ return {mode:$('feeMode').value,prefer1559:session.prefer1559(),cap:priceWei($('stepPrice').value),limit:$('stepGas').value.trim()}
+}
+let stepIndex=-1
+function controls(a,i){
+ $('gasControls').hidden=!a
+ if(!a||stepIndex===i)return
+ stepIndex=i
+ $('stepPrice').value=gwei(p.priceCapWei)
+ $('stepGas').value=String(a.gas)
 }
 function showCosts(fees){
  const out=$('costs')
@@ -47,13 +61,18 @@ function showCosts(fees){
  const values=['Finalized fees · '+formatUnits(fees.feeWei,18)+' of '+formatUnits(fees.ceilingWei,18)+' HYPE']
  for(const row of fees.rows){
   const limit=p.actions[row.step-1].gas
-  if(row.deviations.length||row.changed.length||row.compliance==='INCOMPLETE')values.push(
-   'Step '+row.step+' · '+(row.deviations.length?'Outside policy':row.compliance==='INCOMPLETE'?'Incomplete gas data':'Wallet edits')+
+  const status=row.deviations.length?'Outside policy':row.compliance==='INCOMPLETE'?'Incomplete gas data':row.changed.length?'Wallet edits':'Within limits'
+  values.push('Step '+row.step+' · '+status+(Recovery.acknowledged(p,row)?' · historical deviation acknowledged':'')+
+   ' · estimate '+(row.estimate??'unknown')+' · requested '+(row.requestedGas??'unknown')+
+   (row.requestedPrice?' at '+gwei(row.requestedPrice)+' gwei':'')+
    ' · signed gas '+(row.gasLimit??'unknown')+' / '+limit+' · used '+row.used+
-   ' · paid '+formatUnits(row.effectiveWei,9)+' gwei · cap '+formatUnits(p.priceCapWei,9)+
-   ' · fee '+formatUnits(row.feeWei,18)+' HYPE'+(row.changed.length?' · wallet changed '+row.changed.join(', '):''))
+   ' · signed price limit '+(row.maxWei?gwei(row.maxWei)+' gwei':'unknown')+
+   (row.priorityWei!=null?' · priority '+gwei(row.priorityWei)+' gwei':'')+
+   ' · paid '+gwei(row.effectiveWei)+' gwei · cap '+gwei(p.priceCapWei)+
+   ' · fee '+wei(row.feeWei)+' HYPE'+(row.signedMaximumWei?' · signed maximum '+wei(row.signedMaximumWei)+' HYPE':'')+
+   (row.changed.length?' · wallet changed '+row.changed.join(', '):''))
  }
- if(fees.incidents.length)values.push('Review these exceptions with the Treasury. Finality does not change the authorization. Do not resubmit.')
+ if(fees.incidents.length)values.push('Finality does not change the authorization. Review any new exceptions. Do not resubmit.')
  out.textContent=values.join('\n')
 }
 function save(x){localStorage.setItem(key,JSON.stringify(x));check(JSON.stringify(stored())===JSON.stringify(x),'STORAGE_REQUIRED')}
@@ -81,6 +100,7 @@ const options={progress,async checkpoint(){
 }}
 function show(){
  const {hashes,uncertain}=read(),a=p.actions[hashes.length]
+ controls(a,hashes.length)
  $('step').textContent=a?'Step '+(hashes.length+1)+' of 8':'Verify final state'
  $('action').textContent=a?[notes[hashes.length],a.name+' · nonce '+a.nonce+' · 0 HYPE',
   a.to||'New contract · '+(hashes.length?p.mandate:p.amm),'Arguments (raw units)\n'+a.args.join('\n'),
@@ -104,7 +124,7 @@ async function account(version){
  check(+chain===p.chain&&session.version()===version&&session.ready(),'SWITCH_TO_ELYSIUM_'+label.toUpperCase())
 }
 function buttons(){
- for(const k of ['review','recover','connect','provider'])$(k).disabled=busy
+ for(const k of ['review','recover','connect','provider','feeMode','stepPrice','stepGas'])$(k).disabled=busy
  $('confirm').disabled=busy||!ticket
  show()
 }
@@ -139,28 +159,34 @@ function tick(){
   if(!prior)return
   tell('Refreshing the public state and gas estimate…')
   const x=await validate(prior,version)
-  estimate(x);tell('Simulation passed. Original transaction and deadline preserved.')
+  estimate(x);tell('Simulation passed. Fees refreshed within the reviewed limits. Original deadline preserved.')
  })
 }
 function estimate(x){
- const a=p.actions[ticket.index],tx=ticket.tx
+ const {gasPlan:q,tx}=x
+ ticket.tx=tx;ticket.gasPlan=q
  ticket.refresh=Date.now()+45000
  deploymentState('Verified block '+Number(x.views[0].block.number)+' · finalized steps '+x.included.length+
-  ' of 8 · Treasury nonce '+a.nonce+' · no pending nonce conflict.')
- $('estimate').textContent='Estimate · '+x.estimate+' gas at '+formatUnits(x.price,9)+' gwei · block '+Number(x.views[0].block.number)+
-  '\nWallet request · '+Number(tx.gas)+' gas at '+formatUnits(BigInt(tx.gasPrice),9)+' gwei · approved ceiling '+a.gas+
-  ' gas and '+formatUnits(p.priceCapWei,9)+' gwei · absolute maximum '+formatUnits(BigInt(a.gas)*BigInt(p.priceCapWei),18)+' HYPE'
+  ' of 8 · Treasury nonce '+p.actions[ticket.index].nonce+' · no pending nonce conflict.')
+ $('estimate').textContent=[
+  'Estimate · '+q.estimate+' gas at '+gwei(q.price)+' gwei · '+wei(q.expectedWei)+' HYPE · block '+Number(x.views[0].block.number),
+  'Wallet request · '+Number(tx.gas)+' gas · '+q.model+' · '+(tx.type?
+   'base '+gwei(q.baseWei)+' + priority '+gwei(tx.maxPriorityFeePerGas)+' gwei · max '+gwei(tx.maxFeePerGas):
+   'price '+gwei(tx.gasPrice))+' gwei · maximum '+wei(q.worstWei)+' HYPE',
+  'Review ceiling · '+q.limit+' gas at '+gwei(q.cap)+' gwei · up to '+wei(q.stepWei)+' HYPE · budget left '+wei(q.availableWei)+' HYPE',
+  'Fees refresh before the wallet opens. Reject any higher gas limit or price cap in the wallet.'
+ ].join('\n')
  session.balance()
 }
-const simulate=(hashes,version)=>review(p,hashes,rpc,Date.now,{...options,handoffs:read().handoffs,checkAccount:()=>account(version)})
+const simulate=(hashes,version)=>review(p,hashes,rpc,Date.now,{...options,handoffs:read().handoffs,checkAccount:()=>account(version),
+ onFees:fees=>{if(session.version()===version&&JSON.stringify(hashes)===JSON.stringify(read().hashes))showCosts(fees)},
+ gas:hashes.length<8?settings():undefined,previous:ticket?.gasPlan.estimate})
 async function validate(prior,version){
  check(prior&&ticket===prior&&prior.version===version&&prior.journal===JSON.stringify(read()),'REVIEW_AGAIN')
  const x=await simulate(read().hashes,version)
  check(ticket===prior&&Date.now()>=prior.at&&Date.now()-prior.at<adminWindow&&prior.journal===JSON.stringify(read()),'REVIEW_AGAIN')
  for(const {block} of x.views)require('../automation/v5/finality.cjs').fresh(block,Date.now())
- // Keep the reviewed envelope exactly. Volatile estimates can move inside it.
- check(x.estimate<=+prior.tx.gas&&x.price<=+prior.tx.gasPrice&&
-  JSON.stringify({...x.tx,gas:prior.tx.gas,gasPrice:prior.tx.gasPrice})===JSON.stringify(prior.tx),'PARAMETERS_CHANGED_REVIEW_AGAIN')
+ Gas.refresh(prior,x)
  return x
 }
 async function discover(){
@@ -180,6 +206,7 @@ async function discover(){
   ' · Recover missing receipts before continuing.':' · Verify finality in review.')
 }
 async function init(plan){
+ Recovery.scope(plan)
  p=plan
  lockKey='balanca.v5.submit.'+p.chain+'.'+p.roles.treasury.toLowerCase()
  key='balanca.v5.journal.'+p.planHash
@@ -203,6 +230,9 @@ async function init(plan){
   'Connect the '+label+' Treasury and review each transaction before signing.');show()
  session=require('./treasury-wallet.cjs').attach(p,()=>{invalidate(rpc);reset();$('recover').disabled=$('review').disabled=true},message=>{tell(message);buttons()})
  buttons()
+ for(const field of ['stepPrice','stepGas','feeMode'])$(field).oninput=()=>{
+  reset();tell('Gas settings changed. Check & simulate to review the new limits.')
+ }
  setInterval(tick,500)
  $('review').onclick=()=>withLock(async version=>{
   reset()
@@ -211,7 +241,6 @@ async function init(plan){
   tell('Checking prior receipts, contract code, nonce, balance and gas…')
   const x=await simulate(j.hashes,version)
   check(JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
-  if(x.included.length)showCosts(x.fees)
   if(x.complete){
    const history=x.included.map(({number,hash,bill},i)=>({tx:j.hashes[i],height:+number,hash,bill,name:p.actions[i].name}))
    const record={input:{chain:p.chain,...p.roles,...p.limits},price:p.priceCapWei,hashes:j.hashes,planHash:p.planHash,history,gas:x.fees}
@@ -235,16 +264,19 @@ async function init(plan){
   check(!j.uncertain&&!openLease(),'RECOVER_BY_HASH')
   check(prior&&prior.index===j.hashes.length,'REVIEW_AGAIN')
   tell('Rechecking public state before opening the wallet…')
-  await validate(prior,version)
+  const fresh=await validate(prior,version)
   check(!archive,'DEPLOYMENT_RECORDED')
-  const tx={...prior.tx}
-  j.handoffs={...j.handoffs,[prior.index]:handoff(p,prior.index,tx)}
-  reset();hold(j)
+  estimate(fresh)
+  const tx={...fresh.tx}
+  j.handoffs={...j.handoffs,[prior.index]:handoff(p,prior.index,tx,fresh.gasPlan)}
+  ticket=null;$('confirm').disabled=true;$('countdown').textContent=''
+  hold(j)
+  tell('Check the refreshed fees in the wallet. Reject any increase over this request.')
   let h
   try{h=await request('eth_sendTransaction',[tx])}
   catch(e){if(e.code===4001)settle(j);throw e}
   check(hash(h)&&!j.hashes.includes(h),'RECOVER_BY_HASH')
-  settle(j,h)
+  settle(j,h);reset()
   deploymentState('Step '+j.hashes.length+' submitted. Check finality before continuing.')
   tell('Submitted. Wait for finality and check the next step before continuing.')
  })
@@ -278,8 +310,9 @@ if(main){
    check(file&&file.size<12000,'PUBLIC_ROLES_FILE_REQUIRED')
    const {compiler,generate}=require('../automation/v5/portable232.cjs')
    const data=JSON.parse(await file.text())
-   const fee=require('../automation/activation21/public-ethers.mjs').parseUnits(price.value.trim(),9).toString()
+   const fee=priceWei(price.value)
    const plan=generate('mainnet',data,compiler(await load('/v5/compiler.json')),fee)
+   Recovery.scope(plan)
    input.disabled=price.disabled=true
    await init(plan)
    $('downloadPlan').disabled=false
@@ -291,7 +324,7 @@ if(main){
    }
   }catch(e){
    use.disabled=!!p
-   tell(/^[A-Z_]+$/.test(e.message)?e.message.replaceAll('_',' '):'Check the public identities, limits, nonce and gas price ceiling.')
+   tell(e.message==='PRICE_SCOPE_CHANGED'?explain(e):/^[A-Z_]+$/.test(e.message)?e.message.replaceAll('_',' '):'Check the public identities, limits, nonce and gas price ceiling.')
   }
  }
 }else load('/v5/manifest.json').then(decode).then(init).catch(()=>tell('Unable to verify the deployment package or local journal. No action available.'))

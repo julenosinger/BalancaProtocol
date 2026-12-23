@@ -59,7 +59,8 @@ async function run(){
  try{
   if(process.argv.includes('--browser')){
    check(release,'WALLET_REQUIRED')
-   const records=await require('../test/ceremony23.cjs')(release,call)
+   const ceremony=process.argv.includes('--fee-browser')?require('../test/gasLoop233a.cjs'):require('../test/ceremony23.cjs')
+   const records=await ceremony(release,call)
    for(const hash of records){
     const r=await call('eth_getTransactionReceipt',[hash])
     verifyEvents(p,gas.length,r)

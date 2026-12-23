@@ -8,6 +8,11 @@
 <details><summary>Identities and financial limits</summary><div id="roles" class="output"></div></details></section>
 <section><div class="row"><h2>2 · Transaction review</h2><span class="tag" id="step"></span></div>
 <p id="action" class="output"></p>
+<details id="gasControls" hidden><summary>Gas settings for this step</summary>
+<div class="fields"><label>Fee model<select id="feeMode"><option value="auto">Automatic</option><option value="eip1559">EIP-1559</option><option value="legacy">Legacy gas price</option></select></label>
+<label>Price ceiling (gwei)<input id="stepPrice" inputmode="decimal" autocomplete="off"></label>
+<label>Gas limit ceiling<input id="stepGas" inputmode="numeric" autocomplete="off"></label></div>
+<p class="dim">Optional tighter limits for this step. Check &amp; simulate reviews these limits. Fees refresh within them until the review expires. Every transaction requires your wallet confirmation.</p></details>
 <strong id="countdown" role="timer"></strong>
 <p id="estimate" class="output"></p>
 <div class="buttons"><button id="review" disabled class="primary">Check &amp; simulate</button><button id="confirm" disabled>Confirm in wallet</button></div>

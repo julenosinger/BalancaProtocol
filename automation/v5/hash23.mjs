@@ -1,1 +1,1 @@
-export {Interface,ZeroAddress,AbiCoder,getBytes,toBeHex,toUtf8Bytes,zeroPadBytes,TypedDataEncoder,getCreateAddress,concat,keccak256,id,getAddress,toQuantity} from '../../vault/node_modules/ethers/lib.esm/index.js'
+export {encodeRlp,Interface,ZeroAddress,AbiCoder,getBytes,toBeHex,toUtf8Bytes,zeroPadBytes,TypedDataEncoder,getCreateAddress,concat,keccak256,id,getAddress,toQuantity} from '../../vault/node_modules/ethers/lib.esm/index.js'

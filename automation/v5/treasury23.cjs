@@ -18,7 +18,8 @@ function decode(raw){
 const match=(a,b)=>a&&b&&getAddress(a)===getAddress(b)
 // An irreversible execution, its canonical inclusion and its cost are separate facts.
 // Never treat a policy exception as a missing transaction or as authority to spend.
-function assessReceipt(p,i,hash,r,tx){
+const Gas=require('./gas233a.cjs'),Fees=require('./fees233a.cjs')
+function execution(p,i,hash,r,tx){
  const a=p.actions[i],addr=a.to||(i?p.mandate:p.amm)
  check(r&&r.transactionHash===hash&&r.status==='0x1'&&tx?.hash===hash&&tx.blockHash===r.blockHash&&
   tx.blockNumber===r.blockNumber&&+tx.chainId===p.chain&&+tx.nonce===+a.nonce&&match(tx.from,a.from)&&
@@ -30,23 +31,10 @@ function assessReceipt(p,i,hash,r,tx){
  check(logs.length===a.logs.length&&logs.every((l,j)=>match(l.address,addr)&&!l.removed&&l.blockHash===r.blockHash&&
   l.transactionHash===hash&&l.blockNumber===r.blockNumber&&l.data===a.logs[j].data&&
   JSON.stringify(l.topics)===JSON.stringify(a.logs[j].topics)),'EVENT_MISMATCH')
- const used=BigInt(r.gasUsed),price=BigInt(r.effectiveGasPrice),cap=BigInt(p.priceCapWei)
- const limit=tx.gas==null?null:BigInt(tx.gas),max=tx.maxFeePerGas??tx.gasPrice
- const tip=tx.maxPriorityFeePerGas
- check(used>0n&&price>=0n&&(limit===null||limit>=used)&&(max==null||BigInt(max)>=price)&&
-  (tip==null||BigInt(tip)>=0n&&BigInt(tip)<=BigInt(max)),'BAD_GAS_EVIDENCE')
- // Consumption above the ceiling cannot be explained by a larger signed
- // envelope when the RPC has omitted that envelope. Do not infer consent.
- check(limit!==null||used<=BigInt(a.gas),'GAS_OUT_OF_SCOPE')
- const deviations=[]
- if(limit!==null&&limit>BigInt(a.gas))deviations.push('SIGNED_GAS_LIMIT')
- if(used>BigInt(a.gas))deviations.push('GAS_CONSUMED')
- if(max!=null&&BigInt(max)>cap)deviations.push('SIGNED_PRICE_CAP')
- if(price>cap)deviations.push('EFFECTIVE_PRICE')
- return {hash,step:i+1,type:tx.type==null?null:+tx.type,execution:'SUCCESS',gasLimit:limit?.toString()??null,
-  used:String(used),maxWei:max==null?null:String(BigInt(max)),priorityWei:tip==null?null:String(BigInt(tip)),
-  effectiveWei:String(price),feeWei:String(price*used),excessPriceWei:String(price>cap?(price-cap)*used:0n),
-  deviations,compliance:deviations.length?'DEVIATION':limit===null||max==null?'INCOMPLETE':'WITHIN_SCOPE'}
+}
+function assessReceipt(p,i,hash,r,tx){
+ execution(p,i,hash,r,tx)
+ return Fees.bill(p,i,hash,Fees.evidence(i,r,tx))
 }
 function inspectReceipt(p,i,hash,r,tx){
  const bill=assessReceipt(p,i,hash,r,tx)
@@ -62,22 +50,23 @@ function reconcileFees(p,entries,handoffs={}){
    check(req.planHash===p.planHash&&+req.nonce===+p.actions[i].nonce&&req.dataHash===p.actions[i].dataHash,'BAD_HANDOFF')
    if(bill.gasLimit!==req.gas)changed.push('GAS_LIMIT')
    if(bill.maxWei!==req.price)changed.push('FEE_CAP')
-   if(bill.type!=null&&bill.type>=2)changed.push('FEE_MODEL')
+   if(bill.type!=null&&(bill.type>=2)!==(req.type===2))changed.push('FEE_MODEL')
+   if(req.type===2&&bill.priorityWei!==req.tip)changed.push('PRIORITY_FEE')
   }
-  return {...bill,handoff:req?'RECORDED':'UNKNOWN',changed}
+  return {...bill,handoff:req?'RECORDED':'UNKNOWN',changed,
+   estimate:req?.estimate??null,requestedGas:req?.gas??null,requestedPrice:req?.price??null,
+   signedMaximumWei:bill.gasLimit&&bill.maxWei?String(BigInt(bill.gasLimit)*BigInt(bill.maxWei)):null}
  })
  const sum=k=>String(rows.reduce((n,x)=>n+BigInt(x[k]),0n))
  return {rows,feeWei:sum('feeWei'),excessPriceWei:sum('excessPriceWei'),
-  ceilingWei:String(p.actions.reduce((s,x)=>s+BigInt(x.gas)*BigInt(p.priceCapWei),0n)),
+  ceilingWei:String(Gas.budget(p)),
   incidents:rows.filter(x=>x.compliance!=='WITHIN_SCOPE'||x.changed.length).map(x=>x.step)}
 }
-function handoff(p,i,tx){
+function handoff(p,i,tx,gasPlan){
  const a=p.actions[i]
  check(a&&tx.chainId===toQuantity(p.chain)&&tx.from===a.from&&(tx.to??null)===a.to&&tx.value==='0x0'&&
-  tx.nonce===toQuantity(a.nonce)&&keccak256(tx.data)===a.dataHash&&
-  Object.keys(tx).every(k=>['chainId','nonce','from','to','value','data','gas','gasPrice'].includes(k)),'BAD_HANDOFF')
- check(F.quantity(tx.gas)>0&&+tx.gas<=a.gas&&F.quantity(tx.gasPrice)>0&&BigInt(tx.gasPrice)<=BigInt(p.priceCapWei),'GAS_LIMIT')
- return {planHash:p.planHash,nonce:a.nonce,dataHash:a.dataHash,gas:String(BigInt(tx.gas)),price:String(BigInt(tx.gasPrice))}
+  tx.nonce===toQuantity(a.nonce)&&keccak256(tx.data)===a.dataHash,'BAD_HANDOFF')
+ return {planHash:p.planHash,nonce:a.nonce,dataHash:a.dataHash,...Gas.request(p,i,tx,gasPlan)}
 }
 
 const {Interface}=require('./hash23.mjs')
@@ -85,8 +74,23 @@ const {address:multicall,codeHash}=require('../group.cjs')
 const aggregate=new Interface(['function aggregate((address target,bytes callData)[]) returns(uint256,bytes[])',
  'function getCurrentBlockTimestamp() view returns(uint256)','function getChainId() view returns(uint256)'])
 const block=t=>['eth_getBlockByNumber',[t,false]]
-const cache=new WeakMap()
-function invalidate(rpc){cache.set(rpc,{})}
+const cache=new WeakMap(),waiting=new WeakMap()
+function invalidate(rpc){cache.set(rpc,{});waiting.delete(rpc)}
+// While one finalized cursor is demonstrably behind, poll just that path
+// before downloading more historical payloads. This hint can only defer work.
+// A higher cursor always triggers the regular two-provider proof.
+async function pendingHeight(rpc,p,key,history){
+ const lag=waiting.get(rpc)
+ if(!lag||lag.key!==key||lag.history!==history.join('/')||rpc[lag.j]!==lag.provider)return
+ const {j,included}=lag
+ try{
+  const [id,b]=await rpc[j]([['eth_chainId',[]],block('finalized')],'Finality progress')
+  check(+id===p.chain,'WRONG_CHAIN')
+  if(b&&+F.header(b).number<included)throw Object.assign(Error('FINALITY_NOT_VERIFIED'),{
+   view:{stage:'Finality',source:j?'Public RPC':'Wallet RPC'},pending:{included,finalized:+b.number}})
+ }catch(e){if(e.message!=='UNSUPPORTED_READ')throw e}
+ waiting.delete(rpc)
+}
 async function both(rpc,stage,fn){
  // Wait for both paths to drain even on error. No orphaned requests on retry.
  const results=await Promise.allSettled(rpc.map(async(batch,j)=>{
@@ -103,7 +107,8 @@ async function verifyHistory(p,history,rpc,clock=Date.now,{checkpoint,progress=(
  check(history.length<=8&&history.every(F.hash)&&new Set(history).size===history.length,'BAD_HISTORY')
  check(rpc.length===2&&rpc[0]!==rpc[1],'SECOND_PROVIDER_REQUIRED')
  if(!history.length)return []
- const key=[p.chain,p.planHash,p.roles.treasury].join('/')
+ const key=[p.chain,p.planHash,p.roles.treasury,p.priceCapWei].join('/')
+ await pendingHeight(rpc,p,key,history)
  const previous=cache.get(rpc)
  const hit=previous?.key===key&&previous.providers.every((v,i)=>rpc[i]===v)&&
   previous.history.every((h,i)=>history[i]===h)?previous:null
@@ -122,10 +127,11 @@ async function verifyHistory(p,history,rpc,clock=Date.now,{checkpoint,progress=(
    const j=2*(i-verifiedCount),r=rows[j]
    check(r&&rows[j+1],'RECEIPT_PENDING')
    check(r.status!=='0x0','REVERTED_STOP')
-   const bill=assessReceipt(p,i,tx,r,rows[j+1])
+   execution(p,i,tx,r,rows[j+1])
+   const fee=Fees.evidence(i,r,rows[j+1])
    const {transactionHash,transactionIndex,blockNumber,blockHash,status}=r
    F.quantity(blockNumber);F.quantity(transactionIndex)
-   return {transactionHash,transactionIndex,blockNumber,blockHash,status,bill}
+   return {transactionHash,transactionIndex,blockNumber,blockHash,status,fee}
   })
   const heights=[...new Set(receipts.map(r=>r.blockNumber))]
   // Optional safe is never used in lieu of finalized. Some wallets reject
@@ -164,11 +170,15 @@ async function verifyHistory(p,history,rpc,clock=Date.now,{checkpoint,progress=(
    const result=F.advance(F.start(p.chain,tx,null,String(j)),
     {chainId,tx,receipt,block:inclusion,latest,safe,finalized},clock())
    check(!result.quarantine&&result.canonical,'REORG')
-   if(!result.settled)throw Object.assign(Error('FINALITY_NOT_VERIFIED'),
-    {pending:{included:+receipt.blockNumber,finalized:+finalized.number}})
+   if(!result.settled){
+    const included=+receipt.blockNumber
+    if(previous===cache.get(rpc))waiting.set(rpc,{key,history:history.join('/'),included,j,provider:batch})
+    throw Object.assign(Error('FINALITY_NOT_VERIFIED'),{pending:{included,finalized:+finalized.number}})
+   }
    return result
   })
-  return {results,receipts,finalized}
+  return {results,receipts,finalized,fees:receipts.map(r=>({...r.fee,
+   base:Fees.uint(blocks[heights.indexOf(r.blockNumber)].baseFeePerGas)}))}
  })
  for(let i=0;i<history.length;i++)F.assertPair(reports[0].results[i],reports[1].results[i])
  // Two honest finalized cursors can advance at different times. Compare the
@@ -179,9 +189,8 @@ async function verifyHistory(p,history,rpc,clock=Date.now,{checkpoint,progress=(
   (await rpc[1-older]([block(common.number)],'Shared finalized block'))[0]
  check(peer?.number===common.number&&peer.hash===common.hash&&peer.timestamp===common.timestamp,'REORG')
  const checked=reports[0].results.map((x,i)=>{
-  const {bill}=reports[0].receipts[i]
-  check(JSON.stringify(bill)===JSON.stringify(reports[1].receipts[i].bill),'GAS_EVIDENCE_CONFLICT')
-  return {...x.inclusion,bill:{...bill,deviations:bill.deviations.slice()}}
+  const bill=Fees.paired(p,i,history[i],reports[0].fees[i],reports[1].fees[i])
+  return {...x.inclusion,bill}
  })
  if(previous===cache.get(rpc))cache.set(rpc,{key,history:history.slice(),providers:rpc.slice(),at:reuse?hit.at:clock(),reports})
  return checked
@@ -205,6 +214,7 @@ async function review(p,history,rpc,clock=Date.now,options={}){
  const included=await verifyHistory(p,history,rpc,clock,options)
  const i=history.length,a=p.actions[i],from=p.roles.treasury
  const fees=reconcileFees(p,included,options.handoffs)
+ if(included.length)options.onFees?.(fees)
  const nonceOk=(v,pending)=>a?F.quantity(v)===+p.limits.nonce+i&&v===pending:F.quantity(v)>=+p.limits.nonce+i
  const tx=a?{from,data:a.data,value:a.value,...(a.to?{to:a.to}:{})}:null
 
@@ -247,8 +257,9 @@ async function review(p,history,rpc,clock=Date.now,options={}){
     eq(p.mandate,'witness()',i>=7?p.roles.witness:p.roles.guardian)
    }
   }
+  let balance
   if(a){
-   read('eth_getBalance',[from,t],x=>BigInt(x)>=BigInt(p.priceCapWei)*BigInt(p.actions.slice(i).reduce((s,a)=>s+a.gas,0)),'INSUFFICIENT_BUDGET')
+   read('eth_getBalance',[from,t],x=>{balance=Fees.uint(x);return balance!==null},'INSUFFICIENT_BUDGET')
    read('eth_call',[tx,t],x=>i<2?keccak256(x)===p.expectedRuntime[i?'mandate':'amm']:x==='0x','SIMULATION_FAILED')
   }
 
@@ -272,8 +283,8 @@ async function review(p,history,rpc,clock=Date.now,options={}){
   check(again?.number===t&&again.hash===b.hash&&again.timestamp===b.timestamp,'REORG')
   check(nonceOk(live,pending),'NONCE_BUSY_OR_ALREADY_SENT')
   F.fresh(b,clock())
-  if(a)check(F.quantity(gas)>0&&+gas<=a.gas&&F.quantity(price)>0&&+price<=+p.priceCapWei,'GAS_LIMIT')
-  return {gas:+gas,price:+price,block:b}
+  if(a)check(F.quantity(gas)>0&&F.quantity(price)>0,'GAS_LIMIT')
+  return {gas:+gas,price:+price,block:b,balance:balance?.toString(),base:again.baseFeePerGas}
  }
  let views
  for(let n=0;n<2;n++){
@@ -301,8 +312,9 @@ async function review(p,history,rpc,clock=Date.now,options={}){
   }
  }
  if(!a)return {included,fees,block:views[0].block,complete:true}
- const estimate=Math.max(...views.map(x=>x.gas)),price=Math.max(...views.map(x=>x.price))
- return {included,fees,estimate,price,views,tx:{...tx,nonce:toQuantity(a.nonce),chainId:toQuantity(p.chain),
-  gas:toQuantity(Math.min(a.gas,Math.ceil(estimate*1.15))),gasPrice:toQuantity(price)}}
+ check(fees.rows.every(x=>x.gasLimit!==null&&x.maxWei!==null&&x.type!==null&&(x.type<2||x.priorityWei!==null)),'UNPROVEN_GAS_FIELDS')
+ const gasPlan=Gas.quote(p,i,fees,views,options.gas,options.previous)
+ return {included,fees,estimate:gasPlan.estimate,price:gasPlan.price,views,gasPlan,
+  tx:{...tx,nonce:toQuantity(a.nonce),chainId:toQuantity(p.chain),...gasPlan.fields}}
 }
 module.exports={decode,assessReceipt,reconcileFees,handoff,inspectReceipt,review,verifyHistory,invalidate}

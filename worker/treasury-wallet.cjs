@@ -82,9 +82,9 @@ function attach(plan,invalidate,notify){
    if(id===version&&/^0x[0-9a-f]+$/i.test(n))$('gasBalance').textContent='Gas balance · '+formatUnits(BigInt(n),18)+' HYPE'
   }catch{if(id===version)$('gasBalance').textContent='Gas balance unavailable · retry at review'}
  }
- function discover(provider,label){
+ function discover(provider,label,announced=false){
   if(!provider?.request||providers.has(provider)||providers.size>=20)return
-  const entry={id:String(providers.size),provider,label:String(label||'Browser wallet').slice(0,50)}
+  const entry={id:String(providers.size),provider,announced,label:String(label||'Browser wallet').slice(0,50)}
   providers.set(provider,entry)
   select.add(new Option(entry.label,entry.id))
   let preferred
@@ -101,13 +101,15 @@ function attach(plan,invalidate,notify){
   for(const provider of Array.isArray(injected?.providers)&&injected.providers.length?injected.providers:[injected])
    discover(provider,provider?.isRabby?'Rabby':provider?.isMetaMask?'MetaMask':'Browser wallet')
  }
- window.addEventListener('eip6963:announceProvider',e=>discover(e.detail?.provider,e.detail?.info?.name))
+ window.addEventListener('eip6963:announceProvider',e=>discover(e.detail?.provider,e.detail?.info?.name,true))
  window.addEventListener('ethereum#initialized',scan)
  select.onchange=()=>{chosen=true;switchWallet([...providers.values()].find(v=>v.id===select.value),false)}
  // Directly inside the click, with no async lock, timer or RPC before the prompt.
  $('connect').onclick=()=>{if(prompt)return;chosen=true;if(!active){chosen=false;scan();chosen=true}switchWallet(active,true)}
  scan()
  if(!active)report('No provider detected')
- return {balance,version:()=>version,ready:()=>connected,request:(method,params)=>active.provider.request({method,params})}
+ // Modern announced wallets can accept typed transactions. Keep a manual
+ // choice for extensions exposing only the legacy injected interface.
+ return {balance,prefer1559:()=>!!(active?.announced||active?.provider.isRabby||active?.provider.isMetaMask),version:()=>version,ready:()=>connected,request:(method,params)=>active.provider.request({method,params})}
 }
 module.exports={attach}

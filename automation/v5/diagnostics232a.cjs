@@ -29,10 +29,15 @@ const action={
  INVALID_HASH:'Enter a new transaction hash for this step only.',
  DEPLOYMENT_RECORDED:'Deployment already exists. Compare the journal hashes with the explorer. Do not send another transaction.',
  GAS_EVIDENCE_CONFLICT:'Fee records disagree between providers. Verify the receipt before continuing. Never resend.',
+ UNPROVEN_GAS_FIELDS:'Fee details missing or the signed envelope could not be verified. Check the wallet RPC. Never resend.',
+ BASE_FEE_CONFLICT:'Base fees disagree at the same block. Check both RPC providers before reviewing again.',
+ EIP1559_UNAVAILABLE:'Both providers must report the block base fee. Check the RPC or review a legacy request.',
+ BUDGET_EXHAUSTED:'The next request would exceed the remaining deployment budget. No transaction was sent.',
+ PRICE_SCOPE_CHANGED:'This Mainnet plan has a 0.6 gwei ceiling. Import the original file with that ceiling.',
  BAD_GAS_EVIDENCE:'Malformed fee evidence. Verify the receipt with another provider.',
  BAD_HANDOFF:'Wallet request differs from the authorized plan. Review again.',
  GAS_LIMIT:'Gas or price outside the approved limits. Review again when network conditions allow.',
- INSUFFICIENT_BUDGET:'Insufficient Treasury gas balance for the remaining approved steps.',
+ INSUFFICIENT_BUDGET:'Insufficient Treasury balance for the maximum fee of this request.',
  REVIEW_AGAIN:'Review changed or expired. Check & simulate again.',
  PARAMETERS_CHANGED_REVIEW_AGAIN:'Transaction parameters changed. Check & simulate again.',
  RECOVER_BY_HASH:'Submission uncertain. Recover this step by hash. No retry.',
@@ -48,6 +53,13 @@ function explain(e){
   /^(?:DUPLICATE|CAPITAL_PRESENT|TX_NOT_IN_BLOCK|MULTICALL_CHANGED|GAS_OUT_OF_SCOPE|TOKEN_CHANGED|IMPLEMENTATION_CHANGED|PROXY_CHANGED|SIMULATION_FAILED|STORAGE_REQUIRED|BROWSER_LOCKS_REQUIRED|EVENT_MISMATCH|DIFFERENT_PLAN_PENDING)$/.test(m)?
   m.replaceAll('_',' '):'Unable to validate this step. Check the journal and provider before reviewing again.'
  const at=e?.pending?'Included '+e.pending.included+' · finalized '+e.pending.finalized:''
- return [context(e?.rpc||e?.view),at,msg].filter(Boolean).join(' — ')
+ const fee=e?.fee
+ const conflict=m==='GAS_EVIDENCE_CONFLICT'&&Number.isInteger(fee?.step)&&fee.step>=1&&fee.step<=8&&
+  ['type','gasLimit','gasUsed','gasPrice','maxFeePerGas','maxPriorityFeePerGas','effectiveGasPrice','baseFeePerGas'].includes(fee.field)?
+  'Step '+fee.step+' · '+fee.field:''
+ const b=e?.bounds
+ const limits=m==='GAS_LIMIT'&&b&&[b.estimate,b.limit,b.price,b.cap].every(n=>/^\d{1,78}$/.test(n))?
+  'Estimate '+b.estimate+' / '+b.limit+' gas · price '+b.price+' / '+b.cap+' wei per gas':''
+ return [context(e?.rpc||e?.view),at,conflict,limits,msg].filter(Boolean).join(' — ')
 }
 module.exports={context,explain}
