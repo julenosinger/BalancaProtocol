@@ -120,8 +120,13 @@ async function verifyHistory(p,history,rpc,clock=Date.now,{checkpoint,progress=(
   return {results,receipts,finalized}
  })
  for(let i=0;i<history.length;i++)F.assertPair(reports[0].results[i],reports[1].results[i])
- if(reports[0].finalized.number===reports[1].finalized.number)
-  check(reports[0].finalized.hash===reports[1].finalized.hash,'REORG')
+ // Two honest finalized cursors can advance at different times. Compare the
+ // same height on both paths before recording a checkpoint, never two tip hashes.
+ const older=+reports[0].finalized.number<=+reports[1].finalized.number?0:1
+ const common=reports[older].finalized,other=reports[1-older].finalized
+ const peer=common.number===other.number?other:
+  (await rpc[1-older]([block(common.number)],'Shared finalized block'))[0]
+ check(peer?.number===common.number&&peer.hash===common.hash&&peer.timestamp===common.timestamp,'REORG')
  if(previous===cache.get(rpc))cache.set(rpc,{key,history:history.slice(),providers:rpc.slice(),at:reuse?hit.at:clock(),reports})
  return reports[0].results.map(x=>({...x.inclusion}))
 }

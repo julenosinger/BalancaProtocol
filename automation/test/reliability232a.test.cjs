@@ -150,6 +150,25 @@ test('232a safe is optional but finalized is mandatory, including in a wallet wi
  x.views[1].finalized=null
  await assert.rejects(x.check({checkpoint:async()=>cp}),/CHECK_FINALITY/)
 })
+test('232a lagging Alchemy checkpoint is corroborated by number on the faster public path',async()=>{
+ const x=fixture()
+ x.views[0].unsupported=['safe','finalized']
+ const checkpoint=async()=>({chain:p.chain,source:'Alchemy',scope:'HISTORICAL_ONLY',writes:0,maySign:false,finalized:x.b(110)})
+ await x.check({checkpoint})
+ assert.equal(x.views[1].calls.filter(q=>q[0]==='Shared finalized block').length,1)
+ x.views[1].replaced=110
+ await assert.rejects(x.check({checkpoint}),/REORG/)
+})
+test('232a reversed provider lag checks the shared anchor on the wallet and rejects a fork',async()=>{
+ const x=fixture()
+ x.views[1].finalized=112
+ x.views[0].replaced=112
+ await assert.rejects(x.check(),/REORG/)
+ assert(x.views[0].calls.some(q=>q[0]==='Shared finalized block'))
+ x.views[0].replaced=null
+ await x.check()
+ assert(x.views.every(v=>v.calls.filter(q=>q.includes('eth_getTransactionReceipt')).length===2))
+})
 test('232a old inputs can take longer than 15 seconds but cannot authorize an expired live view',async()=>{
  const x=fixture()
  x.views[0].slow=6000
