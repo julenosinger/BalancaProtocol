@@ -32,7 +32,11 @@ async function probe(key){
    const d=data.error.data
    assert.equal(data.error.code,3,name+' RPC error')
    const e=typeof d==='string'&&d.length>=10?api.parseError(d):null
-   results[name]={to:contract,method:action,input:tx.data.slice(0,10),value,result:'REVERT',reason:e?.name||'VM_REVERT',data:typeof d==='string'?d.slice(0,200):null}
+   // Preserve complete ABI words, including the last byte of Error(string).
+   // Reject an oversized diagnostic instead of publishing a truncated proof.
+   if(d!=null)assert(E.isHexString(d,true)&&E.dataLength(d)<=4096,'Invalid revert bytes')
+   results[name]={to:contract,method:action,input:tx.data.slice(0,10),tx,value,result:'REVERT',
+    reason:e?.name||'VM_REVERT',decoded:e?.name==='Error'?e.args[0]:undefined,data:d??null}
   }else{
    const decoded=api.decodeFunctionResult(action,data.result)
    if(action==='approve')assert.equal(decoded[0],true)

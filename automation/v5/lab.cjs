@@ -117,6 +117,7 @@ async function run(key){
   }
   if(v)out.pilot=await require('../test/pilot-anvil23.cjs')({p,people,h,amm,invoke,call,anchor})
   await invoke(roles.treasury,amm,'resume')
+  if(v)out.liquidity=await require('../test/liquidity234.anvil.cjs')({call,roles,amm,tokens,invoke})
   for(const [i,t] of tokens.entries()){
    await invoke(roles.treasury,t,'approve',[p.amm,E.MaxUint256])
    await invoke(roles.treasury,amm,'deposit',[t.target,i===0?4000000000000000n:5000000n])
