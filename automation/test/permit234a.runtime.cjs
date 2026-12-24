@@ -11,8 +11,8 @@ const {draft,cancel}=require('../v5/mandate234a.cjs')
 const {permit}=require('../v5/operations232.cjs')
 const {messages}=require('../v5/typed.cjs')
 const roles=['witness','reconciler','reporter','verifier']
-async function run(){
- const x=await fixture({network:'mainnet'}),{p,people,s}=x
+async function run(network='mainnet',continuous=false){
+ const x=await fixture({network,publicTrading:continuous}),{p,people,s}=x
  const cp={height:1,hash:E.id('local checkpoint')}
  const ctrl='coordinator',ctx={chain:p.chain,planHash:p.planHash}
  const workers=await Promise.all([...roles,ctrl].map(async k=>{
@@ -34,8 +34,9 @@ async function run(){
    export default {fetch(){return new Response(null,{status:404})}}
   `,resolveDir:path.resolve(__dirname,'../v5')},bundle:true,platform:'browser',format:'esm',target:'es2022',
    write:false,minify:true,external:['cloudflare:workers'],alias:{ethers:path.resolve(__dirname,'../readonly-ethers.mjs')},
-   define:{MANUAL234A:JSON.stringify(cp),PUBLIC23:JSON.stringify(p),ROLE23:JSON.stringify(k),VERIFIED_MAINNET:'null'}})
-  const flags={ENVIRONMENT:'mainnet',CHAIN_ID:'99901',AUTOMATION_ENABLED:'false',MAX_DAILY_WRITES:'0',AUTO_HEDGE_ENABLED:'false',DRY_RUN:'true'}
+   define:{CONTINUOUS235A:JSON.stringify(continuous),MANUAL234A:JSON.stringify(cp),PUBLIC23:JSON.stringify(p),ROLE23:JSON.stringify(k),VERIFIED_MAINNET:'null'}})
+  const legacy=network==='testnet'&&['witness','reconciler'].includes(k)
+  const flags={ENVIRONMENT:legacy?'elysium-testnet-dry-run':network,CHAIN_ID:String(p.chain),AUTOMATION_ENABLED:'false',MAX_DAILY_WRITES:'0',AUTO_HEDGE_ENABLED:'false',DRY_RUN:'true'}
   if(k!==ctrl)flags[k.toUpperCase()+'_PRIVATE_KEY']=people[k].privateKey
   return {name:k,modules:true,script:code.outputFiles[0].text,compatibilityDate:'2026-07-30',bindings:flags,d1Databases:{DB:'isolated'},
    serviceBindings:k===ctrl?Object.fromEntries(roles.map(role=>['V5_'+role.toUpperCase(),{name:role,entrypoint:'V5Operational'}])):{},
@@ -49,7 +50,12 @@ async function run(){
   const db=await mf.getD1Database('DB',ctrl)
   for(const file of ['activation21/storage','v5/pilot-store23','v5/leases232','v5/public235'])
    for(const sql of fs.readFileSync(path.resolve(__dirname,'..',file+'.sql'),'utf8').split(';'))if(sql.trim())await db.prepare(sql).run()
-  await db.prepare('INSERT INTO release21(singleton,chain) VALUES(1,99901)').run()
+  await db.prepare('INSERT INTO release21(singleton,chain) VALUES(1,?)').bind(p.chain).run()
+  if(continuous){
+   for(const sql of fs.readFileSync(path.resolve(__dirname,'../v5/continuous235a.sql'),'utf8').split(';'))if(sql.trim())await db.prepare(sql).run()
+   await db.prepare('INSERT INTO v5_public_service VALUES(?,?,?,1,1,1)').bind(p.planHash,p.chain,cp.hash).run()
+   return await verifyPublic({db,call,p,ctx,s})
+  }
   const {inspect}=await import('../../worker/quorum234a.mjs')
   const result=await inspect({check:()=>call('check')},p,true)
   assert.equal(result.ready,true,JSON.stringify(result))
@@ -129,4 +135,50 @@ async function run(){
   console.log('PASS public policy · independent trader, four private proofs, recovery, scope and revocation')
  }finally{await mf.dispose()}
 }
-run().catch(e=>{console.error(e);process.exitCode=1})
+async function verifyPublic({db,call,p,ctx,s}){
+ // The public bridge also has a static Testnet release pin. Bundle this test
+ // with the isolated deployment record rather than bypassing either check.
+ const bridge=await build({entryPoints:[path.resolve(__dirname,'../../worker/v5quote232.mjs')],bundle:true,platform:'node',
+  format:'esm',write:false,plugins:[{name:'fixture-release',setup(b){
+   b.onLoad({filter:/testnet-history233\.json$/},()=>({contents:JSON.stringify({planHash:p.planHash}),loader:'json'}))
+  }}]})
+ const {quote}=await import('data:text/javascript;base64,'+Buffer.from(bridge.outputFiles[0].contents).toString('base64'))
+ const {inspect}=await import('../../worker/quorum234a.mjs')
+ const api={health:()=>call('health'),quote:arg=>call('quote',arg)}
+ const origin='https://preview.invalid',endpoint=origin+'/api/v5/quote'
+ const service=p.network==='testnet'?'V5_TESTNET':'V5_MAINNET'
+ const post=(q,env={[service]:api})=>quote(new Request(endpoint,{method:'POST',headers:{
+  'Content-Type':'application/json','Origin':origin},body:JSON.stringify(q)}),env,{plans:{[p.network]:p}}).then(r=>r.json())
+ const h=await inspect(api,p)
+ assert.equal(h.mode,'CONTINUOUS_PUBLIC',JSON.stringify(h))
+ assert(h.ready&&!h.active&&h.marketPolicy.continuous&&h.marketPolicy.enabled&&!h.marketPolicy.expires)
+ const request=buy=>({...ctx,buy,trader:E.Wallet.createRandom().address.toLowerCase(),size:'500000000000000'})
+ const buy=request(true),sell=request(false)
+ const [first,second]=await Promise.all([post(buy),post(sell)])
+ for(const [r,body] of [[first,buy],[second,sell]]){
+  assert(!r.error,JSON.stringify(r.error&&r))
+  assert.equal(r.order.trader,E.getAddress(body.trader))
+  assert.equal(r.order.buy,body.buy)
+  assert.equal(r.order.sequence,'2')
+  assert.equal(r.publicGrant,h.marketPolicy.id)
+  assert.equal(r.signatures.length,4)
+  const typed=messages(p,r.order,r.pair,r.prices,s)
+  for(const [i,sig] of r.signatures.entries()){
+   const t=typed[roles[i]]
+   assert.equal(E.verifyTypedData(t.domain,t.types,t.value,sig),p.roles[roles[i]])
+  }
+ }
+ assert.deepEqual((await post(buy)).signatures,first.signatures)
+ assert.equal((await db.prepare('SELECT count(*) AS n FROM v5_grant').first()).n,0)
+ assert.equal((await db.prepare('SELECT count(*) AS n FROM v5_market_policy').first()).n,0)
+ assert.equal((await db.prepare('SELECT count(*) AS n FROM v5_lease').first()).n,8)
+ assert.equal((await post(buy,{})).error,'NO_AUTHORIZED_QUORUM')
+ assert.equal((await post({...buy,size:String(BigInt(p.limits.maxSize)+1n)})).error,'SIZE_LIMIT')
+ assert.equal((await call('manage',{...ctx,action:'permit',data:{request:{purpose:'SWAP_ATOMIC'}}})).error,'RECONCILE_ONLY')
+ await db.prepare('UPDATE v5_public_service SET enabled=0').run()
+ assert.equal((await post(buy)).error,'STOPPED')
+ await db.prepare('UPDATE release21 SET emergency_stop=1').run()
+ assert.equal((await post(sell)).error,'EMERGENCY_STOP')
+ console.log('PASS continuous public workerd',p.chain,'two traders, buy/sell, 8 independent signatures, no grants, stop')
+}
+;(async()=>{await run();await run('mainnet',true);await run('testnet',true)})().catch(e=>{console.error(e);process.exitCode=1})

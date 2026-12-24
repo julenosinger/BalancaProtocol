@@ -1,5 +1,5 @@
 // No general signing surface. The private coordinator re-derives the verified
-// manifest and checks a short-lived Treasury signature before every mutation.
+// manifest and checks the Treasury signature for each administrative mutation.
 import D from '../automation/v5/failure235.cjs'
 const allowed=['EMERGENCY_STOP','EXPIRED','TREASURY_REQUIRED','ACTIVATION_CONFLICT','AUTHORIZATION_CONFLICT',
  'LIQUIDITY','SCOPE_CHANGED','ORDER_PENDING','MARKET_PAUSED','SIGNER_UNAVAILABLE','STATE_CHANGED',
@@ -16,6 +16,10 @@ function status(x){
 }
 function market(x){
  if(!x||!Number.isSafeInteger(x.serial)||!Number.isSafeInteger(x.epoch)||typeof x.enabled!=='boolean')return null
+ if(x.continuous===true){
+  if(!digest(x.id)||x.serial<=0||x.epoch<=0||![x.maxSize,x.roleEpoch].every(v=>typeof v==='string'&&/^[1-9][0-9]{0,77}$/.test(v)))return null
+  return {continuous:true,id:x.id,enabled:x.enabled,serial:x.serial,epoch:x.epoch,maxSize:x.maxSize,roleEpoch:x.roleEpoch}
+ }
  if(!x.enabled)return {enabled:false,serial:x.serial,epoch:x.epoch}
  if(!digest(x.id)||!Number.isSafeInteger(x.expires)||![x.maxSize,x.firstSequence,x.lastSequence,x.roleEpoch].every(v=>/^[0-9]{1,78}$/.test(v)))return null
  return {enabled:true,serial:x.serial,epoch:x.epoch,id:x.id,expires:x.expires,maxSize:x.maxSize,
@@ -26,7 +30,7 @@ export async function inspect(service,p,full=false){
  try{
   const x=full?await service.check():await service.health()
   if(x?.error)return {error:error(x.error)}
-  if(x.chain!==p.chain||x.planHash!==p.planHash||x.mode!=='TREASURY_PERMIT'||x.automatic!==false||
+  if(x.chain!==p.chain||x.planHash!==p.planHash||!['TREASURY_PERMIT','CONTINUOUS_PUBLIC'].includes(x.mode)||x.automatic!==false||
      x.broadcast!==false||x.operator!==false||x.members?.length!==4)return {error:'WRONG_RELEASE'}
   const members=roles.map((role,i)=>{
    const member=x.members[i]
@@ -34,8 +38,12 @@ export async function inspect(service,p,full=false){
    return {role,connected:member.connected===true,match:member.match===true}
   })
   const result={...status(x),members,chain:p.chain,planHash:p.planHash,ready:x.ready===true&&members.every(m=>m.match&&m.connected),
-   mode:'TREASURY_PERMIT',automatic:false,broadcast:false,operator:false}
+   mode:x.mode,automatic:false,broadcast:false,operator:false}
   if(x.marketPolicy)result.marketPolicy=market(x.marketPolicy)
+  if((x.mode==='CONTINUOUS_PUBLIC')!==(result.marketPolicy?.continuous===true))return {error:'WRONG_RELEASE'}
+  if(x.mode==='CONTINUOUS_PUBLIC')Object.assign(result,{
+   automaticProofs:result.ready&&result.marketPolicy.enabled,standalonePermitActive:result.active,
+   execution:'TRADER_WALLET',positionUpdate:'IN_SWAP'})
   if(full){
    if(x.contract!=='VERIFIED_V5'||typeof x.paused!=='boolean'||!digest(x.blockHash)||!/^0x[0-9a-f]{1,16}$/.test(x.block)||
     !/^0x[0-9a-f]{40}$/i.test(x.operatorAddress)||!/^\d+$/.test(x.sequence)||!/^\d+$/.test(x.revision)||!Number.isSafeInteger(x.checked))throw Error()
@@ -83,9 +91,9 @@ export async function quorum(req,env,pack){
   raw+=decoder.decode()
   const v=JSON.parse(raw)
   if(Object.keys(v).sort().join()!=='action,chain,data,planHash'||v.chain!==p.chain||v.planHash!==p.planHash||
-   !['permit','revoke','openPublic','closePublic'].includes(v.action)||!/^0x[a-f0-9]{130}$/i.test(v.data?.request?.signature||v.data?.signature))throw Error()
+   !['permit','revoke','openPublic','closePublic','resumePublic'].includes(v.action)||!/^0x[a-f0-9]{130}$/i.test(v.data?.request?.signature||v.data?.signature))throw Error()
   const x=await service.manage(v)
   if(x?.error)return reply({error:error(x.error)},409)
-  return reply(['openPublic','closePublic'].includes(v.action)?market(x):status(x))
+  return reply(['openPublic','closePublic','resumePublic'].includes(v.action)?market(x):status(x))
  }catch{return reply({error:'CHECK_AUTHORIZATION_STATUS'},400)}
 }

@@ -47,14 +47,14 @@ export async function pilot(req,env,ctx){
  if(req.method!=='GET'||!['','?network=testnet','?network=mainnet'].includes(u.search))return new Response(null,{status:404})
  const main=u.search==='?network=mainnet',chain=main?99901:99801
  const p=main?mainnetRelease:release
- const key=new Request(u.origin+'/api/v5/pilot?network='+(main?'mainnet':'testnet')+'&plan='+(p?.planHash||'none')+'&version=234a')
+ const key=new Request(u.origin+'/api/v5/pilot?network='+(main?'mainnet':'testnet')+'&plan='+(p?.planHash||'none')+'&version=235a')
  const cache=globalThis.caches?.default,saved=await cache?.match(key)
  const service=main?env.V5_MAINNET:env.V5_TESTNET
  // The diagnostic samples can be cached. Never cache the authorization lease.
  const latest=async response=>{
   if(!service)return response
   const x=await response.json(),quorum=await inspect(service,{chain,planHash:p.planHash})
-  const why=quorum.error||(!quorum.ready?'SIGNER_UNAVAILABLE':!quorum.active&&!quorum.marketPolicy?.enabled?'OWNER_AUTHORIZATION_REQUIRED':null)
+  const why=quorum.error||(!quorum.ready?'SIGNER_UNAVAILABLE':quorum.marketPolicy?.continuous?(quorum.marketPolicy.enabled?null:'STOPPED'):!quorum.active&&!quorum.marketPolicy?.enabled?'OWNER_AUTHORIZATION_REQUIRED':null)
   return Response.json({...x,quorum,blocked:why?[...x.blocked,why]:x.blocked},
    {headers:{'cache-control':'no-store','X-Content-Type-Options':'nosniff'}})
  }

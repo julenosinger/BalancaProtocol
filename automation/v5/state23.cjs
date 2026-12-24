@@ -14,6 +14,11 @@ const a=abi(['paused:bool','revision:uint256','roleEpoch:uint256','proofs:addres
 const h=abi(['vault:address','witness:address','reconciler:address','account:address','operator:address','epoch:uint256','expiry:uint64',
  'maxOrder:uint128','marketId:bytes32','sequence:uint256','lastObservation:uint256','pending:int256','active:bytes32','position:int256',
  'first:address,bytes32,uint256,int128,uint128,uint64,bytes32','riskConfigured:bool','minMargin:uint128'])
+const fields=new Interface(['function market() view returns(uint128 oracle,uint128 mark,uint128 depth,uint64 time,uint16 spread,uint16 volatility,uint16 slippage,int16 funding)',
+ 'function volumeDay() view returns(uint256)','function target() view returns(uint128)','function available(address) view returns(uint128)','function ledger(address) view returns(uint128,uint128,uint128,uint128)',
+ 'function maxGrossExposure() view returns(uint128)','function maxSkew() view returns(uint128)','function minInventory() view returns(uint128)',
+ 'function maxInventory() view returns(uint128)','function dailyVolumeLimit() view returns(uint256)','function dailyVolume() view returns(uint256)',
+ 'function maxResidual() view returns(uint128)','function maxPosition() view returns(uint128)','function dailyLimit() view returns(uint128)'])
 async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined,p.network),trader=null){
  const read=io.direct
  const [b,id]=await Promise.all([read('eth_getBlockByNumber',['latest',false]),read('eth_chainId',[])])
@@ -27,7 +32,7 @@ async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined
   check(code[i]!=='0x','PARTIAL_DEPLOYMENT')
   check(keccak256(code[i])===p.expectedRuntime[k],'BYTECODE_MISMATCH')
  }
- const call=grouped(read,a,h,scope),out={block:b,chain:p.chain,amm:p.amm,mandate:p.mandate,trader:trader||p.roles.treasury}
+ const call=grouped(read,a,h,scope,trader?{trader,fields}:null),out={block:b,chain:p.chain,amm:p.amm,mandate:p.mandate,trader:trader||p.roles.treasury}
  const jobs=[]
  for(const [address,iface] of [[p.amm,a],[p.mandate,h]]){
   iface.forEachFunction(fn=>jobs.push(call('eth_call',[{to:address,data:fn.selector},tag]).then(raw=>{
@@ -37,24 +42,18 @@ async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined
   })))
  }
  const nonce=new Interface(['function nonces(address) returns (uint256)','function reconcile(address) returns(uint256,uint256)'])
- jobs.push(read('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('nonces',[out.trader])},tag])
+ jobs.push(call('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('nonces',[out.trader])},tag])
   .then(x=>out.nonce=nonce.decodeFunctionResult('nonces',x)[0]))
- for(const t of p.tokens)jobs.push(read('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('reconcile',[t])},tag])
+ for(const t of p.tokens)jobs.push(call('eth_call',[{to:p.amm,data:nonce.encodeFunctionData('reconcile',[t])},tag])
   .then(x=>{
    const [actual,tracked]=nonce.decodeFunctionResult('reconcile',x)
    check(actual>=tracked,'DEFICIT')
    if(!trader)check(tracked===0n,'CAPITAL_PRESENT')
   }))
  if(trader){
-  const fields=new Interface(['function market() view returns(uint128 oracle,uint128 mark,uint128 depth,uint64 time,uint16 spread,uint16 volatility,uint16 slippage,int16 funding)',
-   'function volumeDay() view returns(uint256)','function target() view returns(uint128)','function available(address) view returns(uint128)','function ledger(address) view returns(uint128,uint128,uint128,uint128)',
-   'function maxGrossExposure() view returns(uint128)','function maxSkew() view returns(uint128)','function minInventory() view returns(uint128)',
-   'function maxInventory() view returns(uint128)','function dailyVolumeLimit() view returns(uint256)','function dailyVolume() view returns(uint256)',
-   'function maxResidual() view returns(uint128)','function maxPosition() view returns(uint128)','function dailyLimit() view returns(uint128)'])
-  const extra=grouped(read,fields,fields,scope)
   const get=async(k,args=[])=>{
    const to=['maxResidual','maxPosition','dailyLimit'].includes(k)?p.mandate:p.amm
-   const raw=await extra('eth_call',[{to,data:fields.encodeFunctionData(k,args)},tag])
+   const raw=await call('eth_call',[{to,data:fields.encodeFunctionData(k,args)},tag])
    return fields.decodeFunctionResult(k,raw)
   }
   for(const k of ['volumeDay','target','maxGrossExposure','maxSkew','minInventory','maxInventory','dailyVolumeLimit','dailyVolume','maxPosition','maxResidual','dailyLimit'])

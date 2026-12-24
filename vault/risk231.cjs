@@ -111,7 +111,8 @@ function mount(){
     return role+' '+(entry?.identity==='MATCH'?'matched':['MISSING','NOT_CONFIGURED'].includes(entry?.identity)?'missing':'unverified')
    })
    signers=data.blocked?.includes('RELEASE_REQUIRED')?'Mainnet release not registered':list.join(' · ')+(data.quorumBinding===false?' · proof service disabled':
-    data.quorum?.ready?(data.quorum.active?' · scoped permit at last check':' · awaiting Treasury permit'):' · check proof service')
+    data.quorum?.ready?(data.quorum.marketPolicy?.continuous?
+     (data.quorum.marketPolicy.enabled?' · public swap proofs online':' · public proof service stopped'):data.quorum.active?' · scoped permit at last check':' · awaiting Treasury permit'):' · check proof service')
    put('pilotRoles',signers)
   }).catch(()=>{if(!signal.aborted)put('pilotRoles','Diagnostic unavailable')})
  }

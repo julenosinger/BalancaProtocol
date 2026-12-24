@@ -2,13 +2,14 @@
 const {Interface,keccak256}=require('./readonly-ethers.mjs')
 const {pins,check}=require('./config.cjs')
 // Verified Elysium deployments only. Group calls to known public, caller-independent getters.
-// The transaction simulation, sender nonce and calls with arguments never enter this batch.
+// The transaction simulation, wallet and transaction count never enter this batch.
+// Only audited V5 reads can opt into a single explicit trader/token argument.
 const address='0xcA11bde05977b3631167028862bE2a173976CA11'
 const codeHash='0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891'
 const multi=new Interface(['function aggregate((address target,bytes callData)[]) returns (uint256,bytes[])',
  'function getCurrentBlockTimestamp() view returns (uint256)','function getChainId() view returns (uint256)',
  'function getEthBalance(address) view returns (uint256)'])
-function grouped(direct,a,h,scope=pins){
+function grouped(direct,a,h,scope=pins,v5=null){
  const allowed=new Set()
  for(const [target,abi] of [[scope.amm,a],[scope.mandate,h]]){
   abi.forEachFunction(fn=>{
@@ -16,6 +17,17 @@ function grouped(direct,a,h,scope=pins){
   })
  }
  for(const token of [scope.base,scope.usd])allowed.add(token+'0x313ce567')
+ if(v5){
+  check(scope.schema==='balanca.atomic/5'&&v5.trader&&scope.tokens.length===2,'WRONG_TARGET')
+  const fixed=new Interface(['function nonces(address) view returns(uint256)','function ledger(address) view returns(uint128,uint128,uint128,uint128)',
+   'function available(address) view returns(uint128)','function reconcile(address) view returns(uint256,uint256)'])
+  allowed.add(scope.amm+fixed.encodeFunctionData('nonces',[v5.trader]))
+  for(const t of scope.tokens)for(const k of ['available','ledger','reconcile'])allowed.add(scope.amm+fixed.encodeFunctionData(k,[t]))
+  v5.fields.forEachFunction(fn=>{
+   if(fn.constant&&fn.inputs.length===0)allowed.add((['maxPosition','maxResidual','dailyLimit'].includes(fn.name)?
+    scope.mandate:scope.amm)+fn.selector)
+  })
+ }
  const groups=new Map()
  async function flush(tag){
   const jobs=groups.get(tag)

@@ -8,6 +8,32 @@ import {sample} from './oracle.mjs'
 const key=ENVIRONMENT21,chain=nets.profiles[key].network.chain
 const id='activation21/'+chain
 const interval=300000
+// The alarm compares the external position with the contract continuously.
+// It cannot broadcast, collect a signature or consume a trader's sequence.
+// Only swapAtomic commits the reconciliation as part of a public trade.
+async function observePublic(env,report,now){
+ const plan=PUBLIC23
+ const members=await Promise.all(['witness','reconciler','reporter','verifier'].map(async role=>{
+  const r=await env['V5_'+role.toUpperCase()].probe().catch(()=>null)
+  return r?.role===role&&r.chain===chain&&r.identity==='MATCH'
+ }))
+ const service=await env.DB.prepare('SELECT enabled,safety_epoch,serial FROM v5_public_service WHERE plan=? AND chain=? AND checkpoint=?')
+  .bind(plan.planHash,chain,MANUAL234A.hash).first()
+ const ledger=report.ledger,account=report.market?.dedicated,v=ledger?.vault
+ const actual=!!(v&&ledger.version===5&&ledger.planHash===plan.planHash&&account&&report.risk?.exposure!=null)
+ report.publicSwaps={configured:service?.enabled===1&&service.safety_epoch===report.controls.generation,
+  members:members.filter(Boolean).length,serial:service?.serial??null,sequence:v?.sequence??null,
+  position:!actual?'UNVERIFIED':BigInt(v.position)!==BigInt(account.position)?'DIVERGENT':
+   v.positionFresh&&v.marginFresh?'MATCHED':'REFRESH_IN_SWAP',broadcast:false}
+ // Only stale scratch material. Preserve financial records, domain switches
+ // and the immutable execution journal. A stopped chain cannot free its leases.
+ if(!v||ledger.version!==5||ledger.planHash!==plan.planHash)return
+ const before=Math.min(+ledger.finalized.timestamp*1000,+ledger.head.timestamp*1000,now)-3600000
+ const prefix=chain+'/'+plan.planHash+'/*'
+ const gc=(table,col)=>env.DB.prepare('DELETE FROM '+table+' WHERE scope IN (SELECT scope FROM '+table+
+  ' WHERE '+col+'<? AND scope GLOB ? ORDER BY '+col+' LIMIT 500)').bind(before,prefix)
+ await env.DB.batch([gc('v5_round','deadline'),gc('v5_reading','expires'),gc('v5_lease','deadline')])
+}
 function service(env){
  guard.locked(env,key)
  return env.CYCLES.getByName(id)
@@ -34,12 +60,23 @@ export class ActivationCycle extends DurableObject{
     cfg.check(controls?.stopped===1&&controls.emergency_stop===0,'EMERGENCY_STOP')
     const read=C.clients(AbortSignal.timeout(26000),undefined,key)
     let rpcError=null
+    const v5Test=key==='testnet'&&typeof CONTINUOUS235A!=='undefined'&&CONTINUOUS235A
     const [ledger,quote,witness,reconciler]=await Promise.all([
      model.headers(key,read.call).catch(e=>{rpcError=cfg.reason(e);return null}),
-     key==='testnet'?sample(this.env):this.env.ORACLE.sample(),
+     v5Test?model.tape(key).then(market=>({market,signers:{}})):key==='testnet'?sample(this.env):this.env.ORACLE.sample(),
      key==='mainnet'?this.env.WITNESS.inspect():null,key==='mainnet'?this.env.RECONCILER.inspect():null])
+    // Share the verified V5 ledger only for the scheduled display. Each
+    // operational signer still reads its own fresh state before signing.
+    if(v5Test)for(const role of ['reporter','verifier']){
+     const live=await this.env['V5_'+role.toUpperCase()].probe().catch(()=>null)
+     const match=live?.role===role&&live.chain===chain&&live.identity==='MATCH'
+     quote.signers[role]={role,chain,identity:match?'MATCH':'UNVERIFIED',state:'DRY_RUN',
+      authorized:!!ledger?.verifiedDeployment&&ledger.planHash===PUBLIC23.planHash,maySign:false,writes:0}
+    }
     const roles={...quote.signers,...(witness&&reconciler?{witness,reconciler}:{})}
     report={...model.combine(key,ledger,quote.market,roles),controls,rpcError}
+    if(typeof CONTINUOUS235A!=='undefined'&&CONTINUOUS235A)
+     await observePublic(this.env,report,start).catch(()=>{report.publicServiceError='MONITOR_UNAVAILABLE'})
    }catch(e){report={key,chain,error:cfg.reason(e),maySign:false,writes:0}}
    const completed=Date.now()
    const doc={...report,slot,started:start,completed,elapsedMs:completed-start,next}

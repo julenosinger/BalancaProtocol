@@ -32,7 +32,7 @@ export async function center(req,env,ctx,pack){
  const last=verified?.completed
  const age=Date.now()-(row?.stamp||0)
  const v={chain,amm:p.amm,mandate:p.mandate,...p.roles}
- const dto={pins:v,manualProofs:roles?.quorum?.ready===true,permitActive:roles?.quorum?.active===true,enabled:false,dryRun:true,identities,emergency:feed?.controls?.emergency,
+ const dto={pins:v,publicProofs:roles?.quorum?.marketPolicy?.continuous?!!roles.quorum.marketPolicy.enabled:null,manualProofs:roles?.quorum?.ready===true,permitActive:roles?.quorum?.active===true,enabled:false,dryRun:true,identities,emergency:feed?.controls?.emergency,
   lastOK:last,next:o?.next,lastError:o?.error||o?.rpcError?{code:o.error||o.rpcError,at:o.completed}:null,
   cycles:[{at:last??row?.stamp,action:'V5 · read',status:verified?.risk?.status||'Snapshot only',reason:flags.join(' · '),
    state:!row?'Ledger unavailable':age>=30000?'Historical ledger':'V5 ledger verified',gas,

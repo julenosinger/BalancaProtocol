@@ -12,8 +12,12 @@ const {profiles}=require('../networks.cjs')
 const readers=require('../../multi/reads.js')
 const all=roles('SWAP_ATOMIC').slice(1)
 function lane(env,p,k,cp){
+ // Two pre-existing V4 lanes have a distinct Testnet label. Preserve their
+ // bindings and locks. Never interpret the alias on another chain or role.
+ const legacy=p.chain===99801&&p.network==='testnet'&&['witness','reconciler'].includes(k)&&
+  env.ENVIRONMENT==='elysium-testnet-dry-run'
  check((all.includes(k)||k==='coordinator')&&p.schema==='balanca.atomic/5'&&
-  p.chain===guard.locked(env,p.network,k)&&env.DB&&hash(cp.hash)&&cp.height>0,'DENIED')
+  p.chain===guard.locked(legacy?{...env,ENVIRONMENT:'testnet'}:env,p.network,k)&&env.DB&&hash(cp.hash)&&cp.height>0,'DENIED')
  check(new Set(Object.values(p.roles).map(getAddress)).size===9,'ROLE_ISOLATION')
  const identity=k==='coordinator'?null:guard.checkIdentity(env[k.toUpperCase()+'_PRIVATE_KEY'],k,p.roles,p.roles[k],computeAddress)
  const store=access(env.DB,p,cp,k)
@@ -79,7 +83,7 @@ function direct(p,alternate,signal,drpc=false){
    }
    if(e.temporary&&kind&&!String(e.message).includes('RPC_REDIRECT')){
     const reason=[429,-32005,-32017].includes(e.status)?'THROTTLED':signal.aborted?'TIMEOUT':'UNAVAILABLE'
-    throw Error(['RPC',alternate?'PUBLICNODE':'KINETIQ',kind,reason].join('_'))
+    throw Error(['RPC',bulk?'PUBLICNODE':'KINETIQ',kind,reason].join('_'))
    }
    throw e
   }
@@ -108,7 +112,13 @@ async function snapshot(p,cp,trader,signal){
  }
  // Only Mainnet has the independent dRPC header adapter. On transport failure
  // verify the entire second path again, including chain and finalized pin.
- const secondary=corroborate(p.network==='mainnet').catch(e=>{
+ // The public Testnet has one Elysium origin. Do not count duplicate requests
+ // to that origin as another provider. Re-pin after the state read instead.
+ const secondary=p.network==='testnet'?primary.then(async s=>{
+  check(s.verified&&+s.block.number>=cp.height,'WRONG_RELEASE')
+  await pin(a)
+  await C.canonical(a,s.block)
+ }):corroborate(true).catch(e=>{
   if(e.message!=='SECONDARY_TRANSPORT')throw e
   return corroborate(false)
  })
@@ -134,7 +144,7 @@ function safe(error){
  return ['TREASURY_REQUIRED','INVALID_REQUEST','EMERGENCY_STOP','LIQUIDITY','EXPIRED','SCOPE_CHANGED',
   'AUTHORIZATION_CONFLICT','ACTIVATION_CONFLICT','SIGNER_UNAVAILABLE','ORDER_PENDING','MARKET_PAUSED',
   'STATE_CHANGED','NO_ACTIVE_PERMIT','STALE_BLOCK','GENESIS_REORG','RECONCILE_ONLY','SIZE_LIMIT',
-  'OWNER_AUTHORIZATION_REQUIRED','STOP_OR_EXPIRED','ROLE_ISOLATION','WRONG_RELEASE','RPC_UNAVAILABLE',
+  'OWNER_AUTHORIZATION_REQUIRED','STOPPED','STOP_OR_EXPIRED','ROLE_ISOLATION','WRONG_RELEASE','RPC_UNAVAILABLE',
   'BYTECODE_MISMATCH','ROLE_MISMATCH','LIMIT_CHANGED','ARBSYS_FORK'].includes(code)?code:'CHECK_FAILED'
 }
 module.exports={lane,health,probe,manage,state,direct,safe}

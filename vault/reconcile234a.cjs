@@ -49,6 +49,6 @@ async function active(s,x,signal){
  if(!x?.grant&&!x?.publicGrant)return
  const r=await fetch('/api/v5/quorum?network='+s.plan.network,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(3500)])})
  const h=await r.json()
- check(r.ok&&h.chain===s.c.chain&&h.planHash===s.plan.planHash&&(x.publicGrant?h.marketPolicy?.enabled&&h.marketPolicy.id===x.publicGrant&&h.marketPolicy.expires>Date.now():h.active&&h.grant===x.grant&&h.expires>Date.now()),'Permit expired or revoked. Review again.')
+ check(r.ok&&h.chain===s.c.chain&&h.planHash===s.plan.planHash&&(x.publicGrant?h.marketPolicy?.enabled&&h.marketPolicy.id===x.publicGrant&&(h.marketPolicy.continuous?h.mode==='CONTINUOUS_PUBLIC'&&h.ready:h.marketPolicy.expires>Date.now()):h.active&&h.grant===x.grant&&h.expires>Date.now()),'Permit expired or revoked. Review again.')
 }
 module.exports={reconcile,verify,active}

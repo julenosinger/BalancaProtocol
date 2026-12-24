@@ -52,20 +52,32 @@ function delay(ms,signal){
 async function requestProof(position,body,signal,request=fetch,wait=delay){
  for(let i=0;;i++){
   signal.throwIfAborted()
-  const r=await request(position?'/api/v5/reconcile':'/api/v5/quote',{method:'POST',headers:{'Content-Type':'application/json'},
-   credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(40000)]),body})
+  let r
+  try{r=await request(position?'/api/v5/reconcile':'/api/v5/quote',{method:'POST',headers:{'Content-Type':'application/json'},
+   credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(40000)]),body})}
+  catch(e){
+   if(i||signal.aborted||!['TypeError','TimeoutError'].includes(e.name))throw e
+   await wait(2500,signal)
+   continue
+  }
   const x=await r.json()
   if(r.ok)return x
-  if(i>=2||r.status!==409||!['STALE_READING','STALE_OBSERVATION','ROUND_EXPIRED','BUSY','EXPIRED'].includes(x.error))
+  const retryable=['STALE_READING','STALE_OBSERVATION','ROUND_EXPIRED','BUSY','EXPIRED','UNORDERED',
+   'RPC_UNAVAILABLE','RPC_THROTTLED','HYPER_RPC_UNAVAILABLE','STALE_BLOCK','STALE_SOURCE'].includes(x.error)||
+   /^RPC_(KINETIQ|PUBLICNODE)_(FINALITY|CHAIN|CODE|BLOCK|CALL)_(UNAVAILABLE|THROTTLED|TIMEOUT)$/.test(x.error)
+  if(i>=2||!(r.status===409&&retryable||r.status===429&&x.error==='BUSY'))
    throw Error(position&&x.error==='OWNER_AUTHORIZATION_REQUIRED'?'V5 · A position permit for this wallet is required. Check its expiry.':explain(x))
   await wait(i===0?2500:5000,signal)
  }
 }
 function explain(x){
  const why={
-  OWNER_AUTHORIZATION_REQUIRED:'Trading policy inactive. The Treasury can open a public proof window in Liquidity.',
+  OWNER_AUTHORIZATION_REQUIRED:'No public proof service is active for this market.',
   EMERGENCY_STOP:'Emergency stop active. No new proofs can be issued.',
-  SCOPE:'This trade exceeds the authorized size or differs from the active permit.',
+  SCOPE:'Check the market limit, amount and order details.',
+  STOPPED:'Public proofs stopped. No order was submitted.',
+  SIZE_LIMIT:'The amount exceeds the on-chain maximum swap size.',
+  SIGNER_UNAVAILABLE:'An independent signer is unavailable. Check the quorum in Liquidity.',
   SCOPE_CHANGED:'The market authorization changed. Check the current policy.',
   SEQUENCE_LIMIT:'The public sequence range is exhausted. A new market policy is required.',
   INSUFFICIENT_MARGIN:'Dedicated margin is below the minimum. Only trades that reduce exposure can pass.',

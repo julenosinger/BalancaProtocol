@@ -45,7 +45,7 @@ function derive(p,v,state,samples,b,now){
  }
  const tape={...(swap?reporter:reconciler).t,external:second}
  const o={trader:v.trader,buy:v.buy,size:v.size,nonce:v.nonce,sequence:v.sequence,version:v.revision,
-  height:+b.number-1,anchor:b.parentHash,deadline:Math.min(+b.timestamp+18,Math.floor(v.end/1000)),
+  height:+b.number-1,anchor:b.parentHash,deadline:v.continuous?+b.timestamp+18:Math.min(+b.timestamp+18,Math.floor(v.end/1000)),
   maxIn:v.maxIn,minOut:v.minOut}
  const build=()=>candidate(p,o,{...state,block:b,stop:false,breaker:false},witness.t,tape,reporter?.c,now)
  let prepared=build(),quote=null
@@ -85,6 +85,7 @@ function roleService({plan:p,role,control,ownRead,readState,canonical,store,wall
     grant.g.role=role
     return grant
    }
+   if(publicDesk?.continuous)check(req.purpose==='RECONCILE_ATOMIC','SCOPE_DENIED')
    const g=await control()
    return {g,v:validate(p,g,await store.policy(g.grant_id),clock())}
   })

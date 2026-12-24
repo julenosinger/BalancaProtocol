@@ -38,13 +38,13 @@ async function fixture(opts={}){
  const g={plan:p.planHash,chain:p.chain,grant_id:E.hexlify(E.randomBytes(32)),begin_ms:now-1000,end_ms:now+120000,
   generation:1,finalized_hash:E.id('checkpoint'),finalized_number:'0x1',stopped:0,emergency_stop:0}
  const {domain,types,value}=O.permit(p,g,row)
- row.signature=await people.treasury.signTypedData(domain,types,value)
+ if(!opts.publicTrading)row.signature=await people.treasury.signTypedData(domain,types,value)
  const controls={},inputs={},services={}
  const readState=async()=>s
  for(const role of [...roles,'coordinator','operator']){
   controls[role]={...g,role}
-  db.prepare('INSERT INTO v5_grant VALUES(?,?,?,?,?,?,?,?,?,0,0)').run(g.plan,g.chain,role,g.grant_id,g.begin_ms,g.end_ms,1,g.finalized_hash,g.finalized_number)
-  db.prepare('INSERT INTO v5_policy VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(g.plan,g.chain,role,g.grant_id,row.purpose,row.trader,
+  if(!opts.publicTrading)db.prepare('INSERT INTO v5_grant VALUES(?,?,?,?,?,?,?,?,?,0,0)').run(g.plan,g.chain,role,g.grant_id,g.begin_ms,g.end_ms,1,g.finalized_hash,g.finalized_number)
+  if(!opts.publicTrading)db.prepare('INSERT INTO v5_policy VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(g.plan,g.chain,role,g.grant_id,row.purpose,row.trader,
    row.buy,row.size,row.max_in,row.min_out,row.nonce,row.sequence,row.revision,row.signature)
   const store=leases(d1,p,role,clock)
   const ownRead=async()=>{

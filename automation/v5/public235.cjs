@@ -34,6 +34,13 @@ function cancel(p,h){
  return {domain:domain(p),types:{StopPublicProofs:[{type:'bytes32',name:'plan'},{type:'bytes32',name:'grant'},{type:'uint64',name:'serial'}]},
   value:{plan:p.planHash,grant:h.id,serial:h.serial}}
 }
+function restart(p,h){
+ check(!h.enabled&&h.continuous&&hash(h.id),'ACTIVATION_CONFLICT')
+ return {domain:{name:'Balanca.PublicTrading',version:'5',chainId:p.chain,verifyingContract:p.amm},
+  types:{ResumePublicProofs:[{type:'bytes32',name:'plan'},{type:'bytes32',name:'stoppedService'},
+   {type:'uint64',name:'serial'},{type:'uint64',name:'safetyEpoch'}]},
+  value:{plan:p.planHash,stoppedService:h.id,serial:h.serial,safetyEpoch:h.epoch}}
+}
 function verify(p,m,sig){
  let who
  try{if(/^0x[a-f0-9]{130}$/i.test(sig))who=E.verifyTypedData(m.domain,m.types,m.value,sig)}catch{}
@@ -55,11 +62,11 @@ function scope(p,a,request){
  check(request.purpose==='SWAP_ATOMIC'&&typeof buy==='boolean'&&trader===E.getAddress(trader)&&trader!==E.ZeroAddress&&
   request.publicGrant===a.grant&&uint(size)&&BigInt(size)<=BigInt(a.maxSize)&&uint(sequence)&&uint(revision)&&
   typeof nonce==='string'&&/^(0|[1-9][0-9]{0,76})$/.test(nonce),'SCOPE')
- check(BigInt(sequence)>=BigInt(a.firstSequence)&&BigInt(sequence)<=BigInt(a.lastSequence),'SEQUENCE_LIMIT')
+ if(!a.continuous)check(BigInt(sequence)>=BigInt(a.firstSequence)&&BigInt(sequence)<=BigInt(a.lastSequence),'SEQUENCE_LIMIT')
  // The generated order is narrowed to the exact input/output in derive().
  // Each member recomputes it from the live feed and the pinned risk limits.
  return {plan:p.planHash,grant:a.grant,generation:a.serial,publicGrant:a.grant,roleEpoch:a.roleEpoch,
-  begin:a.begin,end:a.end,purpose:'SWAP_ATOMIC',trader,buy,size,nonce,revision,sequence,
+  ...(a.continuous?{continuous:true}:{begin:a.begin,end:a.end}),purpose:'SWAP_ATOMIC',trader,buy,size,nonce,revision,sequence,
   minOut:buy?size:'1',maxIn:buy?String((1n<<128n)-1n):size}
 }
 function desk(db,p,cp,clock=Date.now){
@@ -134,4 +141,4 @@ function desk(db,p,cp,clock=Date.now){
  }
  return {status,manage,permit,current,reserve}
 }
-module.exports={message,digest,draft,cancel,authorize,scope,desk}
+module.exports={restart,verify,message,digest,draft,cancel,authorize,scope,desk}

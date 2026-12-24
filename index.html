@@ -521,20 +521,17 @@ body[data-env="testnet"]{--accent:var(--blue)}
    </div>
    <div><h3>Readiness checks</h3><dl id="lpChecks"></dl></div>
   </div>
-  <details id="lpProofs" hidden><summary>V5 · Proof authorization</summary>
+  <details id="lpProofs" hidden><summary>V5 · Independent proofs</summary>
    <p id="proofState" role="status"></p>
    <div class="lp-buttons"><button id="proofCheck">Check quorum</button><button id="proofPair">Review reconciliation</button></div>
    <div id="proofOwner" hidden>
-    <p>A public policy lets any trader request swap proofs within the selected limits. Each trader confirms the swap in their own wallet. No transfers, hedge rights or automatic renewal are authorized.</p>
+    <p>Swaps collect proofs and reconcile the position automatically. The permit below is only for a separate position update.</p>
     <div class="lp-grid">
-     <label>Operation<select id="proofKind"><option value="pair">Position reconciliation</option><option value="buy">Buy WHYPE</option><option value="sell">Sell WHYPE</option><option value="public">Public swaps · both directions</option></select></label>
-     <label id="proofTraderLabel">Authorized trader<input id="proofTrader" autocomplete="off" placeholder="Connected Treasury"></label>
+     <label>Operation<select id="proofKind"><option value="pair">Position reconciliation</option></select></label>
+     <label id="proofTraderLabel">Reconciliation wallet<input id="proofTrader" autocomplete="off" placeholder="Connected Treasury"></label>
      <label>Validity in seconds<input id="proofTTL" type="number" min="1" max="300" step="1" value="300"></label>
-     <label id="proofQtyLabel" hidden><span id="proofSizeLabel">Size in WHYPE</span><input id="proofQty" inputmode="decimal"></label>
-     <label id="proofCountLabel" hidden>Maximum sequences<input id="proofCount" type="number" min="1" step="1" value="4"></label>
-     <label id="proofLimitLabel" hidden><span id="proofUnit"></span><input id="proofLimit" inputmode="decimal"></label>
     </div>
-    <div class="lp-buttons"><button id="proofPrepare">Review authorization</button><button id="proofRevoke" hidden>Review revocation</button><button id="proofClose" hidden>Review public policy revocation</button></div>
+    <div class="lp-buttons"><button id="proofPrepare">Review authorization</button><button id="proofRevoke" hidden>Review revocation</button><button id="proofClose" hidden>Review public proof stop</button></div>
     <p id="proofSummary"></p>
     <button id="proofSign" class="primary" hidden>Sign one permit in wallet</button>
    </div>

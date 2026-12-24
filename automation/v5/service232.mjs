@@ -10,6 +10,8 @@ import F from './finality.cjs'
 import {SigningKey,computeAddress,TypedDataEncoder} from './typed-ethers23.mjs'
 import M from './manual234a.cjs'
 import Pub from './public235.cjs'
+import Continuous from './continuous235a.cjs'
+const continuous=typeof CONTINUOUS235A!=='undefined'&&CONTINUOUS235A===true
 import D from './failure235.cjs'
 const plan=S.release
 const cp=typeof MANUAL234A==='undefined'?null:MANUAL234A
@@ -17,7 +19,7 @@ function anchors(block,samples,g){
  const signal=AbortSignal.timeout(7200),io=C.clients(signal,undefined,plan.network)
  return P.anchors({...io,live235:true,direct:M.direct(plan,true,signal)},plan,block,samples,g)
 }
-const desk=env=>Pub.desk(env.DB,plan,cp)
+const desk=env=>(continuous?Continuous:Pub).desk(env.DB,plan,cp)
 function manual(env,role){
  const {store,identity}=M.lane(env,plan,role,cp)
  const state=trader=>M.state(plan,cp,trader)
@@ -118,6 +120,7 @@ export class V5Coordinator extends WorkerEntrypoint {
  async health(){
   try{F.check(cp&&ROLE23==='coordinator','DENIED')
    const h=await M.health(this.env,plan,cp)
+   if(continuous)return {...h,marketPolicy:await desk(this.env).status(),mode:'CONTINUOUS_PUBLIC'}
    return {...h,marketPolicy:await desk(this.env).status().catch(()=>null)}
   }
   catch(e){return {error:M.safe(e)}}
@@ -133,13 +136,14 @@ export class V5Coordinator extends WorkerEntrypoint {
  async manage(input){
   try{
    F.check(cp&&ROLE23==='coordinator'&&input.chain===plan.chain&&input.planHash===plan.planHash,'WRONG_RELEASE')
-   if(['openPublic','closePublic'].includes(input.action)){
+   if(['openPublic','closePublic','resumePublic'].includes(input.action)){
     return await desk(this.env).manage(input.action,input.data,async()=>{
      const [h,s]=await Promise.all([M.health(this.env,plan,cp),M.state(plan,cp,plan.roles.treasury)])
      F.check(h.ready,'SIGNER_UNAVAILABLE')
      return s
     })
    }
+   if(continuous&&input.action==='permit')F.check(input.data?.request?.purpose==='RECONCILE_ATOMIC','RECONCILE_ONLY')
    return await M.manage(this.env,plan,cp,input,M.state)
   }catch(e){return {error:M.safe(e)}}
  }
@@ -182,6 +186,7 @@ export class V5Coordinator extends WorkerEntrypoint {
     v=Pub.scope(plan,a,{...req.intent,publicGrant:pub,nonce:String(currentState.nonce),
      revision:String(currentState.revision),sequence:String(currentState.sequence+1n)})
    }else{
+    if(continuous)F.check(req.intent.purpose==='RECONCILE_ATOMIC','SCOPE')
     const g=await store.get()
     v=O.validate(plan,g,await store.policy(g.grant_id),Date.now())
     F.check(g.role==='coordinator'&&JSON.stringify(O.intent(v))===JSON.stringify(req.intent)&&v.purpose!=='HEDGE_IOC','SCOPE')
@@ -197,7 +202,7 @@ export class V5Coordinator extends WorkerEntrypoint {
      const oldest=Math.min(...Object.values(resume.samples).flatMap(({t})=>[t.started,t.external.time,t.account.time]))
      if(Date.now()+5000>=oldest+15000){
       const wait=+resume.block.timestamp*1000+18000-Date.now()+1050
-      F.check(wait<15000&&Date.now()+wait+1500<v.end,'BUSY')
+      F.check(wait<15000&&(v.continuous||Date.now()+wait+1500<v.end),'BUSY')
       if(wait>0)await new Promise(r=>setTimeout(r,wait))
       resume=await journal.resume(await state(v.trader))
       F.check(!resume,'BUSY')

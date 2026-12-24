@@ -1,4 +1,5 @@
-// Either a one-shot permit or a scoped public market policy. Every order binds one trader.
+// Each user requests independent proofs only for their own execution address.
+import {getAddress} from '../automation/readonly-ethers.mjs'
 import D from '../automation/v5/failure235.cjs'
 // Deployments without the private service binding are read-only by construction.
 import testnet from '../automation/v5/testnet-history233.json' with {type:'json'}
@@ -36,7 +37,8 @@ export async function quote(req,env,pack){
   const service=chain===99801?env.V5_TESTNET:env.V5_MAINNET
   if(!service)return reply({error:'NO_AUTHORIZED_QUORUM'},409)
   if(chain===99801&&planHash!==testnet.planHash)return reply({error:'WRONG_RELEASE'},409)
-  const intent={purpose:position?'RECONCILE_ATOMIC':'SWAP_ATOMIC',trader,buy,size},key=JSON.stringify([chain,planHash,intent])
+  const address=getAddress(trader)
+  const intent={purpose:position?'RECONCILE_ATOMIC':'SWAP_ATOMIC',trader:address,buy,size},key=JSON.stringify([chain,planHash,intent])
   // Never coalesce calls across versions of a private service binding.
   if(!pools.has(service))pools.set(service,new Map())
   const active=pools.get(service)
@@ -48,6 +50,12 @@ export async function quote(req,env,pack){
    if(typeof service.health==='function'){
     lease=await service.health()
     if(lease?.error==='EMERGENCY_STOP')return reply({error:'EMERGENCY_STOP'},409)
+    if(!position&&lease?.mode==='CONTINUOUS_PUBLIC'){
+     if(!lease.marketPolicy?.continuous)return reply({error:'WRONG_RELEASE'},409)
+     if(!lease.marketPolicy.enabled)return reply({error:'STOPPED'},409)
+     if(!lease.ready)return reply({error:'SIGNER_UNAVAILABLE'},409)
+     if(BigInt(size)>BigInt(lease.marketPolicy.maxSize))return reply({error:'SIZE_LIMIT'},409)
+    }
     if(!position&&lease?.marketPolicy?.enabled){
      publicGrant=lease.marketPolicy.id
      if(!/^0x[a-f0-9]{64}$/.test(publicGrant)||lease.chain!==chain||lease.planHash!==planHash)throw Error()
@@ -58,12 +66,14 @@ export async function quote(req,env,pack){
    response=await service.quote({chain,planHash,intent,...(publicGrant?{publicGrant}:{})})
   }finally{active.delete(key)}
   if(response.error)return reply(D.failure(response),409)
-  if(response.chain!==chain||response.planHash!==planHash||response.method!==(position?'reconcileAtomic':'swapAtomic')||response.order.trader!==trader||
+  if(response.chain!==chain||response.planHash!==planHash||response.method!==(position?'reconcileAtomic':'swapAtomic')||response.order.trader!==address||
    response.order.buy!==buy||String(response.order.size)!==size||!Number.isSafeInteger(response.expires)||Date.now()>=response.expires)throw Error()
   if(lease){
    const current=await service.health()
    if(current.error||current.chain!==chain||current.planHash!==planHash||(publicGrant?
-    !current.marketPolicy?.enabled||current.marketPolicy.id!==publicGrant||current.marketPolicy.expires<=Date.now():
+    !current.marketPolicy?.enabled||current.marketPolicy.id!==publicGrant||(lease.marketPolicy.continuous?
+     current.mode!=='CONTINUOUS_PUBLIC'||!current.marketPolicy.continuous||!current.ready:
+     !Number.isSafeInteger(current.marketPolicy.expires)||current.marketPolicy.expires<=Date.now()):
     !current.active||current.grant!==lease.grant||current.expires<=Date.now()))return reply({error:'STOPPED'},409)
   }
   return reply({...publicProof(response),...(publicGrant?{publicGrant}:lease?{grant:lease.grant}:{})})
