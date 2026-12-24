@@ -205,3 +205,29 @@ for(const chain of [99801,99901]){
   }
  })
 }
+test('recovery hints for seven receipts preserve a divergent, uncertain or longer journal and never change compliance',()=>{
+ const archive=require('../evidence/deployment-acknowledgments.json')
+ const rows=archive.receipts.concat(archive.additionalReceipts)
+ const p={chain:archive.chain,planHash:archive.planHash,roles:{treasury:'0x228DD6CfE98D736B2EF5e21e3E9e520528549822'},
+  limits:{nonce:'0'},priceCapWei:'600000000',actions:rows.map(r=>({dataHash:r.dataHash,gas:200000}))}
+ const hashes=rows.map(x=>x.hash),empty={hashes:[]}
+ assert.equal(hashes.length,7)
+ assert.deepEqual(Recovery.recover(p,empty,false).hashes,hashes)
+ for(const j of [{hashes:[...hashes,E.id('extra')]},{hashes:[E.id('other')]},{...empty,uncertain:true},{hashes}]){
+  assert.equal(Recovery.recover(p,j,false),j)
+ }
+ assert.equal(Recovery.recover(p,empty,true),empty)
+ for(const [i,x] of rows.entries()){
+  if(i<4)continue
+  const bill=F.bill(p,i,x.hash,{kind:2n,gas:BigInt(x.gasLimit),used:BigInt(x.used),price:BigInt(x.effectiveWei),
+   max:BigInt(x.maxWei),tip:BigInt(x.priorityWei)})
+  assert(Recovery.acknowledged(p,bill))
+  assert.deepEqual(bill.deviations,['SIGNED_PRICE_CAP'])
+  assert.equal(bill.compliance,'DEVIATION')
+  assert(!Recovery.acknowledged(p,{...bill,effectiveWei:String(BigInt(bill.effectiveWei)-1n)}))
+  const other=structuredClone(p)
+  other.actions[i].dataHash=E.id('changed')
+  assert(!Recovery.acknowledged(other,bill))
+  assert.deepEqual(Recovery.recover(other,empty,false).hashes,hashes.slice(0,i))
+ }
+})

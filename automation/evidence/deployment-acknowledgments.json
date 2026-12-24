@@ -36,5 +36,34 @@
       "effectiveWei": "500010000",
       "dataHash": "0x8b43f545f32186c610e6a878ce7a2695edb75ce9315df6b3e13189313d53136f"
     }
+  ],
+  "additionalReceipts": [
+    {
+      "hash": "0x4502500ccf4f63d47f1f5b292e2d87980cb16330a2a7cdb2b28408fe4ccd357f",
+      "gasLimit": "126335",
+      "used": "83310",
+      "maxWei": "715100000",
+      "priorityWei": "0",
+      "effectiveWei": "500000000",
+      "dataHash": "0x603eb0564d3504a37acc691a9e8b8dfb01121b271d973fb038273a5597749ec8"
+    },
+    {
+      "hash": "0x060bcb7125dcbafe189768349ddb8a6eb1a242ed29150f7279aa1c08cbdb592c",
+      "gasLimit": "96047",
+      "used": "63197",
+      "maxWei": "715000000",
+      "priorityWei": "0",
+      "effectiveWei": "500000000",
+      "dataHash": "0x2ba28c8e3fa0f9647ef18e4efe7e9fe122c104a1d1c4cb81eb324d4c27587137"
+    },
+    {
+      "hash": "0x097e824c8a2edb9e3aa3088d533d998f974e388119757ec7d236cc312d7894fa",
+      "gasLimit": "178890",
+      "used": "118207",
+      "maxWei": "715200000",
+      "priorityWei": "1",
+      "effectiveWei": "500100001",
+      "dataHash": "0x4e8495c13bdd58e5b1b17dbb432aa7c62d940f0083a64310a67cf7b3e570a7cf"
+    }
   ]
 }

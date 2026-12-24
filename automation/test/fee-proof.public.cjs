@@ -118,7 +118,8 @@ async function run(main){
    'price',result.price,'remaining wei',result.gasPlan.availableWei,'wallet requests 0')
  }
 }
-run(process.argv[2]==='mainnet').catch(e=>{
+module.exports={prefix,reader}
+if(require.main===module)run(process.argv[2]==='mainnet').catch(e=>{
  console.error(e.name,e.message.slice(0,160),e.stack.split('\n').slice(1,5),e.rpc?.stage,e.rpc?.method)
  process.exitCode=1
 })

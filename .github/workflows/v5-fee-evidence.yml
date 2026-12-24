@@ -205,6 +205,9 @@ jobs:
         run: |
           node automation/test/fee-proof.public.cjs mainnet
           node automation/test/fee-proof.public.cjs testnet
+      - name: Seven Mainnet receipts, owner-reported fee projections and next-step read-only review
+        if: always()
+        run: node automation/test/fee-proof.configure.cjs
       - name: Two projected wallet reads across every step on the candidate bundle
         if: always()
         run: node automation/test/fee-proof.browser.cjs
