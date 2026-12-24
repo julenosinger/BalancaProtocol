@@ -6,6 +6,7 @@ import C from '../chain.cjs'
 import F from './finality.cjs'
 import P from './private23.cjs'
 import S from './state23.cjs'
+import Settlement from './settlement235.cjs'
 import Op from './operator232.cjs'
 import {Wallet} from './operator-ethers232.mjs'
 import Networks from '../networks.cjs'
@@ -32,7 +33,7 @@ function inputs(env,live){
   const b=await r.json();check(b.id===1&&!b.error,'UNKNOWN');return b.result
  }
  return {plan:p,wallet,gasCap:cap,mode:live?'authorized':'dry',db:env.DB,control:P.store(env.DB,p,'operator'),read,
-  send,ownRead:()=>S.collect(p),readState:async trader=>{
+  send,ownRead:()=>S.collect(p,true),readState:async trader=>{
    const s=await S.state(p,undefined,trader)
    if(!s.verified)throw Error('NOT_DEPLOYED')
    const abi=new Interface(['function marginFresh() view returns (bool)','function nativeAligned() view returns (bool)',
@@ -55,7 +56,7 @@ export class V5Operator extends WorkerEntrypoint {
    // Recovery is read-only even after expiry or emergency stop. It needs no key.
    const client=C.clients(AbortSignal.timeout(9000),undefined,p.network)
    const args=inputs(this.env,false)
-   const result=await Op.recoverPending({...args,canonical:async x=>{
+   const result=await Op.recoverPending({...args,exchange:Settlement.observer(p),canonical:async x=>{
     await C.canonical(client.l1,{number:x.height,hash:x.hash,timestamp:'0x'+Math.floor(x.time/1000).toString(16)})
     return true
    }})

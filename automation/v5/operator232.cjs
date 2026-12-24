@@ -152,8 +152,8 @@ async function afterProposal({plan:p,db,control,views,readState,ownRead,exchange
 async function recoverFills({plan:p,db,permit:v,original,exchange,ownRead,clock=Date.now,canonical}){
  const j=journal(db,[p.chain,p.mandate,v.trader,v.nonce].join('/')),r=await j.load()
  check(r?.intent===original.id&&['IOC_UNCERTAIN','AWAITING_FILLS','PARTIAL'].includes(r.phase),'BAD_STAGE')
- const result=await exchange.lookupIOC(p.source.chain,p.roles.account,r.intent.slice(0,34))
- check(result?.confirmed&&result.id===r.intent&&Array.isArray(result.fills),'UNCONFIRMED_IOC')
+ const result=await exchange.lookupIOC(p.source.chain,p.roles.account,r.intent.slice(0,34),{id:r.intent,stamp:r.stamp})
+ check(result?.confirmed&&result.id===r.intent&&Number.isSafeInteger(result.asOf)&&Array.isArray(result.fills),'UNCONFIRMED_IOC')
  const {t}=await ownRead(),now=clock()
  check(t.key===p.network&&t.chain===p.chain&&[t.account.time,t.external.time].every(z=>z<=now&&now-z<15000&&z>=result.asOf)&&
   result.asOf>=r.stamp&&await canonical(t.external),'STALE_CONFIRMATION')

@@ -23,14 +23,24 @@ function prepare(p,s,{orderCapWei:cap,expiresAtSeconds:until,szDecimals},now=Dat
   BigInt(s.pending)===0n,'CHANGED_MANDATE')
  require('./finality.cjs').fresh(s.block,now)
  check(Number.isSafeInteger(until)&&until>Math.max(now/1000,+s.block.timestamp)&&
-  Number.isInteger(szDecimals)&&szDecimals>=0&&szDecimals<=18&&typeof cap==='string'&&/^[1-9][0-9]{0,38}$/.test(cap)&&
+  szDecimals===2&&typeof cap==='string'&&/^[1-9][0-9]{0,38}$/.test(cap)&&
   BigInt(cap)<=BigInt(s.maxPosition)&&BigInt(cap)<=BigInt(s.dailyLimit)&&BigInt(cap)%10n**BigInt(18-szDecimals)===0n,'OPERATOR_BOUNDS')
  return {config,reviewOnly:true,tx:{from:p.roles.treasury,to:p.mandate,value:'0x0',
   data:method.encodeFunctionData('configure',[p.roles.operator,until,cap])}}
+}
+// A separate wallet review can always revoke future proposals. It cannot
+// cancel an IOC already at the exchange or clear unsettled accounting.
+function revoke(p,s,now=Date.now()){
+ const config=configuration(p)
+ check(s.verified&&s.chain===p.chain&&s.planHash===p.planHash&&s.amm===p.amm&&s.mandate===p.mandate&&
+  s.account===p.roles.account&&s.treasury===p.roles.treasury&&s.operator===p.roles.operator,'CHANGED_MANDATE')
+ require('./finality.cjs').fresh(s.block,now)
+ return {config,reviewOnly:true,pendingRecovery:BigInt(s.pending)!==0n||BigInt(s.active)!==0n,
+  tx:{from:p.roles.treasury,to:p.mandate,value:'0x0',data:method.encodeFunctionData('configure',[ZeroAddress,0,0])}}
 }
 if(require.main===module){
  const p=require('./runtime234.cjs').plans()[process.argv[2]]
  check(p,'NETWORK_REQUIRED')
  process.stdout.write(JSON.stringify(configuration(p),null,2)+'\n')
 }
-module.exports={configuration,prepare}
+module.exports={configuration,prepare,revoke}
