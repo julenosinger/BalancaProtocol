@@ -7,8 +7,13 @@ const reply=(status,error)=>Response.json({error},{status,headers})
 const cache=new Map()
 async function lookup(net,hash){
  const url='https://'+hosts[net]+'/api?module=proxy&action=eth_getTransactionReceipt&txhash='+hash
- const res=await fetch(url,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(4500)})
- if(!res.ok)throw Error()
+ // workerd rejects redirect:'error' before any network I/O. Never follow
+ // a redirect or accept its body as independent receipt evidence.
+ const res=await fetch(url,{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(4500)})
+ if(res.status!==200||res.redirected){
+  await res.body?.cancel()
+  throw Error()
+ }
  const body=await res.json(),r=body?.result
  if(body?.error||r==null)throw Error()
  if(r.transactionHash!==hash||!/^0x[0-9a-f]{64}$/.test(r.blockHash))return null

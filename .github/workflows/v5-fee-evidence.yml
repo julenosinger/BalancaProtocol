@@ -6,6 +6,7 @@ on:
       - 'automation/test/guardian233b.*'
       - 'automation/test/fee-proof*'
       - 'automation/v5/fee-proof.cjs'
+      - 'automation/v5/diagnostics232a.cjs'
       - 'automation/v5/fees233a.cjs'
       - 'automation/test/gasLoop233a.cjs'
       - 'automation/evidence/deployment-acknowledgments.json'
@@ -46,6 +47,10 @@ jobs:
           node --check "$RUNNER_TEMP/preview.mjs"
           sha256sum "$RUNNER_TEMP/preview.mjs"
           git diff --check 41bc9c5f689b762ea7753ab20651925eba644c85 HEAD
+      - name: Exercise the real Worker fetch runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/edge" miniflare@4.20260730.0 --no-audit --no-fund
+          NODE_PATH="$RUNNER_TEMP/edge/node_modules" node automation/test/fee-proof.runtime.cjs "$RUNNER_TEMP/preview.mjs"
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 12

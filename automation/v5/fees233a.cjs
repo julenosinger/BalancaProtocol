@@ -42,7 +42,14 @@ function bill(p,i,hash,{kind,gas,used,price,gp,max,tip}){
   effectiveWei:String(price),feeWei:String(price*used),excessPriceWei:String(price>cap?(price-cap)*used:0n),
   deviations,compliance:deviations.length?'DEVIATION':incomplete?'INCOMPLETE':'WITHIN_SCOPE'}
 }
-const min=(a,b)=>a<b?a:b
+// Use exactly the same integer calculation for both strict and disputed
+// type-2 receipts. The priority actually paid can be capped by maxFee.
+function effective1559(base,max,tip){
+ if([base,max,tip].some(n=>n==null))return null
+ base=uint(base);max=uint(max);tip=uint(tip)
+ check(base<=max&&tip<=max,'BAD_GAS_EVIDENCE')
+ return base+(tip<max-base?tip:max-base)
+}
 // The canonical block contains the transaction hash. Re-encode its signed
 // envelope before filling a missing signed field from the other provider.
 function binds(p,i,h,f,sig){
@@ -80,10 +87,10 @@ function paired(p,i,h,a,b){
  if(projected)check(binds(p,i,h,f,a.sig)||binds(p,i,h,f,b.sig),'UNPROVEN_GAS_FIELDS')
  // An effective price may be omitted only when one actual receipt and
  // independently verifiable fee arithmetic establish the same amount.
- const expected=dynamic?(base!==null&&max!==null&&tip!==null?min(max,base+tip):null):gp
+ const expected=dynamic?effective1559(base,max,tip):gp
  if(a.price===null||b.price===null)check(price!==null&&expected!==null,'UNPROVEN_GAS_FIELDS')
  agree(i,'effectiveGasPrice',price,expected)
  for(const x of [a,b])if(dynamic&&x.gp!==null&&x.gp!==max)agree(i,'gasPrice',price,x.gp)
  return bill(p,i,h,f)
 }
-module.exports={uint,evidence,bill,paired,binds}
+module.exports={uint,evidence,bill,paired,binds,effective1559}

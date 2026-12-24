@@ -153,3 +153,55 @@ test('Mainnet: signed historical limits stay outside policy even after acknowled
  assert.deepEqual(bill.deviations,['SIGNED_PRICE_CAP'])
  assert.equal(bill.feeWei,'25775515500000')
 })
+
+const {explain}=require('../v5/diagnostics232a.cjs')
+for(const chain of [99801,99901]){
+ const env=sample(chain),{p}=env
+ test(chain+' exact 1559 accounting for any priority, including clamping and values outside Number precision',()=>{
+  for(const base of [0n,100000000n,500100000n,2n**91n])for(const tip of [0n,1n,2n,9999n,10000n,9007199254740993n]){
+   const max=base+tip+100n
+   assert.equal(F.effective1559(String(base),hex(max),tip),base+tip)
+   if(base>=tip)assert.equal(F.effective1559(base,base+tip/2n,tip),base+tip/2n)
+  }
+  for(const x of [[3n,2n,1n],[1n,2n,3n],[1n,2n,-1n],[1.5,2n,1n]])assert.throws(()=>F.effective1559(...x),/BAD_GAS_EVIDENCE/)
+ })
+ for(const tip of [1n,7n,10000n,123456789n])test(chain+' all steps, base-only wallet receipt, exact priority '+tip,async()=>{
+  const base=chain===99901?500100000n:100000000n,max=base+215100000n,used=118207n,price=base+tip
+  for(const [i,a] of p.actions.entries()){
+   const gas=BigInt(a.gas)
+   const signed=E.Transaction.from(await env.signer.signTransaction({type:2,chainId:chain,nonce:+a.nonce,to:a.to,
+    value:0,data:a.data,gasLimit:gas,maxFeePerGas:max,maxPriorityFeePerGas:tip}))
+   const h=signed.hash,b={...block(110+i),baseFeePerGas:hex(base),transactions:[h]}
+   const f={gas,base,tip,gp:price,price,max,used,kind:2n,sig:{...signed.signature.toJSON(),accessList:[]}}
+   const wrong={...f,price:base}
+   const x={transactionHash:h,transactionIndex:0,blockNumber:b.number,blockHash:b.hash,status:1,
+    effectiveGasPrice:hex(price),gasUsed:String(used)}
+   const check=opts=>H.settle(p,i,h,wrong,f,b,[0,0],opts)
+   const bill=await check({feeProof:async()=>x})
+   assert.equal(bill.feeWei,String(used*price))
+   assert.equal(bill.projection.walletWei,String(base))
+   assert.equal(bill.projection.publicWei,String(price))
+   assert.equal(bill.projection.source,'Wallet RPC')
+   assert.deepEqual(bill.deviations,price>BigInt(p.priceCapWei)?['SIGNED_PRICE_CAP','EFFECTIVE_PRICE']:['SIGNED_PRICE_CAP'])
+   assert.equal(bill.priorityWei,String(tip))
+   await assert.rejects(check({feeProof:async()=>({...x,effectiveGasPrice:price-1n}),
+    debitRead:async()=>assert.fail('contradictory explorer evidence must not be bypassed')}),/GAS_EVIDENCE_CONFLICT/)
+   if(i!==6)continue
+   const prev=block(115),head=block(128),debit=used*price,nonce=BigInt(a.nonce)
+   let difference=0n
+   const checkpoint=async()=>({chain,source:'Alchemy',scope:'HISTORICAL_ONLY',maySign:false,writes:0,finalized:head})
+   const debitRead=async q=>q.length===2?[prev,b]:[chain,prev,b,head,debit+3n+difference,nonce,3n,nonce+1n]
+   const fallback={feeProof:async()=>null,debitRead,checkpoint}
+   await assert.rejects(check({...fallback,checkpoint:async()=>({...await checkpoint(),finalized:prev})}),e=>{
+    assert.match(explain(e),/Step 7.*Alchemy finalized block 115 is behind inclusion 116/)
+    assert.doesNotMatch(explain(e),/records disagree/);return true
+   })
+   await assert.rejects(check({...fallback,checkpoint:async()=>null}),e=>/checkpoint unavailable/.test(explain(e)))
+   const recovered=await check(fallback)
+   assert.equal(recovered.feeWei,bill.feeWei)
+   difference=-1n
+   await assert.rejects(check(fallback),/GAS_EVIDENCE_CONFLICT/)
+   await assert.rejects(check({...fallback,debitRead:async()=>{throw Error('RPC_THROTTLED')}}),/RPC_THROTTLED/)
+  }
+ })
+}

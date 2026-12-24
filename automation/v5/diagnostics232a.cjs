@@ -57,6 +57,13 @@ function explain(e){
  const conflict=m==='GAS_EVIDENCE_CONFLICT'&&Number.isInteger(fee?.step)&&fee.step>=1&&fee.step<=8&&
   ['type','gasLimit','gasUsed','gasPrice','maxFeePerGas','maxPriorityFeePerGas','effectiveGasPrice','baseFeePerGas'].includes(fee.field)?
   'Step '+fee.step+' · '+fee.field:''
+ if(conflict){
+  const lag=e.checkpointLag
+  if(lag&&[lag.finalized,lag.included].every(n=>Number.isSafeInteger(n)&&n>0)&&lag.finalized<lag.included)
+   return conflict+' — Explorer unavailable. Alchemy finalized block '+lag.finalized+
+    ' is behind inclusion '+lag.included+'. Wait for the checkpoint and use Check & simulate again. Never resend.'
+  if(e.checkpointMissing)return conflict+' — Explorer and independent finalized checkpoint unavailable. Check again later. Never resend.'
+ }
  const b=e?.bounds
  const limits=m==='GAS_LIMIT'&&b&&[b.estimate,b.limit,b.price,b.cap].every(n=>/^\d{1,78}$/.test(n))?
   'Estimate '+b.estimate+' / '+b.limit+' gas · price '+b.price+' / '+b.cap+' wei per gas':''

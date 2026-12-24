@@ -1,17 +1,15 @@
 'use strict'
 // Finalized deployment history only. Never used to set gas on new requests.
 // The wallet path and the public path may use the same upstream node.
-const {check,hash}=require('./finality.cjs')
+const {check,hash,header:checkedHeader}=require('./finality.cjs')
 const Fees=require('./fees233a.cjs')
 const {keccak256}=require('./hash23.mjs')
 const quantity=n=>typeof n==='bigint'&&n>=0n&&n<1n<<256n?String(n):'missing'
-const min=(a,b)=>a<b?a:b
 const exact=(a,b,key)=>a[key]!==null&&b[key]!==null&&a[key]!==b[key]?null:a[key]??b[key]
 function terms(a,b){
  const kind=exact(a,b,'kind'),gas=exact(a,b,'gas'),max=exact(a,b,'max'),tip=exact(a,b,'tip')
  const base=exact(a,b,'base'),gp=exact(a,b,'gp')
- const complete=kind===2n&&[base,max,tip].every(n=>typeof n==='bigint')
- const expected=complete?min(max,base+tip):kind===1n||kind===0n?gp:null
+ const expected=kind===2n?Fees.effective1559(base,max,tip):kind===1n||kind===0n?gp:null
  return {kind,gas,max,tip,base,gp,expected}
 }
 function describe(a,b,result,proof,i,action){
@@ -21,7 +19,7 @@ function describe(a,b,result,proof,i,action){
  return ['Step '+(i+1)+' · '+action+' · prices in wei per gas',view('Wallet RPC',a),view('Public RPC',b),
   (kind===2n?'EIP-1559 calculation':'Signed gas price')+' · '+quantity(expected)+' · '+
    (proof?.debit!=null?'Treasury debit · '+quantity(proof.debit)+' wei':
-    proof?.price!=null?'Explorer · '+quantity(proof.price):'Explorer · not checked'),result].join('\n')
+    proof?.price!=null?'Explorer · '+quantity(proof.price):proof?.offline?'Explorer · unavailable':'Explorer · not checked'),result].join('\n')
 }
 function evidenceMatches(x,k){
  return x?.transactionHash===k.hash&&x.blockHash===k.block&&Fees.uint(x.blockNumber)===BigInt(k.height)&&
@@ -57,7 +55,10 @@ async function verifyDebit(k,publicRead,checkpoint){
  const at=n=>'0x'+n.toString(16),before=at(k.height-1),now=at(k.height)
  const c=await checkpoint()
  check(c?.chain===k.chain&&c.source==='Alchemy'&&c.scope==='HISTORICAL_ONLY'&&c.maySign===false&&
-  c.writes===0&&hash(c.finalized?.hash)&&+c.finalized.number>=k.height,'CHECK_FINALITY')
+  c.writes===0,'CHECK_FINALITY')
+ const height=+checkedHeader(c.finalized).number
+ if(height<k.height)throw Object.assign(Error('FEE_CHECKPOINT_PENDING'),{
+  pending:{included:k.height,finalized:height}})
  const header=t=>['eth_getBlockByNumber',[t,false]]
  const state=t=>['eth_getBalance','eth_getTransactionCount'].map(m=>[m,[k.treasury,t]])
  const [id,prior,block,final,pre,n1,post,n2]=await publicRead([['eth_chainId',[]],header(before),header(now),
@@ -97,7 +98,8 @@ async function settle(p,i,h,a,b,inclusion,indexes,options={},validate=checkScope
   show('Checking independent historical evidence. '+message)
   const x=await feeProof(k)
   if(x===null&&debitRead&&checkpoint){
-   proof={debit:await verifyDebit(k,debitRead,checkpoint)}
+   proof={offline:true}
+   proof.debit=await verifyDebit(k,debitRead,checkpoint)
   }else{
    proof={price:Fees.uint(x?.effectiveGasPrice)}
    check(evidenceMatches(x,k)&&proof.price===expected,'INVALID_FEE_PROOF')
@@ -111,7 +113,27 @@ async function settle(p,i,h,a,b,inclusion,indexes,options={},validate=checkScope
   show('Verified · '+side+' projection differs · signed transaction, block and '+origin+' agree · '+bill.feeWei+' wei paid',proof)
   return {...bill,projection:{source:side,field,walletWei:quantity(a.price),publicWei:quantity(b.price),
    walletGasPriceWei:quantity(a.gp),publicGasPriceWei:quantity(b.gp),origin,explorerWei:proof.price==null?null:quantity(proof.price)}}
- }catch{
+ }catch(e){
+  // Keep the original disagreement for callers auditing the two raw RPCs.
+  // Surface the reason the independent reconciliation could not complete.
+  if(proof?.offline){
+   let reason
+   if(e.message==='FEE_CHECKPOINT_PENDING'&&e.pending){
+    const {included,finalized}=e.pending
+    reason='Alchemy finalized block '+finalized+' is behind inclusion '+included+'. Wait for the checkpoint, then check again.'
+    conflict.checkpointLag={included,finalized}
+   }else if(e.message==='CHECK_FINALITY'||e.message==='BAD_HEADER'||e.message==='BAD_QUANTITY'){
+    reason='Independent finalized checkpoint unavailable. Check again later.'
+    conflict.checkpointMissing=true
+   }else if(e.message==='REORG'||['RPC_TIMEOUT','RPC_THROTTLED','RPC_UNAVAILABLE','RPC_INCOMPLETE'].includes(e.message)){
+    show('Blocked · Treasury debit verification interrupted. Never resend.',proof)
+    throw e
+   }
+   if(reason){
+    show('Blocked · '+message+' '+reason+' Never resend.',proof)
+    throw conflict
+   }
+  }
   show('Blocked · '+message+' Historical evidence missing or inconsistent. Never resend.',proof)
   throw conflict
  }
