@@ -9,28 +9,36 @@ const run=async()=>{
  fs.mkdirSync(dir,{recursive:true})
  try{
   for(const [network,chain] of [['testnet',99801],['mainnet',99901]]){
+   const record=require('../v5/releases234.cjs').record(chain)
+   const live=await fetch(root+'/api/v5/release?network='+network,{redirect:'error'})
+   assert.equal(live.status,200)
+   const release=await live.json()
+   assert.equal(release.planHash,record.planHash)
+   assert.deepEqual(release.hashes,record.hashes)
    const page=await browser.newPage({ignoreHTTPSErrors:process.env.PROXY_TEST_TLS==='1',viewport:{width:1440,height:1080}})
    page.on('pageerror',e=>result.errors.push(e.name))
    page.setDefaultTimeout(90000)
    const view=()=>page.evaluate(()=>Object.fromEntries(['lpWHYPE','lpUSDC','lpStatus','lpBlock','deskPool','deskExposure','protocolSource','lpNetwork'].map(k=>[k,document.getElementById(k)?.textContent])))
    await page.goto(root+'/?v5='+chain+'#'+network+'/liquidity',{waitUntil:'domcontentloaded'})
    try{
-    if(network==='testnet')await page.waitForFunction(()=>document.querySelector('#lpStatus')?.textContent==='Paused')
-    else await page.waitForFunction(()=>document.querySelector('#lpNetwork')?.textContent.includes('Mainnet')&&document.body.innerText.includes('V5')&&!document.body.innerText.includes('Reading market…'))
+    await page.waitForFunction(()=>document.querySelector('#lpStatus')?.textContent==='Paused')
+    if(network==='mainnet')await page.waitForFunction(()=>document.querySelector('#lpNetwork')?.textContent.includes('Mainnet')&&document.body.innerText.includes('V5')&&!document.body.innerText.includes('Reading market…'))
     await page.waitForTimeout(2000)
     const ledger=await view()
     console.log(network,ledger)
-    assert.equal(ledger.lpWHYPE,network==='testnet'?'0':'—')
-    assert.equal(ledger.lpUSDC,network==='testnet'?'0':'—')
+    assert.equal(ledger.lpWHYPE,'0')
+    assert.equal(ledger.lpUSDC,'0')
     assert(ledger.lpNetwork.includes('V5'))
     result[network]=ledger
     for(const [tab,hash] of [['readTab','liquidity'],['homeTab','overview'],['balanceTab','balance'],['tradeTab','trading'],['riskTab','risk'],['eventsTab','activity']]){
      await page.click('#'+tab)
      await page.waitForFunction(k=>document.getElementById(k).getAttribute('aria-pressed')==='true',tab,{timeout:6000})
-     if(tab==='eventsTab'&&chain===99801){
+     if(tab==='eventsTab'){
       await page.waitForFunction(()=>document.querySelectorAll('#protocolHistory a').length>=8)
       const links=await page.locator('#protocolHistory a').evaluateAll(nodes=>nodes.map(e=>e.href))
-      assert(hashes.every(h=>links.includes('https://testnet.elysium.kinetiq.xyz/tx/'+h)))
+      const explorer=chain===99801?'https://testnet.elysium.kinetiq.xyz':'https://elysium.kinetiq.xyz'
+      assert(record.hashes.every(h=>links.includes(explorer+'/tx/'+h)))
+      result[network].links=links
       result.links=links
      }
      await page.waitForTimeout(850)

@@ -15,29 +15,44 @@ const dashboard=Dashboard.mount(checkQuote)
 const Live=require('./live-view.cjs')
 const Atomic=require('./atomic232.cjs')
 const choseV5=()=>['testnet','mainnet'].includes($('netSelect').value)&&Atomic.selected(ChainRegistry.get($('netSelect').value))
-let publicView=null,reading='',direct=null
+let publicView=null,reading='',direct=null,reserveRead=null
 const web=/^https?:$/.test(location.protocol)
 const stream=Live.connect({
  read:async(c,signal)=>{
   const v5=Atomic.selected(c)
-  const checkpoint=v5?Atomic.release(c,signal).then(m=>require('./operations.cjs').open(ChainRegistry,c,signal,m))
-   .then(s=>require('./operations.cjs').readProjection(s)).catch(e=>{
-    if(!signal.aborted&&c.key===$('netSelect').value)reading=e.temporary?'Read delayed · retrying':'V5 verification pending'
-    return null
-   }):null
-  const r=await fetch('/api/live?network='+c.key,{cache:'no-store',credentials:'omit',redirect:'error',
-   signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])}).catch(e=>{if(!v5)throw e})
-  const body=r?.ok?await r.json().catch(()=>null):null
-  check(body||v5,'Read unavailable')
   if(v5){
-   const row=await checkpoint
-   if(!signal.aborted&&c.key===$('netSelect').value&&row&&row.height>=(direct?.height||0))direct=row
+   const V=require('./market234.cjs')
+   const selected=()=>!signal.aborted&&c.key===$('netSelect').value&&Atomic.selected(c)&&!live&&!source&&!$('forgeManifest').files.length
+   if(reserveRead?.chain===c.chain&&!reserveRead.signal.aborted){
+    return await V.tape(c,signal)||{chain:c.chain,network:c.key,maySign:false,writes:0,lastError:'OBSERVER_UNAVAILABLE'}
+   }
+   reserveRead={chain:c.chain,signal}
+   const ledger=V.read(c,'pool',signal).then(raw=>V.projection(c,raw)).catch(async()=>{
+    if(!selected())return
+    const m=await Atomic.release(c,signal),s=await Atomic.open(ChainRegistry,c,signal,m)
+    return {...await require('./operations.cjs').readProjection(s),deploymentEvents:m.events}
+   }).then(row=>{
+    if(!row||!selected()||row.height<(direct?.height||0))return
+    direct=row
+    const base=publicView||require('./live-model.cjs').model({network:c.key,chain:c.chain,maySign:false,writes:0},c)
+    publicView=Atomic.project(base,row)
+    reading='';put('forgeStatus','Verified V5 · #'+row.height)
+    render()
+   }).catch(()=>{if(selected())put('forgeStatus','V5 reserve check delayed. Retrying automatically.')})
+   ledger.finally(()=>{if(reserveRead?.signal===signal)reserveRead=null})
+   const tape=await V.tape(c,signal)
+   // Never hold up verified reserves for a market-data service, or vice versa.
+   if(!tape)await Promise.race([ledger,new Promise(resolve=>setTimeout(resolve,500))])
+   return tape||{chain:c.chain,network:c.key,maySign:false,writes:0,lastError:'OBSERVER_UNAVAILABLE'}
   }
-  return body||{chain:c.chain,network:c.key,maySign:false,writes:0,lastError:'OBSERVER_UNAVAILABLE'}
+  const r=await fetch('/api/live?network='+c.key,{cache:'no-store',credentials:'omit',redirect:'error',
+   signal:AbortSignal.any([signal,AbortSignal.timeout(18000)])})
+  check(r.ok,'Read unavailable')
+  return r.json()
  },
  changed:x=>{
   if(live||source||working||$('forgeManifest').files.length)return
-  if(!x){reading='Read delayed · retrying';render();return}
+  if(!x){reading='Read delayed · retrying';put('forgeStatus',reading);render();return}
   if(x.key!==$('netSelect').value)return
   if(reading)put('forgeStatus',x.market?'Verified pool · #'+x.market.height+' · Manual actions recheck the manifest and roles.':
    x.key==='mainnet'?'Market data only · no verified V4 deployment.':'Pool verification unavailable · retrying.')
@@ -46,7 +61,7 @@ const stream=Live.connect({
   const v5=Atomic.selected(ChainRegistry.get(x.key))
   if(!v5&&direct&&x.market?.height>=direct.height)direct=null
   publicView=v5?Atomic.project(x,direct):require('./operations.cjs').project(x,direct)
-  if(v5)put('forgeStatus',direct?'Verified V5 · #'+direct.height:'V5 verification unavailable. Check the deployment and retry.')
+  if(v5)put('forgeStatus',direct?'Verified V5 · #'+direct.height:'Checking V5 ledger and canonical block…')
   render()
   for(const d of $('protocolHistory').querySelectorAll('details'))if(expanded.has(d.dataset.log))d.open=true
  }
@@ -160,7 +175,7 @@ function render(){
  const c=ChainRegistry.get(name)
  const historical=!!live&&(!!historyReason||Date.now()-live.block.time>=30000)
  if(!live&&publicView?.key===name){
-  put('executionRoute','Read only · external Hyperliquid Info and HyperEVM L1Read. No native Elysium CoreWriter assumed.')
+  put('executionRoute',publicView.atomic?'V5 · Elysium ArbSys and external Hyperliquid Info / HyperEVM L1Read. Wallet review required.':'Read only · external Hyperliquid Info and HyperEVM L1Read. No native Elysium CoreWriter assumed.')
   return Live.show(publicView,c,tab,{put,$,metrics,element,dashboard,renderSeries})
  }
  dashboard.update(live,archive,c,reading)
@@ -323,6 +338,7 @@ function render(){
  if(archive)element('small',area,'D1 · indexed through '+archive.cursors.map(x=>x.height).join(' / ')+' · '+rows.length+' snapshots')
 }
 function invalidate(clear){
+ reserveRead=null
  stream.stop();direct=null;publicView=null;reading=''
  epoch++;controller?.abort();live=archive=older=observation=null;availability=historyReason=''
  if(clear){source=null;$('forgeManifest').value='';$('openAddress').value='';$('poolList').replaceChildren()

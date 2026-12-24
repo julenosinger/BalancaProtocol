@@ -3,6 +3,11 @@ on:
   push:
     branches: [feature/autonomous-protocol-engine]
     paths:
+      - 'automation/activation21/*'
+      - 'automation/test/*234*'
+      - 'automation/v5/*234*'
+      - 'vault/*234*'
+      - 'worker/*234*'
       - 'automation/test/guardian233b.*'
       - 'automation/test/fee-proof*'
       - 'automation/v5/fee-proof.cjs'
@@ -50,6 +55,7 @@ jobs:
       - name: Exercise the real Worker fetch runtime
         run: |
           npm install --prefix "$RUNNER_TEMP/edge" miniflare@4.20260730.0 --no-audit --no-fund
+          NODE_PATH="$RUNNER_TEMP/edge/node_modules" node automation/test/monitor234.runtime.cjs "$RUNNER_TEMP/read-only-mainnet"
           NODE_PATH="$RUNNER_TEMP/edge/node_modules" node automation/test/fee-proof.runtime.cjs "$RUNNER_TEMP/preview.mjs"
   contracts:
     runs-on: ubuntu-latest
@@ -183,9 +189,11 @@ jobs:
           const {readFileSync}=await import('node:fs')
           const release=createHash('sha256').update(readFileSync(process.env.RUNNER_TEMP+'/preview.mjs')).digest('hex')
           const published=['f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0',
-           'c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0'].includes(release)
+           'c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0',
+           '5e28609ea604fd3e601eebb003838f3758e4f75d40f05c6c03a946b1a4dc10ba'].includes(release)
           const assets=['/v5/mainnet','/v5/testnet','/v5/manifest.json','/v5/compiler.json','/']
           if(published)assets.push('/v5/deploy.js')
+          if(release==='5e28609ea604fd3e601eebb003838f3758e4f75d40f05c6c03a946b1a4dc10ba')assets.push('/vault/forge-reader.js')
           for(const path of assets){
            const live=await fetch(origin+path,{redirect:'error'})
            const ref=await worker.fetch(new Request(origin+path))
@@ -216,10 +224,10 @@ jobs:
         if: always()
         run: |
           release=$(sha256sum "$RUNNER_TEMP/preview.mjs" | cut -d' ' -f1)
-          if [ "$release" = "f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0" ] || [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ]; then
+          if [ "$release" = "f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0" ] || [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ] || [ "$release" = "5e28609ea604fd3e601eebb003838f3758e4f75d40f05c6c03a946b1a4dc10ba" ]; then
             node automation/test/fee-proof.browser.cjs --published
           fi
-          if [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ]; then
+          if [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ] || [ "$release" = "5e28609ea604fd3e601eebb003838f3758e4f75d40f05c6c03a946b1a4dc10ba" ]; then
             node automation/test/fee-proof.configure.cjs --published
           fi
       - name: Live preview navigation on both networks

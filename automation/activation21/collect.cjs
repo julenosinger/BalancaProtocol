@@ -7,17 +7,18 @@ const {check,reason}=require('../config.cjs')
 const {direction}=require('../open20.cjs')
 const {keccak256}=require('../readonly-ethers.mjs')
 const {stringify}=require('../cycle.cjs')
+const v5=typeof MONITORED_V5==='undefined'?null:PUBLIC23
 const plain=x=>JSON.parse(stringify(x))
 async function tape(key){
  const spec=profiles[key],start=Date.now()
- const [t,c]=await Promise.all([feed.observe(key),feed.candles(key).catch(()=>null)])
+ const [t,c]=await Promise.all([feed.observe(key,fetch,feed.external,v5),feed.candles(key).catch(()=>null)])
  const info={key,chain:spec.network.chain,errors:t.errors,writes:0,maySign:false,started:start}
  try{
   info.prices=inspectTape(t,spec)
   const sample=propose(t,c,spec,500000000000000n)
   info.sample=plain({ready:sample.ready,issues:sample.issues,market:sample.market,reference:sample.reference,expiresAt:sample.expiresAt})
-  if(spec.deployment){
-   const a=t.account,l=t.external,p=spec.deployment
+  if(v5||spec.deployment){
+   const a=t.account,l=t.external,p=v5?v5.roles:spec.deployment
    check(a?.user===p.account&&l.account===a.user&&t.orders?.user===a.user&&t.fills?.user===a.user&&
     require('../../vault/positions.cjs').fresh(a.time)&&a.position===l.position&&String(BigInt(a.free))===String(l.free),'UNVERIFIED_ACCOUNT')
    info.dedicated={at:a.time,position:a.position,free:a.free,orders:t.orders.all,fills24h:t.fills.rows.length,complete:t.fills.complete}
@@ -27,6 +28,7 @@ async function tape(key){
  return info
 }
 async function headers(key,call){
+ if(v5)return require('./v5-monitor.cjs').ledger(key,v5)
  const {c,deployment:p}=fleet.context(key),head=await fleet.head(call,c)
  const [finalized,price,arb]=await Promise.all([
   fleet.head(call,c,'finalized'),call('eth_gasPrice',[]),
@@ -68,13 +70,19 @@ function combine(key,ledger,market,signers){
  if(v){
   if(v.paused)blocked.push('MARKET_PAUSED')
   if(!v.positionFresh||!v.marginFresh)blocked.push('RECONCILE_POSITION')
-  if(Math.min(Number(v.priceTime),Number(v.referenceTime))+30<Number(ledger.head.timestamp))blocked.push('STALE_V4_PRICES')
+  if(ledger.version!==5&&Math.min(Number(v.priceTime),Number(v.referenceTime))+30<Number(ledger.head.timestamp))blocked.push('STALE_V4_PRICES')
  }
  for(const [name,s] of Object.entries(signers)){
   if(s.identity!=='MATCH'||s.authorized!==true||s.state!=='DRY_RUN')blocked.push(name.toUpperCase()+'_NOT_READY')
-  if(s.balance==='0')blocked.push(name.toUpperCase()+'_NO_GAS')
+  if(ledger?.version!==5&&s.balance==='0')blocked.push(name.toUpperCase()+'_NO_GAS')
  }
  const x={chain,key,ledger,market,signers,blocked,writes:0,maySign:false,historical:true,scope:'MONITOR_ONLY'}
+ if(ledger?.version===5){
+  x.risk=require('./v5-monitor.cjs').evaluate(ledger,market)
+  x.blocked=[...new Set([...blocked,...(x.risk.flags||[]),...(x.risk.exposure===null?[x.risk.status]:[])])]
+  x.projections=x.risk.directions||[]
+  return x
+ }
  const d=market.dedicated
  if(d&&v){
   x.projections=[false,true].map(buy=>plain({buy,...direction(BigInt(v.rows[0].reserves),BigInt(d.position),BigInt(v.pending),500000000000000n,buy)}))

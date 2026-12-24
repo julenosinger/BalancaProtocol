@@ -1,0 +1,309 @@
+{
+  "input": {
+    "chain": 99901,
+    "treasury": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+    "guardian": "0x5a7cC278665a365818B30fEbBD54c5d47a650561",
+    "recoveryAdmin": "0xDc2DE06FdDa298924d2C6c588DA6400815e94350",
+    "reporter": "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+    "verifier": "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e",
+    "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+    "reconciler": "0x4527c601cf8972dD984021962596c7C181Cf4657",
+    "witness": "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+    "operator": "0x039C90fEF5d4bD3f395eA8A518B78BF1c43c117F",
+    "target": "40000000000000000",
+    "maxSize": "5000000000000000",
+    "minInventory": "0",
+    "maxInventory": "100000000000000000",
+    "maxGrossExposure": "200000000000000000",
+    "maxSkew": "60000000000000000",
+    "dailyVolumeLimit": "20000000000000000",
+    "maxPosition": "100000000000000000",
+    "maxResidual": "50000000000000000",
+    "minMargin": "10000000",
+    "dailyLimit": "20000000000000000",
+    "nonce": "0"
+  },
+  "price": "600000000",
+  "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+  "hashes": [
+    "0x46c8a9749f7f297ceb31e31726ddd6e6ab3edb1f8430fb6e5834d87e6df75cc7",
+    "0xddfd85edf821f4a6fc33ee6afb93ed3d38ca0abc635cdc6db472ee61aa83d17c",
+    "0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+    "0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+    "0x4502500ccf4f63d47f1f5b292e2d87980cb16330a2a7cdb2b28408fe4ccd357f",
+    "0x060bcb7125dcbafe189768349ddb8a6eb1a242ed29150f7279aa1c08cbdb592c",
+    "0x097e824c8a2edb9e3aa3088d533d998f974e388119757ec7d236cc312d7894fa",
+    "0xd2f78eed67f4638f98fb74536937c997e63e3e4e5e6fdde1d5c5803623b6f848"
+  ],
+  "finalized": {
+    "height": 30586273,
+    "hash": "0x8c40ce21b1b2944651fdf9955f420bd7928dcf1ddb5cc4824a3a10e65e165d53"
+  },
+  "gas": {
+    "feeWei": "6249617065598207",
+    "excessPriceWei": "0",
+    "ceilingWei": "9840000000000000",
+    "incidents": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "history": [
+    {
+      "name": "AtomicAMM",
+      "tx": "0x46c8a9749f7f297ceb31e31726ddd6e6ab3edb1f8430fb6e5834d87e6df75cc7",
+      "nonce": 0,
+      "to": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "inputHash": "0x95717c07c704df97f77e7f814c19ee53e840160b67439554dafbb96500e2a03e",
+      "height": 30173250,
+      "hash": "0x7e1d4b6303438231300c02472bbfeef9e053c0b4a4121a108b08765702c3cfce",
+      "idx": 1,
+      "utc": "2026-12-23T19:48:39.000Z",
+      "events": [
+        "Paused"
+      ],
+      "bill": {
+        "hash": "0x46c8a9749f7f297ceb31e31726ddd6e6ab3edb1f8430fb6e5834d87e6df75cc7",
+        "step": 1,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "12394979",
+        "used": "8197095",
+        "maxWei": "715000000",
+        "priorityWei": "0",
+        "effectiveWei": "500100000",
+        "feeWei": "4099367209500000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_GAS_LIMIT",
+          "SIGNED_PRICE_CAP"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "AtomicMandate",
+      "tx": "0xddfd85edf821f4a6fc33ee6afb93ed3d38ca0abc635cdc6db472ee61aa83d17c",
+      "nonce": 1,
+      "to": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+      "inputHash": "0xddf0afaa37c825ced3321215ce2460743a2d663f0b8b0b33d2c4a76da2d2a442",
+      "height": 30188071,
+      "hash": "0x0d4e69cbd4f2c946b9ea832c51f2154cb58094163dda77d9fab17ac364cb1ab1",
+      "idx": 1,
+      "utc": "2026-12-23T20:20:30.000Z",
+      "events": [],
+      "bill": {
+        "hash": "0xddfd85edf821f4a6fc33ee6afb93ed3d38ca0abc635cdc6db472ee61aa83d17c",
+        "step": 2,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "5759577",
+        "used": "3808324",
+        "maxWei": "715300000",
+        "priorityWei": "0",
+        "effectiveWei": "500000000",
+        "feeWei": "1904162000000000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_GAS_LIMIT",
+          "SIGNED_PRICE_CAP"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "setGuardians",
+      "tx": "0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+      "nonce": 2,
+      "to": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "inputHash": "0x211bf8686deba1248b931d1e755a1f514ed2b0ea87b2454c8372ff142a602e56",
+      "height": 30199684,
+      "hash": "0x9853ca742ea888b69207a9798d8e746e7d367be6432de9f1e482b9dd1ecf6661",
+      "idx": 1,
+      "utc": "2026-12-23T20:47:46.000Z",
+      "events": [
+        "Permission",
+        "Permission"
+      ],
+      "bill": {
+        "hash": "0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+        "step": 3,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "161790",
+        "used": "106853",
+        "maxWei": "715100000",
+        "priorityWei": "10000",
+        "effectiveWei": "500010000",
+        "feeWei": "53427568530000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_PRICE_CAP"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "setLimits",
+      "tx": "0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+      "nonce": 3,
+      "to": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "inputHash": "0x8b43f545f32186c610e6a878ce7a2695edb75ce9315df6b3e13189313d53136f",
+      "height": 30287406,
+      "hash": "0x3889924596829e156ee336f00ce7bbc2436c142c6759c7690a02188984c4f4d1",
+      "idx": 1,
+      "utc": "2026-12-24T00:36:46.000Z",
+      "events": [
+        "Risk"
+      ],
+      "bill": {
+        "hash": "0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+        "step": 4,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "77915",
+        "used": "51550",
+        "maxWei": "715100000",
+        "priorityWei": "10000",
+        "effectiveWei": "500010000",
+        "feeWei": "25775515500000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_PRICE_CAP"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "setRisk",
+      "tx": "0x4502500ccf4f63d47f1f5b292e2d87980cb16330a2a7cdb2b28408fe4ccd357f",
+      "nonce": 4,
+      "to": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+      "inputHash": "0x603eb0564d3504a37acc691a9e8b8dfb01121b271d973fb038273a5597749ec8",
+      "height": 30303211,
+      "hash": "0xbdc93583f06165e7eff659368ddf499e01d3f22ce80889ab53793daf7d6015d7",
+      "idx": 1,
+      "utc": "2026-12-24T01:25:26.000Z",
+      "events": [
+        "Limits"
+      ],
+      "bill": {
+        "hash": "0x4502500ccf4f63d47f1f5b292e2d87980cb16330a2a7cdb2b28408fe4ccd357f",
+        "step": 5,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "126335",
+        "used": "83310",
+        "maxWei": "715100000",
+        "priorityWei": "0",
+        "effectiveWei": "500000000",
+        "feeWei": "41655000000000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_PRICE_CAP"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "bindMandate",
+      "tx": "0x060bcb7125dcbafe189768349ddb8a6eb1a242ed29150f7279aa1c08cbdb592c",
+      "nonce": 5,
+      "to": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "inputHash": "0x2ba28c8e3fa0f9647ef18e4efe7e9fe122c104a1d1c4cb81eb324d4c27587137",
+      "height": 30305044,
+      "hash": "0x658b540005cfda1ccf6e63b6cca8f4107b0a9d38f6aaef831282b9df6d437d52",
+      "idx": 3,
+      "utc": "2026-12-24T01:30:48.000Z",
+      "events": [
+        "MandateBound"
+      ],
+      "bill": {
+        "hash": "0x060bcb7125dcbafe189768349ddb8a6eb1a242ed29150f7279aa1c08cbdb592c",
+        "step": 6,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "96047",
+        "used": "63197",
+        "maxWei": "715000000",
+        "priorityWei": "0",
+        "effectiveWei": "500000000",
+        "feeWei": "31598500000000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_PRICE_CAP"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "rotateObserver",
+      "tx": "0x097e824c8a2edb9e3aa3088d533d998f974e388119757ec7d236cc312d7894fa",
+      "nonce": 6,
+      "to": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+      "inputHash": "0x4e8495c13bdd58e5b1b17dbb432aa7c62d940f0083a64310a67cf7b3e570a7cf",
+      "height": 30319672,
+      "hash": "0x54669d514f49025e28f0d3bdcc0fe3343c8321d894a5ab8d345dc97c808a6a85",
+      "idx": 2,
+      "utc": "2026-12-24T02:09:18.000Z",
+      "events": [
+        "PositionInvalidated",
+        "Mandate"
+      ],
+      "bill": {
+        "hash": "0x097e824c8a2edb9e3aa3088d533d998f974e388119757ec7d236cc312d7894fa",
+        "step": 7,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "178890",
+        "used": "118207",
+        "maxWei": "715200000",
+        "priorityWei": "1",
+        "effectiveWei": "500100001",
+        "feeWei": "59115320818207",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_PRICE_CAP"
+        ],
+        "compliance": "DEVIATION"
+      }
+    },
+    {
+      "name": "configure",
+      "tx": "0xd2f78eed67f4638f98fb74536937c997e63e3e4e5e6fdde1d5c5803623b6f848",
+      "nonce": 7,
+      "to": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+      "inputHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24",
+      "height": 30343613,
+      "hash": "0xd1d7819f598070b2a70e0cd176dc16a3b1cb8dcd50e702cf8c1db68e9aca05d5",
+      "idx": 1,
+      "utc": "2026-12-24T03:08:40.000Z",
+      "events": [
+        "Mandate"
+      ],
+      "bill": {
+        "hash": "0xd2f78eed67f4638f98fb74536937c997e63e3e4e5e6fdde1d5c5803623b6f848",
+        "step": 8,
+        "type": 2,
+        "execution": "SUCCESS",
+        "gasLimit": "104823",
+        "used": "69025",
+        "maxWei": "715000000",
+        "priorityWei": "0",
+        "effectiveWei": "500050000",
+        "feeWei": "34515951250000",
+        "excessPriceWei": "0",
+        "deviations": [
+          "SIGNED_PRICE_CAP"
+        ],
+        "compliance": "DEVIATION"
+      }
+    }
+  ]
+}

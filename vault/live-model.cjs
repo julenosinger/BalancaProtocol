@@ -52,17 +52,20 @@ function deployment(raw,p,now){
 }
 function model(raw,c,now=Date.now(),profile=verified){
  expect(['testnet','mainnet'].includes(c.key)&&raw.network===c.key&&raw.chain===c.chain&&raw.writes===0&&raw.maySign===false)
- const p=profile?.chain===c.chain?profile:null,index=c.key==='testnet'?135:159,hyper=c.key==='testnet'?998:999
+ const v5=raw.planHash?require('./market234.cjs').scope(c,raw):null
+ if(v5)expect(!raw.registered&&!raw.observed&&!raw.events&&!raw.history)
+ const p=v5?null:profile?.chain===c.chain?profile:null
+ const account=v5?.input.account??p?.account,index=c.key==='testnet'?135:159,hyper=c.key==='testnet'?998:999
  const t=raw.tape,o=raw.observed
  expect(!o||o.chain===c.chain)
  expect(!t||t.chain===c.chain&&t.key===c.key&&t.index===index&&t.coin==='HYPE')
- if(!p)expect(!raw.registered&&!o?.protocol&&!o?.live?.state&&!t?.account&&!t?.orders&&!t?.fills&&!t?.external?.account)
+ if(!p&&!v5)expect(!raw.registered&&!o?.protocol&&!o?.live?.state&&!t?.account&&!t?.orders&&!t?.fills&&!t?.external?.account)
  if(raw.registered||raw.events?.length||raw.history?.length)expect(p&&raw.registered===p.amm)
  const s=deployment(raw,p,now)
  const external=t?.external,ctx=t?.context
- if(external)expect(external.chain===hyper&&external.index===index&&hash(external.hash)&&(!external.account||external.account===p?.account))
+ if(external)expect(external.chain===hyper&&external.index===index&&hash(external.hash)&&(!external.account||external.account===account))
  if(ctx)expect(ctx.index===index&&ctx.szDecimals===2)
- for(const v of [t?.account,t?.fills,t?.orders])if(v)expect(v.user===p?.account)
+ for(const v of [t?.account,t?.fills,t?.orders])if(v)expect(v.user===account)
  const freshInfo=ctx&&valid(ctx.received,now)&&valid(t.started,now)&&!t.errors?.context
  const freshL1=external&&valid(external.time,now)&&valid(t.started,now)&&!t.errors?.external
  const observed=t?.account&&valid(t.account.time,now)&&valid(t.started,now)&&!t.errors?.account
@@ -94,10 +97,10 @@ function model(raw,c,now=Date.now(),profile=verified){
  if(arb)expect(uint(arb.id)===BigInt(c.chain)&&uint(arb.height)===BigInt(o.block.number)&&uint(arb.version)>0n)
  const finalityLag=o?.block?.timestamp&&o.finalized?.timestamp?
   Number(BigInt(o.block.timestamp)-BigInt(o.finalized.timestamp)):null
- return {key:c.key,chain:c.chain,index,hyper,reference:c.chain===99901?raw.reference:null,finalityLag,market:s,mark,oracle,gap,lmark,loracle,external,sourceGap,quality,matched,
+ return {key:c.key,chain:c.chain,index,hyper,observedAccount:account,reference:c.chain===99901?raw.reference:null,finalityLag,market:s,mark,oracle,gap,lmark,loracle,external,sourceGap,quality,matched,
   freshInfo:!!freshInfo,freshL1:!!freshL1,stamp:ctx?.received,started:t?.started,book,position,free,nav,risk,accountTime:t?.account?.time,
   orders:t?.orders&&valid(t.started,now)&&valid(t.orders.at,now)&&!t.errors?.orders?t.orders:null,
-  funding:ctx?.funding==null?null:integer(ctx.funding),fills:t?.errors?.fills?null:t?.fills,controls:p?raw.controls:null,arb,
+  funding:ctx?.funding==null?null:integer(ctx.funding),fills:t?.errors?.fills?null:t?.fills,controls:p?raw.controls:v5&&raw.controls?.enabled===false&&raw.controls?.dryRun===true&&typeof raw.controls.emergency==='boolean'&&Number.isSafeInteger(raw.controls.at)&&now>=raw.controls.at-1500&&now-raw.controls.at<600000?raw.controls:null,arb,
   archive:p?{history:raw.history||[],events:raw.events||[],cursors:raw.cursors||[]}:null,readOnly:true,maySign:false,
   error:raw.lastError||raw.indexError,errors:t?.errors||{}}
 }

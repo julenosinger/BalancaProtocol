@@ -7,9 +7,10 @@ import C from '../automation/chain.cjs'
 import {checkpoint} from './activation.mjs'
 
 import release from '../automation/v5/testnet-history233.json' with {type:'json'}
+import main from '../automation/v5/mainnet-history234.json' with {type:'json'}
 const examples={
  testnet:release.hashes[7],
- mainnet:'0x49a711bac2f3eba1ac592c2c2b7949bb322b2c3833a2c97fdd9be3758c7f8705'
+ mainnet:main.hashes[7]
 }
 const contexts=new Map()
 function context(key){
@@ -26,8 +27,8 @@ export async function atomic(req,env){
  const key=/^\?network=(testnet|mainnet)$/.exec(new URL(req.url).search)?.[1]
  if(req.method!=='GET'||!key)return reply(400,{error:'INVALID_REQUEST'})
  const s=context(key),chain=B.config[key].chain
- const base={network:key,chain,version:'2.3.3',writes:0,maySign:false,profile:key==='testnet'?'V5_CONFIGURATION':'NETWORK_FINALITY',
-  sample:key==='testnet'?'CONFIGURE':'UNRELATED_NETWORK_TRANSACTION',hash:examples[key],priceWindow:30,positionWindow:300}
+ const base={network:key,chain,version:'2.3.4',writes:0,maySign:false,profile:'V5_CONFIGURATION',
+  sample:'CONFIGURE',hash:examples[key],priceWindow:30,positionWindow:300}
  const response=await s.pool.run('sample',[s.direct,{name:'Alchemy'}],async(send,name,signal)=>{
   if(name==='Alchemy'){
    const view=await checkpoint(env.LIVE,key,chain)

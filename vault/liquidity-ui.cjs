@@ -63,6 +63,8 @@ function mount({context,manifest,after,lock,update}){
    const target=row.amm===s?.a.address||row.amm===context().view?.market?.address
    const scope=selection==='V5'||row.atomic||row.version===5?(row.atomic||row.version===5||target&&selection==='V5'?'V5 · ':'Other market · '):''
    text.textContent=scope+L.status(row)+(row.included?' · #'+Number(row.block)+' · '+stamp(row.stamp):' · '+stamp(row.created))
+   if(row.cost?.chargedWei)text.textContent+=' · paid '+fmt(BigInt(row.cost.chargedWei))+' HYPE'+(row.cost.deviation?' · wallet limits changed':'')
+   else if(row.included&&row.fees)text.textContent+=' · fee verification pending'
    line.append(text)
    if(L.validHash(row.hash)){
     const a=document.createElement('a')
@@ -117,7 +119,7 @@ function mount({context,manifest,after,lock,update}){
   if(!action)return
   const add=action==='deposit',v=s?.[side()]
   projectForm(add)
-  $('lpWrapPanel').hidden=!(side()==='base'&&from&&from===s?.treasury)
+  $('lpWrapPanel').hidden=!(side()==='base'&&from&&(s?.plan||from===s?.treasury))
   $('lpUnwrap').disabled=busy||checking||updating||!w||!w.balance
   $('lpWrap').disabled=busy||checking||updating||$('lpWrapPanel').hidden
   put('lpNative',s?.native!=null?'Wallet '+display(s.native,18,8)+' HYPE':'Native balance unavailable')
@@ -147,11 +149,12 @@ function mount({context,manifest,after,lock,update}){
      rows['Hedge impact']='No hedge trade'
     }
     reason=reason||p.reason
-    if(!reason){
+    const tokenOnly=s.plan&&s.paused&&from===s.treasury&&p.approval&&n<=p.ceiling&&!checking
+    if(!reason||tokenOnly){
      $('lpSubmit').disabled=busy||updating
      if(p.approval){
       put('lpSubmit',w.allowance?'Review allowance reset':'Approve '+v.symbol)
-      reason='Approval required · '+(w.allowance?'Reset the current allowance first.':'Review the exact amount separately.')
+      reason=(tokenOnly?'Approval only · deposit requires an open market. ':'Approval required · ')+(w.allowance?'Reset the current allowance first.':'Review the exact amount separately.')
      }else reason='Gas and simulation are checked before wallet confirmation.'
     }
    }catch(e){reason=reason||e.message}
@@ -250,6 +253,7 @@ function mount({context,manifest,after,lock,update}){
   if(!active()||busy||updating||checking||document.hidden)return
   const observed=context().view?.market
   // A stale monitor snapshot must not require wallet connection or interaction.
+  if(selection==='V5'&&!from)return // shared public ledger, no second RPC fanout
   if(selection!=='V5'&&!from&&(!observed||selection||Date.now()-(s?.b.time??observed.stamp)<20000))return
   if(!selection&&!selected&&network.key!=='testnet')return
   if(!force&&Date.now()-lastPoll<Math.min(60000,(from?12000:20000)*2**backoff))return
@@ -507,7 +511,7 @@ function mount({context,manifest,after,lock,update}){
    }
    if(quote&&selection==='V5'&&!who){
     const {buy,size}=panel.input()
-    const current=s||await read(c,signal)
+    const current=s&&s.b.time>Date.now()-15000?s:await read(c,signal)
     const reasons=require('../automation/v5/readiness233.cjs').constraints(current,buy,size,context().view)
     if(valid())put(target,'V5 · '+(reasons.length?reasons.join(' · '):'Connect a wallet for a trader-bound quote.'))
     retry(20000);return
@@ -555,9 +559,10 @@ function mount({context,manifest,after,lock,update}){
    const rows={Action:L.title[p.kind],Network:c.family+' '+c.name+' · '+c.chain,Signer:account,Destination:p.tx.to,
     ...p.detail,'Estimated gas':BigInt(p.gas),'Estimated network fee':fmt(BigInt(p.gas)*BigInt(p.price))+' HYPE',
     'Native value':fmt(BigInt(p.tx.value))+' HYPE','Pending nonce':BigInt(p.nonce),'Block / revision':p.block.height+' / '+p.revision,Simulation:'Passed · eth_call'}
+   if(p.fees)Object.assign(rows,require('./fees234.cjs').display(p.fees))
    const approved=await TxReview.ask({prepared:true,rows,
     notice:p.kind==='swap'?(fresh.plan?'V5 · Four signed proofs. Wallet confirmation and inclusion must precede expiry.':'V4 · Inclusion must precede expiry. Sources and simulation are rechecked before signing.'):undefined,
-    data:{...p.tx,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:true})
+    data:{...p.tx,...p.fees?.fields,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:true})
    if(approved===TxReview.refresh){renew=true;return}
    if(!approved)return
    const j=log()
@@ -570,8 +575,12 @@ function mount({context,manifest,after,lock,update}){
      const original=await active.raw('eth_getBlockByNumber',[p.block.tag,false])
      ensure(original?.hash===p.block.hash&&active.b.height>=p.block.height&&latest.revision===p.revision&&
       latest.nonce===p.nonce&&latest.amm===p.amm&&latest.simulation===p.simulation&&
-      JSON.stringify(latest.tx)===JSON.stringify(p.tx)&&BigInt(latest.gas)*BigInt(latest.price)<=BigInt(p.gas)*BigInt(p.price),
+      JSON.stringify(latest.tx)===JSON.stringify(p.tx)&&(p.fees||BigInt(latest.gas)*BigInt(latest.price)<=BigInt(p.gas)*BigInt(p.price)),
       'Quote, network fee or nonce changed. Refresh for a new review.')
+     if(p.fees){
+      require('./fees234.cjs').within(p.fees,latest.fees)
+      latest.fees=p.fees
+     }
      p=latest;fresh=active
     }
     return L.dispatch({s:fresh,p,provider,log:j,valid:()=>valid()&&Date.now()<expires&&

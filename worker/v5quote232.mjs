@@ -18,7 +18,7 @@ function publicProof(response){
   prices:{...pick(prices,'price time book sourceBlock'),feed:pick(prices.feed,'oracle mark depth time spread volatility slippage funding')},
   block:pick(block,'number hash parentHash timestamp')}
 }
-export async function quote(req,env){
+export async function quote(req,env,pack){
  const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})
  if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin||
   req.headers.get('Content-Type')!=='application/json'||Number(req.headers.get('Content-Length'))>600)
@@ -30,6 +30,7 @@ export async function quote(req,env){
   if(Object.keys(q).sort().join()!=='buy,chain,planHash,size,trader'||![99801,99901].includes(chain)||
    !/^0x[0-9a-f]{64}$/.test(planHash)||!/^0x[0-9a-f]{40}$/i.test(trader)||typeof buy!=='boolean'||
    typeof size!=='string'||!/^\d{1,39}$/.test(size)||BigInt(size)<=0n||BigInt(size)>=1n<<128n)throw Error()
+  if(pack&&pack.plans[chain===99801?'testnet':'mainnet'].planHash!==planHash)return reply({error:'WRONG_RELEASE'},409)
   const service=chain===99801?env.V5_TESTNET:env.V5_MAINNET
   if(!service)return reply({error:'NO_AUTHORIZED_QUORUM'},409)
   if(chain===99801&&planHash!==testnet.planHash)return reply({error:'WRONG_RELEASE'},409)

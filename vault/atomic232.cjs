@@ -6,105 +6,40 @@ const {keccak256,Interface,formatUnits,verifyTypedData}=require('ethers')
 const {messages}=require('../automation/v5/typed.cjs')
 const {bounds}=require('../automation/v5/swap231.cjs')
 const {assess}=require('../automation/v5/economics232.cjs')
-const {grouped}=require('../automation/group.cjs')
-const {pins}=require('../automation/config.cjs')
-const selected=c=>!!c&&c.family==='Elysium'&&new URLSearchParams(location.search).get('v5')===String(c.chain)
-const cache=new Map()
-async function file(url,signal){
- const r=await fetch(url,{signal,cache:'no-store',redirect:'error',credentials:'omit'})
- check(r.ok,'V5 release unavailable. Complete deployment verification first.')
- return r.text()
+const {record,pinned}=require('../automation/v5/releases234.cjs')
+const {deploymentEvents,open}=require('./verified-v5.cjs')
+// The hosted Mainnet entry is V5. Keep the separate V4 application and
+// its original manifest importer reachable by an explicit version choice.
+function selected(c){
+ if(!c||c.family!=='Elysium')return false
+ const mode=new URLSearchParams(location.search).get('v5')
+ if(mode==='99801'||mode==='99901')return true
+ return mode===null&&c.chain===99901&&/^https?:$/.test(location.protocol)
 }
+const cache=new Map()
 async function release(c,signal){
  if(cache.has(c.chain))return cache.get(c.chain)
- const local=c.chain===99901&&localStorage.getItem('balanca.v5.verified.'+c.chain)
- const raw=local||await file('/api/v5/release?network='+c.key,signal)
- const {input,price,hashes,planHash,history,finalized}=JSON.parse(raw)
- check(input.chain===c.chain&&hashes.length===8&&new Set(hashes).size===8&&hashes.every(hash),'Incomplete V5 deployment.')
- const art=compiler(await file('/v5/compiler.json',signal))
+ const {input,price,hashes,history,finalized}=record(c.chain)
+ const url='/v5/compiler.json'
+ const res=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)]),cache:'default',credentials:'omit',redirect:'error'})
+ check(res.ok,'Cannot load the verified V5 ABI. Retry the connection.')
+ const art=compiler(await res.text())
  const plan=generate(c.key,input,art,price)
- check(planHash===plan.planHash,'Different plan.')
- if(c.key==='testnet')check(require('../automation/v5/treasury23.cjs').decode(await file('/v5/manifest.json',signal)).planHash===planHash,'Package changed.')
- if(c.chain===99801){
-  const known=require('../automation/v5/testnet-history233.json')
-  check(known.planHash===planHash&&hashes.every((h,i)=>h===known.hashes[i]),'V5 receipt set changed.')
- }
- const records=c.chain===99801?require('../automation/v5/testnet-history233.json').history:history
- const events=deploymentEvents(plan,hashes,records)
- const ref=Object.freeze({v5:true,plan,art,hashes,records,events,finalized})
+ pinned(c.chain,plan)
+ const events=deploymentEvents(plan,hashes,history)
+ const ref=Object.freeze({v5:true,plan,art,hashes,records:history,events,finalized})
  cache.set(c.chain,ref)
  return ref
 }
-function deploymentEvents(p,hashes,records){
- if(!records)return []
- check(records.length===8&&records.every((r,i)=>r.tx===hashes[i]&&r.name===p.actions[i].name&&
-  hash(r.hash)&&Number.isSafeInteger(r.height)&&r.height>0&&r.bill?.hash===r.tx),'Deployment archive mismatch.')
- return records.map((r,i)=>({height:r.height,hash:r.hash,tx:r.tx,idx:i,kind:'V5 · '+r.name,
-  body:JSON.stringify({utc:r.utc,fields:{chain:p.chain,nonce:p.actions[i].nonce,feeWei:r.bill.feeWei,
-   gasPolicy:r.bill.compliance,exceptions:r.bill.deviations,events:r.events}})})).reverse()
-}
-async function open(registry,c,signal,m){
- const {plan:p,art,hashes}=m
- check(p.chain===c.chain&&c.key===p.network&&c.wrapped===p.tokens[0]&&c.usdc===p.tokens[1],'Wrong V5 network.')
- const raw=registry.rpc(c,signal,undefined,'verify'),b=await registry.block(c,raw)
- const A=new Interface(art.AtomicAMM.abi),H=new Interface(art.AtomicMandate.abi)
- const call=grouped(raw,A,H,{...p,base:c.wrapped,usd:c.usdc})
- const read=(addr,i)=>(name,args=[])=>call('eth_call',[{to:addr,data:i.encodeFunctionData(name,args)},b.tag]).then(x=>i.decodeFunctionResult(name,x))
- const contract=(address,iface)=>({address,iface,read:read(address,iface),values:{}})
- const a=contract(p.amm,A),h=contract(p.mandate,H),T=require('../automation/v5/tokens23.cjs').resolve(c.chain)
- const s={c,plan:p,deploymentEvents:m.events,contracts:{BalancaAMM:a,HedgeMandate:h},a,h,b,raw,call}
- const checks=[]
- // A native read failure blocks proof preparation, never independent reserve inspection.
- checks.push(raw('eth_getBlockByNumber',[b.tag,false]).then(header=>{
-  check(header.hash===b.hash,'V5 checkpoint changed.')
-  return require('../automation/v5/anchor233.cjs').anchor(raw,c.chain,header)
- }).then(v=>{s.arb=v},()=>{s.arb=null}))
- for(const [addr,expected] of Object.entries({[p.amm]:p.expectedRuntime.amm,[p.proofs]:p.expectedRuntime.proofs,
-  [p.mandate]:p.expectedRuntime.mandate,[c.wrapped]:pins.code.base,[c.usdc]:pins.code.usd,...T.code})){
-  checks.push(raw('eth_getCode',[addr,b.tag]).then(x=>check(keccak256(x)===expected,'V5 runtime changed.')))
- }
- checks.push(raw('eth_getStorageAt',[c.wrapped,T.wrapSlot,b.tag]).then(v=>check(BigInt(v)===BigInt(T.wrapper),'WHYPE changed.')),
-  raw('eth_getStorageAt',[c.usdc,T.beaconSlot,b.tag]).then(v=>check(BigInt(v)===BigInt(T.beacon),'USDC changed.')),
-  raw('eth_call',[{to:T.beacon,data:'0x5c60da1b'},b.tag]).then(v=>check(BigInt(v)===BigInt(T.usdc),'USDC implementation changed.')))
- for(const [dest,names] of [[a,'base usd unit target maxSize treasury guardian recoveryAdmin reporter verifier proofs hedgeMandate roleEpoch paused proposedTreasury revision minInventory maxInventory maxGrossExposure maxSkew dailyVolumeLimit dailyVolume volumeDay FEE economicExposure referenceTime referencePrice lastHyperHeight'],
-  [h,'vault account marketId MAX_AGE reconciler witness operator position positionAt dailyLimit dailyUsed marginAt margin positionFresh riskBreach marginFresh riskConfigured nativeAligned marginDeficit minMargin maxPosition maxResidual epoch lastObservation sequence pending active expiry maxOrder']]){
-  for(const k of names.split(' '))checks.push(dest.read(k).then(([v])=>dest.values[k]=v))
- }
- for(const [side,token,dp] of [['base',c.wrapped,18],['quote',c.usdc,6]]){
-  checks.push(Promise.all(['ledger','available','reconcile'].map(k=>a.read(k,[token]))).then(([[reserves,committed,hedge,fees],[available],[actual,tracked]])=>{
-   check(available===reserves-committed-hedge&&tracked===reserves+fees&&actual>=tracked,'V5 ledger mismatch.')
-   s[side]={token,dp,symbol:side==='base'?'WHYPE':'USDC',reserves,committed,hedge,fees,available,tracked,actual}
-  }))
- }
- // The last finalized configuration receipt anchors this market even after subsequent trades.
- checks.push(Promise.all([raw('eth_getTransactionReceipt',[hashes[7]]),raw('eth_getTransactionByHash',[hashes[7]]),
-  raw('eth_getBlockByNumber',['finalized',false])]).then(async ([r,t,f])=>{
-  require('../automation/v5/treasury23.cjs').assessReceipt(p,7,hashes[7],r,t)
-  check(!m.records||m.records[7].hash===r.blockHash&&m.records[7].height===+r.blockNumber,'Changed deployment checkpoint.')
-  check(+r.blockNumber<=+f.number&&+f.number<=b.height&&
-   (await raw('eth_getBlockByNumber',[r.blockNumber,false])).hash===r.blockHash&&
-   (await raw('eth_getBlockByNumber',[f.number,false])).hash===f.hash,'Unfinalized deployment.')
- }))
- await Promise.all(checks)
- const x=a.values,y=h.values
- check(x.proofs===p.proofs&&x.hedgeMandate===p.mandate&&x.base===c.wrapped&&x.usd===c.usdc&&x.unit===10n**18n&&
-  Object.keys(p.roles).every(k=>(x[k]??y[k])===p.roles[k]||k==='operator'&&BigInt(y.operator)===0n)&&y.vault===p.amm&&y.account===p.roles.account&&y.marketId===p.genesis.marketId&&y.MAX_AGE===300n,'Unbound V5 identity.')
- check(y.riskConfigured&&x.roleEpoch===y.epoch&&x.target===BigInt(p.limits.target)&&x.maxSize===BigInt(p.limits.maxSize),'V5 risk configuration changed.')
- check((await raw('eth_call',[{to:p.proofs,data:require('ethers').id('vault()').slice(0,10)},b.tag])).toLowerCase()===
-  '0x'+p.amm.slice(2).toLowerCase().padStart(64,'0'),'V5 proof verifier detached.')
- check((await raw('eth_getBlockByNumber',[b.tag,false]))?.hash===b.hash&&!signal.aborted,'Changed checkpoint.')
- y.maxAge=y.MAX_AGE
- const {base,usd,...common}=x
- Object.assign(s,common,y,{baseLedger:s.base})
- require('./operations.cjs').fresh(s)
- return s
-}
 function project(view,row){
  const clean={...view,atomic:true,archive:null,controls:null,arb:null,error:null,market:null,nav:null,risk:null,finalityLag:null}
- if(!row||view.chain!==row.chain)return {...clean,position:null,free:null,orders:null,fills:null,matched:null}
- if(view.external?.account!==row.account)Object.assign(clean,{position:null,free:null,orders:null,fills:null,matched:null})
+ if(!row||view.chain!==row.chain)return {...clean,position:null,free:null,orders:null,fills:null,matched:null,external:null,freshL1:false}
+ if(view.observedAccount!==row.account&&view.external?.account!==row.account)Object.assign(clean,{position:null,free:null,orders:null,fills:null,matched:null,external:null,freshL1:false})
  const result=require('./operations.cjs').project({...clean,market:{address:row.address,account:row.account,height:0}},row)
- return {...result,arb:row.arb,error:view.error==='OBSERVER_UNAVAILABLE'?view.error:null,archive:{history:[],events:row.deploymentEvents||[],cursors:[]}}
+ const f=row.finalized
+ const finalityLag=f&&hash(f.hash)&&f.height<=row.height&&f.time>0&&f.time<=row.stamp?(row.stamp-f.time)/1000:null
+ return {...result,finalityLag,arb:row.arb,error:view.error,controls:view.controls,
+  archive:{history:[],events:[...(view.activity||[]),...(row.deploymentEvents||[])],cursors:[]}}
 }
 async function fetchProof(s,trader,buy,size,signal){
  check(s.arb&&BigInt(s.arb.id)===BigInt(s.c.chain)&&BigInt(s.arb.height)===BigInt(s.b.height),'V5 · ArbSys anchor not confirmed. Refresh the market.')

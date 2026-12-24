@@ -1,6 +1,7 @@
 // Narrow named service binding. The preview cannot access the default entrypoint.
 import {WorkerEntrypoint} from 'cloudflare:workers'
 import source from './state23.cjs'
+import monitor from '../activation21/v5-monitor.cjs'
 import guard from '../activation21/guards.cjs'
 import {computeAddress} from '../identity-ethers.mjs'
 const role=ROLE23,plan=source.release
@@ -17,9 +18,9 @@ export class V5Read extends WorkerEntrypoint {
    // Stagger the four diagnostic requests before taking a timestamp. There is
    // no shared market sample or cached authorization between signing roles.
    if(!flight)flight=new Promise(r=>setTimeout(r,({witness:0,reconciler:1450,reporter:2900,verifier:4350})[role]))
-    .then(()=>source.status()).finally(()=>flight=null)
+    .then(()=>typeof MONITORED_V5==='undefined'?source.status():monitor.diagnostics(plan)).finally(()=>flight=null)
    const observation=await flight
-   return {...b,identity,authorizedOnChain:observation.contract==='PAUSED_GENESIS',...observation}
+   return {...b,identity,authorizedOnChain:observation.contract==='PAUSED_GENESIS'||observation.contract==='VERIFIED_V5',...observation}
   }catch{return {...b,identity,error:'UNAVAILABLE'}}
  }
 }

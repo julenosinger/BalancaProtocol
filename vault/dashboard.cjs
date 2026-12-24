@@ -212,7 +212,7 @@ function mount(checkQuote){
   const desc=selected==='pool'?'Pool value · USDC including capital flows and indicative Hyperliquid marks':'Realized P&L · returned hedge fills only, before fees and funding'
   $('deskStrategyPlot').setAttribute('aria-label',desc+' · '+hours+'h · UTC')
   plot($('deskStrategyPlot'),points[selected],selected==='pool'?6:18,selected==='pool'?green:purple,
-   projection&&!ledger?(projection.key==='mainnet'?'No V4 deployment':'Pool data unavailable'):!history?waiting||'No verified market':
+   projection&&!ledger?(projection.atomic?'V5 ledger pending':projection.key==='mainnet'?'No V4 deployment':'Pool data unavailable'):!history?waiting||'No verified market':
    selected==='pool'?'Waiting for pool history':pnl===0n&&!points.hedge.length?'No settled fills':'Waiting for fill history')
  }
  $('plotPool').onclick=()=>{selected='pool';charts()}
@@ -268,7 +268,7 @@ function mount(checkQuote){
    const dt=document.createElement('dt'),dd=document.createElement('dd')
    dt.textContent=name;dd.textContent=v;cost.append(dt,dd)
   }
-  const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':'Check V4 quote'
+  const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':x.atomic?'Check V5 quote':'Check V4 quote'
   put('deskRiskText',reason)
   const source=!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
   put('liveQuoteStatus',invalid?'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':

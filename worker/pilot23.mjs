@@ -1,5 +1,6 @@
 // Diagnostics only. No input is forwarded to an operational signer.
 import release from '../automation/v5/testnet-history233.json' with {type:'json'}
+import mainnetRelease from '../automation/v5/mainnet-history234.json' with {type:'json'}
 const lanes=['witness','reconciler','reporter','verifier']
 const flights=new Map()
 const pick=(obj,keys)=>Object.fromEntries(keys.split(' ').flatMap(k=>{
@@ -12,7 +13,7 @@ function sanitize(role,r,p){
     r.planHash!==p.planHash||r.expected!==p.input[role])return {role,error:'PLAN_MISMATCH'}
  const identity=['MATCH','KEY_MISMATCH','NOT_CONFIGURED','INVALID_KEY','MISSING'].includes(r.identity)?r.identity:'UNVERIFIED'
  return {chain:r.chain,role,expected:p.input[role],planHash:p.planHash,identity,
-  authorizedOnChain:r.authorizedOnChain===true&&r.contract==='PAUSED_GENESIS',
+  authorizedOnChain:r.authorizedOnChain===true&&['PAUSED_GENESIS','VERIFIED_V5'].includes(r.contract),
   contract:code(r.contract),...(r.error?{error:code(r.error)}:{}),maySign:false,writes:0,
   ...pick(r,'started observedAt orders'),block:pick(r.block,'number hash time'),
   prices:pick(r.prices,'asset index szDecimals hyperChain block hash time infoAt mark oracle externalMark externalOracle funding divergenceBps agree validSpread sameEconomicSource'),
@@ -32,26 +33,23 @@ async function read(env,p,chain){
  const reasons=new Set(service?[]:['SIGNING_DISABLED'])
  for(const row of rows){
   if(row.error)reasons.add(row.error)
-  if(!row.authorizedOnChain)reasons.add('NO_VERIFIED_GENESIS')
+  if(!row.authorizedOnChain)reasons.add(main?'V5_ROLE_NOT_VERIFIED':'NO_VERIFIED_GENESIS')
   if(row.identity!=='MATCH')reasons.add(row.role.toUpperCase()+'_NOT_READY')
   for(const x of row.issues||[])reasons.add(x)
  }
- return {scope:'DIAGNOSTIC_ONLY',chain,version:'2.3.3',observations:rows,blocked:[...reasons],
+ return {scope:'DIAGNOSTIC_ONLY',chain,version:'2.3.4',observations:rows,blocked:[...reasons],
   quorumBinding:!!service,operatorBinding:!!env[main?'V5_MAINNET_OPERATOR':'V5_OPERATOR'],asOf:Date.now(),maySign:false,writes:0}
 }
 export async function pilot(req,env,ctx){
  const u=new URL(req.url)
  if(req.method!=='GET'||!['','?network=testnet','?network=mainnet'].includes(u.search))return new Response(null,{status:404})
  const main=u.search==='?network=mainnet',chain=main?99901:99801
- let p=main?null:release
- if(main&&env.MAINNET_V5_PUBLIC){
-  try{const m=JSON.parse(env.MAINNET_V5_PUBLIC);if(m.input?.chain===chain&&m.hashes?.length===8)p=m}catch{}
- }
- const key=new Request(u.origin+'/api/v5/pilot?network='+(main?'mainnet':'testnet')+'&plan='+(p?.planHash||'none')+'&version=233')
- const cache=caches.default,saved=await cache.match(key)
+ const p=main?mainnetRelease:release
+ const key=new Request(u.origin+'/api/v5/pilot?network='+(main?'mainnet':'testnet')+'&plan='+(p?.planHash||'none')+'&version=234')
+ const cache=globalThis.caches?.default,saved=await cache?.match(key)
  if(saved)return saved
  if(!flights.has(key.url))flights.set(key.url,read(env,p,chain).finally(()=>flights.delete(key.url)))
  const response=Response.json(await flights.get(key.url),{headers:{'cache-control':'public, max-age=90','X-Content-Type-Options':'nosniff'}})
- ctx.waitUntil(cache.put(key,response.clone()))
+ if(cache)ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}))
  return response
 }

@@ -45,8 +45,8 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
  const {market,account,funds,inventory,limits,controls,reconciliation}=rowsFor(x)
  dashboard.project(x,c)
  $('summaryEmpty').hidden=true
- const state=s?s.paused?'Paused':'Open at snapshot':x.key==='mainnet'?(x.atomic?'No verified V5 deployment':'No verified V4 deployment'):'Pool unavailable'
- const src=s?(s.historical?'Snapshot · ':'')+s.provider+' · #'+s.height+' · '+date(s.stamp):c.name+' · '+state
+ const state=s?s.paused?'Paused':'Open at snapshot':x.key==='mainnet'?(x.atomic?'V5 ledger check pending':'No verified V4 deployment'):'Pool unavailable'
+ const src=s?(x.atomic&&!s.provider?.startsWith('V5')?'V5 · ':'')+(s.historical?'Snapshot · ':'')+s.provider+' · #'+s.height+' · '+date(s.stamp):c.name+' · '+state
  put('protocolSource',src)
  put('positionStatus',s?reconciliation+' · Exchange observations do not grant contract protection.':state)
  put('forgeView',s?JSON.stringify(s,(_,v)=>typeof v==='bigint'?v.toString():v,2):state)
@@ -57,13 +57,22 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
   tab==='riskTab'?{...inventory,...account,...limits,...controls,...market}:tab==='eventsTab'?{'Reconciliation':reconciliation,...controls}:
   s?{...funds,...inventory,...market,...account}:market
  metrics('protocolMetrics',{Market:state,...view})
- if(s)metrics('custodyBalances',{...funds,'Dedicated account':s.account,...account})
+ if(s){
+  const owners={}
+  for(const [k,balance] of Object.entries(s.balances||{})){
+   const label=k==='treasury'?'Treasury':'Dedicated'
+   owners[label]=balance.owner
+   owners[label+' · Elysium']=unit(balance.native)+' / '+unit(balance.base,'WHYPE')+' / '+unit(balance.quote,'USDC',6)
+  }
+  metrics('custodyBalances',{...funds,...owners,'Dedicated account':s.account,...account})
+ }
  else put('custodyBalances',state+'. Wallet assets are shown separately.')
  metrics('coreMetrics',{...market,...account})
  const notes=$('protocolNotes')
- if(location.protocol==='https:'&&['testnet','mainnet'].includes(c.key)&&tab==='eventsTab'){
-  const link=element('a',notes,x.atomic?'Open separate V4 history ↗':'Open V5 history ↗')
-  link.href=(x.atomic?'/':'/?v5='+c.chain)+'#'+c.key+'/activity'
+ if(location.protocol==='https:'&&c.key==='testnet'&&['eventsTab','readTab'].includes(tab)){
+  const page=tab==='eventsTab'?'activity':'liquidity'
+  const link=element('a',notes,(x.atomic?'Open separate V4 ':'Open V5 ')+page+' ↗')
+  link.href=(x.atomic?'/':'/?v5='+c.chain)+'#'+c.key+'/'+page
  }
  element('small',notes,exchange+' · '+ext)
  if(x.arb)element('small',notes,'ArbSys · ArbOS '+x.arb.version+' · '+x.arb.id+' · #'+x.arb.height)
@@ -104,7 +113,7 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
   tr.insertCell().textContent=e.height
   tr.insertCell().textContent=rotation&&e.kind==='Mandate'?'Witness rotation · Operator revoked':labels[e.kind]||e.kind
   const link=element('a',tr.insertCell(),e.tx.slice(0,12)+'…')
-  link.href=(c.key==='testnet'?'https://testnet.elysium.kinetiq.xyz':c.explorer)+'/tx/'+e.tx
+  link.href=(c.key==='testnet'?'https://testnet.elysium.kinetiq.xyz':c.key==='mainnet'?'https://elysium.kinetiq.xyz':c.explorer)+'/tx/'+e.tx
   link.title=e.tx
   const details=element('details',tr.insertCell())
   details.dataset.log=e.tx+'/'+e.idx

@@ -30,7 +30,16 @@ const headers={
  'Content-Security-Policy':"default-src 'self'; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://testnet-rpc.elysium.kinetiq.xyz https://rpc.elysium.kinetiq.xyz https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz https://gateway-api.circle.com https://gateway-api-testnet.circle.com https://rpc.hyperliquid.xyz https://rpc.hyperliquid-testnet.xyz https://rpc.mainnet.arc.io https://rpc.testnet.arc.io; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'
 }
-const code=buildSync({stdin:{contents:`import testnetRelease from './automation/v5/testnet-history233.json'
+const style=page.split('<style>')[1].split('html{scroll-behavior')[0]
+const define={BASE_CSS:JSON.stringify(style),LIGHT_TOKENS:JSON.stringify(style.match(/body\.light\{([^}]+)\}/)[1]),
+ LOGO:JSON.stringify(page.match(/<header>.*?(<svg.*?<\/svg>)/)[1])}
+const runtime=require('../automation/v5/runtime234.cjs').reader()
+const code=buildSync({stdin:{contents:`import mainnetRelease from './automation/v5/mainnet-history234.json'
+import {center} from './worker/center234.mjs'
+import {serve} from './automation/status.mjs'
+import {v5market} from './worker/market234.mjs'
+const verifiedMarkets=${JSON.stringify(runtime)}
+import testnetRelease from './automation/v5/testnet-history233.json'
 import {guardianReceipt,feeReceipt} from './worker/guardian-receipt.cjs'
 import {quote as atomicQuote} from './worker/v5quote232.mjs'
 import {pilot} from './worker/pilot23.mjs'
@@ -43,13 +52,16 @@ import {live,market} from './worker/live.mjs'
 const files=${JSON.stringify(files)}
 export default {async scheduled(event,env){await tick(env)},async fetch(req,env,ctx){
  const path=new URL(req.url).pathname
+ if(path==='/theme.js')return serve(req,env)
+ if(path==='/automation'||path==='/operations')return center(req,env,ctx,verifiedMarkets)
  if(path==='/api/v5/guardian-receipt')return guardianReceipt(req)
  if(path==='/api/v5/fee-receipt')return feeReceipt(req)
- if(path==='/api/v5/quote')return atomicQuote(req,env)
+ if(path==='/api/v5/quote')return atomicQuote(req,env,verifiedMarkets)
+ if(path==='/api/v5/live'||path==='/api/v5/pool')return v5market(req,ctx,verifiedMarkets,env)
  if(path==='/api/v5/release'&&req.method==='GET'){
   const network=new URL(req.url).searchParams.get('network')
   const id=network==='mainnet'?99901:network==='testnet'?99801:null
-  const record=id===99901?env.MAINNET_V5_PUBLIC:id===99801?JSON.stringify(testnetRelease):null
+  const record=id===99901?JSON.stringify(mainnetRelease):id===99801?JSON.stringify(testnetRelease):null
   if(id&&record){
    const {input,hashes,price,planHash,history,gas,finalized}=JSON.parse(record)
    if(input.chain===id&&hashes?.length===8)return Response.json({input,hashes,price,planHash,history,gas,finalized},{headers:{'Cache-Control':'no-store'}})
@@ -68,5 +80,5 @@ export default {async scheduled(event,env){await tick(env)},async fetch(req,env,
  if(!['GET','HEAD'].includes(req.method)||!Object.hasOwn(files,key))return new Response(null,{status:404})
  return new Response(req.method==='HEAD'?null:files[key],{headers:{...${JSON.stringify(headers)},
  'Content-Type':(key.endsWith('.json')?'application/json':key.endsWith('.js')?'application/javascript':key.endsWith('.css')?'text/css':'text/html')+'; charset=utf-8'}})
-}}`,resolveDir:process.cwd()},bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,write:false,legalComments:'inline'})
+}}`,resolveDir:process.cwd()},define,bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,write:false,legalComments:'inline'})
 process.stdout.write(code.outputFiles[0].contents)

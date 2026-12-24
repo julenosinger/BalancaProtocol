@@ -1,6 +1,7 @@
 'use strict'
 const {getAddress,Interface}=require('ethers')
 const {fresh,abi,erc,ensure,wrapper,verifyWrap}=require('./operations.cjs')
+const Fees=require('./fees234.cjs')
 const validHash=h=>/^0x[0-9a-f]{64}$/i.test(h)&&BigInt(h)>0n
 const same=(a,b)=>a?.toLowerCase()===b?.toLowerCase()
 const title={observe:'Report market',attest:'Attest reference',wrap:'Wrap HYPE',unwrap:'Unwrap WHYPE',deposit:'Deposit',withdraw:'Withdrawal',resume:'Resume Market',pause:'Pause Market',
@@ -21,6 +22,7 @@ function journal(storage,chain,from){
   ensure(!rows.some(r=>BigInt(r.nonce)>=BigInt(p.nonce)),'Nonce already used. Refresh the wallet.')
   const row={chain,kind:p.kind,nonce:p.nonce,tx:p.tx,amm:p.amm,revision:p.revision,created:Date.now(),hash:null}
   if(p.version===5)row.version=5
+  if(p.fees)row.fees=p.fees
   if(p.atomic)row.atomic={...p.atomic,id:p.simulation}
   put(row)
   return row
@@ -105,6 +107,10 @@ async function receipt(raw,row,hash=row.hash){
  const [b,final]=await Promise.all([raw('eth_getBlockByNumber',[r.blockNumber,false]),raw('eth_getBlockByNumber',['finalized',false]).catch(()=>null)])
  ensure(same(b?.hash,r.blockHash)&&b.number===r.blockNumber,'Block changed · recovery required.')
  const reverted=r.status==='0x0'
+ if(row.fees){
+  try{next.cost=await Fees.verify(raw,next,tx,r,b)}
+  catch{next.cost={evidence:'UNRESOLVED'}}
+ }
  if(!reverted&&row.kind==='attest'){
   // V4 attest does not emit a log. Require an exact state match at inclusion.
   const args=abi.decodeFunctionData('attest',tx.input)
@@ -138,10 +144,18 @@ async function dispatch({s,p,provider,log,valid,handoff}){
  ensure(BigInt(current)===BigInt(p.nonce)&&BigInt(nonce)===BigInt(p.nonce),'Pending nonce changed. Review again.')
  ensure(head?.hash===s.b.hash&&BigInt(rev)===s.revision&&output===p.simulation,'Contract changed. Review again.')
  fresh(s)
+ if(p.fees){
+  const [gas,price,latest,balance]=await Promise.all([
+   s.raw('eth_estimateGas',[tx]),s.raw('eth_gasPrice'),s.raw('eth_getBlockByNumber',['latest',false]),s.raw('eth_getBalance',[tx.from,'latest'])])
+  const updated=Fees.estimate(gas,price,latest,balance,tx.value)
+  Fees.within(p.fees,updated)
+  ensure(BigInt(balance)>=BigInt(p.fees.worstWei)+BigInt(tx.value)&&valid(),'Balance or wallet changed. Review again.')
+  fresh(s)
+ }
  const attempt=log.reserve(s.plan?{...p,version:5}:p)
  let hash
  try{
-  hash=await handoff(provider,{method:'eth_sendTransaction',params:[{...tx,nonce:p.nonce,chainId:'0x'+p.chain.toString(16)}]})
+  hash=await handoff(provider,{method:'eth_sendTransaction',params:[{...tx,...p.fees?.fields,nonce:p.nonce,chainId:'0x'+p.chain.toString(16)}]})
   ensure(validHash(hash),'Submission uncertain · recover by hash.')
  }catch(e){
   if(Number(e.code)===4001)log.reject(attempt)

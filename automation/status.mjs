@@ -31,7 +31,7 @@ export async function inspect(env){
   ...state,cycles:rows.results.map(summary),receipts:history.results.map(r=>({tx:r.tx,finality:r.finality}))}
 }
 function page(s){
- const pins=s.grant?config.postRotation:config.pins
+ const pins=s.pins??(s.grant?config.postRotation:config.pins)
  const dedicated=pins.guardian!==pins.witness
  const mode=s.dryRun?'Dry run only':s.enabled?'One pair':'Stopped'
  const explorer=pins.chain===99801?'https://testnet.elysium.kinetiq.xyz':'https://elysium.kinetiq.xyz'
@@ -43,7 +43,7 @@ function page(s){
  const history=s.cycles.map(c=>'<tr><td>'+time(c.at)+'</td><td>'+display(c.method||c.action)+'</td><td>'+display(c.status)+'</td><td>'+display(c.reason||c.estimatedGas)+'</td></tr>').join('')
  const gas=k=>x.gas?.[k]==null?'—':units(x.gas[k],18)+' HYPE'
  const roleRows=['witness','reconciler','reporter','verifier','operator'].map(k=>{
-  const role=k==='witness'&&!dedicated?'Guardian · blocked':['witness','reconciler'].includes(k)?mode:k==='operator'&&dedicated?'Revoked':'Manual'
+  const role=s.identities?.[k]?display(s.identities[k]):k==='witness'&&!dedicated?'Guardian · blocked':['witness','reconciler'].includes(k)?mode:k==='operator'&&dedicated?'Revoked':'Manual'
   return '<tr><td>'+k[0].toUpperCase()+k.slice(1)+'<br>'+addr(pins[k])+'</td><td>'+role+'</td><td>'+gas(k)+'</td></tr>'
  }).join('')
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -56,19 +56,19 @@ function page(s){
  </style><script defer src="/theme.js"></script></head><body>
  <header><div class="row">${LOGO}<strong>Balança</strong><span class="tag">Elysium ${pins.chain===99801?'Testnet':'Mainnet'}</span></div>
  <div class="row"><select aria-label="Theme" id="theme"><option>System</option><option>Dark</option><option>Light</option></select><button id="reload">Refresh</button></div></header>
- <main><div class="row"><h1>Automation Control Center</h1><a href="https://balanca-automation-preview.julenosinger.workers.dev/">Open manual preview</a></div>
- <div class="metrics">${card('Automation',s.enabled?'One pair':'Disabled',s.dryRun?'Dry run · No signing':mode)}${card('Market',x.paused?'Paused':'Unverified',x.block?'Block '+Number(x.block):'Awaiting a verified read')}
- ${card('Protection',validity,time(x.validUntil?x.validUntil*1000:null))}${card('Free margin',x.available!=null?units(x.available,6)+' USDC':'—','Minimum 10 USDC')}</div>
+ <main><div class="row"><h1>Automation Control Center</h1><a href="https://balanca-automation-preview.julenosinger.workers.dev/${s.pins?'?v5='+pins.chain+'#'+(pins.chain===99901?'mainnet':'testnet')+'/liquidity':''}">Open manual preview</a></div>
+ <div class="metrics">${card('Automation',s.enabled?'One pair':'Disabled',s.dryRun?'Dry run · No signing':mode)}${card('Market',x.paused?'Paused':x.paused===false?'Open':'Unverified',x.block?'Block '+Number(x.block):'Awaiting a verified read')}
+ ${card('Protection',validity,time(x.validUntil?x.validUntil*1000:null))}${card('Free margin',x.available!=null?units(x.available,6)+' USDC':'—',s.pins?'Minimum '+units(x.minMargin,6)+' USDC':'Minimum 10 USDC')}</div>
  <div class="grid"><section><h2>Signer policies</h2><div class="scroll"><table><thead><tr><th>Role</th><th>Mode</th><th>Gas at last check</th></tr></thead>
  <tbody>${roleRows}</tbody></table></div><p class="dim">${dedicated?'Dedicated Witness.':'The pinned Witness is also the Guardian.'} ${s.enabled?'Single observation pair.':'Signing and broadcasting are disabled.'}</p></section>
  <section><h2>Read-only monitoring</h2>${line('Last successful cycle',time(s.lastOK))}${line('Next check',time(s.next))}
  ${line('Last read state',x.state)}${line('Circuit breaker',s.breaker||'Not evaluated')}${line('Last error',s.lastError?s.lastError.code+' · '+time(s.lastError.at):'—')}
- ${line('Local audit',s.auditPending?'Waiting for D1':s.busy?'Reading':'Idle')}${line('Emergency stop',s.emergency?'Stopped':'Monitoring permitted')}</section></div>
+ ${line('Local audit',s.auditPending?'Waiting for D1':s.busy?'Reading':'Idle')}${line('Emergency stop',s.emergency==null?'Unverified':s.emergency?'Stopped':'Monitoring permitted')}</section></div>
  <div class="grid"><section><h2>Position evidence</h2>${line('Contract sequence',x.sequence)}${line('Recorded position',x.position==null?'—':units(x.position,18)+' HYPE')}
  ${line('Hyperliquid Info',time(x.infoAt))}${line('External HyperEVM L1Read',time(x.nativeAt))}${line('Pending Witness deadline',time(x.firstUntil?x.firstUntil*1000:null))}
  ${line('Info position',x.infoPosition==null?'—':units(x.infoPosition,18)+' HYPE')}${line('L1Read position',x.nativePosition==null?'—':units(x.nativePosition,18)+' HYPE')}
  ${line('Simulation block',x.simulationBlock?Number(x.simulationBlock):'—')}${line('Confirmed / pending nonce',x.nonce==null?'—':x.nonce+' / '+x.pendingNonce)}
- ${line('Gas ceiling per simulation','500,000')}${line('Daily write allowance',s.enabled?'1 per role':'0')}${line('Engine submissions',s.dryRun?'None · dry run only':s.receipts.length+' recorded hashes')}
+ ${s.pins?line('Accounted WHYPE',units(x.inventory,18))+line('Accounted USDC',units(x.usd,6))+line('Net HYPE at last cycle',units(x.net,18))+line('Proposed hedge change · no order',units(x.proposal,18)):line('Gas ceiling per simulation','500,000')}${line('Daily write allowance',s.enabled?'1 per role':'0')}${line('Engine submissions',s.dryRun?'None · dry run only':s.receipts.length+' recorded hashes')}
  <p>AMM ${addr(pins.amm)} · HedgeMandate ${addr(pins.mandate)}</p></section>
  <section><h2>Historical receipts</h2>${s.receipts.map(r=>/^0x[0-9a-f]{64}$/.test(r.tx)?'<p><a href="'+explorer+'/tx/'+r.tx+'">'+r.tx.slice(0,12)+'…</a> · '+display(r.finality)+'</p>':'').join('')||'<p>Awaiting verification</p>'}
  <hr><details><summary>Emergency stop procedure</summary><p>Only an authorized Cloudflare administrator can stop monitoring. Use the dedicated D1 control in the rollback guide, then check this page. No public control can enable signing.</p></details></section></div>

@@ -21,14 +21,14 @@ async function verifyWrap(s,tag){
  return implementation
 }
 async function wrap(s,from,n){
- ensure(from===s.treasury&&n>0n&&n<=uint128,'Connect the Treasury and enter the HYPE amount.')
+ ensure((from===s.treasury||s.plan&&getAddress(from)!==ZeroAddress)&&n>0n&&n<=uint128,s.plan?'Connect a verified wallet and enter the HYPE amount.':'Connect the Treasury and enter the HYPE amount.')
  const implementation=await verifyWrap(s,s.b.tag)
  return {kind:'wrap',tx:{from,to:s.base.token,data:wrapper.encodeFunctionData('deposit'),value:toQuantity(n)},implementation,
   detail:{Effect:'Wrap native HYPE in this wallet only. No AMM deposit, token approval or market activation.',
    Receive:fmt(n)+' WHYPE',Recipient:from,Implementation:implementation}}
 }
 async function unwrap(s,from,n){
- ensure(from===s.treasury&&n>0n&&n<=uint128,'Connect the Treasury and enter the WHYPE amount.')
+ ensure((from===s.treasury||s.plan&&getAddress(from)!==ZeroAddress)&&n>0n&&n<=uint128,s.plan?'Connect a verified wallet and enter the WHYPE amount.':'Connect the Treasury and enter the WHYPE amount.')
  const [implementation,w]=await Promise.all([verifyWrap(s,s.b.tag),wallet(s,'base',from,false)])
  ensure(w.balance>=n,'Insufficient wallet balance.')
  return {kind:'unwrap',tx:{from,to:s.base.token,data:wrapper.encodeFunctionData('withdraw',[n]),value:'0x0'},implementation,
@@ -48,8 +48,8 @@ function amount(text,dp){
  ensure(n>0n&&n<=uint128,'Amount must be positive and fit uint128.')
  return n
 }
-const fields='paused proposedTreasury revision minInventory maxInventory maxGrossExposure maxSkew dailyVolumeLimit FEE'.split(' ')
-const riskFields='position positionAt marginFresh nativeAligned marginDeficit minMargin maxPosition maxResidual dailyLimit dailyUsed marginAt margin first pending epoch sequence operator positionFresh riskBreach witness'.split(' ')
+const Fees=require('./fees234.cjs')
+const {fresh,readProjection,fields}=require('./verified-v5.cjs')
 async function prefill(call,block,c,rows,build){
  const {address,codeHash}=require('../automation/group.cjs')
  const {aggregate}=require('../worker/aggregate.mjs')
@@ -131,9 +131,6 @@ function preview(s,side,action,w,n){
   residual:s.marginFresh&&s.nativeAligned&&s.positionAt>0n&&s.b.time/1000<=Number(s.positionAt+300n)?inventory+s.position:null,
   approval:action==='deposit'&&w.allowance<n}
 }
-function fresh(s,now=Date.now()){
- ensure(s.b.time<=now+2000&&now<s.b.time+15000,'Evidence expired · refresh the review.')
-}
 function manual(s,from,action,params=[]){
  const reason=permission(s,from,action)
  ensure(!reason,reason)
@@ -158,6 +155,10 @@ function approval(s,from,v,allowance,required){
 }
 async function reserve(s,from,side,action,n,approve){
  const w=await wallet(s,side,from,action==='deposit'),p=preview(s,side,action,w,n),v=s[side]
+ if(approve&&s.plan){
+  ensure(from===s.treasury&&action==='deposit'&&p.approval&&n<=p.ceiling,'Review amount, wallet balance and Treasury permission.')
+  return approval(s,from,v,w.allowance,n)
+ }
  ensure(!p.reason,p.reason)
  if(approve){
   ensure(action==='deposit'&&p.approval,'Approval is only for an insufficient deposit allowance.')
@@ -210,22 +211,10 @@ async function simulate(s,plan){
  ensure(BigInt(gas)>0n&&BigInt(price)>0n&&BigInt(balance)>=BigInt(gas)*BigInt(price)+BigInt(tx.value),'Insufficient native gas balance.')
  ensure(/^0x[0-9a-f]+$/i.test(nonce),'Invalid pending nonce.')
  fresh(s)
- return {...plan,gas,price,balance,nonce,simulation:out,chain:s.c.chain,amm:s.a.address,revision:String(s.revision),block:s.b}
+ const fees=s.plan?Fees.estimate(gas,price,header,balance,tx.value):null
+ return {...plan,...(fees?{fees}:{}),gas,price,balance,nonce,simulation:out,chain:s.c.chain,amm:s.a.address,revision:String(s.revision),block:s.b}
 }
 // Recompute the public reserve projection after inclusion while the finalized index catches up.
-async function readProjection(s){
- const state={...s.a.values,amm:s.a.address,market:s.h.values.marketId,mandate:s.h.address,account:s.h.values.account,
-  maxAge:s.h.values.maxAge,reconciler:s.h.values.reconciler}
- for(const k of fields)state[k]=s[k]
- await Promise.all(riskFields.map(async k=>{
-  if(k==='first')state.firstAt=(await s.h.read(k)).observedAt
-  else state[k]=s[k]??(await s.h.read(k))[0]
- }))
- state.dailyVolume=(await s.a.read('dailyVolume'))[0]
- ensure((await s.raw('eth_getBlockByNumber',[s.b.tag,false]))?.hash===s.b.hash,'Changed reserve checkpoint.')
- return {deploymentEvents:s.deploymentEvents,arb:s.arb,address:s.a.address,account:state.account,base:s.base,quote:s.quote,target:s.target,fee:s.FEE,minimum:s.minMargin,cap:s.maxSize,
-  height:s.b.height,stamp:s.b.time,paused:s.paused,state,provider:s.plan?'V5 · Elysium RPC':'Elysium RPC',chain:s.c.chain,hash:s.b.hash}
-}
 function project(x,m,now=Date.now()){
  if(!x||!m||m.chain!==x.chain||!x.market||m.address!==x.market.address||m.account!==x.market.account||
   m.height<=x.market.height||m.stamp>now+2000)return x
