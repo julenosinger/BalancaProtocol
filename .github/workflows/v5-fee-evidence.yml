@@ -5,6 +5,7 @@ on:
     paths:
       - 'automation/test/guardian233b.*'
       - 'automation/test/history233b.test.cjs'
+      - 'automation/test/v4-history233b.cjs'
       - 'automation/v5/history233b.cjs'
       - 'worker/guardian-receipt.cjs'
       - '.github/workflows/v5-fee-evidence.yml'
@@ -27,8 +28,6 @@ jobs:
       - name: Offline unit tests
         if: always()
         run: |
-          git ls-files | grep -Ei '(test[.]|test.*[.]cjs|capture|manifest|fixture|history|[.]json$|vault/)' | grep -v '^automation/test/'
-          node --test $(git ls-files '*.test.cjs' '*.test.js' '*.test.mjs' | grep -v '^automation/')
           node --test automation/test/*.test.cjs
       - name: Build the public preview
         if: always()
@@ -36,42 +35,6 @@ jobs:
           node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
           node --check "$RUNNER_TEMP/preview.mjs"
           sha256sum "$RUNNER_TEMP/preview.mjs"
-      - uses: actions/checkout@v4
-        if: always()
-        with:
-          persist-credentials: false
-          ref: 41bc9c5f689b762ea7753ab20651925eba644c85
-          path: prior
-      - name: Verify the public preview release delta against the previously published bundle
-        if: always()
-        run: |
-          ln -s "$PWD/vault/node_modules" prior/vault/node_modules
-          (cd prior && node worker/build.cjs) > "$RUNNER_TEMP/prior.mjs"
-          cd "$RUNNER_TEMP"
-          node <<'CHECK'
-          const fs=require('fs'),hash=s=>require('crypto').createHash('sha256').update(s).digest('hex')
-          const a=fs.readFileSync('prior.mjs','utf8'),b=fs.readFileSync('preview.mjs','utf8')
-          if(hash(a)!=='eab8175bb90d7a7862fbabc978a4f4205fe266a33bd47f5369842b840624ebb8')throw Error('wrong baseline')
-          const index=new Map(),parts=[]
-          for(let i=0;i+24<a.length;i+=12)index.set(a.slice(i,i+24),i)
-          let p=0
-          for(let i=0;i<b.length;){
-            const x=index.get(b.slice(i,i+24))
-            if(x==null){i++;continue}
-            let start=i,j=x
-            while(start>p&&j&&a[j-1]===b[start-1]){start--;j--}
-            if(start>p)parts.push(b.slice(p,start))
-            let len=24
-            while(x+len<a.length&&a[x+len]===b[i+len])len++
-            parts.push([j,x+len]);i+=len;p=i
-          }
-          if(p<b.length)parts.push(b.slice(p))
-          if(parts.map(v=>Array.isArray(v)?a.slice(...v):v).join('')!==b)throw Error('delta mismatch')
-          const result=require('zlib').gzipSync(JSON.stringify(parts),{level:9}).toString('base64')
-          console.log('PREVIEW_SHA',hash(b),'size',b.length,'public patch bytes',result.length)
-          if(result.length>360000)throw Error('Use full build')
-          for(let i=0;i<result.length;i+=3500)console.log('PUBLIC_ASSET_DIFF',i,result.slice(i,i+3500))
-          CHECK
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -116,3 +79,71 @@ jobs:
             python3 "$file.browser.py" || failed=1
           done
           exit "$failed"
+      - uses: actions/checkout@v4
+        with:
+          ref: 41bc9c5f689b762ea7753ab20651925eba644c85
+          path: previous
+          persist-credentials: false
+      - name: Reconstruct archived V4 test inputs from the original contracts
+        run: |
+          echo "BALANCA_MANIFEST=$RUNNER_TEMP/contracts.json" >> "$GITHUB_ENV"
+          echo "RPC_CAPTURE=$RUNNER_TEMP/history.json" >> "$GITHUB_ENV"
+      - run: node automation/test/v4-history233b.cjs
+      - name: Application and historical V4 tests
+        run: node --test *.test.cjs vault/replay.test.cjs
+      - name: V4 browser suites
+        run: |
+          python3 verify.browser.py
+          python3 position.browser.py
+      - name: Compare against the pre-hotfix application on the same browser
+        run: |
+          (cd previous && python3 automation/test/visual.py "$RUNNER_TEMP/before")
+          python3 automation/test/visual.py "$RUNNER_TEMP/after" "$RUNNER_TEMP/before"
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 @metamask/providers@22 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+      - name: Compare published assets with this build and check the fixed public evidence route
+        run: |
+          node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
+          node --input-type=module <<'JS'
+          import {createHash} from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const {default:worker}=await import(process.env.RUNNER_TEMP+'/preview.mjs')
+          const origin='https://balanca-automation-preview.julenosinger.workers.dev'
+          const digest=async r=>createHash('sha256').update(new Uint8Array(await r.arrayBuffer())).digest('hex')
+          for(const path of ['/v5/mainnet','/v5/testnet','/v5/deploy.js','/v5/manifest.json','/v5/compiler.json','/']){
+           const live=await fetch(origin+path,{redirect:'error'})
+           const ref=await worker.fetch(new Request(origin+path))
+           assert(live.ok&&ref.ok,path)
+           const sha=await digest(live)
+           assert.equal(sha,await digest(ref),path)
+           console.log(path,sha)
+          }
+          const r=await fetch(origin+'/api/v5/guardian-receipt',{redirect:'error'})
+          console.log('Fixed explorer lookup HTTP',r.status)
+          assert(r.ok)
+          const v=await r.json()
+          assert.equal(v.transactionHash,'0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55')
+          assert.equal(+v.gasUsed,106853)
+          assert.equal(+v.effectiveGasPrice,500010000)
+          console.log('Explorer',+v.blockNumber,+v.effectiveGasPrice,+v.gasUsed)
+          JS
+      - name: Live preview navigation on both networks
+        if: always()
+        run: node automation/test/tabs233.cjs "$RUNNER_TEMP/tabs"
+      - name: Read-only Testnet history on published assistant
+        if: always()
+        run: node automation/test/public233.cjs "$RUNNER_TEMP/testnet" --reload
