@@ -87,3 +87,25 @@ test('233b receipt lookup is read-only, forwards no arguments, and strips extra 
  const rows=await Promise.all([1,2].map(async()=> (await guardianReceipt(new Request(u))).json()))
  assert.equal(count,1);assert(H.evidenceMatches(rows[0]));assert(!JSON.stringify(rows).includes('private'))
 })
+test('233b explorer outage permits only the exact historical debit and a separate Alchemy finality anchor',async t=>{
+ t.mock.method(F,'binds',()=>true)
+ const prev={number:'0x'+(tx.block-1).toString(16),hash:tx.inputHash}
+ const head={number:'0x'+tx.block.toString(16),hash:tx.blockHash,parentHash:prev.hash,baseFeePerGas:ref.base,transactions:[null,tx.hash]}
+ const f={number:'0x'+m.finalized.number.toString(16),hash:m.finalized.hash,timestamp:'0x1'}
+ const c={source:'Alchemy',scope:'HISTORICAL_ONLY',chain:99901,maySign:false,writes:0,finalized:f}
+ const response=[99901,prev,head,f,53427568530001n,2n,1n,3n]
+ let reads=0
+ const attempt=(changes={},anchor=c,other=null)=>{
+  const debitRead=async q=>{reads++;return q.length===2?[prev,head]:Object.assign(response.slice(),changes)}
+  return H.settle(p,2,tx.hash,bad,ref,entry,[1,1],{feeProof:async()=>other,debitRead,checkpoint:async()=>anchor})
+ }
+ const x=await attempt()
+ assert.equal(x.feeWei,tx.feeWei);assert.equal(x.projection.explorerWei,null)
+ assert.equal(reads,2)
+ await assert.rejects(attempt({},c,{...third,gasUsed:1}),/GAS_EVIDENCE_CONFLICT/)
+ assert.equal(reads,2)
+ for(const patch of [{0:99801},{4:53427568530000n},{5:1n},{7:4n},{3:head},{2:{...head,parentHash:tx.hash}}])
+  await assert.rejects(attempt(patch),/GAS_EVIDENCE_CONFLICT/)
+ for(const diff of [{writes:1},{chain:99801},{source:'Other'},{finalized:{...f,number:'0x1'}}])
+  await assert.rejects(attempt({},{...c,...diff}),/GAS_EVIDENCE_CONFLICT/)
+})

@@ -27,8 +27,8 @@ jobs:
       - name: Offline unit tests
         if: always()
         run: |
-          git ls-files | grep -E '(manifest|replay|capture|[.]test[.]cjs|[.]browser[.])' | grep -v '^automation/test/'
-          node --test $(git ls-files '*.test.cjs' | grep -v '^automation/')
+          git ls-files | grep -Ei '(test[.]|test.*[.]cjs|capture|manifest|fixture|history|[.]json$|vault/)' | grep -v '^automation/test/'
+          node --test $(git ls-files '*.test.cjs' '*.test.js' '*.test.mjs' | grep -v '^automation/')
           node --test automation/test/*.test.cjs
       - name: Build the public preview
         if: always()
@@ -86,7 +86,10 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: stable
-      - run: forge test --root automation/v5
+      - run: |
+          node automation/v5/derive.cjs
+          cd automation/v5
+          forge test --use 0.8.30
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 12

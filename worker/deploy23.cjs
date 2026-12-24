@@ -108,9 +108,10 @@ function onFeeRead(message){
  const label=/^rabby(?: wallet)?$/i.test(wallet)?'Rabby (wallet RPC)':/^metamask$/i.test(wallet)?'MetaMask (wallet RPC)':'Wallet RPC'
  el.textContent=message.replaceAll('Wallet RPC',label)
 }
-const options={progress,async feeProof(){
+const options={progress,debitRead:publicRead,async feeProof(){
  const r=await fetch('/api/v5/guardian-receipt',{cache:'no-store',credentials:'omit',
-  redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9500)})
+  redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9500)}).catch(()=>null)
+ if(!r||[429,502,503,504].includes(r.status))return null
  check(r.ok,'UNPROVEN_GAS_FIELDS')
  return r.json()
 },async checkpoint(){

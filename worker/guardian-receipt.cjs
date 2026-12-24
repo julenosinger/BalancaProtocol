@@ -9,10 +9,11 @@ async function lookup(){
  const res=await fetch(url,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(6500)})
  if(!res.ok)throw Error()
  const body=await res.json(),r=body?.result
- if(body?.error||r?.transactionHash!==hash||!/^0x[0-9a-f]{64}$/.test(r.blockHash))throw Error()
+ if(body?.error||!r)throw Error()
+ if(r.transactionHash!==hash||!/^0x[0-9a-f]{64}$/.test(r.blockHash))return null
  const row={transactionHash:hash,blockHash:r.blockHash}
  for(const k of ['transactionIndex','blockNumber','gasUsed','effectiveGasPrice','status']){
-  if(typeof r[k]!=='string'||!/^0x[0-9a-f]{1,64}$/i.test(r[k]))throw Error()
+  if(typeof r[k]!=='string'||!/^0x[0-9a-f]{1,64}$/i.test(r[k]))return null
   row[k]=r[k]
  }
  return row
@@ -24,7 +25,8 @@ async function guardianReceipt(req){
    until=Date.now()+10000
    flight=lookup()
   }
-  return Response.json(await flight,{headers})
+  const row=await flight
+  return row?Response.json(row,{headers}):Response.json({error:'INVALID_EVIDENCE'},{status:409,headers})
  }catch{return Response.json({error:'EXPLORER_UNAVAILABLE'},{status:503,headers})}
 }
 module.exports={guardianReceipt}
