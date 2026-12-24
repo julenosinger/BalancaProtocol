@@ -1,0 +1,260 @@
+{
+  "branch": "feature/autonomous-protocol-engine",
+  "base": "23a4ec634cdeb787a6ef381458b06eb3c49ee5cd",
+  "code": "54469c10f278b6af8f1e6642e757ada2cb7bbab6",
+  "ci": "https://github.com/julenosinger/BalancaProtocol/actions/runs/51496660580",
+  "preview": {
+    "name": "balanca-automation-preview",
+    "number": 32,
+    "version": "50385978-19b2-4df5-b6ea-28890fc97b35",
+    "deployment": "cbf281c3-3766-4b86-a41c-e658b4ae0749",
+    "sha256": "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0",
+    "assistantJsSha256": "9d7929e91d0527a6f00eb08ff26126f2ecd167adf8214d43d46f2d7b61c84b75",
+    "unchangedBindings": [
+      "DB",
+      "LIVE",
+      "MAINNET_STATUS",
+      "TESTNET_STATUS",
+      "V5_RECONCILER",
+      "V5_REPORTER",
+      "V5_VERIFIER",
+      "V5_WITNESS"
+    ]
+  },
+  "chain": 99901,
+  "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+  "treasury": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+  "occurrence": {
+    "wallet": "Rabby, owner-reported EIP-1193 observations",
+    "step": 7,
+    "walletReceiptWei": "500100000",
+    "walletTransactionGasPriceWei": "500100001",
+    "publicReceiptWei": "500100001",
+    "explorerReceiptWei": "500100001",
+    "baseWei": "500100000",
+    "signedPriorityWei": "1",
+    "effectiveWei": "500100001",
+    "differenceWei": "118207",
+    "debitWei": "59115320818207",
+    "inclusionHash": "0x54669d514f49025e28f0d3bdcc0fe3343c8321d894a5ab8d345dc97c808a6a85",
+    "earlierAlchemyHeight": 30318173,
+    "verifiedCheckpoint": {
+      "height": 30333656,
+      "hash": "0x7f263de3b4d5a258c690ebbea4e4d11aefa77c1cccf6ed3a36f43ad32f8de2c5"
+    },
+    "v31Workerd": "Rejected redirect mode before outbound call. Explorer unavailable. Debit fallback requires an independent finalized header covering inclusion.",
+    "v32Preview": "HTTP 200, exact receipt from fixed explorer. RPC projection corrected only after finalized inclusion and signed fields matched."
+  },
+  "maxWeiPerGas": "600000000",
+  "ceilingWei": "9840000000000000",
+  "afterSeven": {
+    "costWei": "6215101114348207",
+    "remainingWei": "3624898885651793",
+    "beforeEighthTx": {
+      "check": "eth_call and eth_estimateGas only",
+      "nonce": 7,
+      "action": "configure",
+      "ciBlock": 30341631,
+      "estimateGas": 69883,
+      "displayedPriceWei": "500350000",
+      "replayScope": "Reported base-only receipts copied onto public RPC reads for steps 3, 4 and 7. No access to the owner's wallet."
+    }
+  },
+  "records": [
+    {
+      "step": 1,
+      "nonce": 0,
+      "hash": "0x46c8a9749f7f297ceb31e31726ddd6e6ab3edb1f8430fb6e5834d87e6df75cc7",
+      "action": "AtomicAMM",
+      "block": 30173250,
+      "status": 1,
+      "gasUsed": 8197095,
+      "signedCapWei": "715000000",
+      "effectiveWei": "500100000",
+      "paidWei": "4099367209500000",
+      "signedCapExceeded": true,
+      "ownerAcknowledgedDeviation": true
+    },
+    {
+      "step": 2,
+      "nonce": 1,
+      "hash": "0xddfd85edf821f4a6fc33ee6afb93ed3d38ca0abc635cdc6db472ee61aa83d17c",
+      "action": "AtomicMandate",
+      "block": 30188071,
+      "status": 1,
+      "gasUsed": 3808324,
+      "signedCapWei": "715300000",
+      "effectiveWei": "500000000",
+      "paidWei": "1904162000000000",
+      "signedCapExceeded": true,
+      "ownerAcknowledgedDeviation": true
+    },
+    {
+      "step": 3,
+      "nonce": 2,
+      "hash": "0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+      "action": "setGuardians",
+      "block": 30199684,
+      "status": 1,
+      "gasUsed": 106853,
+      "signedCapWei": "715100000",
+      "effectiveWei": "500010000",
+      "paidWei": "53427568530000",
+      "signedCapExceeded": true,
+      "ownerAcknowledgedDeviation": true
+    },
+    {
+      "step": 4,
+      "nonce": 3,
+      "hash": "0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+      "action": "setLimits",
+      "block": 30287406,
+      "status": 1,
+      "gasUsed": 51550,
+      "signedCapWei": "715100000",
+      "effectiveWei": "500010000",
+      "paidWei": "25775515500000",
+      "signedCapExceeded": true,
+      "ownerAcknowledgedDeviation": true
+    },
+    {
+      "step": 5,
+      "nonce": 4,
+      "hash": "0x4502500ccf4f63d47f1f5b292e2d87980cb16330a2a7cdb2b28408fe4ccd357f",
+      "action": "setRisk",
+      "block": 30303211,
+      "status": 1,
+      "gasUsed": 83310,
+      "signedCapWei": "715100000",
+      "effectiveWei": "500000000",
+      "paidWei": "41655000000000",
+      "signedCapExceeded": true,
+      "ownerAcknowledgedDeviation": true
+    },
+    {
+      "step": 6,
+      "nonce": 5,
+      "hash": "0x060bcb7125dcbafe189768349ddb8a6eb1a242ed29150f7279aa1c08cbdb592c",
+      "action": "bindMandate",
+      "block": 30305044,
+      "status": 1,
+      "gasUsed": 63197,
+      "signedCapWei": "715000000",
+      "effectiveWei": "500000000",
+      "paidWei": "31598500000000",
+      "signedCapExceeded": true,
+      "ownerAcknowledgedDeviation": true
+    },
+    {
+      "step": 7,
+      "nonce": 6,
+      "hash": "0x097e824c8a2edb9e3aa3088d533d998f974e388119757ec7d236cc312d7894fa",
+      "action": "rotateObserver",
+      "block": 30319672,
+      "status": 1,
+      "gasUsed": 118207,
+      "signedCapWei": "715200000",
+      "effectiveWei": "500100001",
+      "paidWei": "59115320818207",
+      "signedCapExceeded": true,
+      "ownerAcknowledgedDeviation": true
+    },
+    {
+      "step": 8,
+      "nonce": 7,
+      "hash": "0xd2f78eed67f4638f98fb74536937c997e63e3e4e5e6fdde1d5c5803623b6f848",
+      "action": "configure",
+      "block": 30343613,
+      "status": 1,
+      "gasUsed": 69025,
+      "signedCapWei": "715000000",
+      "effectiveWei": "500050000",
+      "paidWei": "34515951250000",
+      "signedCapExceeded": true,
+      "ownerAcknowledgedDeviation": null
+    }
+  ],
+  "afterEight": {
+    "blockHash": "0xd1d7819f598070b2a70e0cd176dc16a3b1cb8dcd50e702cf8c1db68e9aca05d5",
+    "included": "2026-12-24T00:08:40-03:00",
+    "dataHash": "0xfe692b3d2c5480c9cbb6dde351e8a6a1966f4b31ef2788f3a67cc6e8f9014f24",
+    "costWei": "6249617065598207",
+    "remainingWei": "3590382934401793",
+    "paused": true,
+    "operator": "0x0000000000000000000000000000000000000000",
+    "revision": 5,
+    "epoch": 1,
+    "sequence": 1,
+    "accountedBase": "0",
+    "accountedUSDC": "0",
+    "debitWei": "34515951250000",
+    "gasLimit": 104823,
+    "priorityWei": "0",
+    "event": "Mandate(0x0000000000000000000000000000000000000000,0,0)",
+    "evidence": [
+      "public RPC",
+      "Elysium explorer",
+      "Cloudflare preview receipt endpoint",
+      "reconstructed signed transaction and sender",
+      "Treasury debit over adjacent heights",
+      "ABI event and state at inclusion"
+    ],
+    "nonceBefore": 7,
+    "nonceAfter": 8,
+    "explorer": "https://elysium.kinetiq.xyz/tx/0xd2f78eed67f4638f98fb74536937c997e63e3e4e5e6fdde1d5c5803623b6f848",
+    "afterNonceAdvanceReview": "Stopped with live and pending nonce 8, no request to wallet",
+    "earlierFinalityCheck": {
+      "block": 30333656,
+      "result": "FINALITY_NOT_VERIFIED"
+    },
+    "finality": {
+      "status": "FINALIZED",
+      "included": 30343613,
+      "index": 1,
+      "observedHead": 30350059,
+      "safe": 30349209,
+      "finalized": 30349209,
+      "hash": "0x73a747e8d34123d32867fdcb1a9d36fbc5158a16b7fcc5957f800056187742e9",
+      "checks": [
+        "Elysium Mainnet RPC finalized and safe tags",
+        "Elysium explorer proxy block by finalized and safe tags",
+        "agreement on finalized height and hash",
+        "canonical inclusion at original height and transaction index"
+      ],
+      "acknowledgment": "No owner acknowledgment recorded for step 8. This does not change the execution result or the authorization ceiling.",
+      "observedHeadTime": "2026-12-24T00:25:57-03:00"
+    },
+    "readOnlyReview": {
+      "block": 30350313,
+      "complete": true,
+      "submittedByTest": false,
+      "method": "T.review with 8 hashes and published preview fee-receipt service",
+      "historicalDeviations": [
+        "SIGNED_PRICE_CAP"
+      ],
+      "ownerReportedWalletReadReplayedOnSteps": [
+        3,
+        4,
+        7
+      ]
+    }
+  },
+  "checks": {
+    "nodeApp": 254,
+    "nodeAutomation": 612,
+    "foundry": 50,
+    "fuzz": 1024,
+    "invariantCalls": 2048,
+    "browserSuites": 10,
+    "anvilCeremonies": 6,
+    "visualComparisons": 128,
+    "visualDifferences": 0,
+    "testnetPublished": "8 live receipts, 2 reviews per EIP-1193 test adapter (Rabby and MetaMask), controlled receipt price deviations and zero sends.",
+    "signedByAgent": 0,
+    "sentByAgent": 0,
+    "mainnetPublished": "The seven existing transactions were reconciled. With live and pending nonces both 8, the review did not prepare a duplicate at nonce 7.",
+    "mainnetManualExtension": "Browser diagnostics supplied by owner. No access to operator's local browser session or roles file.",
+    "publication": "Preview 32, Cloudflare source SHA-256 matches CI and local artifact, production untouched. /v5/deploy.js matches in both networks."
+  },
+  "ciAfter": "https://github.com/julenosinger/BalancaProtocol/actions/runs/51498521510"
+}
