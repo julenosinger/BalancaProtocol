@@ -1,0 +1,33 @@
+name: V5 receipt integrity
+on:
+  push:
+    branches: [feature/autonomous-protocol-engine]
+    paths:
+      - 'automation/test/guardian233b.public.cjs'
+      - 'automation/test/history233b.test.cjs'
+      - 'automation/v5/history233b.cjs'
+      - 'worker/guardian-receipt.cjs'
+permissions:
+  contents: read
+jobs:
+  receipt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - name: Verify deployment receipt on two public paths
+        run: node automation/test/guardian233b.public.cjs
+      - name: Offline unit tests and preview build
+        if: always()
+        run: |
+          node --test *.test.cjs
+          node --test automation/test/*.test.cjs
+          node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
+          node --check "$RUNNER_TEMP/preview.mjs"
+          sha256sum "$RUNNER_TEMP/preview.mjs"
