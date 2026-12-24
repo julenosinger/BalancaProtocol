@@ -8,7 +8,8 @@ import C from '../vault/verified-v5.cjs'
 import Releases from '../automation/v5/releases234.cjs'
 import {benchmark} from './stress233.mjs'
 
-const inflight=new Map()
+import {lane} from './read-lease234.mjs'
+const coalesce=lane()
 const headers={'Content-Type':'application/json','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}
 const encode=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v)
 export async function ledger(c,pack,signal,client){
@@ -57,12 +58,17 @@ export async function controls(service,p){
 // bodies, binding exceptions, request data or transport URLs.
 export function ledgerFailure(e){
  if(e?.name==='TimeoutError'||e?.name==='AbortError')return 'RPC_TIMEOUT'
+ if(e?.message==='READ_EXPIRED'||e?.message==='READ_INTERRUPTED'||e?.message==='Aborted')return 'RPC_TIMEOUT'
  if(e?.temporary)return 'RPC_THROTTLED'
  if(e?.message==='Invalid or stale block'||e?.message==='Evidence expired · refresh the review.')return 'STALE_BLOCK'
  if(['REORG','V5 checkpoint changed.','Changed checkpoint.','Changed deployment checkpoint.'].includes(e?.message))return 'REORG'
  if(['V5 runtime changed.','WHYPE changed.','USDC changed.','USDC implementation changed.'].includes(e?.message))return 'BYTECODE_MISMATCH'
  if(['BAD_BATCH','BATCH_SIZE','BYTECODE_MISMATCH','EVENT_MISMATCH','TRANSACTION_MISMATCH','BAD_GAS_EVIDENCE','GAS_EVIDENCE_CONFLICT'].includes(e?.message))return e.message
  if(e?.message==='Unfinalized deployment.')return 'FINALITY_UNAVAILABLE'
+ if(e?.name==='TypeError')return 'RPC_INVALID_RESPONSE'
+ if(e?.message==='V5 ledger mismatch.')return 'LEDGER_MISMATCH'
+ if(e?.message==='Unbound V5 identity.')return 'IDENTITY_MISMATCH'
+ if(e?.message==='V5 risk configuration changed.')return 'RISK_CONFIG_CHANGED'
  return 'LEDGER_UNAVAILABLE'
 }
 export async function v5market(req,ctx,pack,env={}){
@@ -82,9 +88,8 @@ export async function v5market(req,ctx,pack,env={}){
    key==='mainnet'?benchmark().catch(()=>null):null,controls(key==='mainnet'?env.MAINNET_STATUS:env.TESTNET_STATUS,p)])
   return {...meta,tape,reference,controls:monitor}
  }
- if(!inflight.has(url))inflight.set(url,run().then(encode).finally(()=>inflight.delete(url)))
  try{
-  const raw=await inflight.get(url)
+  const raw=await coalesce(url,20000,ctx,()=>run().then(encode))
   const response=new Response(raw,{headers:{...headers,'Cache-Control':'public, max-age=4'}})
   if(cache)ctx.waitUntil(cache.put(url,response.clone()).catch(()=>{}))
   return response

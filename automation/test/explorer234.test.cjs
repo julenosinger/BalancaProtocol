@@ -52,3 +52,33 @@ test('reserve errors never forward raw provider and binding data',()=>{
  assert.equal(ledgerFailure({temporary:true}),'RPC_THROTTLED')
  assert.equal(ledgerFailure({name:'TimeoutError'}),'RPC_TIMEOUT')
 })
+
+const {lane}=require('../../worker/read-lease234.mjs')
+test('concurrent monitor requests share serialized observations, never a network handle',async()=>{
+ let end,release,calls=0
+ const work=[],ctx={waitUntil:p=>work.push(p)},read=lane({sleep:()=>new Promise(r=>release=r)})
+ const own=read('99901',5000,ctx,()=>new Promise(r=>{calls++;end=r}))
+ const other=read('99901',5000,ctx,()=>{calls++;return 'unreachable'})
+ assert.equal(await read('99801',5000,ctx,async()=>'testnet'),'testnet')
+ end('mainnet')
+ assert.equal(await own,'mainnet')
+ release()
+ assert.equal(await other,'mainnet')
+ assert.equal(calls,1)
+ assert.equal(work.length,2)
+ await Promise.all(work)
+})
+test('a disconnected owner cannot pin a ledger failure or overwrite the recovered request',async()=>{
+ let now=0,finish,unblock
+ const read=lane({clock:()=>now})
+ const stuck=read('pool',100,null,()=>new Promise(r=>finish=r))
+ now=100
+ const recovered=read('pool',100,null,()=>new Promise(r=>unblock=r))
+ finish('stale')
+ await assert.rejects(stuck,/READ_EXPIRED/)
+ unblock('canonical')
+ assert.equal(await recovered,'canonical')
+ await assert.rejects(read('pool',100,null,async()=>{throw Error('REORG')}),/REORG/)
+ await assert.rejects(read('pool',100,null,async()=>({})),/READ_EXPIRED/)
+ assert.equal(await read('pool',100,null,async()=>'valid'),'valid')
+})

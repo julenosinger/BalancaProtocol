@@ -10,8 +10,11 @@ export async function center(req,env,ctx,pack){
  const p=pack.plans[network],chain=p.chain,record=registry.pinned(chain,p)
  const url=path=>new Request(u.origin+'/api/v5/'+path+u.search)
  const json=async job=>{try{const r=await job;if(r.ok)return await r.json()}catch{}return null}
+ // Reserve verification and diagnostics can otherwise fan out to the same
+ // public gateway from five different workers. Give the ledger first use.
+ const reserve=json(v5market(url('pool'),ctx,pack,env))
  const [pool,feed,roles,schedule]=await Promise.all([
-  json(v5market(url('pool'),ctx,pack,env)),json(v5market(url('live'),ctx,pack,env)),json(pilot(url('pilot'),env,ctx)),
+  reserve,json(v5market(url('live'),ctx,pack,env)),reserve.then(()=>json(pilot(url('pilot'),env,ctx))),
   Promise.resolve().then(()=>(network==='mainnet'?env.MAINNET_STATUS:env.TESTNET_STATUS).status()).catch(()=>null)])
  const row=pool?.row,g=row?.state,t=feed?.tape
  const o=schedule?.chain===chain&&schedule.key===network&&schedule.observed?.chain===chain&&

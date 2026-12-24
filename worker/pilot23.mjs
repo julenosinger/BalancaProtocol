@@ -2,7 +2,8 @@
 import release from '../automation/v5/testnet-history233.json' with {type:'json'}
 import mainnetRelease from '../automation/v5/mainnet-history234.json' with {type:'json'}
 const lanes=['witness','reconciler','reporter','verifier']
-const flights=new Map()
+import {lane} from './read-lease234.mjs'
+const coalesce=lane()
 const pick=(obj,keys)=>Object.fromEntries(keys.split(' ').flatMap(k=>{
  const v=obj?.[k]
  return typeof v==='boolean'||Number.isSafeInteger(v)||typeof v==='string'&&/^(?:HYPE|0x[a-f0-9]{1,64}|-?\d{1,78})$/i.test(v)?[[k,v]]:[]
@@ -48,8 +49,11 @@ export async function pilot(req,env,ctx){
  const key=new Request(u.origin+'/api/v5/pilot?network='+(main?'mainnet':'testnet')+'&plan='+(p?.planHash||'none')+'&version=234')
  const cache=globalThis.caches?.default,saved=await cache?.match(key)
  if(saved)return saved
- if(!flights.has(key.url))flights.set(key.url,read(env,p,chain).finally(()=>flights.delete(key.url)))
- const response=Response.json(await flights.get(key.url),{headers:{'cache-control':'public, max-age=90','X-Content-Type-Options':'nosniff'}})
+ let status
+ try{status=JSON.parse(await coalesce(key.url,29000,ctx,async()=>JSON.stringify(await read(env,p,chain))))}
+ catch{return Response.json({error:'SAMPLE_INTERRUPTED',writes:0,maySign:false},{status:503,headers:{'cache-control':'no-store'}})}
+ const age=status.observations.every(r=>r.authorizedOnChain)?90:15
+ const response=Response.json(status,{headers:{'cache-control':'public, max-age='+age,'X-Content-Type-Options':'nosniff'}})
  if(cache)ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}))
  return response
 }
