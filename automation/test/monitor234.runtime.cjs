@@ -16,7 +16,7 @@ const {bundle}=require('../activation21/build234.cjs')
    return new Response(null,{status:429})
   }}))
  workers.push({name:'read-client',modules:true,compatibilityDate:'2026-07-30',
-  script:"export default {async fetch(req,env){return Response.json(await env[new URL(req.url).pathname.slice(1)].sample({to:'0x',data:'0x'}))}}",
+  script:"export default {async fetch(req,env){const s=env[new URL(req.url).pathname.slice(1)];return Response.json(await (new URL(req.url).search==='?read'?s.sample():s.sample({to:'0x',data:'0x'})))}}",
   serviceBindings:Object.fromEntries(plan.filter(p=>!p.monitor&&p.role!=='oracle').map(p=>[p.role,{name:p.name,entrypoint:'V5Read'}]))})
  const mf=new Miniflare({workers})
  try{
@@ -35,6 +35,22 @@ const {bundle}=require('../activation21/build234.cjs')
    assert.equal(status.observed.writes,0)
    assert(status.observed.rpcError||status.observed.error)
    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM activation_samples').first()).n,1)
+   // A second request cannot borrow another invocation's network work.
+   // A throttled first request must release the lease for the next sample.
+   const client=await mf.getWorker('read-client')
+   const read=async()=>await (await client.fetch('https://internal/witness?read')).json()
+   const pair=await Promise.all([read(),read()])
+   assert.equal(pair.filter(r=>r.error==='SAMPLE_BUSY').length,1)
+   const first=pair.find(r=>r.error!=='SAMPLE_BUSY'),next=await read()
+   for(const v of [first,next]){
+    assert(v.observedAt>=v.started)
+    assert.equal(v.authorizedOnChain,false)
+    assert.equal(v.identity,'NOT_CONFIGURED')
+    assert.equal(v.writes,0)
+    assert.equal(v.maySign,false)
+    assert.equal(v.chain,99901)
+   }
+   assert(next.started>=first.observedAt)
    await db.prepare('UPDATE release21 SET emergency_stop=1').run()
    for(const p of plan.filter(r=>r.key===m.key)){
     const service=await mf.getWorker(p.name)
