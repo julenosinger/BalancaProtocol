@@ -8,13 +8,14 @@ import C from '../vault/verified-v5.cjs'
 import Releases from '../automation/v5/releases234.cjs'
 import {benchmark} from './stress233.mjs'
 
+import {portfolio} from './portfolio234.mjs'
 import {lane} from './read-lease234.mjs'
 const coalesce=lane()
 const headers={'Content-Type':'application/json','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}
 const encode=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v)
 export async function ledger(c,pack,signal,client){
  if(!client)return Gateway.gateway(c.key)((send,provider)=>ledger(c,pack,signal,{
-  rpc:()=>Reads.create(send,{capacity:1,spacing:380})(c,signal,'verify'),block:R.block,provider}))
+  rpc:()=>portfolio(Reads.create(send,{capacity:1,spacing:380})(c,signal,'verify'),pack.plans[c.key]),block:R.block,provider}))
  const p=pack.plans[c.key],r=Releases.pinned(c.chain,p)
  const s=await C.open(client,c,signal,{plan:p,art:pack.art,hashes:r.hashes,records:r.history,readBalances})
  const result=await C.readProjection(s)
