@@ -182,7 +182,8 @@ jobs:
           const digest=async r=>createHash('sha256').update(new Uint8Array(await r.arrayBuffer())).digest('hex')
           const {readFileSync}=await import('node:fs')
           const release=createHash('sha256').update(readFileSync(process.env.RUNNER_TEMP+'/preview.mjs')).digest('hex')
-          const published=release==='f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0'
+          const published=['f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0',
+           'c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0'].includes(release)
           const assets=['/v5/mainnet','/v5/testnet','/v5/manifest.json','/v5/compiler.json','/']
           if(published)assets.push('/v5/deploy.js')
           for(const path of assets){
@@ -214,8 +215,12 @@ jobs:
       - name: Revalidate the published fee engine under divergent projections when this is the released build
         if: always()
         run: |
-          if [ "$(sha256sum "$RUNNER_TEMP/preview.mjs" | cut -d' ' -f1)" = "f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0" ]; then
+          release=$(sha256sum "$RUNNER_TEMP/preview.mjs" | cut -d' ' -f1)
+          if [ "$release" = "f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0" ] || [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ]; then
             node automation/test/fee-proof.browser.cjs --published
+          fi
+          if [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ]; then
+            node automation/test/fee-proof.configure.cjs --published
           fi
       - name: Live preview navigation on both networks
         if: always()

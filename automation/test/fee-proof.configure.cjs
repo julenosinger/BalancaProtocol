@@ -74,6 +74,24 @@ async function regression(){
  assert.equal(fees.feeWei,'6215101114348207')
  assert.equal(fees.ceilingWei,'9840000000000000')
  console.log('PASS verified seven inclusions, projections and fees in wei',fees.feeWei)
+ // Optional read-only audit once the final transaction exists. A receipt
+ // submitted to this test grants no recovery rights in the application.
+ const last=process.argv.find(x=>x.startsWith('--final='))
+ if(last){
+  const txHash=last.slice('--final='.length)
+  assert(/^0x[a-f0-9]{64}$/.test(txHash)&&!hashes.includes(txHash))
+  const completed=await T.review(p,[...hashes,txHash],pair,Date.now,options)
+  assert.equal(completed.complete,true)
+  assert.equal(completed.included.length,8)
+  assert.equal(completed.tx,undefined)
+  const eighth=completed.fees.rows[7]
+  assert.equal(eighth.hash,txHash)
+  assert.equal(BigInt(completed.fees.feeWei),BigInt(fees.feeWei)+BigInt(eighth.used)*BigInt(eighth.effectiveWei))
+  assert.equal(completed.fees.ceilingWei,fees.ceilingWei)
+  console.log('PASS eight finalized receipts and paused state',+completed.block.number,txHash,
+   eighth.effectiveWei,eighth.used,eighth.feeWei,eighth.deviations,completed.fees.feeWei,'no wallet, no submission')
+  return
+ }
  const [nonce,pending]=await read(['latest','pending'].map(t=>['eth_getTransactionCount',[m.treasury,t]]))
  if(+nonce!==7||pending!==nonce)return console.log('No review for superseded or pending nonce',+nonce,+pending)
  const v=await T.review(p,hashes,pair,Date.now,options)
