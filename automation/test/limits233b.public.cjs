@@ -5,7 +5,7 @@ const E=require('../../vault/node_modules/ethers')
 const {mainnet:p}=require('../evidence/phase233a.json')
 const hist=require('../v5/history233b.cjs')
 const origin='https://balanca-automation-preview.julenosinger.workers.dev'
-const explorer='https://elysium.kinetiq.xyz/api?module=proxy&action=eth_getTransactionReceipt&txhash='
+const {receiptURL}=require('../../worker/explorer234.cjs')
 const hash='0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5'
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 async function get(url,data){
@@ -39,7 +39,7 @@ async function historical(){
  const res=await fetch(path,{redirect:'error',signal:AbortSignal.timeout(12000)})
  console.log('Published explorer lookup HTTP',res.status)
  const x=p.receipts[2]
- const third=(await get(explorer+x.hash)).result
+ const third=(await get(receiptURL('mainnet',x.hash))).result
  assert(hist.evidenceMatches(third))
  assert.equal(+third.effectiveGasPrice,500010000)
  if(res.status===503){
@@ -82,7 +82,7 @@ async function limits(){
  const expected=abi.encodeEventLog(abi.getEvent('Risk'),a.args)
  const tip=BigInt(tx.maxPriorityFeePerGas),cap=BigInt(tx.maxFeePerGas),price=BigInt(h.baseFeePerGas)+tip
  const actual=price<cap?price:cap
- const third=(await get(explorer+hash)).result
+ const third=(await get(receiptURL('mainnet',hash))).result
  for(const v of [r,third]){
   assert.equal(v.transactionHash,hash);assert.equal(v.blockHash,h.hash)
   assert.equal(+v.blockNumber,+h.number);assert.equal(+v.transactionIndex,i)

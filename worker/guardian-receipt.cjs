@@ -4,12 +4,20 @@
 const hosts={testnet:'testnet.elysium.kinetiq.xyz',mainnet:'elysium.kinetiq.xyz'}
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}
 const reply=(status,error)=>Response.json({error},{status,headers})
+const {receiptURL}=require('./explorer234.cjs')
 const cache=new Map()
 async function lookup(net,hash){
  const url='https://'+hosts[net]+'/api?module=proxy&action=eth_getTransactionReceipt&txhash='+hash
  // workerd rejects redirect:'error' before any network I/O. Never follow
  // a redirect or accept its body as independent receipt evidence.
- const res=await fetch(url,{headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(4500)})
+ const request={headers:{accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(7400)}
+ let res=await fetch(url,request)
+ // Both explorers migrated the proxy to a dedicated API origin. Only an
+ // exact, permanent migration can initiate a second, independently built GET.
+ if(res.status===308&&!res.redirected&&res.headers.get('location')===receiptURL(net,hash)){
+  await res.body?.cancel()
+  res=await fetch(receiptURL(net,hash),request)
+ }
  if(res.status!==200||res.redirected){
   await res.body?.cancel()
   throw Error()

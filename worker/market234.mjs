@@ -35,7 +35,7 @@ async function readBalances(s,{treasury,account}){
 }
 // Optional telemetry is scoped to the selected worker. It is never an
 // execution permission. Even an absent monitor leaves both read lanes up.
-async function controls(service,p){
+export async function controls(service,p){
  if(!service)return null
  let timer
  try{
@@ -43,11 +43,27 @@ async function controls(service,p){
   const o=d?.observed,c=o?.controls
   if(!o||o.chain!==p.chain||o.key!==p.network||d.chain!==p.chain||d.key!==p.network||d.stale!==false||
      o.maySign!==false||o.writes!==0||!Number.isSafeInteger(o.completed)||o.completed>Date.now()+1500||
-     Date.now()-o.completed>600000||o.ledger?.planHash!==p.planHash)return null
-  if(o.error==='EMERGENCY_STOP')return {enabled:false,emergency:true,dryRun:true,at:o.completed}
-  if(c?.stopped!==1||c.emergency_stop!==0)return null
-  return {enabled:false,dryRun:true,emergency:false,at:o.completed}
+     Date.now()-o.completed>=600000)return null
+  // A stop may prevent ledger collection. It is a chain-wide halt, never a
+  // positive authorization or evidence of a verification for another release.
+  const emergency=o.error==='EMERGENCY_STOP'
+  if(!emergency&&(o.ledger?.planHash!==p.planHash||c?.stopped!==1||c.emergency_stop!==0))return null
+  const reason=emergency?'EMERGENCY_STOP':Array.isArray(o.blocked)?o.blocked.filter(x=>typeof x==='string'&&/^[A-Z_]{2,48}$/.test(x)).slice(0,12).join(' · '):''
+  return {enabled:false,dryRun:true,emergency,at:o.completed,
+   cycles:[{at:o.completed,stage:'V5 monitor',status:emergency?'Stopped':'Read only',reason}]}
  }catch{return null}finally{clearTimeout(timer)}
+}
+// Only allowlisted diagnostics leave this module. Never serialize provider
+// bodies, binding exceptions, request data or transport URLs.
+export function ledgerFailure(e){
+ if(e?.name==='TimeoutError'||e?.name==='AbortError')return 'RPC_TIMEOUT'
+ if(e?.temporary)return 'RPC_THROTTLED'
+ if(e?.message==='Invalid or stale block'||e?.message==='Evidence expired · refresh the review.')return 'STALE_BLOCK'
+ if(['REORG','V5 checkpoint changed.','Changed checkpoint.','Changed deployment checkpoint.'].includes(e?.message))return 'REORG'
+ if(['V5 runtime changed.','WHYPE changed.','USDC changed.','USDC implementation changed.'].includes(e?.message))return 'BYTECODE_MISMATCH'
+ if(['BAD_BATCH','BATCH_SIZE','BYTECODE_MISMATCH','EVENT_MISMATCH','TRANSACTION_MISMATCH','BAD_GAS_EVIDENCE','GAS_EVIDENCE_CONFLICT'].includes(e?.message))return e.message
+ if(e?.message==='Unfinalized deployment.')return 'FINALITY_UNAVAILABLE'
+ return 'LEDGER_UNAVAILABLE'
 }
 export async function v5market(req,ctx,pack,env={}){
  const u=new URL(req.url),key=/^\?network=(mainnet|testnet)$/.exec(u.search)?.[1]
@@ -73,7 +89,7 @@ export async function v5market(req,ctx,pack,env={}){
   if(cache)ctx.waitUntil(cache.put(url,response.clone()).catch(()=>{}))
   return response
  }catch(e){
-  const error=pool?e.temporary?'RPC_THROTTLED':e.message==='REORG'?'REORG':'LEDGER_UNAVAILABLE':'MARKET_DATA_UNAVAILABLE'
+  const error=pool?ledgerFailure(e):'MARKET_DATA_UNAVAILABLE'
   return Response.json({error,chain:c.chain,writes:0,maySign:false},{status:503,headers})
  }
 }

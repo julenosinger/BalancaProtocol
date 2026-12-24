@@ -49,8 +49,8 @@ async function regression(){
  })
  const pair=[projected,read],published=process.argv.includes('--published')
  const fetchReceipt=async k=>{
-  const url=published?origin+'/api/v5/fee-receipt?network=mainnet&hash=':m.checks[1]+'&action=eth_getTransactionReceipt&txhash='
-  const r=await fetch(url+k.hash,{signal:AbortSignal.timeout(16000),redirect:'error'})
+  const url=published?origin+'/api/v5/fee-receipt?network=mainnet&hash='+k.hash:require('../../worker/explorer234.cjs').receiptURL('mainnet',k.hash)
+  const r=await fetch(url,{signal:AbortSignal.timeout(16000),redirect:'error'})
   assert(r.ok,'Historical receipt missing '+r.status)
   const data=await r.json()
   return published?data:data.result

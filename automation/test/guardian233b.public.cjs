@@ -5,11 +5,11 @@ const assert=require('node:assert/strict')
 const E=require('../../vault/node_modules/ethers')
 const {mainnet:p}=require('../evidence/phase233a.json')
 const x=p.receipts[2],hash=x.hash,b=E.toQuantity(x.block)
-const api='https://elysium.kinetiq.xyz/api?module=proxy&action='
+const {receiptURL}=require('../../worker/explorer234.cjs')
 async function read(method,params){
  const original=method==='eth_getTransactionReceipt'||method==='eth_getTransactionByHash'
  assert(original||['eth_getBlockByNumber','eth_getBalance','eth_chainId'].includes(method))
- const url=original&&params===null?api+method+'&txhash='+hash:p.checks[0]
+ const url=original&&params===null?receiptURL('mainnet',hash):p.checks[0]
  const options={redirect:'error',signal:AbortSignal.timeout(15000)}
  if(params)Object.assign(options,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({method,params,id:1,jsonrpc:'2.0'})})
  const res=await fetch(url,options)

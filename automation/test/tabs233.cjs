@@ -16,7 +16,7 @@ const run=async()=>{
    assert.equal(release.planHash,record.planHash)
    assert.deepEqual(release.hashes,record.hashes)
    const page=await browser.newPage({ignoreHTTPSErrors:process.env.PROXY_TEST_TLS==='1',viewport:{width:1440,height:1080}})
-   page.on('pageerror',e=>result.errors.push(e.name))
+   page.on('pageerror',e=>{result.errors.push(e.name);console.error(network,e.name,e.message.slice(0,150),e.stack?.slice(0,460))})
    page.setDefaultTimeout(90000)
    const view=()=>page.evaluate(()=>Object.fromEntries(['lpWHYPE','lpUSDC','lpStatus','lpBlock','deskPool','deskExposure','protocolSource','lpNetwork'].map(k=>[k,document.getElementById(k)?.textContent])))
    await page.goto(root+'/?v5='+chain+'#'+network+'/liquidity',{waitUntil:'domcontentloaded'})

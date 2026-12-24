@@ -122,7 +122,7 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
   element('pre',details,JSON.stringify({transaction:e.tx,blockHash:e.hash,log:e.idx,fields:fields.fields||fields},null,2))
  }
  if(!body.rows.length)element('p',box,'No indexed '+(tab==='tradeTab'?'swaps':'events')+' for this selection.')
- if(tab==='eventsTab'&&x.controls){
+ if(tab==='eventsTab'&&Array.isArray(x.controls?.cycles)){
   element('h3',box,'Monitor · read-only checks')
   const log=element('table',box)
   for(const r of x.controls.cycles){
