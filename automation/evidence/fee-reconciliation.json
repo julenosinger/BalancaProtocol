@@ -1,0 +1,436 @@
+{
+  "repository": "https://github.com/julenosinger/BalancaProtocol",
+  "branch": "feature/autonomous-protocol-engine",
+  "base": "41bc9c5f689b762ea7753ab20651925eba644c85",
+  "priorPreview": {
+    "version": "d9ff09c7-473e-465f-b52a-4a95eff7c941",
+    "sha256": "f964c39a4ac3b8b837e5a8aa752ab133d1f8ff46e83f26675fa783800f10039e"
+  },
+  "implementation": "4bba0295366cf81becd94dfa853bf431d7a73089",
+  "walletTests": "6a0f61eef0eba8eac7fd6646e6a2bd1b3cce4b05",
+  "codeVerification": "GitHub Actions, public read-only RPC, explorer, Alchemy historical finality anchor. No privileged RPC access in the browser.",
+  "chain": 99901,
+  "treasury": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+  "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+  "step4": {
+    "name": "setLimits",
+    "hash": "0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+    "block": 30287406,
+    "blockHash": "0x3889924596829e156ee336f00ce7bbc2436c142c6759c7690a02188984c4f4d1",
+    "index": 1,
+    "nonce": 3,
+    "chain": 99901,
+    "from": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+    "to": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+    "valueWei": "0",
+    "dataHash": "0x8b43f545f32186c610e6a878ce7a2695edb75ce9315df6b3e13189313d53136f",
+    "status": 1,
+    "datetime": "2026-12-23T21:36:46-03:00",
+    "canonical": true,
+    "verified": [
+      "original signed hash and sender",
+      "direct RPC and explorer success receipts",
+      "transaction index",
+      "Risk event",
+      "five stored limits",
+      "runtime",
+      "historical Treasury debit",
+      "matching finalized block on RPC and Alchemy"
+    ],
+    "finalizedCheckpoint": {
+      "number": 30287866,
+      "hash": "0x6a466deaad9378e05b5f918f2732c6b66e02292be2c10b8147e2195abd6f3f7d"
+    },
+    "limitsRaw": [
+      "0",
+      "100000000000000000",
+      "200000000000000000",
+      "60000000000000000",
+      "20000000000000000"
+    ],
+    "type": 2,
+    "gasLimit": 77915,
+    "gasUsed": 51550,
+    "gasPolicy": 200000,
+    "maxFeePerGasWei": "715100000",
+    "authorizedPriceWei": "600000000",
+    "baseFeeWei": "500000000",
+    "tipWei": "10000",
+    "effectiveGasPriceWei": "500010000",
+    "paidWei": "25775515500000",
+    "deviations": [
+      "SIGNED_PRICE_CAP"
+    ],
+    "ownerAcknowledged": "Historical deviation only",
+    "authorizedNewWrites": 0
+  },
+  "totals": {
+    "paidWei": "6082732293530000",
+    "budgetWei": "9840000000000000",
+    "remainingWei": "3757267706470000"
+  },
+  "step5": {
+    "name": "setRisk",
+    "nonce": 4,
+    "simulationOnly": true,
+    "source": "public prefix and owner screenshot, no private roles.json",
+    "dataHash": "0x603eb0564d3504a37acc691a9e8b8dfb01121b271d973fb038273a5597749ec8",
+    "readBlock": 30297770,
+    "gas": 84224,
+    "priceWei": "500050000",
+    "estimatedFeeWei": "42116211200000",
+    "submitted": false,
+    "ownerMustRecheck": true,
+    "secondSimulation": {
+      "readBlock": 30299154,
+      "priceWei": "500100000",
+      "estimateGas": 84224,
+      "estimatedFeeWei": "42120422400000",
+      "sent": false
+    },
+    "destination": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+    "valueWei": "0",
+    "postReleaseSimulation": {
+      "readBlock": 30302428,
+      "gas": 84224,
+      "priceWei": "500150000",
+      "estimatedFeeWei": "42124633600000",
+      "sent": false
+    }
+  },
+  "realWallet": {
+    "owner": "Rabby extension with manually configured Elysium public RPC, chain 99901",
+    "previousRelease": "Owner confirmed that step 4 was enabled, then submitted setLimits. The next check reported a price conflict on step 4.",
+    "currentRelease": "Owner reports version 31 passed the Step 5 setRisk review. Confirm in wallet enabled. No signing or submission reported for this check.",
+    "attribution": "The wallet RPC path surfaced the block base fee without the priority fee. The responsible component inside that path is not established.",
+    "source": "Owner-supplied Fee comparison readings from the real extension after publication. No raw wallet capture for the earlier failure.",
+    "stages": [
+      {
+        "step": 3,
+        "hash": "0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+        "walletEffectiveGasPriceWei": "500000000",
+        "publicEffectiveGasPriceWei": "500010000",
+        "computedEffectiveGasPriceWei": "500010000",
+        "priorityWei": "10000",
+        "understatementWei": "1068530000",
+        "verifiedFeeWei": "53427568530000",
+        "verifiedAgainst": [
+          "signed envelope",
+          "inclusion block",
+          "Treasury debit",
+          "finalized checkpoint"
+        ]
+      },
+      {
+        "step": 4,
+        "hash": "0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+        "walletEffectiveGasPriceWei": "500000000",
+        "publicEffectiveGasPriceWei": "500010000",
+        "computedEffectiveGasPriceWei": "500010000",
+        "priorityWei": "10000",
+        "understatementWei": "515500000",
+        "verifiedFeeWei": "25775515500000",
+        "verifiedAgainst": [
+          "signed envelope",
+          "inclusion block",
+          "Treasury debit",
+          "finalized checkpoint"
+        ]
+      }
+    ],
+    "totalPaidWei": "6082732293530000",
+    "scope": "Historical reconciliation and read-only Step 5 simulation. No increase in gas limits, authorized budget or permissions.",
+    "metaMask": "EIP-1193 test provider. No physical extension test claimed."
+  },
+  "publicTransactionsSentByAssistant": 0,
+  "regression": {
+    "node": {
+      "before": 811,
+      "app": 254,
+      "automation": 601,
+      "total": 855,
+      "added": 44
+    },
+    "foundry": 50,
+    "fuzzCases": 1024,
+    "invariantCalls": 2048,
+    "invariantReverts": 0,
+    "applicationSuites": 10,
+    "visual": {
+      "baseline": "41bc9c5f689b762ea7753ab20651925eba644c85",
+      "scope": "historical V4 application, not the changing values of the deployment assistant",
+      "referenceBlock": 37512000,
+      "comparisons": 128,
+      "differences": 0,
+      "areas": "Guarded application with historical V4 data. Assistant checked separately with the browser tests.",
+      "referenceBlockHash": "0x15bcf4edfedb68e4b8d90ba0323447167443186ac24e47062ad32041f5311d6e"
+    },
+    "labOnly": {
+      "chains": [
+        99801,
+        99901
+      ],
+      "modes": [
+        "legacy",
+        "EIP-1559 Rabby adapter",
+        "EIP-1559 MetaMask adapter"
+      ],
+      "stepsPerRun": 8,
+      "proofOfPublicWrites": false
+    },
+    "testnetBrowser": {
+      "controlledPriceErrorsPerWallet": 8,
+      "consecutiveChecksPerWallet": 2,
+      "txRequests": 0
+    },
+    "runs": [
+      51479851927,
+      51480497266,
+      51481795641
+    ],
+    "releaseChecks": "85143f39d771a1ec80f69bc35e6f8e4395b1d5dc",
+    "previousPreviewNode": 831,
+    "newGeneralTests": 24
+  },
+  "feePaths": {
+    "matched": "strict paired settlement",
+    "dispute": "Only unsigned effectiveGasPrice / type 2 gasPrice projections. One path must agree. Signature-bound transaction fields, finalized block base fee and gasUsed must match.",
+    "external": "Explorer receipt or, during unavailability, adjacent-height Treasury debit with exactly one nonce and matching Alchemy historical finality checkpoint. No fallthrough after contradictory evidence.",
+    "observedStatus503": "Historical explorer lookup gave HTTP 503 from the preview. Public explorer API responded directly. Verified the state debit path for all twelve original receipts with controlled projection faults."
+  },
+  "originalReceipts": [
+    {
+      "network": "mainnet",
+      "step": 1,
+      "hash": "0x46c8a9749f7f297ceb31e31726ddd6e6ab3edb1f8430fb6e5834d87e6df75cc7",
+      "effectiveGasPriceWei": "500100000",
+      "gasUsed": 8197095,
+      "feeWei": "4099367209500000",
+      "flags": [
+        "SIGNED_GAS_LIMIT",
+        "SIGNED_PRICE_CAP"
+      ]
+    },
+    {
+      "network": "mainnet",
+      "step": 2,
+      "hash": "0xddfd85edf821f4a6fc33ee6afb93ed3d38ca0abc635cdc6db472ee61aa83d17c",
+      "effectiveGasPriceWei": "500000000",
+      "gasUsed": 3808324,
+      "feeWei": "1904162000000000",
+      "flags": [
+        "SIGNED_GAS_LIMIT",
+        "SIGNED_PRICE_CAP"
+      ]
+    },
+    {
+      "network": "mainnet",
+      "step": 3,
+      "hash": "0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+      "effectiveGasPriceWei": "500010000",
+      "gasUsed": 106853,
+      "feeWei": "53427568530000",
+      "flags": [
+        "SIGNED_PRICE_CAP"
+      ]
+    },
+    {
+      "network": "mainnet",
+      "step": 4,
+      "hash": "0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+      "effectiveGasPriceWei": "500010000",
+      "gasUsed": 51550,
+      "feeWei": "25775515500000",
+      "flags": [
+        "SIGNED_PRICE_CAP"
+      ]
+    },
+    {
+      "network": "testnet",
+      "step": 1,
+      "hash": "0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640",
+      "effectiveGasPriceWei": "100000000",
+      "gasUsed": 8204455,
+      "feeWei": "820445500000000",
+      "flags": [
+        "SIGNED_GAS_LIMIT"
+      ]
+    },
+    {
+      "network": "testnet",
+      "step": 2,
+      "hash": "0x42f6d90202cc0fc5d3388462c8450704f5e0202fff1939984edf7ab235a5b8c8",
+      "effectiveGasPriceWei": "100000000",
+      "gasUsed": 3812074,
+      "feeWei": "381207400000000",
+      "flags": [
+        "SIGNED_GAS_LIMIT"
+      ]
+    },
+    {
+      "network": "testnet",
+      "step": 3,
+      "hash": "0x1e0acb4f36a2a0a44dfefa7a5b71d96738ea6d5153059a4239ca06f723138891",
+      "effectiveGasPriceWei": "100000000",
+      "gasUsed": 106933,
+      "feeWei": "10693300000000",
+      "flags": []
+    },
+    {
+      "network": "testnet",
+      "step": 4,
+      "hash": "0x583484e2a4dcd99c0155f96e1515de150066f13293990bdd49003e113f3fbff1",
+      "effectiveGasPriceWei": "100000000",
+      "gasUsed": 51644,
+      "feeWei": "5164400000000",
+      "flags": []
+    },
+    {
+      "network": "testnet",
+      "step": 5,
+      "hash": "0x307b182537852533780f9615967f0939ae2dfd80a401403b952d03171ca301cc",
+      "effectiveGasPriceWei": "100000000",
+      "gasUsed": 83426,
+      "feeWei": "8342600000000",
+      "flags": []
+    },
+    {
+      "network": "testnet",
+      "step": 6,
+      "hash": "0x8dc655834ddff6a53f3282104d6bb1a86d1c56f52368757b82b0449fb903efd0",
+      "effectiveGasPriceWei": "100000000",
+      "gasUsed": 63272,
+      "feeWei": "6327200000000",
+      "flags": []
+    },
+    {
+      "network": "testnet",
+      "step": 7,
+      "hash": "0x27dff4afe4b01eec62e5aa9555c053a718ff043c2353d1dad5a39739ed81f0b1",
+      "effectiveGasPriceWei": "100000000",
+      "gasUsed": 118289,
+      "feeWei": "11828900000000",
+      "flags": []
+    },
+    {
+      "network": "testnet",
+      "step": 8,
+      "hash": "0xf75f6ccf9bf3ca3f00f8f905799b5e037b19fdd7d77af65eedd17fb8c3f352f6",
+      "effectiveGasPriceWei": "130000000",
+      "gasUsed": 69106,
+      "feeWei": "8983780000000",
+      "flags": [
+        "SIGNED_PRICE_CAP",
+        "EFFECTIVE_PRICE"
+      ]
+    }
+  ],
+  "preview": {
+    "name": "balanca-automation-preview",
+    "url": "https://balanca-automation-preview.julenosinger.workers.dev/v5/mainnet",
+    "testnet": "https://balanca-automation-preview.julenosinger.workers.dev/v5/testnet",
+    "versionNumber": 31,
+    "version": "b627e7b4-9f41-4202-9927-66574c316364",
+    "deployment": "3e6f32ea-5cfb-4e23-befe-6fdae351e36e",
+    "trafficPercent": 100,
+    "sha256": "f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0",
+    "bindings": [
+      "DB",
+      "LIVE",
+      "MAINNET_STATUS",
+      "TESTNET_STATUS",
+      "V5_RECONCILER",
+      "V5_REPORTER",
+      "V5_VERIFIER",
+      "V5_WITNESS"
+    ]
+  },
+  "postRelease": {
+    "run": 51481795641,
+    "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/51481795641",
+    "publicAssets": {
+      "/v5/mainnet": "9e80fb3d790f06740f3732be3711db6381c50a2f4df280154f50e3316dc3dc3f",
+      "/v5/testnet": "a2e46d97d2f1b78659227e508702e550019f57bff9c2701e9d8d7d41c6d44e39",
+      "/v5/manifest.json": "0d1bf0f3d3f972254f20c1dc06f658fa9ae1b5fbc655a2270d1ca8535c2cba3a",
+      "/v5/compiler.json": "95413755c66889602e3b5f6ba44c450fdafb56c4fb5b6b838d32bb8f4ab537e9",
+      "/": "a0821311bc319243438774845a63dcdb9ea08cbc62a1ba01c2efcaf9fb8b70ca",
+      "/v5/deploy.js": "bdca25c2c8c18392963c433c357fb45835e042d081e697ed434adb951f9d2008"
+    },
+    "pagesPerNetwork": [
+      "overview",
+      "balance",
+      "liquidity",
+      "trading",
+      "risk",
+      "activity"
+    ],
+    "testnetProfiles": [
+      "Rabby",
+      "MetaMask"
+    ],
+    "projectedReadFaultsPerProfile": 8,
+    "consecutiveReviewsPerProfile": 2,
+    "signRequests": 0,
+    "recoveries": {
+      "mainnet": 4,
+      "testnet": 8,
+      "controlledWalletProjection": true,
+      "originalTransactionsOnChain": true
+    },
+    "noContractsOrBalancesChanged": true,
+    "results": [
+      {
+        "name": "browser",
+        "id": 159095917356,
+        "conclusion": "success"
+      },
+      {
+        "name": "local-wallet (99801, legacy)",
+        "id": 159095917783,
+        "conclusion": "success"
+      },
+      {
+        "name": "published",
+        "id": 159095917808,
+        "conclusion": "success"
+      },
+      {
+        "name": "local-wallet (99801, typed)",
+        "id": 159095917819,
+        "conclusion": "success"
+      },
+      {
+        "name": "contracts",
+        "id": 159095917829,
+        "conclusion": "success"
+      },
+      {
+        "name": "receipt",
+        "id": 159095917851,
+        "conclusion": "success"
+      },
+      {
+        "name": "local-wallet (99901, alternate)",
+        "id": 159095917908,
+        "conclusion": "success"
+      },
+      {
+        "name": "local-wallet (99901, typed)",
+        "id": 159095917938,
+        "conclusion": "success"
+      },
+      {
+        "name": "local-wallet (99801, alternate)",
+        "id": 159095917948,
+        "conclusion": "success"
+      },
+      {
+        "name": "local-wallet (99901, legacy)",
+        "id": 159095917956,
+        "conclusion": "success"
+      }
+    ],
+    "originalTestnetCostWei": "1252993080000000",
+    "liveMainnetPlanState": "Four finalized steps as of the read-only review. Next nonce 4."
+  }
+}
