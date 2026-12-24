@@ -50,6 +50,18 @@ async function verify(){
   'priority',+tx.maxPriorityFeePerGas,'cap',+tx.maxFeePerGas,'tx.gasPrice',+tx.gasPrice)
  row('public',walletFree)
  row('explorer',explorer)
+ const batch=await fetch(p.checks[0],{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(['eth_getTransactionReceipt','eth_getTransactionByHash'].map(
+   (method,id)=>({method,jsonrpc:'2.0',id,params:[hash]})))})
+ assert(batch.ok)
+ const selected=await batch.json()
+ row('public batch',selected.find(r=>r.id===0).result)
+ assert.equal(selected.find(r=>r.id===1).result.hash,hash)
+ try{
+  const [pre,post]=await Promise.all([x.block-1,x.block].map(n=>read('eth_getBalance',[p.treasury,E.toQuantity(n)])))
+  const delta=BigInt(pre)-BigInt(post)
+  console.log('Treasury historical debit in wei',delta.toString(),'equals fee',delta===BigInt(x.feeWei))
+ }catch{console.log('Historical balance unavailable')}
  return {tx,receipt:walletFree,explorer,block}
 }
 if(require.main===module)verify().catch(e=>{console.error(e.name,e.message.slice(0,130));process.exitCode=1})

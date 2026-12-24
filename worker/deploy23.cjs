@@ -93,7 +93,27 @@ const publicRead=budget(async(rows,single)=>{
  return response.json()
 },undefined,{size:6,spacing:260,progress})
 const rpc=[wallet,publicRead]
-const options={progress,async checkpoint(){
+// Only the connected browser sees the wallet's projection. The read-only
+// explorer lookup accepts no account, role, URL, transaction or wallet data.
+const clearFeeRead=()=>{const el=$('feeRead');if(el){el.hidden=true;el.textContent=''}}
+function onFeeRead(message){
+ let el=$('feeRead')
+ if(!el){
+  el=document.createElement('div');el.id='feeRead';el.className='output'
+  el.setAttribute('role','status');$('costs').before(el)
+ }
+ el.hidden=false
+ const wallet=$('provider').selectedOptions?.[0]?.textContent
+ // Display an allowlisted brand only. A provider's announcement is untrusted.
+ const label=/^rabby(?: wallet)?$/i.test(wallet)?'Rabby (wallet RPC)':/^metamask$/i.test(wallet)?'MetaMask (wallet RPC)':'Wallet RPC'
+ el.textContent=message.replaceAll('Wallet RPC',label)
+}
+const options={progress,async feeProof(){
+ const r=await fetch('/api/v5/guardian-receipt',{cache:'no-store',credentials:'omit',
+  redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9500)})
+ check(r.ok,'UNPROVEN_GAS_FIELDS')
+ return r.json()
+},async checkpoint(){
  const r=await fetch('/api/activation?network='+p.network,{cache:'no-store',signal:AbortSignal.timeout(10000)}).catch(()=>null)
  check(r?.ok,'CHECK_FINALITY')
  return (await r.json()).authenticatedCheckpoint
@@ -178,7 +198,10 @@ function estimate(x){
  ].join('\n')
  session.balance()
 }
-const simulate=(hashes,version)=>review(p,hashes,rpc,Date.now,{...options,handoffs:read().handoffs,checkAccount:()=>account(version),
+const comparison=version=>({...options,onFeeRead:message=>{
+ if(version===session.version()&&session.ready())onFeeRead(message)
+}})
+const simulate=(hashes,version)=>review(p,hashes,rpc,Date.now,{...comparison(version),handoffs:read().handoffs,checkAccount:()=>account(version),
  onFees:fees=>{if(session.version()===version&&JSON.stringify(hashes)===JSON.stringify(read().hashes))showCosts(fees)},
  gas:hashes.length<8?settings():undefined,previous:ticket?.gasPlan.estimate})
 async function validate(prior,version){
@@ -228,7 +251,7 @@ async function init(plan){
  discover().catch(explain).then(message=>{if(discoveryRevision===initial)deploymentState(message)})
  tell(read().hashes.length===8?'Connect the Treasury to verify existing receipts. No wallet signature needed.':
   'Connect the '+label+' Treasury and review each transaction before signing.');show()
- session=require('./treasury-wallet.cjs').attach(p,()=>{invalidate(rpc);reset();$('recover').disabled=$('review').disabled=true},message=>{tell(message);buttons()})
+ session=require('./treasury-wallet.cjs').attach(p,()=>{invalidate(rpc);reset();clearFeeRead();$('recover').disabled=$('review').disabled=true},message=>{tell(message);buttons()})
  buttons()
  for(const field of ['stepPrice','stepGas','feeMode'])$(field).oninput=()=>{
   reset();tell('Gas settings changed. Check & simulate to review the new limits.')
@@ -238,6 +261,7 @@ async function init(plan){
   reset()
   const j=read()
   check(!j.uncertain&&!openLease(),'RECOVER_BY_HASH')
+  clearFeeRead()
   tell('Checking prior receipts, contract code, nonce, balance and gas…')
   const x=await simulate(j.hashes,version)
   check(JSON.stringify(j)===JSON.stringify(read()),'REVIEW_AGAIN')
@@ -286,14 +310,14 @@ async function init(plan){
   check(hash(h)&&!j.hashes.includes(h),'INVALID_HASH')
   tell('Confirming the transaction and its finalized block…')
   check(j.hashes.length<8&&(!archive||archive.hashes[j.hashes.length]===h),'TRANSACTION_MISMATCH')
-  const entries=await verifyHistory(p,[...j.hashes,h],rpc,Date.now,options)
+  const entries=await verifyHistory(p,[...j.hashes,h],rpc,Date.now,comparison(version))
   await account(version);check(JSON.stringify(j)===JSON.stringify(read()),"REVIEW_AGAIN")
   settle(j,h);$('tx').value=''
   showCosts(require('../automation/v5/treasury23.cjs').reconcileFees(p,entries,j.handoffs))
   deploymentState('Finalized steps '+j.hashes.length+' of 8 · check the current nonce and code with Check & simulate.')
   tell('Finalized transaction recovered.')
  })
- window.addEventListener('storage',event=>{if(event.key===key||event.key===lockKey||event.key===null){invalidate(rpc);reset();deploymentState('Deployment changed in another tab.');tell('Journal changed. Review again.');buttons()}})
+ window.addEventListener('storage',event=>{if(event.key===key||event.key===lockKey||event.key===null){invalidate(rpc);reset();clearFeeRead();deploymentState('Deployment changed in another tab.');tell('Journal changed. Review again.');buttons()}})
 }
 const load=async url=>{
  const r=await fetch(url,{cache:'no-store'})

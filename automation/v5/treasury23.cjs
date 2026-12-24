@@ -103,7 +103,8 @@ async function both(rpc,stage,fn){
  for(const v of results)if(v.status==='rejected')throw v.reason
  return results.map(v=>v.value)
 }
-async function verifyHistory(p,history,rpc,clock=Date.now,{checkpoint,progress=()=>{}}={}){
+async function verifyHistory(p,history,rpc,clock=Date.now,options={}){
+ const {checkpoint,progress=()=>{}}=options
  check(history.length<=8&&history.every(F.hash)&&new Set(history).size===history.length,'BAD_HISTORY')
  check(rpc.length===2&&rpc[0]!==rpc[1],'SECOND_PROVIDER_REQUIRED')
  if(!history.length)return []
@@ -188,10 +189,12 @@ async function verifyHistory(p,history,rpc,clock=Date.now,{checkpoint,progress=(
  const peer=common.number===other.number?other:
   (await rpc[1-older]([block(common.number)],'Shared finalized block'))[0]
  check(peer?.number===common.number&&peer.hash===common.hash&&peer.timestamp===common.timestamp,'REORG')
- const checked=reports[0].results.map((x,i)=>{
-  const bill=Fees.paired(p,i,history[i],reports[0].fees[i],reports[1].fees[i])
-  return {...x.inclusion,bill}
- })
+ const checked=[]
+ for(const [i,x] of reports[0].results.entries()){
+  const bill=await require('./history233b.cjs').settle(p,i,history[i],reports[0].fees[i],reports[1].fees[i],
+   x.inclusion,reports.map(v=>v.receipts[i].transactionIndex),options)
+  checked.push({...x.inclusion,bill})
+ }
  if(previous===cache.get(rpc))cache.set(rpc,{key,history:history.slice(),providers:rpc.slice(),at:reuse?hit.at:clock(),reports})
  return checked
 }

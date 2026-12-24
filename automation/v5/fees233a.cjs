@@ -86,4 +86,4 @@ function paired(p,i,h,a,b){
  for(const x of [a,b])if(dynamic&&x.gp!==null&&x.gp!==max)agree(i,'gasPrice',price,x.gp)
  return bill(p,i,h,f)
 }
-module.exports={uint,evidence,bill,paired}
+module.exports={uint,evidence,bill,paired,binds}

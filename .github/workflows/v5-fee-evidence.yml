@@ -3,16 +3,17 @@ on:
   push:
     branches: [feature/autonomous-protocol-engine]
     paths:
-      - 'automation/test/guardian233b.public.cjs'
+      - 'automation/test/guardian233b.*'
       - 'automation/test/history233b.test.cjs'
       - 'automation/v5/history233b.cjs'
       - 'worker/guardian-receipt.cjs'
+      - '.github/workflows/v5-fee-evidence.yml'
 permissions:
   contents: read
 jobs:
   receipt:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,12 +23,93 @@ jobs:
           node-version: 24
       - run: npm ci --prefix vault --no-audit --no-fund
       - name: Verify deployment receipt on two public paths
-        run: node automation/test/guardian233b.public.cjs
-      - name: Offline unit tests and preview build
+        run: node automation/test/guardian233b.integration.cjs
+      - name: Offline unit tests
         if: always()
         run: |
-          node --test *.test.cjs
+          git ls-files | grep -E '(manifest|replay|capture|[.]test[.]cjs|[.]browser[.])' | grep -v '^automation/test/'
+          node --test $(git ls-files '*.test.cjs' | grep -v '^automation/')
           node --test automation/test/*.test.cjs
+      - name: Build the public preview
+        if: always()
+        run: |
           node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
           node --check "$RUNNER_TEMP/preview.mjs"
           sha256sum "$RUNNER_TEMP/preview.mjs"
+      - uses: actions/checkout@v4
+        if: always()
+        with:
+          persist-credentials: false
+          ref: 41bc9c5f689b762ea7753ab20651925eba644c85
+          path: prior
+      - name: Verify the public preview release delta against the previously published bundle
+        if: always()
+        run: |
+          ln -s "$PWD/vault/node_modules" prior/vault/node_modules
+          (cd prior && node worker/build.cjs) > "$RUNNER_TEMP/prior.mjs"
+          cd "$RUNNER_TEMP"
+          node <<'CHECK'
+          const fs=require('fs'),hash=s=>require('crypto').createHash('sha256').update(s).digest('hex')
+          const a=fs.readFileSync('prior.mjs','utf8'),b=fs.readFileSync('preview.mjs','utf8')
+          if(hash(a)!=='eab8175bb90d7a7862fbabc978a4f4205fe266a33bd47f5369842b840624ebb8')throw Error('wrong baseline')
+          const index=new Map(),parts=[]
+          for(let i=0;i+24<a.length;i+=12)index.set(a.slice(i,i+24),i)
+          let p=0
+          for(let i=0;i<b.length;){
+            const x=index.get(b.slice(i,i+24))
+            if(x==null){i++;continue}
+            let start=i,j=x
+            while(start>p&&j&&a[j-1]===b[start-1]){start--;j--}
+            if(start>p)parts.push(b.slice(p,start))
+            let len=24
+            while(x+len<a.length&&a[x+len]===b[i+len])len++
+            parts.push([j,x+len]);i+=len;p=i
+          }
+          if(p<b.length)parts.push(b.slice(p))
+          if(parts.map(v=>Array.isArray(v)?a.slice(...v):v).join('')!==b)throw Error('delta mismatch')
+          const result=require('zlib').gzipSync(JSON.stringify(parts),{level:9}).toString('base64')
+          console.log('PREVIEW_SHA',hash(b),'size',b.length,'public patch bytes',result.length)
+          if(result.length>360000)throw Error('Use full build')
+          for(let i=0;i<result.length;i+=3500)console.log('PUBLIC_ASSET_DIFF',i,result.slice(i,i+3500))
+          CHECK
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: forge test --root automation/v5
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 @metamask/providers@22 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          python3 -m pip install playwright==1.57.0 pillow
+      - run: node automation/test/ux231.cjs "$RUNNER_TEMP/ux"
+      - name: Independent browser regressions
+        if: always()
+        run: |
+          failed=0
+          for file in environments execution hardening live multi reserve review unified; do
+            python3 "$file.browser.py" || failed=1
+          done
+          exit "$failed"

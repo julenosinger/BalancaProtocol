@@ -31,6 +31,7 @@ const headers={
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'
 }
 const code=buildSync({stdin:{contents:`import testnetRelease from './automation/v5/testnet-history233.json'
+import {guardianReceipt} from './worker/guardian-receipt.cjs'
 import {quote as atomicQuote} from './worker/v5quote232.mjs'
 import {pilot} from './worker/pilot23.mjs'
 import {journal} from './worker/journal.mjs'
@@ -42,6 +43,7 @@ import {live,market} from './worker/live.mjs'
 const files=${JSON.stringify(files)}
 export default {async scheduled(event,env){await tick(env)},async fetch(req,env,ctx){
  const path=new URL(req.url).pathname
+ if(path==='/api/v5/guardian-receipt')return guardianReceipt(req)
  if(path==='/api/v5/quote')return atomicQuote(req,env)
  if(path==='/api/v5/release'&&req.method==='GET'){
   const network=new URL(req.url).searchParams.get('network')
