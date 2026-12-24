@@ -149,3 +149,42 @@ test('235 manual authorization after a higher public serial still waits for both
  assert(!await a.reserve(scope,g.grant_id,E.id('b'),{...row,deadline:clock()+7000,blockTime:deadline}))
  assert(await a.reserve(scope,g.grant_id,E.id('b'),{...row,deadline:clock()+7000,blockTime:clock()}))
 })
+
+const {nextRound,requestProof}=require('../../vault/review235.cjs')
+test('235 expired evidence, still usable on-chain, waits for the previous signed slot',async()=>{
+ const proof={expires:115000,order:{deadline:121}}
+ const pending=[],signal=new AbortController().signal
+ for(const now of [100000,111000,115500,124000]){
+  await nextRound(proof,undefined,signal,()=>{},()=>true,()=>now,async ms=>pending.push(ms))
+ }
+ assert.deepEqual(pending,[11000,6500])
+ assert.equal(proof.expires,115000)
+ assert.equal(proof.order.deadline,121)
+ await assert.rejects(nextRound(proof,110000,signal,()=>{},()=>false,()=>109000,async()=>{}),/Selection changed/)
+ await assert.rejects(nextRound(proof,110000,signal,()=>{},()=>true,()=>80000,async()=>{}),/Invalid proof deadline/)
+})
+for(const position of [true,false]){
+ test('235 same '+(position?'reconcile':'swap')+' request only after transient lease expiry',async()=>{
+  const calls=[],delays=[],signal=new AbortController().signal
+  const read=async (url,init)=>{
+   calls.push([url,init.body])
+   return calls.length===3?Response.json({status:'NEW'}):Response.json({error:'STALE_READING'},{status:409})
+  }
+  const next=await requestProof(position,'body',signal,read,async n=>delays.push(n))
+  assert.equal(next.status,'NEW')
+  assert.deepEqual(delays,[2500,5000])
+  assert.deepEqual(calls,Array(3).fill([position?'/api/v5/reconcile':'/api/v5/quote','body']))
+ })
+}
+test('235 do not retry a policy or solvency refusal, abort on wallet change, cap attempts',async()=>{
+ for(const error of ['EMERGENCY_STOP','OWNER_AUTHORIZATION_REQUIRED','INSUFFICIENT_MARGIN','PRICE_DIVERGENCE','SCOPE_CHANGED','BUSY']){
+  let calls=0
+  const read=async()=>{calls++;return Response.json({error},{status:409})}
+  const cancel=new AbortController()
+  await assert.rejects(requestProof(false,'body',cancel.signal,read,async()=>{}))
+  assert.equal(calls,error==='BUSY'?3:1)
+  calls=0
+  await assert.rejects(requestProof(false,'body',cancel.signal,read,async()=>cancel.abort()))
+  assert.equal(calls,1)
+ }
+})

@@ -27,6 +27,40 @@ function current(p,now=Date.now()){
  return now-p.block.time<15000&&p.block.time<=now+2000&&
   (p.until==null||now+1000<p.until)&&(!p.proof||now+1000<p.proof.expires&&now+1000<Number(p.proof.order.deadline)*1000)
 }
+// An RPC sample can expire before the contract deadline. The previous
+// signed nonce is still reserved then. Wait for rotation instead of asking
+// the coordinator for the same expired round. This never extends a proof.
+async function nextRound(proof,until,signal,progress,valid,now=Date.now,wait=delay){
+ if(!proof)return
+ const cutoff=Math.min(proof.expires,until??Infinity),end=Number(proof.order.deadline)*1000
+ if(!Number.isSafeInteger(cutoff)||!Number.isSafeInteger(end)||end>now()+30000)throw Error('Invalid proof deadline.')
+ if(cutoff>now()+5000||end<now()-1000)return
+ progress('Waiting for the previous proof to expire before renewing the evidence')
+ await wait(Math.max(1,end+1000-now()),signal)
+ if(signal.aborted||!valid())throw Error('Selection changed. No transaction sent.')
+}
+function delay(ms,signal){
+ return new Promise((resolve,reject)=>{
+  signal.throwIfAborted()
+  function stop(){clearTimeout(timer);reject(Error('Selection changed. No transaction sent.'))}
+  const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve()},ms)
+  signal.addEventListener('abort',stop,{once:true})
+ })
+}
+// Retry the identical request for evidence only. Never wrap wallet calls,
+// failed policy checks, the simulator or a transaction transport in this loop.
+async function requestProof(position,body,signal,request=fetch,wait=delay){
+ for(let i=0;;i++){
+  signal.throwIfAborted()
+  const r=await request(position?'/api/v5/reconcile':'/api/v5/quote',{method:'POST',headers:{'Content-Type':'application/json'},
+   credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(40000)]),body})
+  const x=await r.json()
+  if(r.ok)return x
+  if(i>=2||r.status!==409||!['STALE_READING','STALE_OBSERVATION','ROUND_EXPIRED','BUSY','EXPIRED'].includes(x.error))
+   throw Error(position&&x.error==='OWNER_AUTHORIZATION_REQUIRED'?'V5 · A position permit for this wallet is required. Check its expiry.':explain(x))
+  await wait(i===0?2500:5000,signal)
+ }
+}
 function explain(x){
  const why={
   OWNER_AUTHORIZATION_REQUIRED:'Trading policy inactive. The Treasury can open a public proof window in Liquidity.',
@@ -52,4 +86,4 @@ function explain(x){
  const safe=k=>typeof k==='string'&&/^[a-zA-Z0-9_]{1,64}$/.test(k)?k.replaceAll('_',' '):''
  return ['V5',safe(x.role),safe(x.stage),why[x.error]||safe(x.error)||'Verification unavailable'].filter(Boolean).join(' · ')
 }
-module.exports={duration,terms,compare,current,explain}
+module.exports={duration,terms,compare,current,explain,nextRound,requestProof}

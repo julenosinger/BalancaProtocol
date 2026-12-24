@@ -30,11 +30,8 @@ function verify(s,trader,x,nonce,now){
 async function reconcile(s,trader,signal){
  const p=s.plan
  check(p&&!s.paused,'Resume the verified V5 market before reconciliation.')
- const response=await fetch('/api/v5/reconcile',{method:'POST',headers:{'Content-Type':'application/json'},
-  credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(40000)]),
-  body:JSON.stringify({chain:p.chain,planHash:p.planHash,trader,buy:false,size:'0'})})
- const x=await response.json()
- check(response.ok,x.error==='OWNER_AUTHORIZATION_REQUIRED'?'V5 · A position permit for this wallet is required. Check its expiry.':require('./review235.cjs').explain(x))
+ const x=await require('./review235.cjs').requestProof(true,JSON.stringify({
+  chain:p.chain,planHash:p.planHash,trader,buy:false,size:'0'}),signal)
  check(/^0x[0-9a-f]{1,16}$/.test(x.block?.number),'Invalid proof block.')
  const [[nonce],header]=await Promise.all([s.a.read('nonces',[trader]),s.raw('eth_getBlockByNumber',[x.block.number,false]),anchor(s.raw,p.chain,x.block)])
  check(header.hash===x.block.hash&&header.parentHash===x.order.anchor&&header.number===x.block.number,'Proof reorganized.')

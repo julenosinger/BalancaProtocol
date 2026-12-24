@@ -534,6 +534,8 @@ function mount({context,manifest,after,lock,update}){
    }
    const progress=text=>{if(valid()){put(target,text);if(started)TxReview.stage(text)}}
    async function prepare(prior){
+   const held=prior?.proof||(swap&&selection==='V5'?atomicQuote?.proof:null)
+   if(held)await R.nextRound(held,prior?.until,signal,progress,valid)
    let fresh=await read(c,signal,progress)
    ensure(valid(),'Wallet or market changed.')
    // Verification of all bytecodes, roles, permissions and balances takes
