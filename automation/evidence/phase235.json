@@ -1,0 +1,1545 @@
+{
+  "phase": "2.3.5",
+  "date": "2026-12-24",
+  "scope": "Cloudflare Preview and existing Mainnet V5 coordinator and four private signers. No transaction broadcasts.",
+  "repository": "julenosinger/BalancaProtocol",
+  "branch": "feature/autonomous-protocol-engine",
+  "source": "04b2d964d158c839f432bb4648e2ede8fbfdc20c",
+  "commits": [
+    "d0bb433e599f361a5073b59112409d8ce8c8b50d",
+    "1f93c79fafddaf352efb01b071f51fe5045a2370",
+    "7300dd82d62e04ea10f93e6c11efe2ad5766eff7"
+  ],
+  "cloudflare": {
+    "before": {
+      "balanca-witness-mainnet": {
+        "id": "67179abd-c57f-4e2e-bf6f-567bcc57e070",
+        "sha256": "a97dd4760bdf03abbb45297c1cd25f1708e137346ecdf3dd260328b9cfd23603"
+      },
+      "balanca-reconciler-mainnet": {
+        "id": "051b6dde-40ae-40a1-a77a-2af800b56d64",
+        "sha256": "9b2012023d64b84d497ab04f7a3064a40b91be1f39d78c572310cf0a8fb5314b"
+      },
+      "balanca-reporter-mainnet": {
+        "id": "bde4d1ac-25c8-4b6d-ad0b-15fdbb16fb4d",
+        "sha256": "cf45c2a2b616cc328eade845284eee5fb5d3628d06c10b646c67cd2d7ad8de18"
+      },
+      "balanca-verifier-mainnet": {
+        "id": "65d92da6-28cc-4e5a-ab9c-a0bd5bcf9321",
+        "sha256": "03754ad80b23f657bc6ec8d376a4f3bd42485168a28f57b56e53ca2a291860e5"
+      },
+      "balanca-automation-mainnet": {
+        "id": "6d5ba9dc-eef1-4f16-b23a-9521949d02a6",
+        "sha256": "2215450569d8c8d4de731bb484fdd4f3bc766f72b616beb6c48b098c4515014e"
+      },
+      "balanca-automation-preview": {
+        "id": "6c1678d1-deb1-48a9-8da4-450aab797f45",
+        "sha256": "2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80"
+      }
+    },
+    "interactiveProofPreview": {
+      "id": "2a1db457-8a6b-48d8-9855-31ff3cfda073",
+      "number": 43,
+      "sha256": "8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5"
+    },
+    "published": {
+      "balanca-witness-mainnet": {
+        "id": "501e0acc-187b-4a10-b9d7-1471bf2d8162",
+        "version": 14,
+        "sha256": "7eb345be540cbcd7d3004ff0e11fa8b5b7269c5439fb8ff1a7a8e9265e3cb4bf",
+        "percentage": 100,
+        "workersDev": false,
+        "versionAliases": false,
+        "services": [],
+        "bindingsPreserved": true
+      },
+      "balanca-reconciler-mainnet": {
+        "id": "21cc19d4-b0bb-4a4d-94c3-bc7ea8eb5fd4",
+        "version": 14,
+        "sha256": "516c2b06cbd22b569f8f3e33f001fc037d97b35e27a48001bd20eb9cc9660648",
+        "percentage": 100,
+        "workersDev": false,
+        "versionAliases": false,
+        "services": [],
+        "bindingsPreserved": true
+      },
+      "balanca-reporter-mainnet": {
+        "id": "6a5cc95a-1fb0-4140-a36c-db0d1d45a85a",
+        "version": 14,
+        "sha256": "46153a53b0c75f50f64977ed55b40941092060cff1ec8a0c039ca5315730d768",
+        "percentage": 100,
+        "workersDev": false,
+        "versionAliases": false,
+        "services": [],
+        "bindingsPreserved": true
+      },
+      "balanca-verifier-mainnet": {
+        "id": "723b41ac-4f74-4f0a-b977-e78da03921eb",
+        "version": 14,
+        "sha256": "213b9df10281bae2b48a2c3c3c9f2d8c448e813c68a997822e6201e33f8d08c7",
+        "percentage": 100,
+        "workersDev": false,
+        "versionAliases": false,
+        "services": [],
+        "bindingsPreserved": true
+      },
+      "balanca-automation-mainnet": {
+        "id": "5caebcad-a5e6-4486-b8c8-5d1dd2c3f3a7",
+        "version": 12,
+        "sha256": "101eb40df1c469266f8d343ea0398170403e2fefd84bb7ae804a763eb51ee6ec",
+        "percentage": 100,
+        "workersDev": false,
+        "versionAliases": false,
+        "services": [
+          {
+            "binding": "ORACLE",
+            "worker": "balanca-oracle-mainnet",
+            "entrypoint": null
+          },
+          {
+            "binding": "RECONCILER",
+            "worker": "balanca-reconciler-mainnet",
+            "entrypoint": null
+          },
+          {
+            "binding": "V5_RECONCILER",
+            "worker": "balanca-reconciler-mainnet",
+            "entrypoint": "V5Operational"
+          },
+          {
+            "binding": "V5_REPORTER",
+            "worker": "balanca-reporter-mainnet",
+            "entrypoint": "V5Operational"
+          },
+          {
+            "binding": "V5_VERIFIER",
+            "worker": "balanca-verifier-mainnet",
+            "entrypoint": "V5Operational"
+          },
+          {
+            "binding": "V5_WITNESS",
+            "worker": "balanca-witness-mainnet",
+            "entrypoint": "V5Operational"
+          },
+          {
+            "binding": "WITNESS",
+            "worker": "balanca-witness-mainnet",
+            "entrypoint": null
+          }
+        ],
+        "bindingsPreserved": true
+      },
+      "balanca-automation-preview": {
+        "id": "2709dbb5-39c4-49ea-9ba7-519c5e5b7769",
+        "version": 44,
+        "sha256": "9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818",
+        "percentage": 100,
+        "workersDev": true,
+        "versionAliases": false,
+        "services": [
+          {
+            "binding": "LIVE",
+            "worker": "balanca-automation-testnet",
+            "entrypoint": null
+          },
+          {
+            "binding": "MAINNET_STATUS",
+            "worker": "balanca-automation-mainnet",
+            "entrypoint": null
+          },
+          {
+            "binding": "TESTNET_STATUS",
+            "worker": "balanca-oracle-testnet",
+            "entrypoint": null
+          },
+          {
+            "binding": "V5_MAINNET",
+            "worker": "balanca-automation-mainnet",
+            "entrypoint": "V5Coordinator"
+          },
+          {
+            "binding": "V5_MAINNET_RECONCILER",
+            "worker": "balanca-reconciler-mainnet",
+            "entrypoint": "V5Read"
+          },
+          {
+            "binding": "V5_MAINNET_REPORTER",
+            "worker": "balanca-reporter-mainnet",
+            "entrypoint": "V5Read"
+          },
+          {
+            "binding": "V5_MAINNET_VERIFIER",
+            "worker": "balanca-verifier-mainnet",
+            "entrypoint": "V5Read"
+          },
+          {
+            "binding": "V5_MAINNET_WITNESS",
+            "worker": "balanca-witness-mainnet",
+            "entrypoint": "V5Read"
+          },
+          {
+            "binding": "V5_RECONCILER",
+            "worker": "balanca-reconciler-testnet",
+            "entrypoint": "V5Read"
+          },
+          {
+            "binding": "V5_REPORTER",
+            "worker": "balanca-reporter-testnet",
+            "entrypoint": "V5Read"
+          },
+          {
+            "binding": "V5_VERIFIER",
+            "worker": "balanca-verifier-testnet",
+            "entrypoint": "V5Read"
+          },
+          {
+            "binding": "V5_WITNESS",
+            "worker": "balanca-witness-testnet",
+            "entrypoint": "V5Read"
+          }
+        ],
+        "bindingsPreserved": true
+      }
+    }
+  },
+  "publicReceipts": {
+    "chainId": 99901,
+    "verified": [
+      "receipt status=1",
+      "sender Treasury",
+      "destination AMM",
+      "calldata",
+      "event args",
+      "block hash",
+      "canonical transaction index",
+      "height below finalized on both paths",
+      "same receipt fields on both paths"
+    ],
+    "sources": [
+      {
+        "url": "https://elysium-rpc.publicnode.com",
+        "finalized": {
+          "height": 30781508,
+          "hash": "0x2bec9de3bf6a727716e3339e45e86828f1572eb4c3bff00cb82d893d235af6f0"
+        }
+      },
+      {
+        "url": "https://rpc.elysium.kinetiq.xyz",
+        "finalized": {
+          "height": 30781508,
+          "hash": "0x2bec9de3bf6a727716e3339e45e86828f1572eb4c3bff00cb82d893d235af6f0"
+        }
+      }
+    ],
+    "receipts": [
+      {
+        "hash": "0xbdc0968504741141f6cdb2bd43630a68d2255a34eccd4fd3d5bba73b890324ab",
+        "block": 30766931,
+        "blockHash": "0xb055311aed2b6046460b1faf3b77001ef88540bba038f30e8c5e85c6b063ad54",
+        "gasUsed": 46795,
+        "effectiveGasPriceWei": 501100000,
+        "operation": "resume",
+        "args": [],
+        "events": [
+          [
+            "Unpaused",
+            "0x228DD6CfE98D736B2EF5e21e3E9e520528549822"
+          ]
+        ],
+        "costWei": "23448974500000"
+      },
+      {
+        "hash": "0xb6a76c3d244ee3e7acaefa84123bc3f86b54440fa643677116b59818985e07d1",
+        "block": 30775715,
+        "blockHash": "0xf57b5efe72a555b2e7729ac4a89a2231e756079b2e7170757166541a7669cf97",
+        "gasUsed": 118763,
+        "effectiveGasPriceWei": 500200000,
+        "operation": "deposit",
+        "args": [
+          "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+          "10000000000000000"
+        ],
+        "events": [
+          [
+            "Capital",
+            "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+            "7",
+            "10000000000000000,0,0,0"
+          ]
+        ],
+        "costWei": "59405252600000"
+      },
+      {
+        "hash": "0xb898d0b0a4dea8c70ab10894ec6d298d866a9f7d665311c1083431deac58d7d2",
+        "block": 30780011,
+        "blockHash": "0xabb01a9e104a0074aabcb1c6f0cdbe55185ec1bb48748241f706ca09ba551f9c",
+        "gasUsed": 119077,
+        "effectiveGasPriceWei": 500450000,
+        "operation": "deposit",
+        "args": [
+          "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "700000"
+        ],
+        "events": [
+          [
+            "Capital",
+            "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+            "8",
+            "700000,0,0,0"
+          ]
+        ],
+        "costWei": "59592084650000"
+      }
+    ]
+  },
+  "snapshots": {
+    "testnetV4": {
+      "chain": 99801,
+      "path": "https://testnet-rpc.elysium.kinetiq.xyz",
+      "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+      "ledger": [
+        "reserves",
+        "committed",
+        "hedge",
+        "fees"
+      ],
+      "block": 38078260,
+      "blockHash": "0xa41a39eac423f19af56ba3caffb5ca015b509dfb12a1a58eab96a71caf3423eb",
+      "WHYPE": [
+        "4000000000000000",
+        "0",
+        "0",
+        "0"
+      ],
+      "USDC": [
+        "5000000",
+        "0",
+        "0",
+        "0"
+      ]
+    },
+    "testnetV5": {
+      "key": "testnet",
+      "chain": 99801,
+      "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+      "expectedRuntime": {
+        "amm": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+        "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+        "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+      },
+      "block": {
+        "time": 1798142846000,
+        "height": 38074033,
+        "tag": "0x244f6b1",
+        "hash": "0xe00497dd6bcf8ba82bc44eb4c9644c3ccfa5ddc941acec86060acdc355dea985",
+        "chain": 99801
+      },
+      "arb": {
+        "height": "38074033",
+        "id": "99801",
+        "version": "116",
+        "parent": "0xe3fdf254ba08609a68af46e24457937936445ffea4cba0e4b418c34a278b1fc2"
+      },
+      "base": {
+        "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+        "dp": 18,
+        "symbol": "WHYPE",
+        "reserves": "0",
+        "committed": "0",
+        "hedge": "0",
+        "fees": "0",
+        "available": "0",
+        "tracked": "0",
+        "actual": "0"
+      },
+      "quote": {
+        "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+        "dp": 6,
+        "symbol": "USDC",
+        "reserves": "0",
+        "committed": "0",
+        "hedge": "0",
+        "fees": "0",
+        "available": "0",
+        "tracked": "0",
+        "actual": "0"
+      },
+      "state": {
+        "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+        "mandate": "0x495345867327EDC68116497b1e2fF46C788364B0",
+        "proofs": "0x24CDa32933878143D7D9cE55C4084E724fe27889",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "marketId": "0x6b2a4c9e60888033ea17b1995dc08f61cd7b000284f975a2ec6ea55d661f157c",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+        "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "paused": true,
+        "revision": "5",
+        "sequence": "1",
+        "epoch": "1",
+        "roleEpoch": "1",
+        "position": "0",
+        "margin": "0",
+        "minMargin": "10000000",
+        "maxSize": "500000000000000",
+        "dailyLimit": "2000000000000000",
+        "dailyVolumeLimit": "2000000000000000"
+      },
+      "probeUnits": {
+        "WHYPE": "1000000000000",
+        "USDC": "1000"
+      },
+      "ethCallOnly": {
+        "resume": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "51839",
+          "estimatedWei": "5183900000000"
+        },
+        "pause": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "wrap": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "40994",
+          "estimatedWei": "4099400000000"
+        },
+        "unwrap": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "50659",
+          "estimatedWei": "5065900000000"
+        },
+        "approveWHYPE": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "54302",
+          "estimatedWei": "5430200000000"
+        },
+        "depositWHYPE": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "withdrawWHYPE": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "approveUSDC": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "57251",
+          "estimatedWei": "5725100000000"
+        },
+        "depositUSDC": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "withdrawUSDC": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "quoteSell": {
+          "result": "REVERT",
+          "reason": "stale"
+        },
+        "guardOnlyAtomicSell": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "quoteBuy": {
+          "result": "REVERT",
+          "reason": "stale"
+        },
+        "guardOnlyAtomicBuy": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "guardOnlyReconciliation": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        }
+      },
+      "writes": 0
+    },
+    "mainnetV5": {
+      "key": "mainnet",
+      "chain": 99901,
+      "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+      "expectedRuntime": {
+        "amm": "0x033afaa6ac67e33d651b58e56bdc8853c4c4ab6fe2bde36b6ae3cbc6f215e875",
+        "mandate": "0x8a34e24aed274d4ded47ec05acdde69089150cb64db74b8fde430b1422964f83",
+        "proofs": "0x843bccb3c136416b9df9c3680e5592d6c8b48c5aab626d4027c5a61679ca04c8"
+      },
+      "block": {
+        "time": 1798144993000,
+        "height": 30804709,
+        "tag": "0x1d60ae5",
+        "hash": "0xfc7ea9fb995c398d80bf5524d9e45f83b19cc78b1365fd0299f61d8bf7376d4c",
+        "chain": 99901
+      },
+      "arb": {
+        "height": "30804709",
+        "id": "99901",
+        "version": "116",
+        "parent": "0xbf1eb66a0318149969824c7f36412e94c630bd16a2a332bdc608e186ae4c142b"
+      },
+      "base": {
+        "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+        "dp": 18,
+        "symbol": "WHYPE",
+        "reserves": "10000000000000000",
+        "committed": "0",
+        "hedge": "0",
+        "fees": "0",
+        "available": "10000000000000000",
+        "tracked": "10000000000000000",
+        "actual": "10000000000000000"
+      },
+      "quote": {
+        "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "dp": 6,
+        "symbol": "USDC",
+        "reserves": "700000",
+        "committed": "0",
+        "hedge": "0",
+        "fees": "0",
+        "available": "700000",
+        "tracked": "700000",
+        "actual": "700000"
+      },
+      "state": {
+        "treasury": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+        "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+        "mandate": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+        "proofs": "0x80f295C45c05010b5AB7756827F47CFFd01e8743",
+        "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+        "marketId": "0x847856d780c92fcbb0d24092d743d80e4f439b29fdab8a80e43fed33151139c3",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "reporter": "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+        "verifier": "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e",
+        "witness": "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+        "reconciler": "0x4527c601cf8972dD984021962596c7C181Cf4657",
+        "paused": false,
+        "revision": "8",
+        "sequence": "1",
+        "epoch": "1",
+        "roleEpoch": "1",
+        "position": "0",
+        "margin": "0",
+        "minMargin": "10000000",
+        "maxSize": "5000000000000000",
+        "dailyLimit": "20000000000000000",
+        "dailyVolumeLimit": "20000000000000000"
+      },
+      "probeUnits": {
+        "WHYPE": "1000000000000",
+        "USDC": "1000"
+      },
+      "ethCallOnly": {
+        "resume": {
+          "result": "REVERT",
+          "reason": "ExpectedPause"
+        },
+        "pause": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "55380",
+          "estimatedWei": "27692769000000"
+        },
+        "wrap": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "40919",
+          "estimatedWei": "20461545950000"
+        },
+        "unwrap": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "50570",
+          "estimatedWei": "25287528500000"
+        },
+        "approveWHYPE": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "54197",
+          "estimatedWei": "27101209850000"
+        },
+        "depositWHYPE": {
+          "result": "REVERT",
+          "reason": "ERC20: insufficient allowance"
+        },
+        "withdrawWHYPE": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "88134",
+          "estimatedWei": "44071406700000"
+        },
+        "approveUSDC": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "57145",
+          "estimatedWei": "28575357250000"
+        },
+        "depositUSDC": {
+          "result": "REVERT",
+          "reason": "ERC20: insufficient allowance"
+        },
+        "withdrawUSDC": {
+          "result": "ETH_CALL_ONLY",
+          "gas": "88440",
+          "estimatedWei": "44224422000000"
+        },
+        "quoteSell": {
+          "result": "REVERT",
+          "reason": "stale"
+        },
+        "quoteBuy": {
+          "result": "REVERT",
+          "reason": "stale"
+        }
+      },
+      "writes": 0
+    }
+  },
+  "incident": {
+    "originalRound": {
+      "digest": "0xfe7b252b096474853ba3dd6f3af1e080bd3dc5ff8d0b557303485aed8db45525",
+      "deadline": 1798141946000,
+      "elysium": "0x1d5b793",
+      "first": "0x343eafb",
+      "second": "0x343eb01",
+      "signerReservations": 0
+    },
+    "reproduction": {
+      "error": "L1_PRICE_CHANGED",
+      "role": "witness",
+      "stage": "anchor",
+      "elapsed": 8339
+    },
+    "historicalL1": {
+      "header": {
+        "n": "0x343eb01",
+        "hash": "0x377d526c9f8968bf372adbd67f08baef8e1f288415857103538aab228fa4efd7",
+        "ts": "0x6b2d77e6"
+      },
+      "hashMatched": true,
+      "rawMarkOracle": [
+        "685150",
+        "685760"
+      ],
+      "queries": [
+        {
+          "at": 1798143333931,
+          "requestedSameHeight": [
+            "683410",
+            "683447"
+          ],
+          "latest": [
+            "683410",
+            "683447"
+          ]
+        },
+        {
+          "at": 1798143339023,
+          "requestedSameHeight": [
+            "683410",
+            "683344"
+          ],
+          "latest": [
+            "683410",
+            "683344"
+          ]
+        },
+        {
+          "at": 1798143344125,
+          "requestedSameHeight": [
+            "683240",
+            "683292"
+          ],
+          "latest": [
+            "683240",
+            "683292"
+          ]
+        }
+      ],
+      "endpoint": "https://rpc.hyperliquid.xyz/evm",
+      "chain": 999,
+      "index": 159,
+      "multicall": [
+        {
+          "tag": "latest",
+          "actual": "0x343f0c2",
+          "ms": 1798143374000,
+          "chain": 999
+        },
+        {
+          "tag": "0x343eb01",
+          "actual": "0x343f0ca",
+          "ms": 1798143382000,
+          "chain": 999
+        },
+        {
+          "tag": "0x343eb01",
+          "actual": "0x343f0d1",
+          "ms": 1798143389000,
+          "chain": 999
+        }
+      ]
+    },
+    "note": "The original diagnostic was lossy. An instrumented production-path read reproduced the Witness anchor veto. No first-failure trace of the old request was retained."
+  },
+  "diagnosticNoSignatures": {
+    "position": {
+      "mode": "position",
+      "input": "0",
+      "output": "0",
+      "lanes": 2,
+      "chain": 99901,
+      "collected": 3537,
+      "prepared": 3537,
+      "elapsed": 5991,
+      "remaining": 8824,
+      "witnessHeight": "0x343f301",
+      "reconcilerHeight": "0x343f303",
+      "revision": "8",
+      "sequence": "2",
+      "block": "0x1d5eec6",
+      "position": "0",
+      "infoMargin": "0",
+      "readMargin": "0",
+      "sourceChain": 999,
+      "hash": "0x08f5b5a805ea90f7dabcc2c0fd0b36ce1144c65d686c75d44f0dfec6d8ae013c",
+      "signatures": 0,
+      "broadcast": false
+    },
+    "buy": {
+      "mode": "buy",
+      "input": "34649",
+      "output": "500000000000000",
+      "lanes": 4,
+      "chain": 99901,
+      "collected": 3575,
+      "prepared": 3575,
+      "elapsed": 6397,
+      "remaining": 8232,
+      "witnessHeight": "0x343f360",
+      "reconcilerHeight": "0x343f362",
+      "revision": "8",
+      "sequence": "2",
+      "block": "0x1d5f1d7",
+      "position": "0",
+      "infoMargin": "0",
+      "readMargin": "0",
+      "sourceChain": 999,
+      "hash": "0x36aab3c355c0c5079ff5587e9461bf194fe176422824375590545eb20ab390f9",
+      "signatures": 0,
+      "broadcast": false
+    },
+    "sell": {
+      "error": "INSUFFICIENT_MARGIN",
+      "role": "coordinator",
+      "stage": "assembly",
+      "elapsed": 3480
+    },
+    "repeatRateLimit": {
+      "error": "BUSY",
+      "role": "coordinator",
+      "stage": "gate",
+      "elapsed": 257
+    }
+  },
+  "mainnetProofs": {
+    "source": "Preview 43, role versions 14, coordinator 12. Preview 44 only changes client proof renewal.",
+    "publicBuy": {
+      "trader": "0x78e2CD6C0C2445794Bd29bEb0cFa69A1D0e8BdBe",
+      "roles": [
+        {
+          "role": "witness",
+          "digest": "0xd8a3f2e2ff8f900cf1cd01c01c9d3f0bf8d95d9dad7f975551c32cfbfc1d6842",
+          "verified": true
+        },
+        {
+          "role": "reconciler",
+          "digest": "0x67caafd25988236732717641e40b64a72704e9efaf4194c1996dfc051efe4bbb",
+          "verified": true
+        },
+        {
+          "role": "reporter",
+          "digest": "0x1a66e15e441da97e04f3b93e7157dc82e2aa274a77b897c0835f41023e02469e",
+          "verified": true
+        },
+        {
+          "role": "verifier",
+          "digest": "0xdafe50b88c021014493bfa339a7b3b6cf26e355f41b084af19ffd5dcc1412aa6",
+          "verified": true
+        }
+      ],
+      "amt": {
+        "estimate": "34735",
+        "min": "500000000000000"
+      },
+      "at": 1798144621360,
+      "verified": 1798144632547,
+      "public": true,
+      "remaining": 5453,
+      "transaction": false,
+      "block": {
+        "number": "0x1d601e0",
+        "hash": "0x0ed0a7273de0135293ee0e122c681e5c90359c87e20747f719a2bf670b064940",
+        "parentHash": "0xa0b88f13a9cc0b3e2237a6160155eed348b016a6c619f1bbd46defb801499fbf",
+        "timestamp": "0x6b2d8271"
+      },
+      "canonical": true,
+      "simulation": "RPC_3_ALLOWANCE",
+      "chain": 99901,
+      "sequence": "2",
+      "revision": "8",
+      "nonce": "0",
+      "elapsedMs": 11187,
+      "zeroNativeBalance": true,
+      "simulationReason": "ERC20 allowance check reverted for the unapproved test address",
+      "signatureValuesRetained": false
+    },
+    "policy": {
+      "enabled": true,
+      "serial": 1,
+      "epoch": 1,
+      "id": "0x03f4c35ffd5bc1beeaeb0da25eb25a3c8035151f122ae6a531107de991ec67b4",
+      "expires": 1798145176909,
+      "maxSize": "500000000000000",
+      "firstSequence": "2",
+      "lastSequence": "2",
+      "roleEpoch": "1"
+    },
+    "roleChecks": [
+      {
+        "role": "witness",
+        "connected": true,
+        "match": true
+      },
+      {
+        "role": "reconciler",
+        "connected": true,
+        "match": true
+      },
+      {
+        "role": "reporter",
+        "connected": true,
+        "match": true
+      },
+      {
+        "role": "verifier",
+        "connected": true,
+        "match": true
+      }
+    ],
+    "checkBlock": "0x1d6021f",
+    "verified": "VERIFIED_V5",
+    "reconciliation": {
+      "ownerConfirmedReview": true,
+      "ownerConfirmedNoTransmission": true,
+      "scope": "RECONCILE_ATOMIC",
+      "offchain": true,
+      "subsequentBlock": {
+        "time": 1798144284000,
+        "height": 30799999,
+        "tag": "0x1d5f87f",
+        "hash": "0x943e4464198fd89faf80ea73a1f9a501ef3fcf2480a10893f09eaa51d0ff360c",
+        "chain": 99901
+      },
+      "subsequentSequence": "1",
+      "simulation": "Owner reported the UI opened after two signature checks, gas estimate and eth_call. No on-chain confirmation."
+    },
+    "journal": {
+      "rounds": [
+        {
+          "digest": "0xfe7b252b096474853ba3dd6f3af1e080bd3dc5ff8d0b557303485aed8db45525",
+          "deadline": 1798141946000
+        },
+        {
+          "digest": "0xe4291bd5f69a2efb2ab572eb114c1f022a2eb340e9a60567b6096af4f8239be2",
+          "deadline": 1798144264000
+        },
+        {
+          "digest": "0x3b3e55d0c21dd7578039f7f105b4ec4420b9ddc09a5938e372b72e7288bd68c7",
+          "deadline": 1798144643000
+        }
+      ],
+      "leases": [
+        {
+          "lane": "witness",
+          "digest": "0xd130300fbe37e6be387a4f7b0d9ef53745c5bcbeda06a36219759cf2f8e96993",
+          "deadline": 1798144264000,
+          "reserved_at": 1798144251162
+        },
+        {
+          "lane": "reconciler",
+          "digest": "0x2980a0a87c278bc2364ffbb2330f7e1849555de9fc097f869afd6b214f244f14",
+          "deadline": 1798144264000,
+          "reserved_at": 1798144251170
+        },
+        {
+          "lane": "verifier",
+          "digest": "0xdafe50b88c021014493bfa339a7b3b6cf26e355f41b084af19ffd5dcc1412aa6",
+          "deadline": 1798144643000,
+          "reserved_at": 1798144629862
+        },
+        {
+          "lane": "witness",
+          "digest": "0xd8a3f2e2ff8f900cf1cd01c01c9d3f0bf8d95d9dad7f975551c32cfbfc1d6842",
+          "deadline": 1798144643000,
+          "reserved_at": 1798144629961
+        },
+        {
+          "lane": "reconciler",
+          "digest": "0x67caafd25988236732717641e40b64a72704e9efaf4194c1996dfc051efe4bbb",
+          "deadline": 1798144643000,
+          "reserved_at": 1798144629973
+        },
+        {
+          "lane": "reporter",
+          "digest": "0x1a66e15e441da97e04f3b93e7157dc82e2aa274a77b897c0835f41023e02469e",
+          "deadline": 1798144643000,
+          "reserved_at": 1798144629975
+        }
+      ],
+      "reconciliationGrant": {
+        "role": "coordinator",
+        "generation": 3,
+        "purpose": "RECONCILE_ATOMIC",
+        "revision": "8",
+        "sequence": "2",
+        "nonce": "0",
+        "begin_ms": 1798144139889,
+        "end_ms": 1798144439889,
+        "readings": 4,
+        "attempts": 1,
+        "leases": 2
+      }
+    },
+    "afterExpiry": {
+      "epoch": 1,
+      "generation": 3,
+      "active": false,
+      "grant": null,
+      "expires": null,
+      "members": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "chain": 99901,
+      "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+      "ready": true,
+      "mode": "TREASURY_PERMIT",
+      "automatic": false,
+      "broadcast": false,
+      "operator": false,
+      "marketPolicy": {
+        "enabled": false,
+        "serial": 1,
+        "epoch": 1
+      },
+      "contract": "VERIFIED_V5",
+      "block": "0x1d60fd2",
+      "blockHash": "0x125979ab17b33eecf25ae18a776279ff1d8c377733aed87979c183b5fd04d09a",
+      "paused": false,
+      "operatorAddress": "0x0000000000000000000000000000000000000000",
+      "sequence": "1",
+      "revision": "8",
+      "checked": 1798145187032
+    }
+  },
+  "previewBrowser": {
+    "origin": "https://balanca-automation-preview.julenosinger.workers.dev",
+    "at": "2026-12-24T20:43:05.906Z",
+    "errors": [],
+    "views": [
+      {
+        "tab": "readTab",
+        "selection": "liquidity"
+      },
+      {
+        "tab": "homeTab",
+        "selection": "overview"
+      },
+      {
+        "tab": "balanceTab",
+        "selection": "balance"
+      },
+      {
+        "tab": "tradeTab",
+        "selection": "trading"
+      },
+      {
+        "tab": "riskTab",
+        "selection": "risk"
+      },
+      {
+        "tab": "eventsTab",
+        "selection": "activity"
+      },
+      "testnet Light 390",
+      "testnet System 768",
+      {
+        "tab": "readTab",
+        "selection": "liquidity"
+      },
+      {
+        "tab": "homeTab",
+        "selection": "overview"
+      },
+      {
+        "tab": "balanceTab",
+        "selection": "balance"
+      },
+      {
+        "tab": "tradeTab",
+        "selection": "trading"
+      },
+      {
+        "tab": "riskTab",
+        "selection": "risk"
+      },
+      {
+        "tab": "eventsTab",
+        "selection": "activity"
+      },
+      "mainnet Light 390",
+      "mainnet System 768"
+    ],
+    "testnet": {
+      "lpWHYPE": "0",
+      "lpUSDC": "0",
+      "lpStatus": "Paused",
+      "lpBlock": "#38078306 · 2026-12-24 20:43:23 UTC",
+      "deskPool": "$0.00",
+      "deskExposure": "—",
+      "protocolSource": "V5 · Elysium RPC · Kinetiq · #38078306 · 2026-12-24 20:43:23 UTC",
+      "lpNetwork": "WHYPE / USDC · Elysium Testnet · V5",
+      "links": [
+        "https://testnet.elysium.kinetiq.xyz/tx/0xf75f6ccf9bf3ca3f00f8f905799b5e037b19fdd7d77af65eedd17fb8c3f352f6",
+        "https://testnet.elysium.kinetiq.xyz/tx/0x27dff4afe4b01eec62e5aa9555c053a718ff043c2353d1dad5a39739ed81f0b1",
+        "https://testnet.elysium.kinetiq.xyz/tx/0x8dc655834ddff6a53f3282104d6bb1a86d1c56f52368757b82b0449fb903efd0",
+        "https://testnet.elysium.kinetiq.xyz/tx/0x307b182537852533780f9615967f0939ae2dfd80a401403b952d03171ca301cc",
+        "https://testnet.elysium.kinetiq.xyz/tx/0x583484e2a4dcd99c0155f96e1515de150066f13293990bdd49003e113f3fbff1",
+        "https://testnet.elysium.kinetiq.xyz/tx/0x1e0acb4f36a2a0a44dfefa7a5b71d96738ea6d5153059a4239ca06f723138891",
+        "https://testnet.elysium.kinetiq.xyz/tx/0x42f6d90202cc0fc5d3388462c8450704f5e0202fff1939984edf7ab235a5b8c8",
+        "https://testnet.elysium.kinetiq.xyz/tx/0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640"
+      ]
+    },
+    "mainnet": {
+      "lpWHYPE": "0.01",
+      "lpUSDC": "0.7",
+      "lpStatus": "Open",
+      "lpBlock": "#30804991 · 2026-12-24 20:43:58 UTC",
+      "deskPool": "$1.38",
+      "deskExposure": "0.01 HYPE",
+      "protocolSource": "V5 · Elysium RPC · PublicNode · #30804991 · 2026-12-24 20:43:58 UTC",
+      "lpNetwork": "WHYPE / USDC · Elysium Mainnet · V5",
+      "verified": {
+        "height": 30804991,
+        "hash": "0x0f703b0eb599c4e3d52e459da81e5cf089da3640537e9f734f1a27df45921845",
+        "paused": false,
+        "base": "10000000000000000",
+        "quote": "700000"
+      },
+      "links": [
+        "https://elysium.kinetiq.xyz/tx/0xd2f78eed67f4638f98fb74536937c997e63e3e4e5e6fdde1d5c5803623b6f848",
+        "https://elysium.kinetiq.xyz/tx/0x097e824c8a2edb9e3aa3088d533d998f974e388119757ec7d236cc312d7894fa",
+        "https://elysium.kinetiq.xyz/tx/0x060bcb7125dcbafe189768349ddb8a6eb1a242ed29150f7279aa1c08cbdb592c",
+        "https://elysium.kinetiq.xyz/tx/0x4502500ccf4f63d47f1f5b292e2d87980cb16330a2a7cdb2b28408fe4ccd357f",
+        "https://elysium.kinetiq.xyz/tx/0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+        "https://elysium.kinetiq.xyz/tx/0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+        "https://elysium.kinetiq.xyz/tx/0xddfd85edf821f4a6fc33ee6afb93ed3d38ca0abc635cdc6db472ee61aa83d17c",
+        "https://elysium.kinetiq.xyz/tx/0x46c8a9749f7f297ceb31e31726ddd6e6ab3edb1f8430fb6e5834d87e6df75cc7"
+      ]
+    }
+  },
+  "localOnly": [
+    {
+      "scope": "ANVIL_ONLY",
+      "chain": 99901,
+      "publicWrites": 0,
+      "reorg": "REORG",
+      "mayResend": false,
+      "operational": [
+        {
+          "mode": "buy",
+          "gas": 491764,
+          "signatures": 4,
+          "sequence": "3"
+        },
+        {
+          "mode": "sell",
+          "gas": 491698,
+          "signatures": 4,
+          "sequence": "4"
+        },
+        {
+          "mode": "reconcile",
+          "gas": 344605,
+          "signatures": 2,
+          "sequence": "5"
+        }
+      ]
+    },
+    {
+      "scope": "ANVIL_ONLY",
+      "chain": 99801,
+      "publicWrites": 0,
+      "reorg": "REORG",
+      "mayResend": false,
+      "operational": [
+        {
+          "mode": "buy",
+          "gas": 491737,
+          "signatures": 4,
+          "sequence": "3"
+        },
+        {
+          "mode": "sell",
+          "gas": 491652,
+          "signatures": 4,
+          "sequence": "4"
+        },
+        {
+          "mode": "reconcile",
+          "gas": 344597,
+          "signatures": 2,
+          "sequence": "5"
+        }
+      ]
+    }
+  ],
+  "cron": {
+    "initial": [
+      {
+        "slot": 5993814,
+        "completed": 1798144214924,
+        "flags": [
+          "RECONCILE_POSITION",
+          "OPERATOR_REVOKED",
+          "INSUFFICIENT_MARGIN"
+        ],
+        "ledger": {
+          "number": "0x1d5f69e",
+          "hash": "0xa9962c73f9f621e1076b30f94d5963645d921aed4701a0fe7559cad1dcce478e",
+          "timestamp": "0x6b2d80d1"
+        },
+        "arbSys": {
+          "height": "30799518",
+          "id": "99901",
+          "version": "116",
+          "parent": "0x127be5ba6a4ee7cb025cba2080360f947b814982de9d0fbcad3c136660fcfc15",
+          "chainId": "99901",
+          "arbOS": "116"
+        },
+        "risk": {
+          "status": "BLOCKED",
+          "exposure": "10000000000000000",
+          "inventory": "10000000000000000",
+          "hedge": "0",
+          "ratioBps": "0",
+          "desired": "-10000000000000000",
+          "proposal": "-10000000000000000",
+          "projectedAfterPending": "10000000000000000",
+          "free": "0",
+          "flags": [
+            "OPERATOR_REVOKED",
+            "RECONCILE_POSITION",
+            "INSUFFICIENT_MARGIN"
+          ],
+          "executable": false,
+          "directions": [
+            {
+              "buy": false,
+              "size": "5000000000000000",
+              "before": "10000000000000000",
+              "after": "15000000000000000",
+              "projected": "15000000000000000",
+              "reduces": false
+            },
+            {
+              "buy": true,
+              "size": "5000000000000000",
+              "before": "10000000000000000",
+              "after": "5000000000000000",
+              "projected": "5000000000000000",
+              "reduces": true
+            }
+          ]
+        }
+      },
+      {
+        "slot": 5993813,
+        "completed": 1798143914434,
+        "flags": [
+          "RECONCILE_POSITION",
+          "OPERATOR_REVOKED",
+          "INSUFFICIENT_MARGIN"
+        ],
+        "ledger": {
+          "number": "0x1d5edfc",
+          "hash": "0x57699899ba2069ffcb5e42acefe6393d81cdcc0692b1562e8377a95458372dda",
+          "timestamp": "0x6b2d7fa6"
+        },
+        "arbSys": {
+          "height": "30797308",
+          "id": "99901",
+          "version": "116",
+          "parent": "0x389c668035925ad2ea782124455b25fd611caf6b0d499fda9447b1d630ea7918",
+          "chainId": "99901",
+          "arbOS": "116"
+        },
+        "risk": {
+          "status": "BLOCKED",
+          "exposure": "10000000000000000",
+          "inventory": "10000000000000000",
+          "hedge": "0",
+          "ratioBps": "0",
+          "desired": "-10000000000000000",
+          "proposal": "-10000000000000000",
+          "projectedAfterPending": "10000000000000000",
+          "free": "0",
+          "flags": [
+            "OPERATOR_REVOKED",
+            "RECONCILE_POSITION",
+            "INSUFFICIENT_MARGIN"
+          ],
+          "executable": false,
+          "directions": [
+            {
+              "buy": false,
+              "size": "5000000000000000",
+              "before": "10000000000000000",
+              "after": "15000000000000000",
+              "projected": "15000000000000000",
+              "reduces": false
+            },
+            {
+              "buy": true,
+              "size": "5000000000000000",
+              "before": "10000000000000000",
+              "after": "5000000000000000",
+              "projected": "5000000000000000",
+              "reduces": true
+            }
+          ]
+        }
+      },
+      {
+        "slot": 5993812,
+        "completed": 1798143614490,
+        "flags": [
+          "RECONCILE_POSITION",
+          "OPERATOR_REVOKED",
+          "INSUFFICIENT_MARGIN"
+        ],
+        "ledger": {
+          "number": "0x1d5e4d7",
+          "hash": "0x0a5efb78d0667069908ee4ba654090ba2a89c23e97a58b43c112a34757ac3c64",
+          "timestamp": "0x6b2d7e7a"
+        },
+        "arbSys": {
+          "height": "30794967",
+          "id": "99901",
+          "version": "116",
+          "parent": "0x3558350a50ad3905f6132f1a2259b35e74b9f670a3d310d3e11c003fd140cccc",
+          "chainId": "99901",
+          "arbOS": "116"
+        },
+        "risk": {
+          "status": "BLOCKED",
+          "exposure": "10000000000000000",
+          "inventory": "10000000000000000",
+          "hedge": "0",
+          "ratioBps": "0",
+          "desired": "-10000000000000000",
+          "proposal": "-10000000000000000",
+          "projectedAfterPending": "10000000000000000",
+          "free": "0",
+          "flags": [
+            "OPERATOR_REVOKED",
+            "RECONCILE_POSITION",
+            "INSUFFICIENT_MARGIN"
+          ],
+          "executable": false,
+          "directions": [
+            {
+              "buy": false,
+              "size": "5000000000000000",
+              "before": "10000000000000000",
+              "after": "15000000000000000",
+              "projected": "15000000000000000",
+              "reduces": false
+            },
+            {
+              "buy": true,
+              "size": "5000000000000000",
+              "before": "10000000000000000",
+              "after": "5000000000000000",
+              "projected": "5000000000000000",
+              "reduces": true
+            }
+          ]
+        }
+      }
+    ],
+    "followup": [
+      {
+        "slot": 5993817,
+        "completed": 1798145114300,
+        "flags": [
+          "OPERATOR_REVOKED",
+          "RECONCILE_POSITION",
+          "INSUFFICIENT_MARGIN"
+        ],
+        "inventory": "10000000000000000",
+        "free": "0",
+        "proposal": "-10000000000000000",
+        "executable": 0
+      },
+      {
+        "slot": 5993816,
+        "completed": 1798144814265,
+        "flags": [
+          "OPERATOR_REVOKED",
+          "RECONCILE_POSITION",
+          "INSUFFICIENT_MARGIN"
+        ],
+        "inventory": "10000000000000000",
+        "free": "0",
+        "proposal": "-10000000000000000",
+        "executable": 0
+      },
+      {
+        "slot": 5993815,
+        "completed": 1798144514282,
+        "flags": [
+          "OPERATOR_REVOKED",
+          "RECONCILE_POSITION",
+          "INSUFFICIENT_MARGIN"
+        ],
+        "inventory": "10000000000000000",
+        "free": "0",
+        "proposal": "-10000000000000000",
+        "executable": 0
+      },
+      {
+        "slot": 5993814,
+        "completed": 1798144214924,
+        "flags": [
+          "OPERATOR_REVOKED",
+          "RECONCILE_POSITION",
+          "INSUFFICIENT_MARGIN"
+        ],
+        "inventory": "10000000000000000",
+        "free": "0",
+        "proposal": "-10000000000000000",
+        "executable": 0
+      }
+    ]
+  },
+  "tests": {
+    "base": {
+      "node": 939,
+      "foundry": 50,
+      "fuzz": 1024,
+      "invariants": 2048,
+      "browser": 10,
+      "visual": 128
+    },
+    "app": 254,
+    "automation": 729,
+    "node": 983,
+    "existingFoundry": 50,
+    "newIsolatedParticipationFoundry": 5,
+    "fuzz": 1024,
+    "participationFuzz": 256,
+    "invariantCalls": 2048,
+    "invariantReverts": 0,
+    "browserSuites": 10,
+    "reviewTimers": {
+      "widths": [
+        390,
+        768,
+        1440
+      ],
+      "checks": [
+        "35 seconds",
+        "1 second before review expiry",
+        "expiry",
+        "cancel"
+      ],
+      "seconds": [
+        60,
+        180
+      ]
+    },
+    "ux": 60,
+    "visual": 128,
+    "visualDifferent": 0,
+    "errors": 0,
+    "workerd": [
+      "monitor234",
+      "manual234a",
+      "fee-proof",
+      "permit234a"
+    ],
+    "ci": [
+      {
+        "sha": "d0bb433e599f361a5073b59112409d8ce8c8b50d",
+        "run": 51661882300,
+        "status": "success",
+        "jobs": [
+          [
+            "receipt",
+            "success"
+          ],
+          [
+            "local-wallet (99901, legacy)",
+            "success"
+          ],
+          [
+            "local-wallet (99801, legacy)",
+            "success"
+          ],
+          [
+            "local-wallet (99901, typed)",
+            "success"
+          ],
+          [
+            "published",
+            "success"
+          ],
+          [
+            "browser",
+            "success"
+          ],
+          [
+            "contracts",
+            "success"
+          ],
+          [
+            "local-wallet (99801, typed)",
+            "success"
+          ],
+          [
+            "local-wallet (99901, alternate)",
+            "success"
+          ],
+          [
+            "local-wallet (99801, alternate)",
+            "success"
+          ]
+        ]
+      },
+      {
+        "sha": "1f93c79fafddaf352efb01b071f51fe5045a2370",
+        "run": 51662847266,
+        "status": "success",
+        "jobs": [
+          [
+            "browser",
+            "success"
+          ],
+          [
+            "local-wallet (99801, legacy)",
+            "success"
+          ],
+          [
+            "local-wallet (99801, alternate)",
+            "success"
+          ],
+          [
+            "contracts",
+            "success"
+          ],
+          [
+            "published",
+            "success"
+          ],
+          [
+            "local-wallet (99801, typed)",
+            "success"
+          ],
+          [
+            "receipt",
+            "success"
+          ],
+          [
+            "local-wallet (99901, alternate)",
+            "success"
+          ],
+          [
+            "local-wallet (99901, typed)",
+            "success"
+          ],
+          [
+            "local-wallet (99901, legacy)",
+            "success"
+          ]
+        ]
+      },
+      {
+        "sha": "7300dd82d62e04ea10f93e6c11efe2ad5766eff7",
+        "run": 51663763376,
+        "status": "success",
+        "jobs": [
+          [
+            "receipt",
+            "success"
+          ],
+          [
+            "local-wallet (99901, typed)",
+            "success"
+          ],
+          [
+            "contracts",
+            "success"
+          ],
+          [
+            "local-wallet (99801, legacy)",
+            "success"
+          ],
+          [
+            "local-wallet (99901, legacy)",
+            "success"
+          ],
+          [
+            "local-wallet (99801, alternate)",
+            "success"
+          ],
+          [
+            "local-wallet (99801, typed)",
+            "success"
+          ],
+          [
+            "published",
+            "success"
+          ],
+          [
+            "local-wallet (99901, alternate)",
+            "success"
+          ],
+          [
+            "browser",
+            "success"
+          ]
+        ]
+      }
+    ]
+  }
+}
