@@ -4,7 +4,7 @@ const {fresh,abi,erc,ensure,wrapper,verifyWrap}=require('./operations.cjs')
 const Fees=require('./fees234.cjs')
 const validHash=h=>/^0x[0-9a-f]{64}$/i.test(h)&&BigInt(h)>0n
 const same=(a,b)=>a?.toLowerCase()===b?.toLowerCase()
-const title={observe:'Report market',attest:'Attest reference',wrap:'Wrap HYPE',unwrap:'Unwrap WHYPE',deposit:'Deposit',withdraw:'Withdrawal',resume:'Resume Market',pause:'Pause Market',
+const title={reconcileAtomic:'Reconcile position',observe:'Report market',attest:'Attest reference',wrap:'Wrap HYPE',unwrap:'Unwrap WHYPE',deposit:'Deposit',withdraw:'Withdrawal',resume:'Resume Market',pause:'Pause Market',
  setLimits:'Market configuration',swap:'Swap',approve:'Approval'}
 function journal(storage,chain,from){
  const key='balanca:manual-v4:'+chain+':'+getAddress(from)
@@ -41,16 +41,17 @@ const events=new Interface(['event AtomicTrade(bytes32 indexed scope,bytes32 ind
  'event Checkpoint(bytes32 indexed scope,uint256 sequence,bytes32 info,bytes32 read)'])
 function verifiedTrade(row,receipt){
  const p=row.atomic
- ensure(row.kind==='swap'&&same(row.tx.to,row.amm)&&validHash(p.id),'Invalid V5 receipt target.')
+ const pair=row.kind==='reconcileAtomic'
+ ensure((pair&&p.id==='0x'||row.kind==='swap'&&validHash(p.id))&&same(row.tx.to,row.amm),'Invalid V5 receipt target.')
  const logs=receipt.logs.filter(l=>same(l.address,row.amm)&&!l.removed&&same(l.transactionHash,row.hash)&&same(l.blockHash,receipt.blockHash))
  const matches=(contract,name,test)=>logs.filter(l=>{
   const e=contract.parseLog(l)
   return e?.name===name&&test(e.args)
  }).length===1
- return matches(events,'Checkpoint',a=>a.scope===p.scope&&a.sequence===BigInt(p.sequence)&&a.info===p.info&&a.read===p.read)&&
+ return matches(events,'Checkpoint',a=>a.scope===p.scope&&a.sequence===BigInt(p.sequence)&&a.info===p.info&&a.read===p.read)&&(pair||
   matches(events,'AtomicTrade',a=>a.scope===p.scope&&a.id===p.id&&a.prices===p.prices)&&
   matches(abi,'Swap',a=>a.id===p.id&&same(a.trader,row.tx.from)&&a.buy===p.buy&&a.size===BigInt(p.size)&&
-   a.quote.input===BigInt(p.input)&&a.quote.output===BigInt(p.output)&&a.quote.version===BigInt(row.revision)+4n&&a.quote.fee===BigInt(p.fee))
+   a.quote.input===BigInt(p.input)&&a.quote.output===BigInt(p.output)&&a.quote.version===BigInt(row.revision)+4n&&a.quote.fee===BigInt(p.fee)))
 }
 function event(row,receipt){
  if(row.atomic)return verifiedTrade(row,receipt)
@@ -118,6 +119,14 @@ async function receipt(raw,row,hash=row.hash){
    abi.decodeFunctionResult(k,await raw('eth_call',[{to:row.amm,data:abi.encodeFunctionData(k)},r.blockNumber]))[0]))
   ensure(values.every((v,i)=>v===args[i]),'Reference state differs at inclusion.')
  }else ensure(reverted||event(next,r),row.atomic?'V5 checkpoint, swap or atomic trade event missing.':'Expected V4 or ERC-20 event missing. Inspect the receipt.')
+ if(!reverted&&row.kind==='reconcileAtomic'){
+  const at=async(to,i,name,args=[])=>i.decodeFunctionResult(name,await raw('eth_call',[{to,data:i.encodeFunctionData(name,args)},r.blockNumber]))[0]
+  const [nonce,seq,revision,contract]=await Promise.all([at(row.amm,abi,'nonces',[row.tx.from]),
+   at(row.atomic.mandate,position,'sequence'),at(row.amm,abi,'revision'),at(row.amm,abi,'hedgeMandate')])
+  ensure(nonce>BigInt(row.atomic.nonce)&&seq>=BigInt(row.atomic.sequence)&&revision>=BigInt(row.revision)+2n&&
+   same(contract,row.atomic.mandate),'Reconciliation not verified.')
+  next.settlement={nonce:String(nonce),sequence:String(seq),revision:String(revision)}
+ }
  if(!reverted&&row.atomic?.tokens)next.settlement=await settlement(raw,row,r)
  const finalized=!!final&&BigInt(final.number)>=BigInt(r.blockNumber)&&
   same((await raw('eth_getBlockByNumber',[final.number,false]))?.hash,final.hash)

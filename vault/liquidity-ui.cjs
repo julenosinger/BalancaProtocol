@@ -24,6 +24,11 @@ function mount({context,manifest,after,lock,update}){
  let tab,network,from,selection,selected,s,w,action,controller=new AbortController(),run=0
  let checking=false,busy=false,updating=false,following=false,edited=false,lastPoll=0,backoff=0,notice='',dirty=false
  const side=()=>$('lpToken').value
+ const grants=require('./permit-ui234a.cjs').mount(()=>{
+  const c=network,account=from,provider=window.ethereum,signal=controller.signal,id=run
+  return {c,account,provider,signal,plan:s?.plan,paint,valid:()=>c&&account&&id===run&&c===network&&from===account&&
+   provider===window.ethereum&&selection==='V5'&&!signal.aborted&&!busy&&tab==='readTab'}
+ },read,execute)
  let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote
  function cancelQuote(){
   clearTimeout(quoteTimer);quoteEpoch++;atomicQuote=null;panel.clear()
@@ -197,6 +202,7 @@ function mount({context,manifest,after,lock,update}){
    'Resume to enable Treasury deposits and withdrawals. Swaps still need fresh prices, liquidity and risk checks. Automation stays unchanged.':
    'Only the Treasury manages reserves. Pausing stops deposits, withdrawals and swaps.')
   const ready=!!r&&!!from&&!busy&&!updating
+  grants.paint(!!(selection==='V5'&&from&&s?.plan),!!owner,r?.paused,ready)
   $('lpResume').disabled=!ready||!owner||!r.paused||!!s&&!!O.permission(s,from,'resume')
   $('lpPause').disabled=!ready||!(owner||stop)||r.paused
   const editable=!!(ready&&owner&&r.paused)
@@ -218,6 +224,7 @@ function mount({context,manifest,after,lock,update}){
   calculate()
  }
  function reset(){
+  grants.clear()
   controller.abort();controller=new AbortController();run++
   s=w=action=selected=null;edited=checking=dirty=updating=false;lastPoll=backoff=0;notice=''
   $('lpMethod').value='single';$('lpUnwrapAmount').value=''
@@ -535,6 +542,9 @@ function mount({context,manifest,after,lock,update}){
     pinned=fresh.b.height
     plan=await swapPlan(fresh,mode,who,signal)
     if(quote){if(valid()){ensure(plan.expires>Date.now(),'Quote expired. Request a new quote.');panel.present(plan,home,()=>retry(300))};return}
+   }else if(mode==='reconcileAtomic'){
+    progress('Checking the Witness and Reconciler proofs')
+    plan=await require('./reconcile234a.cjs').reconcile(fresh,who,signal)
    }else if(mode==='wrap'||mode==='unwrap'){
     ensure(action&&side()==='base'&&$('lpWrapPanel').open,'Open the separate wrap form.')
     plan=await O[mode](fresh,account,O.amount($(mode==='wrap'?'lpWrapAmount':'lpUnwrapAmount').value,18))
@@ -561,7 +571,7 @@ function mount({context,manifest,after,lock,update}){
     'Native value':fmt(BigInt(p.tx.value))+' HYPE','Pending nonce':BigInt(p.nonce),'Block / revision':p.block.height+' / '+p.revision,Simulation:'Passed · eth_call'}
    if(p.fees)Object.assign(rows,require('./fees234.cjs').display(p.fees))
    const approved=await TxReview.ask({prepared:true,rows,
-    notice:p.kind==='swap'?(fresh.plan?'V5 · Four signed proofs. Wallet confirmation and inclusion must precede expiry.':'V4 · Inclusion must precede expiry. Sources and simulation are rechecked before signing.'):undefined,
+    notice:p.kind==='reconcileAtomic'?'V5 · Record the verified position. No hedge order, deposit or token transfer.':p.kind==='swap'?(fresh.plan?'V5 · Four signed proofs. Wallet confirmation and inclusion must precede expiry.':'V4 · Inclusion must precede expiry. Sources and simulation are rechecked before signing.'):undefined,
     data:{...p.tx,...p.fees?.fields,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:true})
    if(approved===TxReview.refresh){renew=true;return}
    if(!approved)return
@@ -583,6 +593,7 @@ function mount({context,manifest,after,lock,update}){
      }
      p=latest;fresh=active
     }
+    if(p.proof)await require('./reconcile234a.cjs').active(fresh,p.proof,signal)
     return L.dispatch({s:fresh,p,provider,log:j,valid:()=>valid()&&Date.now()<expires&&
      (p.evidenceTime==null||Position.fresh(p.evidenceTime)),handoff:TxReview.handoff})
    })

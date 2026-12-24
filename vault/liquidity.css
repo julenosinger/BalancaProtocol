@@ -97,3 +97,8 @@
  #riskBoard :is(#riskKnobs,#limitUsage){grid-template-columns:minmax(0,1fr)}
  #riskBoard :is(#riskStats,#scenarioOutput,.riskColumns){gap:14px 10px}
 }
+
+/* Treasury proof details share the existing reserve fields and theme. */
+#lpProofs .lp-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
+#lpProofs :is(input,select){display:block;min-width:0;width:100%;margin-top:6px}
+#lpProofs [hidden],#lpProofs[hidden]{display:none}

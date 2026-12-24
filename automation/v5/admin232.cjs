@@ -1,7 +1,7 @@
 'use strict'
 // Called by the authenticated administration process against its own D1 binding.
 // No HTTP handler, credential input or automatic release of an emergency stop.
-const {permit,validate}=require('./operations232.cjs'),{check,hash,assertPair}=require('./finality.cjs')
+const {permit,validate}=require('./permit234a.cjs'),{check,hash,assertPair}=require('./finality.cjs')
 const {getAddress,verifyTypedData,TypedDataEncoder}=require('./typed-ethers23.mjs')
 const names={SWAP_ATOMIC:['witness','reconciler','reporter','verifier','coordinator'],
  RECONCILE_ATOMIC:['witness','reconciler','coordinator'],HEDGE_IOC:['operator']}

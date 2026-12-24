@@ -43,6 +43,7 @@ import testnetRelease from './automation/v5/testnet-history233.json'
 import {guardianReceipt,feeReceipt} from './worker/guardian-receipt.cjs'
 import {quote as atomicQuote} from './worker/v5quote232.mjs'
 import {pilot} from './worker/pilot23.mjs'
+import {quorum} from './worker/quorum234a.mjs'
 import {journal} from './worker/journal.mjs'
 import {protocol,tick} from './worker/protocol.mjs'
 import {wallet} from './worker/wallet.mjs'
@@ -56,7 +57,8 @@ export default {async scheduled(event,env){await tick(env)},async fetch(req,env,
  if(path==='/automation'||path==='/operations')return center(req,env,ctx,verifiedMarkets)
  if(path==='/api/v5/guardian-receipt')return guardianReceipt(req)
  if(path==='/api/v5/fee-receipt')return feeReceipt(req)
- if(path==='/api/v5/quote')return atomicQuote(req,env,verifiedMarkets)
+ if(['/api/v5/quorum','/api/v5/quorum/check','/api/v5/permit'].includes(path))return quorum(req,env,verifiedMarkets)
+ if(path==='/api/v5/quote'||path==='/api/v5/reconcile')return atomicQuote(req,env,verifiedMarkets)
  if(path==='/api/v5/live'||path==='/api/v5/pool')return v5market(req,ctx,verifiedMarkets,env)
  if(path==='/api/v5/release'&&req.method==='GET'){
   const network=new URL(req.url).searchParams.get('network')

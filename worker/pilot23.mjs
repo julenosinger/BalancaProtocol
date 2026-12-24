@@ -2,6 +2,7 @@
 import release from '../automation/v5/testnet-history233.json' with {type:'json'}
 import mainnetRelease from '../automation/v5/mainnet-history234.json' with {type:'json'}
 const lanes=['witness','reconciler','reporter','verifier']
+import {inspect} from './quorum234a.mjs'
 import {lane} from './read-lease234.mjs'
 const coalesce=lane()
 const pick=(obj,keys)=>Object.fromEntries(keys.split(' ').flatMap(k=>{
@@ -46,14 +47,23 @@ export async function pilot(req,env,ctx){
  if(req.method!=='GET'||!['','?network=testnet','?network=mainnet'].includes(u.search))return new Response(null,{status:404})
  const main=u.search==='?network=mainnet',chain=main?99901:99801
  const p=main?mainnetRelease:release
- const key=new Request(u.origin+'/api/v5/pilot?network='+(main?'mainnet':'testnet')+'&plan='+(p?.planHash||'none')+'&version=234')
+ const key=new Request(u.origin+'/api/v5/pilot?network='+(main?'mainnet':'testnet')+'&plan='+(p?.planHash||'none')+'&version=234a')
  const cache=globalThis.caches?.default,saved=await cache?.match(key)
- if(saved)return saved
+ const service=main?env.V5_MAINNET:env.V5_TESTNET
+ // The diagnostic samples can be cached. Never cache the authorization lease.
+ const latest=async response=>{
+  if(!service)return response
+  const x=await response.json(),quorum=await inspect(service,{chain,planHash:p.planHash})
+  const why=quorum.error||(!quorum.ready?'SIGNER_UNAVAILABLE':!quorum.active?'OWNER_AUTHORIZATION_REQUIRED':null)
+  return Response.json({...x,quorum,blocked:why?[...x.blocked,why]:x.blocked},
+   {headers:{'cache-control':'no-store','X-Content-Type-Options':'nosniff'}})
+ }
+ if(saved)return latest(saved)
  let status
  try{status=JSON.parse(await coalesce(key.url,29000,ctx,async()=>JSON.stringify(await read(env,p,chain))))}
  catch{return Response.json({error:'SAMPLE_INTERRUPTED',writes:0,maySign:false},{status:503,headers:{'cache-control':'no-store'}})}
  const age=status.observations.every(r=>r.authorizedOnChain)?90:15
  const response=Response.json(status,{headers:{'cache-control':'public, max-age='+age,'X-Content-Type-Options':'nosniff'}})
  if(cache)ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}))
- return response
+ return latest(response)
 }

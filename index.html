@@ -521,6 +521,23 @@ body[data-env="testnet"]{--accent:var(--blue)}
    </div>
    <div><h3>Readiness checks</h3><dl id="lpChecks"></dl></div>
   </div>
+  <details id="lpProofs" hidden><summary>V5 · One-operation proof authorization</summary>
+   <p id="proofState" role="status"></p>
+   <div class="lp-buttons"><button id="proofCheck">Check quorum</button><button id="proofPair">Review reconciliation</button></div>
+   <div id="proofOwner" hidden>
+    <p>The Treasury can authorize one reconciliation or one exact trade. The trader still confirms the transaction in their wallet. No automatic transfer, renewal or Operator permission.</p>
+    <div class="lp-grid">
+     <label>Operation<select id="proofKind"><option value="pair">Position reconciliation</option><option value="buy">Buy WHYPE</option><option value="sell">Sell WHYPE</option></select></label>
+     <label>Authorized trader<input id="proofTrader" autocomplete="off" placeholder="Connected Treasury"></label>
+     <label>Validity in seconds<input id="proofTTL" type="number" min="1" max="300" step="1" value="120"></label>
+     <label id="proofQtyLabel" hidden>Size in WHYPE<input id="proofQty" inputmode="decimal"></label>
+     <label id="proofLimitLabel" hidden><span id="proofUnit"></span><input id="proofLimit" inputmode="decimal"></label>
+    </div>
+    <div class="lp-buttons"><button id="proofPrepare">Review authorization</button><button id="proofRevoke" hidden>Review revocation</button></div>
+    <p id="proofSummary"></p>
+    <button id="proofSign" class="primary" hidden>Sign one permit in wallet</button>
+   </div>
+  </details>
   <details id="lpSettings"><summary>Market configuration</summary>
    <p>Inventory and volume limits in WHYPE. Only the Treasury can change limits while paused. Review every value before signing.</p>
    <div class="lp-grid">

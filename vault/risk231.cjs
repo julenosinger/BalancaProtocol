@@ -110,7 +110,8 @@ function mount(){
     const entry=data.observations.find(o=>o.chain===c.chain&&o.role===role&&o.maySign===false&&o.writes===0)
     return role+' '+(entry?.identity==='MATCH'?'matched':['MISSING','NOT_CONFIGURED'].includes(entry?.identity)?'missing':'unverified')
    })
-   signers=data.blocked?.includes('RELEASE_REQUIRED')?'Mainnet release not registered':list.join(' · ')+(data.quorumBinding===false?' · proof service disabled':'')
+   signers=data.blocked?.includes('RELEASE_REQUIRED')?'Mainnet release not registered':list.join(' · ')+(data.quorumBinding===false?' · proof service disabled':
+    data.quorum?.ready?(data.quorum.active?' · scoped permit at last check':' · awaiting Treasury permit'):' · check proof service')
    put('pilotRoles',signers)
   }).catch(()=>{if(!signal.aborted)put('pilotRoles','Diagnostic unavailable')})
  }

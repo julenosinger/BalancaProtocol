@@ -46,10 +46,10 @@ async function fetchProof(s,trader,buy,size,signal){
  check(!s.paused,'V5 · Market paused.')
  check(buy?s.base.available>=size:s.quote.available>0n,buy?'V5 · Insufficient WHYPE reserve.':'V5 · Insufficient USDC reserve.')
  const r=await fetch('/api/v5/quote',{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',
-  signal:AbortSignal.any([signal,AbortSignal.timeout(12000)]),headers:{'Content-Type':'application/json'},
+  signal:AbortSignal.any([signal,AbortSignal.timeout(21000)]),headers:{'Content-Type':'application/json'},
   body:JSON.stringify({chain:s.c.chain,planHash:s.plan.planHash,trader,buy,size:String(size)})})
  const x=await r.json()
- check(r.ok,'V5 · '+(x.error==='NO_AUTHORIZED_QUORUM'?'No authorized proof service on this network.':String(x.error||'Proof unavailable').replaceAll('_',' ')))
+ check(r.ok,'V5 · '+(x.error==='OWNER_AUTHORIZATION_REQUIRED'?'Treasury permit required. Open Liquidity → Market management → One-operation proof authorization.':x.error==='NO_AUTHORIZED_QUORUM'?'No authorized proof service on this network.':String(x.error||'Proof unavailable').replaceAll('_',' ')))
  check(x.method==='swapAtomic'&&x.planHash===s.plan.planHash&&x.chain===s.c.chain&&Number.isSafeInteger(x.expires)&&
   x.expires>Date.now()+1500&&/^0x[0-9a-f]{1,16}$/.test(x.block?.number),'V5 proof expired or changed.')
  const header=await s.raw('eth_getBlockByNumber',[x.block.number,false])
