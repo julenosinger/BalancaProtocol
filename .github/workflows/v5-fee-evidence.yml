@@ -4,6 +4,7 @@ on:
     branches: [feature/autonomous-protocol-engine]
     paths:
       - 'automation/test/guardian233b.*'
+      - 'automation/test/limits233b.public.cjs'
       - 'automation/test/history233b.test.cjs'
       - 'automation/test/v4-history233b.cjs'
       - 'automation/v5/history233b.cjs'
@@ -132,15 +133,13 @@ jobs:
            assert.equal(sha,await digest(ref),path)
            console.log(path,sha)
           }
-          const r=await fetch(origin+'/api/v5/guardian-receipt',{redirect:'error'})
-          console.log('Fixed explorer lookup HTTP',r.status)
-          assert(r.ok)
-          const v=await r.json()
-          assert.equal(v.transactionHash,'0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55')
-          assert.equal(+v.gasUsed,106853)
-          assert.equal(+v.effectiveGasPrice,500010000)
-          console.log('Explorer',+v.blockNumber,+v.effectiveGasPrice,+v.gasUsed)
           JS
+      - name: Verify historical receipt against the explorer and the full live debit fallback
+        if: always()
+        run: node automation/test/limits233b.public.cjs --history
+      - name: Check original setLimits transaction and report observed finality
+        if: always()
+        run: node automation/test/limits233b.public.cjs
       - name: Live preview navigation on both networks
         if: always()
         run: node automation/test/tabs233.cjs "$RUNNER_TEMP/tabs"
