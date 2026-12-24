@@ -133,30 +133,7 @@ jobs:
           args=(--wallet --browser)
           if [ "$CHAIN" = 99901 ]; then args+=(--mainnet-lab); fi
           if [ "$MODE" = typed ]; then args+=(--fee-browser); fi
-          cat > "$RUNNER_TEMP/tools/debug.cjs" <<'JS'
-          const {chromium}=require('playwright')
-          const launch=chromium.launch.bind(chromium)
-          chromium.launch=async opts=>{
-           const browser=await launch(opts)
-           const make=browser.newPage.bind(browser)
-           browser.newPage=async opts=>{
-            const page=await make(opts)
-            const c=await page.context().newCDPSession(page)
-            await c.send('Debugger.enable')
-            c.on('Debugger.paused',async event=>{
-             const line=event.data?.description?.split('\n')[0]||''
-             if(event.reason==='exception'||event.reason==='promiseRejection'){
-              console.log('Loopback browser exception',line.replace(/0x[0-9a-f]{15,}/ig,'<hex>').slice(0,110),event.callFrames.slice(0,4).map(x=>x.functionName+'@'+x.location.columnNumber))
-             }
-             await c.send('Debugger.resume').catch(()=>{})
-            })
-            await c.send('Debugger.setPauseOnExceptions',{state:'all'})
-            return page
-           }
-           return browser
-          }
-          JS
-          node --require "$RUNNER_TEMP/tools/debug.cjs" automation/v5/rehearse23.cjs "${args[@]}"
+          node automation/v5/rehearse23.cjs "${args[@]}"
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -243,6 +220,11 @@ jobs:
       - name: Check original setLimits transaction and report observed finality
         if: always()
         run: node automation/test/limits233b.public.cjs
+      - name: Validate actual historical transactions against separate state and finality evidence
+        if: always()
+        run: |
+          node automation/test/fee-proof.public.cjs mainnet
+          node automation/test/fee-proof.public.cjs testnet
       - name: Live preview navigation on both networks
         if: always()
         run: node automation/test/tabs233.cjs "$RUNNER_TEMP/tabs"

@@ -95,7 +95,7 @@ const publicRead=budget(async(rows,single)=>{
 const rpc=[wallet,publicRead]
 // Compare only numeric projections locally. Send only network and mined hash.
 const readings=new Map()
-const clearFeeRead=()=>{readings.clear();const el=$('feeRead');if(el){el.hidden=true;el.textContent=''}}
+const clearFeeRead=()=>{readings.clear();$('feeRead')?.remove()}
 function onFeeRead(message,index){
  let el=$('feeRead')
  if(!el){
