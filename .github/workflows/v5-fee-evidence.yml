@@ -41,42 +41,7 @@ jobs:
           node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
           node --check "$RUNNER_TEMP/preview.mjs"
           sha256sum "$RUNNER_TEMP/preview.mjs"
-      - uses: actions/checkout@v4
-        if: always()
-        with:
-          persist-credentials: false
-          ref: 736c0b66c172c90753a1ee914b2ff1bbad5a0343
-          path: prior
-      - name: Verify the public preview release delta against the previously published bundle
-        if: always()
-        run: |
-          ln -s "$PWD/vault/node_modules" prior/vault/node_modules
-          (cd prior && node worker/build.cjs) > "$RUNNER_TEMP/prior.mjs"
-          cd "$RUNNER_TEMP"
-          node <<'CHECK'
-          const fs=require('fs'),hash=s=>require('crypto').createHash('sha256').update(s).digest('hex')
-          const a=fs.readFileSync('prior.mjs','utf8'),b=fs.readFileSync('preview.mjs','utf8')
-          if(hash(a)!=='f964c39a4ac3b8b837e5a8aa752ab133d1f8ff46e83f26675fa783800f10039e')throw Error('wrong baseline')
-          const index=new Map(),parts=[]
-          for(let i=0;i+24<a.length;i+=12)index.set(a.slice(i,i+24),i)
-          let p=0
-          for(let i=0;i<b.length;){
-            const x=index.get(b.slice(i,i+24))
-            if(x==null){i++;continue}
-            let start=i,j=x
-            while(start>p&&j&&a[j-1]===b[start-1]){start--;j--}
-            if(start>p)parts.push(b.slice(p,start))
-            let len=24
-            while(x+len<a.length&&a[x+len]===b[i+len])len++
-            parts.push([j,x+len]);i+=len;p=i
-          }
-          if(p<b.length)parts.push(b.slice(p))
-          if(parts.map(v=>Array.isArray(v)?a.slice(...v):v).join('')!==b)throw Error('delta mismatch')
-          const result=require('zlib').gzipSync(JSON.stringify(parts),{level:9}).toString('base64')
-          console.log('PREVIEW_SHA',hash(b),'size',b.length,'public patch bytes',result.length)
-          if(result.length>360000)throw Error('Use full build')
-          for(let i=0;i<result.length;i+=3500)console.log('PUBLIC_ASSET_DIFF',i,result.slice(i,i+3500))
-          CHECK
+          git diff --check
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -102,7 +67,7 @@ jobs:
       fail-fast: false
       matrix:
         chain: [99801, 99901]
-        mode: [legacy, typed]
+        mode: [legacy, typed, alternate]
     env:
       CHROME: /usr/bin/google-chrome
     steps:
@@ -132,7 +97,8 @@ jobs:
           sleep 2
           args=(--wallet --browser)
           if [ "$CHAIN" = 99901 ]; then args+=(--mainnet-lab); fi
-          if [ "$MODE" = typed ]; then args+=(--fee-browser); fi
+          if [ "$MODE" = alternate ]; then export V5_LAB_ALTERNATE=1; fi
+          if [ "$MODE" != legacy ]; then args+=(--fee-browser); fi
           node automation/v5/rehearse23.cjs "${args[@]}"
   browser:
     runs-on: ubuntu-latest
@@ -225,6 +191,9 @@ jobs:
         run: |
           node automation/test/fee-proof.public.cjs mainnet
           node automation/test/fee-proof.public.cjs testnet
+      - name: Two projected wallet reads across every step on the candidate bundle
+        if: always()
+        run: node automation/test/fee-proof.browser.cjs
       - name: Live preview navigation on both networks
         if: always()
         run: node automation/test/tabs233.cjs "$RUNNER_TEMP/tabs"

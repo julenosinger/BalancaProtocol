@@ -10,7 +10,9 @@ module.exports=async function run(p,call){
  const src=execFileSync(process.execPath,['worker/build.cjs'],{maxBuffer:6e6})
  const app=(await import('data:text/javascript;base64,'+src.toString('base64'))).default
  const br=await chromium.launch({executablePath:process.env.CHROME})
- const origin='https://fees.invalid',main=p.chain===99901,name=main?'Rabby':'MetaMask'
+ const origin='https://fees.invalid',main=p.chain===99901
+ const alternate=process.env.V5_LAB_ALTERNATE==='1'
+ const name=main!==alternate?'Rabby':'MetaMask'
  const history=[],requests=[],errors=[]
  let premium=0,decline=true
  const read=async(m,params)=>{
