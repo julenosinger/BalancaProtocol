@@ -63,7 +63,7 @@ const TxReview=(()=>{
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
  }
- function ask({title,rows,data,label='Confirm in wallet',expires,until,valid,renewable=false,input=false,notice,prepared=false}){
+ function ask({title,rows,data,label='Confirm in wallet',expires,until,valid,visual=false,renewable=false,input=false,notice,prepared=false}){
   if(!prepared)start(title)
   if(prepared&&active.provider!==window.ethereum)throw Error("Wallet provider changed · restart review")
   const t=active
@@ -93,7 +93,8 @@ const TxReview=(()=>{
     const now=Date.now(),seconds=Math.ceil((expires-now)/1000)
     if(expires){
      t.expired ||= seconds<=0
-     clock.textContent=(t.expired?'Evidence expired · review again':(seconds<=5?'Evidence expiring':'Review valid')+' · '+seconds+'s')+
+     clock.textContent=(visual?(t.expired?'Review expired · start again':'Review · '+seconds+'s · evidence rechecked before wallet'):
+      t.expired?'Evidence expired · review again':(seconds<=5?'Evidence expiring':'Review valid')+' · '+seconds+'s')+
       (until?' · Witness window '+Math.max(0,Math.ceil((until-now)/1000))+'s':'')
      clock.dataset.warn=seconds<=5||!!t.expired
     }

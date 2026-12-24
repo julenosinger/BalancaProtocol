@@ -54,7 +54,7 @@ export async function pilot(req,env,ctx){
  const latest=async response=>{
   if(!service)return response
   const x=await response.json(),quorum=await inspect(service,{chain,planHash:p.planHash})
-  const why=quorum.error||(!quorum.ready?'SIGNER_UNAVAILABLE':!quorum.active?'OWNER_AUTHORIZATION_REQUIRED':null)
+  const why=quorum.error||(!quorum.ready?'SIGNER_UNAVAILABLE':!quorum.active&&!quorum.marketPolicy?.enabled?'OWNER_AUTHORIZATION_REQUIRED':null)
   return Response.json({...x,quorum,blocked:why?[...x.blocked,why]:x.blocked},
    {headers:{'cache-control':'no-store','X-Content-Type-Options':'nosniff'}})
  }

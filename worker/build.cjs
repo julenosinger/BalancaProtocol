@@ -57,7 +57,7 @@ export default {async scheduled(event,env){await tick(env)},async fetch(req,env,
  if(path==='/automation'||path==='/operations')return center(req,env,ctx,verifiedMarkets)
  if(path==='/api/v5/guardian-receipt')return guardianReceipt(req)
  if(path==='/api/v5/fee-receipt')return feeReceipt(req)
- if(['/api/v5/quorum','/api/v5/quorum/check','/api/v5/permit'].includes(path))return quorum(req,env,verifiedMarkets)
+ if(['/api/v5/quorum','/api/v5/quorum/check','/api/v5/preflight','/api/v5/permit'].includes(path))return quorum(req,env,verifiedMarkets)
  if(path==='/api/v5/quote'||path==='/api/v5/reconcile')return atomicQuote(req,env,verifiedMarkets)
  if(path==='/api/v5/live'||path==='/api/v5/pool')return v5market(req,ctx,verifiedMarkets,env)
  if(path==='/api/v5/release'&&req.method==='GET'){

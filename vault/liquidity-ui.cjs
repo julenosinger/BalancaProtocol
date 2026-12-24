@@ -5,6 +5,7 @@ const {assess}=require('../automation/operational19.cjs')
 const {display,dollars}=require('./dashboard.cjs')
 const H=require('./hypercore.cjs'),Position=require('./positions.cjs')
 const {ensure,fmt}=O
+const R=require('./review235.cjs')
 const $=id=>document.getElementById(id)
 const put=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
 const compact=a=>a.slice(0,6)+'…'+a.slice(-4)
@@ -26,7 +27,7 @@ function mount({context,manifest,after,lock,update}){
  const side=()=>$('lpToken').value
  const grants=require('./permit-ui234a.cjs').mount(()=>{
   const c=network,account=from,provider=window.ethereum,signal=controller.signal,id=run
-  return {c,account,provider,signal,plan:s?.plan,paint,valid:()=>c&&account&&id===run&&c===network&&from===account&&
+  return {c,account,provider,signal,plan:s?.plan,paint,valid:()=>c&&id===run&&c===network&&from===account&&
    provider===window.ethereum&&selection==='V5'&&!signal.aborted&&!busy&&tab==='readTab'}
  },read,execute)
  let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote
@@ -202,7 +203,7 @@ function mount({context,manifest,after,lock,update}){
    'Resume to enable Treasury deposits and withdrawals. Swaps still need fresh prices, liquidity and risk checks. Automation stays unchanged.':
    'Only the Treasury manages reserves. Pausing stops deposits, withdrawals and swaps.')
   const ready=!!r&&!!from&&!busy&&!updating
-  grants.paint(!!(selection==='V5'&&from&&s?.plan),!!owner,r?.paused,ready)
+  grants.paint(!!(selection==='V5'&&s?.plan),!!owner,r?.paused,ready)
   $('lpResume').disabled=!ready||!owner||!r.paused||!!s&&!!O.permission(s,from,'resume')
   $('lpPause').disabled=!ready||!(owner||stop)||r.paused
   const editable=!!(ready&&owner&&r.paused)
@@ -415,8 +416,7 @@ function mount({context,manifest,after,lock,update}){
    ensure(!blockers.length,'V5 · '+blockers.join(' · ')+'.')
    const A=require('./atomic232.cjs')
    const key=[fresh.c.chain,fresh.plan.planHash,who,buy,size,fresh.revision].join('/')
-   if(!atomicQuote||atomicQuote.key!==key||atomicQuote.proof.expires<=Date.now()+1600){
-    ensure(!prior,'V5 proof expired. Review a new quote.')
+   if(!atomicQuote||atomicQuote.key!==key||atomicQuote.proof.expires<=Date.now()+4500){
     const proof=await A.fetchProof(fresh,who,buy,size,signal)
     ensure(!signal.aborted,'Selection changed.')
     atomicQuote={key,proof}
@@ -533,18 +533,40 @@ function mount({context,manifest,after,lock,update}){
     ensure(valid()&&getAddress(accounts[0])===account&&BigInt(chain)===BigInt(c.chain),'Switch to the selected wallet and network.')
    }
    const progress=text=>{if(valid()){put(target,text);if(started)TxReview.stage(text)}}
+   async function prepare(prior){
    let fresh=await read(c,signal,progress)
    ensure(valid(),'Wallet or market changed.')
+   // Verification of all bytecodes, roles, permissions and balances takes
+   // multiple RPC envelopes. Refresh that snapshot during proof collection.
+   const collect=async task=>{
+    let timer,refresh
+    try{
+     timer=setTimeout(()=>{refresh=read(c,signal).catch(()=>null)},4500)
+     const proof=await task()
+     const next=await refresh
+     if(next){
+      ensure(next.plan?.planHash===fresh.plan.planHash&&next.revision===fresh.revision&&next.sequence===fresh.sequence&&
+       next.b.height>=fresh.b.height,'Market changed. Review again.')
+      fresh=next
+     }
+     return proof
+    }finally{clearTimeout(timer)}
+   }
    let plan
    if(prices){
     plan=Swap.pricing(fresh,who,mode,proposal)
    }else if(swap){
     pinned=fresh.b.height
-    plan=await swapPlan(fresh,mode,who,signal)
-    if(quote){if(valid()){ensure(plan.expires>Date.now(),'Quote expired. Request a new quote.');panel.present(plan,home,()=>retry(300))};return}
+    const trade=()=>swapPlan(fresh,mode,who,signal,prior&&!fresh.plan&&prior.until>Date.now()?prior.until/1000:undefined)
+    plan=fresh.plan&&!quote?await collect(trade):await trade()
+    if(quote){if(valid()){ensure(plan.expires>Date.now(),'Quote expired. Request a new quote.');panel.present(plan,home,()=>retry(300))};return {}}
    }else if(mode==='reconcileAtomic'){
     progress('Checking the Witness and Reconciler proofs')
-    plan=await require('./reconcile234a.cjs').reconcile(fresh,who,signal)
+    if(prior?.proof&&prior.until>Date.now()+5000){
+     const [nonce]=await fresh.a.read('nonces',[who])
+     require('./reconcile234a.cjs').verify(fresh,who,prior.proof,nonce,Date.now())
+     plan=prior
+    }else plan=await collect(()=>require('./reconcile234a.cjs').reconcile(fresh,who,signal))
    }else if(mode==='wrap'||mode==='unwrap'){
     ensure(action&&side()==='base'&&$('lpWrapPanel').open,'Open the separate wrap form.')
     plan=await O[mode](fresh,account,O.amount($(mode==='wrap'?'lpWrapAmount':'lpUnwrapAmount').value,18))
@@ -560,43 +582,45 @@ function mount({context,manifest,after,lock,update}){
     plan=O.manual(fresh,account,mode,args)
    }
    progress('Simulating · checking balance, nonce and gas')
-   let p=await O.simulate(fresh,plan)
+   const snapshot=fresh.b.time<Date.now()-10500?await read(c,signal,progress):fresh
+   ensure(snapshot.a.address===fresh.a.address&&snapshot.revision===fresh.revision,'Market changed. Review again.')
+   const p=await O.simulate(snapshot,plan)
    ensure(valid(),'Wallet or market changed.')
-   // The user reviews immutable price bounds. Source freshness is a separate gate
-   // that is re-established immediately before the wallet request.
-   const expires=p.kind==='swap'?p.until:Math.min(Math.min(p.block.time,p.evidenceTime??Infinity)+15000,p.until??Infinity)
-   ensure(expires>Date.now(),'Expired. Refresh for a new review.')
-   const rows={Action:L.title[p.kind],Network:c.family+' '+c.name+' · '+c.chain,Signer:account,Destination:p.tx.to,
-    ...p.detail,'Estimated gas':BigInt(p.gas),'Estimated network fee':fmt(BigInt(p.gas)*BigInt(p.price))+' HYPE',
-    'Native value':fmt(BigInt(p.tx.value))+' HYPE','Pending nonce':BigInt(p.nonce),'Block / revision':p.block.height+' / '+p.revision,Simulation:'Passed · eth_call'}
-   if(p.fees)Object.assign(rows,require('./fees234.cjs').display(p.fees))
-   const approved=await TxReview.ask({prepared:true,rows,
-    notice:p.kind==='reconcileAtomic'?'V5 · Record the verified position. No hedge order, deposit or token transfer.':p.kind==='swap'?(fresh.plan?'V5 · Four signed proofs. Wallet confirmation and inclusion must precede expiry.':'V4 · Inclusion must precede expiry. Sources and simulation are rechecked before signing.'):undefined,
-    data:{...p.tx,...p.fees?.fields,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:true})
-   if(approved===TxReview.refresh){renew=true;return}
-   if(!approved)return
+   return {p,fresh:snapshot}
+   }
+   let {p,fresh}=await prepare()
+   if(quote)return
    const j=log()
-   const row=await navigator.locks.request(j.key,async()=>{
-    ensure(valid()&&Date.now()<expires,'Review expired. Start a new review.')
-    if(p.kind==='swap'){
-     const active=await read(c,signal,progress)
-     const renewed=await swapPlan(active,mode,who,signal,p.until/1000)
-     const latest=await O.simulate(active,renewed)
-     const original=await active.raw('eth_getBlockByNumber',[p.block.tag,false])
-     ensure(original?.hash===p.block.hash&&active.b.height>=p.block.height&&latest.revision===p.revision&&
-      latest.nonce===p.nonce&&latest.amm===p.amm&&latest.simulation===p.simulation&&
-      JSON.stringify(latest.tx)===JSON.stringify(p.tx)&&(p.fees||BigInt(latest.gas)*BigInt(latest.price)<=BigInt(p.gas)*BigInt(p.price)),
-      'Quote, network fee or nonce changed. Refresh for a new review.')
-     if(p.fees){
-      require('./fees234.cjs').within(p.fees,latest.fees)
-      latest.fees=p.fees
-     }
-     p=latest;fresh=active
-    }
-    if(p.proof)await require('./reconcile234a.cjs').active(fresh,p.proof,signal)
-    return L.dispatch({s:fresh,p,provider,log:j,valid:()=>valid()&&Date.now()<expires&&
-     (p.evidenceTime==null||Position.fresh(p.evidenceTime)),handoff:TxReview.handoff})
-   })
+   let row,changes
+   while(!row){
+    if(changes)TxReview.start('Review updated transaction',true)
+    const rows={Action:L.title[p.kind],Changes:changes,Network:c.family+' '+c.name+' · '+c.chain,Signer:account,Destination:p.tx.to,
+     ...p.detail,'Estimated gas':BigInt(p.gas),'Estimated network fee':fmt(BigInt(p.gas)*BigInt(p.price))+' HYPE',
+     'Native value':fmt(BigInt(p.tx.value))+' HYPE','Pending nonce':BigInt(p.nonce),'Block / revision':p.block.height+' / '+p.revision,Simulation:'Passed · eth_call'}
+    if(p.fees)Object.assign(rows,require('./fees234.cjs').display(p.fees))
+    const expires=Date.now()+R.duration(p.kind)
+    const approved=await TxReview.ask({prepared:true,rows,visual:true,
+     notice:p.proof?'Proof validity is separate. Evidence refreshes automatically. Confirm in your wallet before the inclusion deadline.':
+      'Balances, fees, nonce and simulation will be checked again before the wallet request.',
+     data:{...p.tx,...p.fees?.fields,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:true})
+    if(approved===TxReview.refresh){renew=true;return}
+    if(!approved)return
+    row=await navigator.locks.request(j.key,async()=>{
+     ensure(valid()&&Date.now()<expires,'Review expired. Start a new review.')
+     ensure(!j.pending(),'Submission pending. Recover it in Activity before making another transaction.')
+     const next=await prepare(p)
+     const original=await next.fresh.raw('eth_getBlockByNumber',[p.block.tag,false])
+     ensure(original?.hash===p.block.hash&&next.fresh.b.height>=p.block.height,'Review block changed. Check canonical history.')
+     changes=R.compare(p,next.p)
+     if(p.fees&&!changes)next.p.fees=p.fees
+     p=next.p;fresh=next.fresh
+     if(changes)return null
+     if(p.proof)await require('./reconcile234a.cjs').active(fresh,p.proof,signal)
+     const safe=()=>valid()&&R.current(p)&&(p.evidenceTime==null||Position.fresh(p.evidenceTime))
+     ensure(safe(),'Evidence expired before wallet request. No transaction sent.')
+     return L.dispatch({s:fresh,p,provider,log:j,valid:safe,handoff:TxReview.handoff})
+    })
+   }
    if(!valid()){TxReview.finish('Submitted · check Activity on the original network.');return}
    history();put(target,'Transaction pending · '+row.hash)
    let result

@@ -1,4 +1,5 @@
-// The browser can only request a Treasury-permitted swap bound to one trader.
+// Either a one-shot permit or a scoped public market policy. Every order binds one trader.
+import D from '../automation/v5/failure235.cjs'
 // Deployments without the private service binding are read-only by construction.
 import testnet from '../automation/v5/testnet-history233.json' with {type:'json'}
 const pools=new WeakMap()
@@ -42,23 +43,29 @@ export async function quote(req,env,pack){
   // No cross-request I/O promises. D1 independently serializes across isolates.
   if(active.size>=8||active.has(key))return reply({error:'BUSY'},429)
   active.set(key,true)
-  let response,lease
+  let response,lease,publicGrant
   try{
    if(typeof service.health==='function'){
     lease=await service.health()
     if(lease?.error==='EMERGENCY_STOP')return reply({error:'EMERGENCY_STOP'},409)
-    if(!lease?.active)return reply({error:lease?.error?'QUORUM_UNAVAILABLE':'OWNER_AUTHORIZATION_REQUIRED'},409)
-    if(lease.planHash!==planHash||lease.chain!==chain||!/^0x[a-f0-9]{64}$/.test(lease.grant))throw Error()
+    if(!position&&lease?.marketPolicy?.enabled){
+     publicGrant=lease.marketPolicy.id
+     if(!/^0x[a-f0-9]{64}$/.test(publicGrant)||lease.chain!==chain||lease.planHash!==planHash)throw Error()
+    }
+    if(!publicGrant&&!lease?.active)return reply({error:lease?.error?'QUORUM_UNAVAILABLE':'OWNER_AUTHORIZATION_REQUIRED'},409)
+    if(!publicGrant&&(lease.planHash!==planHash||lease.chain!==chain||!/^0x[a-f0-9]{64}$/.test(lease.grant)))throw Error()
    }
-   response=await service.quote({chain,planHash,intent})
+   response=await service.quote({chain,planHash,intent,...(publicGrant?{publicGrant}:{})})
   }finally{active.delete(key)}
-  if(response.error)return reply({error:['OWNER_AUTHORIZATION_REQUIRED','STOP_OR_EXPIRED','MARKET_PAUSED','SCOPE_CHANGED','EMERGENCY_STOP','INVENTORY','RESIDUAL_LIMIT','GROSS_LIMIT','REDUCTION_ONLY','STATE_CHANGED','EXPIRED','STOPPED','PRICE_DIVERGENCE','INSUFFICIENT_MARGIN','LIQUIDITY','DAILY_VOLUME','SCOPE','MISSING_GRANT','UNORDERED','SUBSTITUTED_SOURCE','STALE_SOURCE','ACCOUNT_CHANGED','RISK_EDGE','PRICE_DISAGREEMENT','REORG','TREASURY_BOUNDS','SIGNER_DISABLED'].includes(response.error)?response.error:'PROOF_DENIED'},409)
+  if(response.error)return reply(D.failure(response),409)
   if(response.chain!==chain||response.planHash!==planHash||response.method!==(position?'reconcileAtomic':'swapAtomic')||response.order.trader!==trader||
    response.order.buy!==buy||String(response.order.size)!==size||!Number.isSafeInteger(response.expires)||Date.now()>=response.expires)throw Error()
   if(lease){
    const current=await service.health()
-   if(!current.active||current.grant!==lease.grant||current.expires<Date.now())return reply({error:'STOPPED'},409)
+   if(current.error||current.chain!==chain||current.planHash!==planHash||(publicGrant?
+    !current.marketPolicy?.enabled||current.marketPolicy.id!==publicGrant||current.marketPolicy.expires<=Date.now():
+    !current.active||current.grant!==lease.grant||current.expires<=Date.now()))return reply({error:'STOPPED'},409)
   }
-  return reply({...publicProof(response),...(lease?{grant:lease.grant}:{})})
+  return reply({...publicProof(response),...(publicGrant?{publicGrant}:lease?{grant:lease.grant}:{})})
  }catch{return reply({error:'INVALID_ATOMIC_REQUEST'},400)}
 }

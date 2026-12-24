@@ -42,6 +42,13 @@ async function anchors(io,p,block,samples,g){
  const [id,height,parent]=await Promise.all([native('arbChainID'),native('arbBlockNumber'),native('arbBlockHash',[BigInt(block.number)-1n])])
  check(id===BigInt(p.chain)&&height===BigInt(block.number)&&hash(parent)&&parent===block.parentHash,'ARBSYS_FORK')
  const first=samples.witness.t.external,last=samples.reconciler.t.external
+ if(io.live235){
+  const H=require('./hyper235.cjs')
+  const refs=Object.values(samples).map(({t})=>t.external)
+  const [current]=await Promise.all([H.snapshot(io.l1,p),C.canonical(io.direct,block),
+   ...refs.map(x=>C.canonical(io.l1,{number:x.height,hash:x.hash,timestamp:'0x'+Math.floor(x.time/1000).toString(16)}))])
+  return H.recheck(last,current,!!(samples.reporter||samples.verifier))
+ }
  const [, ,q]=await Promise.all([C.canonical(io.direct,block),
   C.canonical(io.l1,{number:first.height,hash:first.hash,timestamp:'0x'+Math.floor(first.time/1000).toString(16)}),
   pricesForIndex(io,last,p.source.asset)])

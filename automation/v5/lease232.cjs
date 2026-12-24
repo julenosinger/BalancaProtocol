@@ -18,7 +18,7 @@ function leases(db,p,role,clock=Date.now){
    'AND NOT EXISTS(SELECT 1 FROM v5_used WHERE scope=?) '+
    'ON CONFLICT(scope) DO UPDATE SET grant_id=excluded.grant_id,generation=excluded.generation,'+
    'digest=excluded.digest,evidence=excluded.evidence,deadline=excluded.deadline,reserved_at=excluded.reserved_at '+
-   'WHERE v5_lease.deadline<? AND v5_lease.generation<=excluded.generation'
+   'WHERE v5_lease.deadline<? AND (v5_lease.grant_id<>excluded.grant_id OR v5_lease.generation<=excluded.generation)'
   const result=await db.prepare(sql).bind(scope,digest,evidence,deadline,at,...params,id,generation,at,deadline,scope,Math.min(at,blockTime)).run()
   if(result.meta.changes===1)return true
   // A lost reply can only reproduce the identical deterministic signature.
@@ -33,8 +33,8 @@ function leases(db,p,role,clock=Date.now){
   const key=[p.chain,p.planHash,role,permit,evidence].join('/')
   await db.prepare('INSERT OR IGNORE INTO v5_reading VALUES(?,?,?)').bind(key,evidence,clock()+15000).run()
  }
- async function seen(permit,evidence){
-  const key=[p.chain,p.planHash,role,permit,evidence].join('/')
+ async function seen(permit,evidence,lane=role){
+  const key=[p.chain,p.planHash,lane,permit,evidence].join('/')
   const row=await first('SELECT evidence FROM v5_reading WHERE scope=? AND expires>?',[key,clock()])
   return row?.evidence===evidence
  }

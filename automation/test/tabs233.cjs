@@ -3,6 +3,27 @@
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict')
 const root='https://balanca-automation-preview.julenosinger.workers.dev',dir=process.argv[2]
 const {hashes}=require('../v5/testnet-history233.json')
+// Mainnet was opened and funded by the Treasury after the V5 release.
+async function liveLedger(network,ledger){
+ const p=require('../v5/runtime234.cjs').plans()[network]
+ const E=require('../../vault/node_modules/ethers')
+ const abi=new E.Interface(require('../v5/compiler232.json').AtomicAMM.abi)
+ const height=Number(/^#(\d+)/.exec(ledger.lpBlock)?.[1])
+ assert(Number.isSafeInteger(height)&&height>0)
+ const tag=E.toQuantity(height)
+ const jobs=[['paused'],...p.tokens.map(token=>['ledger',token])]
+ const [id,b,...values]=await require('./fee-proof.public.cjs').reader(p.rpc)([
+  ['eth_chainId',[]],['eth_getBlockByNumber',[tag,false]],
+  ...jobs.map(([fn,...args])=>['eth_call',[{to:p.amm,data:abi.encodeFunctionData(fn,args)},tag]])])
+ assert.equal(+id,p.chain)
+ assert.equal(+b.number,height)
+ const [[paused],[base],[quote]]=jobs.map(([fn],i)=>abi.decodeFunctionResult(fn,values[i]))
+ assert.equal(ledger.lpStatus,paused?'Paused':'Open')
+ const {display}=require('../../vault/dashboard.cjs')
+ assert.equal(ledger.lpWHYPE,display(base,18,6))
+ assert.equal(ledger.lpUSDC,display(quote,6,6))
+ return {height,hash:b.hash,paused,base:String(base),quote:String(quote)}
+}
 const run=async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME,...(process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})})
  const result={origin:root,at:new Date().toISOString(),errors:[],views:[]}
@@ -21,13 +42,20 @@ const run=async()=>{
    const view=()=>page.evaluate(()=>Object.fromEntries(['lpWHYPE','lpUSDC','lpStatus','lpBlock','deskPool','deskExposure','protocolSource','lpNetwork'].map(k=>[k,document.getElementById(k)?.textContent])))
    await page.goto(root+'/?v5='+chain+'#'+network+'/liquidity',{waitUntil:'domcontentloaded'})
    try{
-    await page.waitForFunction(()=>document.querySelector('#lpStatus')?.textContent==='Paused')
+    await page.waitForFunction(net=>document.querySelector('#lpStatus')?.textContent===(net==='testnet'?'Paused':'Open'),network)
     if(network==='mainnet')await page.waitForFunction(()=>document.querySelector('#lpNetwork')?.textContent.includes('Mainnet')&&document.body.innerText.includes('V5')&&!document.body.innerText.includes('Reading market…'))
     await page.waitForTimeout(2000)
     const ledger=await view()
     console.log(network,ledger)
-    assert.equal(ledger.lpWHYPE,'0')
-    assert.equal(ledger.lpUSDC,'0')
+    if(network==='testnet'){
+     assert.equal(ledger.lpWHYPE,'0')
+     assert.equal(ledger.lpUSDC,'0')
+    }else{
+     ledger.verified=await liveLedger(network,ledger)
+     assert.equal(ledger.verified.paused,false)
+     const version=await page.evaluate(()=>document.getElementById('lpRole').textContent)
+     assert.equal(version,'Wallet not connected')
+    }
     assert(ledger.lpNetwork.includes('V5'))
     result[network]=ledger
     for(const [tab,hash] of [['readTab','liquidity'],['homeTab','overview'],['balanceTab','balance'],['tradeTab','trading'],['riskTab','risk'],['eventsTab','activity']]){

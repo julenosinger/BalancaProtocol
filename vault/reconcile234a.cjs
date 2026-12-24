@@ -31,14 +31,14 @@ async function reconcile(s,trader,signal){
  const p=s.plan
  check(p&&!s.paused,'Resume the verified V5 market before reconciliation.')
  const response=await fetch('/api/v5/reconcile',{method:'POST',headers:{'Content-Type':'application/json'},
-  credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(21000)]),
+  credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(40000)]),
   body:JSON.stringify({chain:p.chain,planHash:p.planHash,trader,buy:false,size:'0'})})
  const x=await response.json()
- check(response.ok,'V5 · '+String(x.error||'Proof unavailable').replaceAll('_',' '))
+ check(response.ok,x.error==='OWNER_AUTHORIZATION_REQUIRED'?'V5 · A position permit for this wallet is required. Check its expiry.':require('./review235.cjs').explain(x))
  check(/^0x[0-9a-f]{1,16}$/.test(x.block?.number),'Invalid proof block.')
- const [[nonce],header]=await Promise.all([s.a.read('nonces',[trader]),s.raw('eth_getBlockByNumber',[x.block.number,false])])
+ const [[nonce],header]=await Promise.all([s.a.read('nonces',[trader]),s.raw('eth_getBlockByNumber',[x.block.number,false]),anchor(s.raw,p.chain,x.block)])
  check(header.hash===x.block.hash&&header.parentHash===x.order.anchor&&header.number===x.block.number,'Proof reorganized.')
- await anchor(s.raw,p.chain,header)
+
  const {scope,until}=verify(s,trader,x,nonce,Date.now()),{pair,order,signatures}=x
  const tx={to:p.amm,from:trader,value:'0x0',data:s.a.iface.encodeFunctionData('reconcileAtomic',[order,pair,...signatures])}
  const free=[pair.info.freeMargin,pair.read.freeMargin].map(BigInt)
@@ -46,12 +46,12 @@ async function reconcile(s,trader,signal){
   atomic:{scope,nonce:String(nonce),sequence:String(order.sequence),info:pair.info.evidence,read:pair.read.evidence,mandate:p.mandate},
   detail:{Operation:'V5 position and margin only · no order or transfer',Account:p.roles.account,
    Position:formatUnits(pair.info.size,18)+' HYPE','Conservative margin':formatUnits(free[0]<free[1]?free[0]:free[1],6)+' USDC',
-   Sequence:order.sequence,'Review cutoff':new Date(until).toISOString(),'Inclusion deadline':new Date(order.deadline*1000).toISOString()}}
+   Sequence:order.sequence,'Evidence cutoff':new Date(until).toISOString(),'Inclusion deadline':new Date(order.deadline*1000).toISOString()}}
 }
 async function active(s,x,signal){
- if(!x?.grant)return
+ if(!x?.grant&&!x?.publicGrant)return
  const r=await fetch('/api/v5/quorum?network='+s.plan.network,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.any([signal,AbortSignal.timeout(3500)])})
  const h=await r.json()
- check(r.ok&&h.chain===s.c.chain&&h.planHash===s.plan.planHash&&h.active&&h.grant===x.grant&&h.expires>Date.now(),'Permit expired or revoked. Review again.')
+ check(r.ok&&h.chain===s.c.chain&&h.planHash===s.plan.planHash&&(x.publicGrant?h.marketPolicy?.enabled&&h.marketPolicy.id===x.publicGrant&&h.marketPolicy.expires>Date.now():h.active&&h.grant===x.grant&&h.expires>Date.now()),'Permit expired or revoked. Review again.')
 }
 module.exports={reconcile,verify,active}

@@ -2,6 +2,7 @@
 // Existing connected provider only. No permit signature is saved in the browser.
 const {getAddress,formatUnits,TypedDataEncoder,verifyTypedData}=require('ethers')
 const P=require('../automation/v5/mandate234a.cjs')
+const Q=require('../automation/v5/public235.cjs')
 const {review}=require('../automation/v5/admin232.cjs')
 const {record}=require('../automation/v5/releases234.cjs')
 const {amount,ensure}=require('./operations.cjs')
@@ -33,18 +34,26 @@ function mount(session,read,execute){
   serial++;clearTimeout(deadline);ticket=null;$('Sign').hidden=true;$('Summary').textContent=''
  }
  function clear(){
-  reset();panel().open=false;panel().hidden=true;$('Revoke').hidden=true
+  reset();panel().open=false;panel().hidden=true;$('Revoke').hidden=$('Close').hidden=true
   for(const id of ['Qty','Trader','Limit'])$(id).value=''
-  $('Kind').value='pair';$('TTL').value='120';mode();tell('')
+  $('Kind').value='pair';$('TTL').value='300';$('Count').value='4';mode();tell('')
  }
  function mode(){
   reset()
-  $('QtyLabel').hidden=$('LimitLabel').hidden=$('Kind').value==='pair'
+  const pub=$('Kind').value==='public'
+  $('TraderLabel').hidden=pub
+  $('CountLabel').hidden=!pub
+  $('SizeLabel').textContent=pub?'Maximum WHYPE per trade':'Size in WHYPE'
+  $('TTL').max=pub?'86400':'300'
+  if(!pub&&Number($('TTL').value)>300)$('TTL').value='300'
+  $('QtyLabel').hidden=$('Kind').value==='pair'
+  $('LimitLabel').hidden=pub||$('QtyLabel').hidden
   $('Unit').textContent=$('Kind').value==='buy'?'Maximum payment in USDC':'Minimum receipt in USDC'
  }
  function paint(enabled,owner,paused,ready){
   panel().hidden=!enabled
   $('Owner').hidden=!owner
+  $('Pair').hidden=!session().account
   $('Pair').disabled=!ready||paused!==false||working
   $('Prepare').disabled=!ready||paused!==false||working
   $('Check').disabled=working
@@ -59,7 +68,7 @@ function mount(session,read,execute){
   const token=serial
   const valid=()=>ctx.valid()&&token===serial&&panel().open
   const confirm=()=>ensure(valid(),'Wallet, network or parameters changed. Review again.')
-  const buttons=['Check','Prepare','Revoke','Pair','Sign']
+  const buttons=['Check','Prepare','Revoke','Close','Pair','Sign']
   working=true;buttons.forEach(k=>$(k).disabled=true)
   tell('Checking independent Workers and the current authorization…')
   try{
@@ -69,8 +78,13 @@ function mount(session,read,execute){
    confirm()
    ensure(h.chain===c.chain&&h.planHash===p.planHash&&h.mode==='TREASURY_PERMIT','Wrong quorum network.')
    $('Revoke').hidden=!h.active
+   const publicPolicy=h.marketPolicy
+   $('Close').hidden=!publicPolicy?.enabled
    const count=h.members.filter(x=>x.connected&&x.match).length
-   const current=h.active?'One permit until '+new Date(h.expires).toISOString():'No active permit'
+   const current=(h.active?'One permit until '+new Date(h.expires).toISOString():'No active permit')+
+    (publicPolicy?.enabled?' · public proofs through sequence '+publicPolicy.lastSequence+' · up to '+
+     formatUnits(publicPolicy.maxSize,18)+' WHYPE per swap until '+new Date(publicPolicy.expires).toISOString():
+     publicPolicy?' · public trading policy inactive':' · public policy status unavailable')
    if(action==='check'){
     tell(count+'/4 identities verified · '+current+' · '+(h.paused?'Market paused':'Market open')+
      ' · sequence '+h.sequence+' · revision '+h.revision+' · block '+Number(h.block)+'. No automatic submission.')
@@ -83,6 +97,56 @@ function mount(session,read,execute){
     ensure(+chain===p.chain&&getAddress(accounts[0])===p.roles.treasury,'Treasury or network changed.')
    }
    await assertOwner()
+   if(action==='close'||action==='review'&&$('Kind').value==='public'||action==='sign'&&approved?.publicAction){
+    ensure(publicPolicy,'Public policy service unavailable.')
+    const closing=action==='close'||approved?.publicAction==='closePublic'
+    if(action==='sign'){
+     ensure(approved.p===p.planHash&&approved.serial===publicPolicy.serial&&approved.epoch===publicPolicy.epoch&&
+      Date.now()<approved.until,'Policy changed. Review again.')
+     let m=approved.message
+     if(!closing){
+      const s=await read(c,signal)
+      ensure(s.treasury===account&&s.plan?.planHash===p.planHash&&!s.paused&&s.roleEpoch.toString()===m.value.roleEpoch&&
+       String(s.sequence+1n)===m.value.firstSequence,'Sequence or market changed. Review again.')
+      m=Q.draft(p,record(c.chain).finalized,publicPolicy,s,approved.size,approved.count,approved.seconds)
+     }
+     confirm()
+     const payload=TypedDataEncoder.getPayload(m.domain,m.types,m.value)
+     const signature=await provider.request({method:'eth_signTypedData_v4',params:[account,JSON.stringify(payload)]})
+     ensure(verifyTypedData(m.domain,m.types,m.value,signature)===account,'Unexpected signer.')
+     await assertOwner()
+     const data=closing?{signature}:{value:m.value,signature}
+     const r=await api(c,signal,'permit',{chain:p.chain,planHash:p.planHash,action:approved.publicAction,data})
+     confirm()
+     ensure(r.enabled===!closing&&(closing||r.id===Q.digest(m)),'Check the policy before retrying.')
+     $('Close').hidden=closing
+     tell(closing?'Public collection stopped. Issued proofs expire on chain.':'Public proofs enabled through sequence '+r.lastSequence+' until '+new Date(r.expires).toISOString()+'.')
+     return
+    }
+    let message,size,seconds,count,description
+    if(closing){
+     message=Q.cancel(p,publicPolicy)
+     description='Stop issuing new public swap proofs for '+publicPolicy.id+'. Already issued proofs may still execute before expiry.'
+    }else{
+     ensure(!publicPolicy.enabled,'Revoke the active public policy before replacing it.')
+     ensure(h.ready,'Check all four signers first.')
+     const s=await read(c,signal)
+     confirm()
+     ensure(s.treasury===account&&s.plan?.planHash===p.planHash&&!s.paused,'Verify the open market and Treasury.')
+     size=amount($('Qty').value,18);seconds=Number($('TTL').value);count=Number($('Count').value)
+     message=Q.draft(p,record(c.chain).finalized,publicPolicy,s,size,count,seconds)
+     description='Any wallet · buy or sell up to '+formatUnits(size,18)+' WHYPE per swap · sequences '+message.value.firstSequence+'–'+
+      message.value.lastSequence+' · at most '+formatUnits(size*BigInt(count),18)+' WHYPE total · '+seconds+' seconds from the wallet request. Risk checks still apply.'
+    }
+    ticket={publicAction:closing?'closePublic':'openPublic',message,size,seconds,count,p:p.planHash,serial:publicPolicy.serial,
+     epoch:publicPolicy.epoch,until:Date.now()+180000}
+    $('Summary').textContent=description+' Chain '+p.chain+' · AMM '+p.amm
+    $('Sign').textContent=closing?'Sign revocation in wallet':'Sign public policy in wallet'
+    $('Sign').hidden=false
+    deadline=setTimeout(()=>{reset();tell('Review expired. Check current policy.')},180000)
+    tell('Review EIP-712 policy. This grants no allowance or Operator permission.')
+    return
+   }
    if(action==='sign'){
     ensure(approved&&approved.p===p.planHash&&approved.generation===h.generation&&approved.epoch===h.epoch&&
      approved.until>Date.now()+2000,'Authorization changed or expired. Review again.')
@@ -96,7 +160,8 @@ function mount(session,read,execute){
      data={grant:h.grant,signature}
     }else{
      ensure(!h.active,'A permit is already active.')
-     const {g,request:r}=await review(provider,p,approved.draft)
+     const renewed=P.draft(p,record(c.chain).finalized,h,approved.draft.request,Date.now(),approved.seconds)
+     const {g,request:r}=await review(provider,p,renewed)
      data={g,request:r}
     }
     await assertOwner()
@@ -130,9 +195,9 @@ function mount(session,read,execute){
      (r.buy?'maximum payment '+formatUnits(r.max_in,6):'minimum receipt '+formatUnits(r.min_out,6))+' USDC')+
      ' · trader '+trader+' · nonce '+nonce+' · sequence '+r.sequence+' · revision '+r.revision+'.'
    }
-   const until=revoke?h.expires:draft.g.end_ms
-   ticket={p:p.planHash,generation:h.generation,epoch:h.epoch,grant:h.grant,draft,revoke,until}
-   $('Summary').textContent=summary+' Chain '+p.chain+' · AMM '+p.amm+' · valid until '+new Date(until).toISOString()+'.'
+   const until=Date.now()+180000,seconds=Number($('TTL').value)
+   ticket={p:p.planHash,generation:h.generation,epoch:h.epoch,grant:h.grant,draft,revoke,until,seconds}
+   $('Summary').textContent=summary+' Chain '+p.chain+' · AMM '+p.amm+(revoke?' · revoke only.':' · '+seconds+' seconds from wallet request.')
    $('Sign').textContent=revoke?'Sign revocation in wallet':'Sign one permit in wallet'
    $('Sign').hidden=false
    deadline=setTimeout(()=>{reset();tell('Expired. Review again.')},Math.max(0,until-Date.now()))
@@ -145,7 +210,7 @@ function mount(session,read,execute){
  $('Kind').onchange=mode
  panel().oninput=reset
  panel().ontoggle=()=>{if(panel().open)run('check');else reset()}
- for(const [k,v] of [['Check','check'],['Prepare','review'],['Sign','sign'],['Revoke','revoke']])$(k).onclick=()=>run(v)
+ for(const [k,v] of [['Check','check'],['Prepare','review'],['Sign','sign'],['Revoke','revoke'],['Close','close']])$(k).onclick=()=>run(v)
  $('Pair').onclick=()=>{reset();execute('reconcileAtomic')}
  return {paint,clear}
 }

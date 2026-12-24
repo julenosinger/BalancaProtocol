@@ -4,7 +4,7 @@
 const {check,fresh}=require('./finality.cjs')
 const {id}=require('./typed-ethers23.mjs')
 function journal(db,p,permit,clock=Date.now){
- const v=permit,scope=[p.chain,p.planHash,v.grant,v.generation].join('/')
+ const v=permit,scope=[p.chain,p.planHash,v.grant,v.generation,...(v.publicGrant?[v.trader,v.nonce,v.sequence,v.revision,v.buy,v.size]:[])].join('/')
  const lookup=()=>db.prepare('SELECT * FROM v5_round WHERE scope=?').bind(scope).first()
  const deadline=x=>Math.min(x.order?x.order.deadline*1000:+x.block.timestamp*1000+18000,Math.floor(v.end/1000)*1000)
  async function resume(state){

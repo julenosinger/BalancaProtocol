@@ -4,12 +4,13 @@ const E=require('./typed-ethers23.mjs'),{check,hash,fresh}=require('./finality.c
 const {roles,copy}=require('./quorum23.cjs'),{candidate}=require('./prepare.cjs')
 const {price,assess}=require('./economics232.cjs')
 const {profiles}=require('../networks.cjs'),{inspectTape}=require('../activation21/guards.cjs')
+const {at}=require('./failure235.cjs')
 const {permit,validate}=require('./permit234a.cjs')
 const lanes=v=>v.purpose==='SWAP_ATOMIC'?roles:roles.slice(0,2)
 const fingerprint=x=>E.id(JSON.stringify(copy(x)))
 function intent(v){
  const {purpose,trader,buy,size}=v
- return {purpose,trader,buy,size:String(size)}
+ return {purpose,trader,buy,size:String(size),...(v.publicGrant?{publicGrant:v.publicGrant,nonce:v.nonce,sequence:v.sequence,revision:v.revision}:{})}
 }
 function derive(p,v,state,samples,b,now){
  const swap=v.purpose==='SWAP_ATOMIC'
@@ -17,12 +18,15 @@ function derive(p,v,state,samples,b,now){
   state.marketId===p.genesis.marketId&&state.epoch===state.roleEpoch&&state.paused===false&&
   BigInt(state.nonce)===BigInt(v.nonce)&&BigInt(state.revision)===BigInt(v.revision)&&
   BigInt(state.sequence)+1n===BigInt(v.sequence),'STATE_CHANGED')
+ if(v.publicGrant)check(swap&&String(state.roleEpoch)===v.roleEpoch,'SCOPE_CHANGED')
  fresh(b,now)
  const {witness,reconciler,reporter}=samples,second=reconciler.t.external
  for(const k of lanes(v)){
   const t=samples[k].t
+  check(t.orders?.all===0,'OPEN_ORDERS')
+  check([t.started,t.account?.time,t.external?.time,t.orders?.at].every(n=>Number.isSafeInteger(n)&&n<=now&&now-n<15000),'STALE_READING')
   check(t.account?.user===p.roles.account&&t.external?.account===p.roles.account&&t.orders?.user===p.roles.account&&
-   t.orders.all===0&&!t.stale&&[t.started,t.account.time,t.external.time,t.orders.at].every(n=>Number.isSafeInteger(n)&&n<=now&&now-n<15000)&&
+   !t.stale&&
    [t.account,t.external].every(x=>BigInt(x.position)===BigInt(second.position)),'ACCOUNT_CHANGED')
   check(t.key===p.network&&t.index===p.source.asset&&t.chain===p.chain&&t.external.chain===p.source.chain&&
    t.external.index===p.source.asset&&t.coin==='HYPE'&&hash(t.external.hash),'WRONG_OBSERVATION')
@@ -59,10 +63,31 @@ function derive(p,v,state,samples,b,now){
  check(Number.isSafeInteger(until)&&now+1800<until,'EXPIRED')
  return {...prepared,order:o,quote,until}
 }
-function roleService({plan:p,role,control,ownRead,readState,canonical,store,wallet,clock=Date.now}){
+// This is also the entire verification path used by the unsigned preflight.
+// It has no wallet, database mutation, or ability to issue a signature.
+async function verifyLane({p,v,role,readState,canonical,g,block,samples,clock=Date.now}){
+ const [s,ok]=await Promise.all([
+  at(role,'state',()=>readState(v.trader)),
+  at(role,'anchor',()=>canonical(block,samples,g))
+ ])
+ fresh(s.block,clock())
+ check(+s.block.number>=+block.number&&ok,'REORG')
+ const d=await at(role,'assembly',()=>derive(p,v,s,samples,block,clock()))
+ return {s,d}
+}
+function roleService({plan:p,role,control,ownRead,readState,canonical,store,wallet,publicDesk,clock=Date.now}){
  let held
  const gate=async req=>{
-  const g=await control(),v=validate(p,g,await store.policy(g.grant_id),clock())
+  const {g,v}=await at(role,'gate',async()=>{
+   if(req.publicGrant){
+    check(publicDesk,'SCOPE_DENIED')
+    const grant=await publicDesk.permit(req)
+    grant.g.role=role
+    return grant
+   }
+   const g=await control()
+   return {g,v:validate(p,g,await store.policy(g.grant_id),clock())}
+  })
   check(g.role===role&&lanes(v).includes(role)&&v.purpose!=='HEDGE_IOC'&&wallet.address===p.roles[role]&&
    fingerprint(intent(v))===fingerprint(req),'SCOPE_DENIED')
   return {g,v}
@@ -78,19 +103,22 @@ function roleService({plan:p,role,control,ownRead,readState,canonical,store,wall
   async seal(request){
    const {req,block,samples}=copy(request),{g,v}=await gate(req)
    const evidence=fingerprint(samples[role]),scope=[p.chain,p.planHash,role,v.trader,v.nonce,v.sequence].join('/')
-   const s=await readState(v.trader)
-   fresh(s.block,clock())
-   check(+s.block.number>=+block.number&&await canonical(block,samples,g),'REORG')
-   const d=derive(p,v,s,samples,block,clock()),x=d.typed[role],deadline=d.order.deadline*1000
+   // Pin every peer's original evidence independently of the coordinator.
+   // A later L1Read is a veto, never a replacement for that commitment.
+   const [{s,d},heldByPeers]=await Promise.all([verifyLane({p,v,role,readState,canonical,g,block,samples,clock}),
+    publicDesk?Promise.all(lanes(v).map(k=>store.seen(fingerprint(v),fingerprint(samples[k]),k))):[]])
+   check(heldByPeers.every(Boolean),'SUBSTITUTED_SOURCE')
+   const x=d.typed[role],deadline=d.order.deadline*1000
    if(held)check(held.permit===fingerprint(v)&&held.evidence===evidence,'SUBSTITUTED_SOURCE')
    else{
     const prior=await store.lookup(scope)
     check((prior?.grant_id===v.grant&&prior.evidence===evidence&&prior.digest===x.digest)||
      await store.seen(fingerprint(v),evidence),'OBSERVE_FIRST')
    }
-   check(await store.reserve(scope,v.grant,x.digest,{deadline,evidence,generation:v.generation,blockTime:+s.block.timestamp*1000}),'BUSY')
+   const ledger=v.publicGrant?publicDesk:store
+   check(await at(role,'lease',()=>ledger.reserve(scope,v.grant,x.digest,{deadline,evidence,generation:v.generation,blockTime:+s.block.timestamp*1000})),'BUSY')
    check(fingerprint((await gate(req)).v)===fingerprint(v)&&clock()+1500<d.until,'GRANT_CHANGED')
-   const signature=await wallet.signTypedData(x.domain,x.types,x.value)
+   const signature=await at(role,'signature',()=>wallet.signTypedData(x.domain,x.types,x.value))
    check(fingerprint((await gate(req)).v)===fingerprint(v)&&clock()+1000<d.until,'GRANT_CHANGED')
    return {role,digest:x.digest,signature,expiry:d.until}
   }
@@ -98,20 +126,17 @@ function roleService({plan:p,role,control,ownRead,readState,canonical,store,wall
 }
 // A journal may retain the unsigned challenge. Only an identical request can
 // recover an interrupted signature round, never a partially signed transaction.
-async function aggregate({plan:p,permit:v,services,readState,clock=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms)),resume,save}){
+async function aggregate({plan:p,permit:v,services,readState,clock=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms)),resume,save,overlap=false}){
  const req=intent(v),list=lanes(v),samples=resume?.samples||{}
- if(!resume){
-  samples.witness=await services.witness.observe(req)
-  await wait(1550)
-  await Promise.all(list.slice(1).map(async k=>{samples[k]=await services[k].observe(req)}))
- }
- const s=await readState(v.trader),block=resume?.block||s.block,challenge=copy({req,block,samples})
+ const state=()=>at('coordinator','state',()=>readState(v.trader))
+ const s=resume?await state():await collectState(list,services,req,samples,wait,state,overlap)
+ const block=resume?.block||s.block,challenge=copy({req,block,samples})
  if(resume)check(fingerprint(challenge)===fingerprint(resume),'CHANGED_ROUND')
- const d=derive(p,v,s,samples,block,clock())
+ const d=await at('coordinator','assembly',()=>derive(p,v,s,samples,block,clock()))
  if(save)await save(challenge)
  // Drain all lanes before releasing the private sessions. A timed-out
  // peer may have already reserved a digest. Only that round can resume.
- const sealed=await Promise.allSettled(list.map(async k=>services[k].seal(challenge)))
+ const sealed=await Promise.allSettled(list.map(k=>at(k,'signature',()=>services[k].seal(challenge))))
  const failed=sealed.find(x=>x.status==='rejected')
  if(failed)throw failed.reason
  const results=sealed.map(x=>x.value)
@@ -124,4 +149,27 @@ async function aggregate({plan:p,permit:v,services,readState,clock=Date.now,wait
  return copy({method:v.purpose==='SWAP_ATOMIC'?'swapAtomic':'reconcileAtomic',chain:p.chain,planHash:p.planHash,
   order:d.order,pair:d.pair,prices:d.prices,signatures,expires:d.until,block,writes:0})
 }
-module.exports={permit,validate,roleService,aggregate,intent,derive}
+async function collectState(list,services,req,samples,wait,state,overlap=true){
+ const work=gather(list,services,req,samples,wait)
+ if(!overlap){await work;return state()}
+ // Start the tagged state read alongside the second source. No state is
+ // trusted across proposals. Each signer and the coordinator read it again.
+ const both=await Promise.allSettled([work,wait(1550).then(state)])
+ const failed=both.find(x=>x.status==='rejected')
+ if(failed)throw failed.reason
+ return both[1].value
+}
+async function gather(list,services,req,samples,wait){
+ const read=k=>at(k,'evidence',()=>services[k].observe(req))
+ // Start the second independent request in parallel with the tail of the first.
+ // Still require a strictly later source timestamp AND HyperEVM block.
+ const [first,rest]=await Promise.all([read('witness'),wait(1550).then(()=>Promise.all(list.slice(1).map(read)))])
+ samples.witness=first
+ list.slice(1).forEach((k,i)=>{samples[k]=rest[i]})
+ const second=samples.reconciler.t.external
+ if(BigInt(second.height)<=BigInt(first.t.external.height)||Math.floor(second.time/1000)<=Math.floor(first.t.account.time/1000)){
+  await wait(1100)
+  samples.reconciler=await read('reconciler')
+ }
+}
+module.exports={permit,validate,roleService,aggregate,intent,derive,verifyLane,gather,collectState}

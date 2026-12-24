@@ -53,7 +53,7 @@ function mount(execute){
  function countdown(expires,renew,atomic=false){
   const tick=()=>{
    const seconds=Math.ceil((expires-Date.now())/1000)
-   if(seconds>0){clock.textContent=atomic?'V5 · '+seconds+'s left for review':'Contract quote · '+seconds+'s left for inclusion';return}
+   if(seconds>0){clock.textContent=atomic?'V5 · '+seconds+'s · fresh proof window':'Contract quote · '+seconds+'s left for inclusion';return}
    clearInterval(timer);action.hidden=true;clock.textContent='Expired · refreshing contract quote…'
    body.replaceChildren();message.textContent='Quote expired.'
    renew()

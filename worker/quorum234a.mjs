@@ -1,5 +1,6 @@
 // No general signing surface. The private coordinator re-derives the verified
 // manifest and checks a short-lived Treasury signature before every mutation.
+import D from '../automation/v5/failure235.cjs'
 const allowed=['EMERGENCY_STOP','EXPIRED','TREASURY_REQUIRED','ACTIVATION_CONFLICT','AUTHORIZATION_CONFLICT',
  'LIQUIDITY','SCOPE_CHANGED','ORDER_PENDING','MARKET_PAUSED','SIGNER_UNAVAILABLE','STATE_CHANGED',
  'INVALID_REQUEST','WRONG_RELEASE','STALE_BLOCK','GENESIS_REORG','ROLE_ISOLATION','NO_ACTIVE_PERMIT',
@@ -12,6 +13,13 @@ function status(x){
  if(!Number.isSafeInteger(x?.epoch)||x.epoch<=0||!Number.isSafeInteger(x.generation)||x.generation<0||
   typeof x.active!=='boolean'||(x.active&&(!digest(x.grant)||!Number.isSafeInteger(x.expires))))throw Error()
  return {epoch:x.epoch,generation:x.generation,active:x.active,grant:x.active?x.grant:null,expires:x.active?x.expires:null}
+}
+function market(x){
+ if(!x||!Number.isSafeInteger(x.serial)||!Number.isSafeInteger(x.epoch)||typeof x.enabled!=='boolean')return null
+ if(!x.enabled)return {enabled:false,serial:x.serial,epoch:x.epoch}
+ if(!digest(x.id)||!Number.isSafeInteger(x.expires)||![x.maxSize,x.firstSequence,x.lastSequence,x.roleEpoch].every(v=>/^[0-9]{1,78}$/.test(v)))return null
+ return {enabled:true,serial:x.serial,epoch:x.epoch,id:x.id,expires:x.expires,maxSize:x.maxSize,
+  firstSequence:x.firstSequence,lastSequence:x.lastSequence,roleEpoch:x.roleEpoch}
 }
 export async function inspect(service,p,full=false){
  if(!service)return {error:'QUORUM_NOT_BOUND'}
@@ -27,6 +35,7 @@ export async function inspect(service,p,full=false){
   })
   const result={...status(x),members,chain:p.chain,planHash:p.planHash,ready:x.ready===true&&members.every(m=>m.match&&m.connected),
    mode:'TREASURY_PERMIT',automatic:false,broadcast:false,operator:false}
+  if(x.marketPolicy)result.marketPolicy=market(x.marketPolicy)
   if(full){
    if(x.contract!=='VERIFIED_V5'||typeof x.paused!=='boolean'||!digest(x.blockHash)||!/^0x[0-9a-f]{1,16}$/.test(x.block)||
     !/^0x[0-9a-f]{40}$/i.test(x.operatorAddress)||!/^\d+$/.test(x.sequence)||!/^\d+$/.test(x.revision)||!Number.isSafeInteger(x.checked))throw Error()
@@ -41,6 +50,18 @@ export async function quorum(req,env,pack){
  if(!network)return reply({error:'INVALID_REQUEST'},400)
  const p=pack.plans[network],service=network==='mainnet'?env.V5_MAINNET:env.V5_TESTNET
  if(!service)return reply({error:'QUORUM_NOT_BOUND'},409)
+ if(u.pathname==='/api/v5/preflight'&&req.method==='POST'&&req.headers.get('Origin')===u.origin&&(!req.body||req.headers.get('content-length')==='0'||req.headers.get('content-length')==='2'&&await req.text()==='{}')){
+  try{
+   const mode=req.headers.get('X-Observation')||'position'
+   if(!['position','buy','sell'].includes(mode))return reply({error:'INVALID_REQUEST'},400)
+   const x=await service.preflight(mode)
+   if(x.error)return reply({...D.failure(x),elapsed:Number(x.elapsed)},409)
+   const fields='input output lanes chain collected prepared elapsed remaining witnessHeight reconcilerHeight revision sequence block position infoMargin readMargin sourceChain'.split(' ')
+   if(!digest(x.hash)||x.chain!==p.chain||x.signatures!==0||x.broadcast!==false||
+      !fields.every(k=>/^(?:0x[0-9a-f]{1,16}|-?\d{1,48})$/.test(x[k])))throw Error()
+   return reply({mode,...Object.fromEntries(fields.map(k=>[k,x[k]])),hash:x.hash,signatures:0,broadcast:false})
+  }catch{return reply({error:'QUORUM_UNAVAILABLE'},503)}
+ }
  const read=u.pathname==='/api/v5/quorum',full=u.pathname==='/api/v5/quorum/check'
  if((read||full)&&req.method==='GET'){
   const r=await inspect(service,p,full)
@@ -62,9 +83,9 @@ export async function quorum(req,env,pack){
   raw+=decoder.decode()
   const v=JSON.parse(raw)
   if(Object.keys(v).sort().join()!=='action,chain,data,planHash'||v.chain!==p.chain||v.planHash!==p.planHash||
-   !['permit','revoke'].includes(v.action)||!/^0x[a-f0-9]{130}$/i.test(v.data?.request?.signature||v.data?.signature))throw Error()
+   !['permit','revoke','openPublic','closePublic'].includes(v.action)||!/^0x[a-f0-9]{130}$/i.test(v.data?.request?.signature||v.data?.signature))throw Error()
   const x=await service.manage(v)
   if(x?.error)return reply({error:error(x.error)},409)
-  return reply(status(x))
+  return reply(['openPublic','closePublic'].includes(v.action)?market(x):status(x))
  }catch{return reply({error:'CHECK_AUTHORIZATION_STATUS'},400)}
 }

@@ -46,15 +46,13 @@ async function fetchProof(s,trader,buy,size,signal){
  check(!s.paused,'V5 · Market paused.')
  check(buy?s.base.available>=size:s.quote.available>0n,buy?'V5 · Insufficient WHYPE reserve.':'V5 · Insufficient USDC reserve.')
  const r=await fetch('/api/v5/quote',{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',
-  signal:AbortSignal.any([signal,AbortSignal.timeout(21000)]),headers:{'Content-Type':'application/json'},
+  signal:AbortSignal.any([signal,AbortSignal.timeout(40000)]),headers:{'Content-Type':'application/json'},
   body:JSON.stringify({chain:s.c.chain,planHash:s.plan.planHash,trader,buy,size:String(size)})})
  const x=await r.json()
- check(r.ok,'V5 · '+(x.error==='OWNER_AUTHORIZATION_REQUIRED'?'Treasury permit required. Open Liquidity → Market management → One-operation proof authorization.':x.error==='NO_AUTHORIZED_QUORUM'?'No authorized proof service on this network.':String(x.error||'Proof unavailable').replaceAll('_',' ')))
+ check(r.ok,require('./review235.cjs').explain(x))
  check(x.method==='swapAtomic'&&x.planHash===s.plan.planHash&&x.chain===s.c.chain&&Number.isSafeInteger(x.expires)&&
   x.expires>Date.now()+1500&&/^0x[0-9a-f]{1,16}$/.test(x.block?.number),'V5 proof expired or changed.')
- const header=await s.raw('eth_getBlockByNumber',[x.block.number,false])
- check(header?.hash===x.block.hash&&header.parentHash===x.order.anchor,'V5 proof reorganized.')
- await require('../automation/v5/anchor233.cjs').anchor(s.raw,s.c.chain,header)
+ await require('../automation/v5/anchor233.cjs').anchor(s.raw,s.c.chain,x.block)
  return x
 }
 async function trade(s,trader,buy,size,proof,clock=Date.now){
@@ -85,6 +83,6 @@ async function trade(s,trader,buy,size,proof,clock=Date.now){
   'Reference price':formatUnits(prices.price,6)+' USDC','Contract price':formatUnits(q.price,6)+' USDC',
   'Pool fee':formatUnits(q.fee,6)+' USDC','Price impact vs mid':formatUnits((q.price>q.mid?q.price-q.mid:q.mid-q.price)*1000000n/q.mid,4)+'%',
   Slippage:'0% · exact V5 bounds','Available reserve':fmt(out.available,out),Balance:fmt(w.balance,v),Allowance:fmt(w.allowance,v),
-  'Review cutoff':new Date(until).toISOString(),'Inclusion deadline':new Date(limits.inclusionUntil).toISOString()}}
+  'Evidence cutoff':new Date(until).toISOString(),'Inclusion deadline':new Date(limits.inclusionUntil).toISOString()}}
 }
 module.exports={deploymentEvents,selected,release,open,project,fetchProof,trade}

@@ -20,7 +20,8 @@ async function run(){
   const mockState={...copy(s),operator:E.ZeroAddress,paused:false,status:'VERIFIED_V5'}
   const code=await build({stdin:{contents:`
    const M=require('./manual234a.cjs'),S=require('./state23.cjs'),P=require('./private23.cjs')
-   M.state=async()=>{const s=${JSON.stringify(mockState)}
+   M.state=async(p,cp,trader)=>{const s=${JSON.stringify(mockState)}
+    s.trader=trader
     s.block.timestamp='0x'+Math.floor(Date.now()/1000).toString(16)
     s.sequence=BigInt(s.sequence)
     s.economicExposure=BigInt(s.economicExposure)
@@ -46,7 +47,7 @@ async function run(){
  const call=async(k,v)=>(await mf.dispatchFetch('https://private.invalid/',{method:'POST',body:JSON.stringify({k,v})})).json()
  try{
   const db=await mf.getD1Database('DB',ctrl)
-  for(const file of ['activation21/storage','v5/pilot-store23','v5/leases232'])
+  for(const file of ['activation21/storage','v5/pilot-store23','v5/leases232','v5/public235'])
    for(const sql of fs.readFileSync(path.resolve(__dirname,'..',file+'.sql'),'utf8').split(';'))if(sql.trim())await db.prepare(sql).run()
   await db.prepare('INSERT INTO release21(singleton,chain) VALUES(1,99901)').run()
   const {inspect}=await import('../../worker/quorum234a.mjs')
@@ -87,6 +88,45 @@ async function run(){
    // Independent local contract scenarios with reset nonce and revision.
    await db.prepare('DELETE FROM v5_lease').run()
   }
+  const Q=require('../v5/public235.cjs')
+  const status=await call('health')
+  const trader=E.Wallet.createRandom().address
+  assert.equal(status.marketPolicy.enabled,false)
+  const m=Q.draft(p,cp,status.marketPolicy,s,BigInt(p.limits.maxSize),3,3600,Date.now()-1000)
+  const sig=await people.treasury.signTypedData(m.domain,m.types,m.value)
+  const packet={...ctx,action:'openPublic',data:{value:m.value,signature:sig}}
+  const policy=await call('manage',packet)
+  assert.equal(policy.enabled,true,JSON.stringify(policy))
+  assert.equal((await call('health')).active,false)
+  const intent={purpose:'SWAP_ATOMIC',trader,buy:true,size:'500000000000000'}
+  const trade={...ctx,publicGrant:policy.id,intent}
+  const res=await call('quote',trade)
+  assert(!res.error,JSON.stringify(res.error&&res))
+  assert.equal(res.order.trader,trader)
+  assert.equal(res.signatures.length,4)
+  assert.deepEqual((await call('quote',trade)).signatures,res.signatures)
+  assert.equal((await call('quote',{...trade,intent:{...intent,purpose:'RECONCILE_ATOMIC'}})).error,'SCOPE')
+  // Exercise the actual HTTP bridge. A public policy must not also need
+  // a trader-specific Treasury permit on the final recheck.
+  const {quote}=await import('../../worker/v5quote232.mjs')
+  const origin='https://preview.invalid'
+  const invoke=async service=>quote(new Request(origin+'/api/v5/quote',{method:'POST',headers:{
+   'Content-Type':'application/json','Origin':origin},body:JSON.stringify({...ctx,trader,buy:true,size:intent.size})}),
+   {V5_MAINNET:service},{plans:{mainnet:p}})
+  const bound={health:()=>call('health'),quote:arg=>call('quote',arg)}
+  const returned=await (await invoke(bound)).json()
+  assert.equal(returned.publicGrant,policy.id,JSON.stringify(returned.error))
+  assert.deepEqual(returned.signatures,res.signatures)
+  assert.equal(returned.order.trader,trader)
+  let calls=0
+  const stopped=await invoke({...bound,health:async()=>++calls===1?call('health'):{...ctx,active:false,marketPolicy:{enabled:false}}})
+  assert.equal((await stopped.json()).error,'STOPPED')
+  const stop=Q.cancel(p,policy)
+  const signature=await people.treasury.signTypedData(stop.domain,stop.types,stop.value)
+  assert.equal((await call('manage',{...ctx,action:'closePublic',data:{signature}})).enabled,false)
+  assert.equal((await call('quote',trade)).error,'OWNER_AUTHORIZATION_REQUIRED')
+  assert.equal((await call('manage',packet)).error,'AUTHORIZATION_CONFLICT')
+  console.log('PASS public policy · independent trader, four private proofs, recovery, scope and revocation')
  }finally{await mf.dispose()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

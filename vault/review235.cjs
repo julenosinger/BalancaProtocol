@@ -1,0 +1,55 @@
+'use strict'
+// Review the economic envelope, never extend an observation, signature or quote.
+const {within}=require('./fees234.cjs')
+const duration=kind=>kind==='swap'?60000:180000
+const stringify=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v)
+function terms(p){
+ const t=p.tx,a=p.atomic
+ const scope={action:p.kind,chain:p.chain,market:p.amm,from:t.from,to:t.to,value:t.value,
+  revision:p.revision,nonce:p.nonce,wrapper:p.implementation}
+ if(!p.proof)return {...scope,calldata:t.data,simulation:p.simulation}
+ const {pair,order,grant,publicGrant,planHash,method}=p.proof
+ return {...scope,planHash,method,grant,publicGrant,marketNonce:order.nonce,sequence:order.sequence,
+  account:pair.info.user,position:pair.info.size,infoMargin:pair.info.freeMargin,readMargin:pair.read.freeMargin,
+  buy:order.buy,size:order.size,maxInput:order.maxIn,minReceived:order.minOut,fee:a.fee,
+  input:a.input,output:a.output,mandate:a.mandate,tokens:a.tokens}
+}
+function compare(prior,next){
+ const a=terms(prior),b=terms(next)
+ const fields=Object.keys({...a,...b}).filter(k=>stringify(a[k])!==stringify(b[k]))
+ if(prior.fees&&next.fees){
+  try{within(prior.fees,next.fees)}catch{fields.push('gas limit or price cap')}
+ }else if(prior.fees||next.fees||BigInt(next.gas)*BigInt(next.price)>BigInt(prior.gas)*BigInt(prior.price))fields.push('network fee')
+ return fields.map(k=>k==='calldata'?'contract parameters':k.includes('gas')||k==='network fee'?k:
+  k+' '+String(a[k]??'—')+' → '+String(b[k]??'—')).join(' · ')
+}
+function current(p,now=Date.now()){
+ return now-p.block.time<15000&&p.block.time<=now+2000&&
+  (p.until==null||now+1000<p.until)&&(!p.proof||now+1000<p.proof.expires&&now+1000<Number(p.proof.order.deadline)*1000)
+}
+function explain(x){
+ const why={
+  OWNER_AUTHORIZATION_REQUIRED:'Trading policy inactive. The Treasury can open a public proof window in Liquidity.',
+  EMERGENCY_STOP:'Emergency stop active. No new proofs can be issued.',
+  SCOPE:'This trade exceeds the authorized size or differs from the active permit.',
+  SCOPE_CHANGED:'The market authorization changed. Check the current policy.',
+  SEQUENCE_LIMIT:'The public sequence range is exhausted. A new market policy is required.',
+  INSUFFICIENT_MARGIN:'Dedicated margin is below the minimum. Only trades that reduce exposure can pass.',
+  NO_AUTHORIZED_QUORUM:'The private proof service is not connected on this network.',
+  EXPIRED:'The proof expired. Fresh readings are required.',
+  REORG:'A block changed. Wait for a canonical checkpoint.',
+  UNORDERED:'The second HyperEVM block must follow the first observation.',
+  STALE_READING:'A source exceeded the 15-second evidence window.',
+  BUSY:'Another proof holds this nonce. Wait for its on-chain deadline.',
+  PRICE_DIVERGENCE:'The mark and oracle exceed the permitted spread.',
+  ARBSYS_FORK:'ArbSys and the verified Elysium block disagree.',
+  OPEN_ORDERS:'The dedicated account has open orders.',
+  ORDER_PENDING:'Reconcile the pending mandate order first.',
+  LIQUIDITY:'Insufficient available output reserves.',
+  STALE_CANDLES:'The last six closed market candles are unavailable.',
+  DAILY_VOLUME:'Daily trading volume limit reached.'
+ }
+ const safe=k=>typeof k==='string'&&/^[a-zA-Z0-9_]{1,64}$/.test(k)?k.replaceAll('_',' '):''
+ return ['V5',safe(x.role),safe(x.stage),why[x.error]||safe(x.error)||'Verification unavailable'].filter(Boolean).join(' · ')
+}
+module.exports={duration,terms,compare,current,explain}
