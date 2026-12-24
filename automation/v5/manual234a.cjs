@@ -60,7 +60,12 @@ function direct(p,alternate,signal,drpc=false){
  // Separate quota-heavy headers on Kinetiq. Pin requests on each origin
  // are grouped; no fallback may turn the same origin into two witnesses.
  const transport=alternate||drpc?send:C.paced(send,signal,Date.now,undefined,null,net.rpcURL)
- const read=C.bounded(readers.create(transport,{capacity:1,spacing:550,timeout:6500})(net,signal,'verify'),signal)
+ // PublicNode accepts the pool's five-call envelopes. Keep one in flight
+ // at a time. On quota pressure the shared scheduler backs off to >=1100 ms
+ // and retries only failed reads. Other origins stay capped at three.
+ const bulk=alternate&&p.network==='mainnet'
+ const pool=readers.create(transport,{capacity:1,spacing:bulk?125:550,timeout:6500})(net,signal,'verify')
+ const read=bulk?pool:C.bounded(pool,signal)
  return async(method,args=[])=>{
   try{return await read(method,args)}catch(e){
    const kind=method==='eth_getBlockByNumber'?(args[0]==='finalized'?'FINALITY':'BLOCK'):
@@ -81,7 +86,13 @@ function direct(p,alternate,signal,drpc=false){
  }
 }
 async function state(p,cp,trader){
- const signal=AbortSignal.timeout(11500),a=direct(p,true,signal)
+ // Cancel the sibling branch immediately on a failed checkpoint. In-flight
+ // reads and cooldown queues cannot escape the owning verification.
+ const life=new AbortController(),signal=AbortSignal.any([life.signal,AbortSignal.timeout(11500)])
+ try{return await snapshot(p,cp,trader,signal)}finally{life.abort()}
+}
+async function snapshot(p,cp,trader,signal){
+ const a=direct(p,true,signal)
  const tag='0x'+cp.height.toString(16)
  const pin=async read=>{
   const [chain,block,f]=await Promise.all([read('eth_chainId'),read('eth_getBlockByNumber',[tag,false]),
@@ -101,7 +112,7 @@ async function state(p,cp,trader){
   if(e.message!=='SECONDARY_TRANSPORT')throw e
   return corroborate(false)
  })
- const [s]=await Promise.all([primary,pin(a),secondary,primary.then(x=>anchor(a,p.chain,x.block))])
+ const [s]=await Promise.all([primary,pin(a),secondary,primary.then(x=>anchor(C.bounded(a,signal),p.chain,x.block))])
  fresh(s.block,Date.now())
  return s
 }

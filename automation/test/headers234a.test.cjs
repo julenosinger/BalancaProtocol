@@ -54,3 +54,24 @@ for(const scenario of ['clean','transport','wrong genesis','lagging finality','r
   }
  })
 }
+test('234A one PublicNode envelope in flight, five reads per batch, duplicate coalescing',async t=>{
+ const batches=[]
+ let running=0,max=0
+ t.mock.method(globalThis,'fetch',async(url,opts)=>{
+  assert.equal(new URL(url).hostname,primary)
+  const rows=[].concat(JSON.parse(opts.body))
+  batches.push(rows.length)
+  running++
+  max=Math.max(max,running)
+  await new Promise(r=>setTimeout(r,5))
+  running--
+  const out=rows.map(q=>({jsonrpc:'2.0',id:q.id,result:q.params[0].data})).reverse()
+  return Response.json(rows.length===1?out[0]:out)
+ })
+ const read=M.direct(p,true,AbortSignal.timeout(5000))
+ const args=['01','02','03','04','05','06','07','07','08','09','10','11']
+ const values=await Promise.all(args.map(x=>read('eth_call',[{to:p.amm,data:'0x'+x},'0x8'])))
+ assert.deepEqual(values,args.map(x=>'0x'+x))
+ assert.deepEqual(batches,[5,5,1])
+ assert.equal(max,1)
+})
