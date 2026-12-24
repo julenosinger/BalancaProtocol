@@ -1,15 +1,16 @@
 'use strict'
-// Fixed public explorer lookup for the 99901 setGuardians inclusion. No proxy
-// parameters, no wallet credentials and no forwarding of error/extension data.
-const hash='0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55'
-const url='https://elysium.kinetiq.xyz/api?module=proxy&action=eth_getTransactionReceipt&txhash='+hash
+// Fixed explorer origins. No upstream options, credentials, JSON-RPC body or
+// arbitrary URL can be supplied. Only public, bounded receipt fields leave here.
+const hosts={testnet:'testnet.elysium.kinetiq.xyz',mainnet:'elysium.kinetiq.xyz'}
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'}
-let until=0,flight=null
-async function lookup(){
- const res=await fetch(url,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(6500)})
+const reply=(status,error)=>Response.json({error},{status,headers})
+const cache=new Map()
+async function lookup(net,hash){
+ const url='https://'+hosts[net]+'/api?module=proxy&action=eth_getTransactionReceipt&txhash='+hash
+ const res=await fetch(url,{headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(4500)})
  if(!res.ok)throw Error()
  const body=await res.json(),r=body?.result
- if(body?.error||!r)throw Error()
+ if(body?.error||r==null)throw Error()
  if(r.transactionHash!==hash||!/^0x[0-9a-f]{64}$/.test(r.blockHash))return null
  const row={transactionHash:hash,blockHash:r.blockHash}
  for(const k of ['transactionIndex','blockNumber','gasUsed','effectiveGasPrice','status']){
@@ -18,15 +19,27 @@ async function lookup(){
  }
  return row
 }
-async function guardianReceipt(req){
- if(req.method!=='GET'||new URL(req.url).search)return Response.json({error:'INVALID_REQUEST'},{status:400,headers})
+async function issue(net,hash){
+ const key=net+'/'+hash,now=Date.now()
+ for(const [k,x] of cache)if(now>=x.until)cache.delete(k)
+ if(!cache.has(key)){
+  if(cache.size>=32)return reply(429,'LOOKUP_BUSY')
+  cache.set(key,{until:now+15000,flight:lookup(net,hash)})
+ }
  try{
-  if(!flight||Date.now()>=until){
-   until=Date.now()+10000
-   flight=lookup()
-  }
-  const row=await flight
-  return row?Response.json(row,{headers}):Response.json({error:'INVALID_EVIDENCE'},{status:409,headers})
- }catch{return Response.json({error:'EXPLORER_UNAVAILABLE'},{status:503,headers})}
+  const row=await cache.get(key).flight
+  return row?Response.json(row,{headers}):reply(409,'INVALID_EVIDENCE')
+ }catch{return reply(503,'EXPLORER_UNAVAILABLE')}
 }
-module.exports={guardianReceipt}
+function feeReceipt(req){
+ const q=new URL(req.url).searchParams,network=q.get('network'),hash=q.get('hash')
+ if(req.method!=='GET'||q.size!==2||!Object.hasOwn(hosts,network)||!/^0x[0-9a-f]{64}$/.test(hash))
+  return reply(400,'INVALID_REQUEST')
+ return issue(network,hash)
+}
+// Older open tabs can finish a read. This alias has no settlement logic.
+function guardianReceipt(req){
+ if(req.method!=='GET'||new URL(req.url).search)return reply(400,'INVALID_REQUEST')
+ return issue('mainnet','0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55')
+}
+module.exports={guardianReceipt,feeReceipt}

@@ -189,13 +189,25 @@ async function verifyHistory(p,history,rpc,clock=Date.now,options={}){
  const peer=common.number===other.number?other:
   (await rpc[1-older]([block(common.number)],'Shared finalized block'))[0]
  check(peer?.number===common.number&&peer.hash===common.hash&&peer.timestamp===common.timestamp,'REORG')
- const checked=[]
+ const checked=[],settled=[],messages=[]
+ // Cache only complete proofs in this provider session. A cache hit still
+ // requires both finality cursors, inclusion and the same base fee above.
  for(const [i,x] of reports[0].results.entries()){
-  const bill=await require('./history233b.cjs').settle(p,i,history[i],reports[0].fees[i],reports[1].fees[i],
-   x.inclusion,reports.map(v=>v.receipts[i].transactionIndex),options)
+  const fees=reports.map(v=>v.fees[i])
+  const display=message=>{messages[i]=message;options.onFeeRead?.(message,i)}
+  let bill
+  if(reuse&&i<hit.history.length){
+   check(fees.every((f,j)=>f.base===hit.reports[j].fees[i].base),'BASE_FEE_CONFLICT')
+   bill=structuredClone(hit.settled[i])
+   display(hit.messages[i])
+  }else{
+   bill=await require('./fee-proof.cjs').settle(p,i,history[i],fees[0],fees[1],
+    x.inclusion,reports.map(v=>v.receipts[i].transactionIndex),{...options,onFeeRead:display})
+  }
+  settled.push(structuredClone(bill))
   checked.push({...x.inclusion,bill})
  }
- if(previous===cache.get(rpc))cache.set(rpc,{key,history:history.slice(),providers:rpc.slice(),at:reuse?hit.at:clock(),reports})
+ if(previous===cache.get(rpc))cache.set(rpc,{key,history:history.slice(),providers:rpc.slice(),at:reuse?hit.at:clock(),reports,settled,messages})
  return checked
 }
 

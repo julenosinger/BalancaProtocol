@@ -1,0 +1,40 @@
+{
+  "chain": 99901,
+  "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+  "scope": "Historical signed fee deviations only. No additional authorization.",
+  "receipts": [
+    {
+      "hash": "0x46c8a9749f7f297ceb31e31726ddd6e6ab3edb1f8430fb6e5834d87e6df75cc7",
+      "gasLimit": "12394979",
+      "used": "8197095",
+      "maxWei": "715000000",
+      "priorityWei": "0",
+      "effectiveWei": "500100000"
+    },
+    {
+      "hash": "0xddfd85edf821f4a6fc33ee6afb93ed3d38ca0abc635cdc6db472ee61aa83d17c",
+      "gasLimit": "5759577",
+      "used": "3808324",
+      "maxWei": "715300000",
+      "priorityWei": "0",
+      "effectiveWei": "500000000"
+    },
+    {
+      "hash": "0xb0ac29af0868d0cc3467b58f384d0cecb2870d88d8693ea719936ecf9c7b3b55",
+      "gasLimit": "161790",
+      "used": "106853",
+      "maxWei": "715100000",
+      "priorityWei": "10000",
+      "effectiveWei": "500010000"
+    },
+    {
+      "hash": "0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5",
+      "gasLimit": "77915",
+      "used": "51550",
+      "maxWei": "715100000",
+      "priorityWei": "10000",
+      "effectiveWei": "500010000",
+      "dataHash": "0x8b43f545f32186c610e6a878ce7a2695edb75ce9315df6b3e13189313d53136f"
+    }
+  ]
+}

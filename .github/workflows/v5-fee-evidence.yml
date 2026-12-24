@@ -4,6 +4,11 @@ on:
     branches: [feature/autonomous-protocol-engine]
     paths:
       - 'automation/test/guardian233b.*'
+      - 'automation/test/fee-proof*'
+      - 'automation/v5/fee-proof.cjs'
+      - 'automation/v5/treasury23.cjs'
+      - 'automation/v5/recovery233a.cjs'
+      - 'worker/deploy23.cjs'
       - 'automation/test/limits233b.public.cjs'
       - 'automation/test/history233b.test.cjs'
       - 'automation/test/v4-history233b.cjs'
@@ -36,6 +41,42 @@ jobs:
           node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
           node --check "$RUNNER_TEMP/preview.mjs"
           sha256sum "$RUNNER_TEMP/preview.mjs"
+      - uses: actions/checkout@v4
+        if: always()
+        with:
+          persist-credentials: false
+          ref: 736c0b66c172c90753a1ee914b2ff1bbad5a0343
+          path: prior
+      - name: Verify the public preview release delta against the previously published bundle
+        if: always()
+        run: |
+          ln -s "$PWD/vault/node_modules" prior/vault/node_modules
+          (cd prior && node worker/build.cjs) > "$RUNNER_TEMP/prior.mjs"
+          cd "$RUNNER_TEMP"
+          node <<'CHECK'
+          const fs=require('fs'),hash=s=>require('crypto').createHash('sha256').update(s).digest('hex')
+          const a=fs.readFileSync('prior.mjs','utf8'),b=fs.readFileSync('preview.mjs','utf8')
+          if(hash(a)!=='f964c39a4ac3b8b837e5a8aa752ab133d1f8ff46e83f26675fa783800f10039e')throw Error('wrong baseline')
+          const index=new Map(),parts=[]
+          for(let i=0;i+24<a.length;i+=12)index.set(a.slice(i,i+24),i)
+          let p=0
+          for(let i=0;i<b.length;){
+            const x=index.get(b.slice(i,i+24))
+            if(x==null){i++;continue}
+            let start=i,j=x
+            while(start>p&&j&&a[j-1]===b[start-1]){start--;j--}
+            if(start>p)parts.push(b.slice(p,start))
+            let len=24
+            while(x+len<a.length&&a[x+len]===b[i+len])len++
+            parts.push([j,x+len]);i+=len;p=i
+          }
+          if(p<b.length)parts.push(b.slice(p))
+          if(parts.map(v=>Array.isArray(v)?a.slice(...v):v).join('')!==b)throw Error('delta mismatch')
+          const result=require('zlib').gzipSync(JSON.stringify(parts),{level:9}).toString('base64')
+          console.log('PREVIEW_SHA',hash(b),'size',b.length,'public patch bytes',result.length)
+          if(result.length>360000)throw Error('Use full build')
+          for(let i=0;i<result.length;i+=3500)console.log('PUBLIC_ASSET_DIFF',i,result.slice(i,i+3500))
+          CHECK
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -54,6 +95,45 @@ jobs:
           node automation/v5/derive.cjs
           cd automation/v5
           forge test --use 0.8.30
+  local-wallet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        chain: [99801, 99901]
+        mode: [legacy, typed]
+    env:
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+          (cd automation/v5 && forge build --use 0.8.30)
+      - name: Eight steps in Chromium with an isolated Anvil node
+        env:
+          CHAIN: ${{ matrix.chain }}
+          MODE: ${{ matrix.mode }}
+        run: |
+          anvil --host 127.0.0.1 --port 18689 --chain-id "$CHAIN" --base-fee 100000000 --gas-price 100000000 --silent > "$RUNNER_TEMP/anvil.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          sleep 2
+          args=(--wallet --browser)
+          if [ "$CHAIN" = 99901 ]; then args+=(--mainnet-lab); fi
+          if [ "$MODE" = typed ]; then args+=(--fee-browser); fi
+          node automation/v5/rehearse23.cjs "${args[@]}"
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -116,7 +196,7 @@ jobs:
           npm ci --prefix vault --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 @metamask/providers@22 --no-audit --no-fund
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
-      - name: Compare published assets with this build and check the fixed public evidence route
+      - name: Compare unchanged public pages, manifest and compiler before release
         run: |
           node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
           node --input-type=module <<'JS'
@@ -125,7 +205,7 @@ jobs:
           const {default:worker}=await import(process.env.RUNNER_TEMP+'/preview.mjs')
           const origin='https://balanca-automation-preview.julenosinger.workers.dev'
           const digest=async r=>createHash('sha256').update(new Uint8Array(await r.arrayBuffer())).digest('hex')
-          for(const path of ['/v5/mainnet','/v5/testnet','/v5/deploy.js','/v5/manifest.json','/v5/compiler.json','/']){
+          for(const path of ['/v5/mainnet','/v5/testnet','/v5/manifest.json','/v5/compiler.json','/']){
            const live=await fetch(origin+path,{redirect:'error'})
            const ref=await worker.fetch(new Request(origin+path))
            assert(live.ok&&ref.ok,path)

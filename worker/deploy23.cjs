@@ -93,23 +93,29 @@ const publicRead=budget(async(rows,single)=>{
  return response.json()
 },undefined,{size:6,spacing:260,progress})
 const rpc=[wallet,publicRead]
-// Only the connected browser sees the wallet's projection. The read-only
-// explorer lookup accepts no account, role, URL, transaction or wallet data.
-const clearFeeRead=()=>{const el=$('feeRead');if(el){el.hidden=true;el.textContent=''}}
-function onFeeRead(message){
+// Compare only numeric projections locally. Send only network and mined hash.
+const readings=new Map()
+const clearFeeRead=()=>{readings.clear();const el=$('feeRead');if(el){el.hidden=true;el.textContent=''}}
+function onFeeRead(message,index){
  let el=$('feeRead')
  if(!el){
-  el=document.createElement('div');el.id='feeRead';el.className='output'
-  el.setAttribute('role','status');$('costs').before(el)
+  el=document.createElement('details');el.id='feeRead'
+  const title=document.createElement('summary'),body=document.createElement('div')
+  body.className='output';el.append(title,body);$('costs').before(el)
  }
  el.hidden=false
  const wallet=$('provider').selectedOptions?.[0]?.textContent
  // Display an allowlisted brand only. A provider's announcement is untrusted.
  const label=/^rabby(?: wallet)?$/i.test(wallet)?'Rabby (wallet RPC)':/^metamask$/i.test(wallet)?'MetaMask (wallet RPC)':'Wallet RPC'
- el.textContent=message.replaceAll('Wallet RPC',label)
+ readings.set(index,message.replaceAll('Wallet RPC',label))
+ const all=Array.from(readings.values())
+ el.firstChild.textContent='Fee comparison · '+all.length+' step'+(all.length===1?'':'s')+' · '+label+' and public RPC'
+ el.lastChild.textContent=all.join('\n\n')
+ if(all.some(row=>row.includes('Blocked ·')||row.includes('projection differs')))el.open=true
 }
-const options={progress,debitRead:publicRead,async feeProof(){
- const r=await fetch('/api/v5/guardian-receipt',{cache:'no-store',credentials:'omit',
+const options={progress,debitRead:publicRead,async feeProof(key){
+ check(key.chain===p.chain&&hash(key.hash),'WRONG_SCOPE')
+ const r=await fetch('/api/v5/fee-receipt?network='+p.network+'&hash='+key.hash,{cache:'no-store',credentials:'omit',
   redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9500)}).catch(()=>null)
  if(!r||[429,502,503,504].includes(r.status))return null
  check(r.ok,'UNPROVEN_GAS_FIELDS')
@@ -199,9 +205,12 @@ function estimate(x){
  ].join('\n')
  session.balance()
 }
-const comparison=version=>({...options,onFeeRead:message=>{
- if(version===session.version()&&session.ready())onFeeRead(message)
-}})
+const comparison=version=>{
+ let anchor
+ return {...options,checkpoint:()=>anchor??=options.checkpoint(),onFeeRead:(message,index)=>{
+  if(version===session.version()&&session.ready())onFeeRead(message,index)
+ }}
+}
 const simulate=(hashes,version)=>review(p,hashes,rpc,Date.now,{...comparison(version),handoffs:read().handoffs,checkAccount:()=>account(version),
  onFees:fees=>{if(session.version()===version&&JSON.stringify(hashes)===JSON.stringify(read().hashes))showCosts(fees)},
  gas:hashes.length<8?settings():undefined,previous:ticket?.gasPlan.estimate})
