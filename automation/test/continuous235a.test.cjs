@@ -172,3 +172,36 @@ test('235A authorized getters use one tagged multicall, other senders and simula
  assert.deepEqual(list.slice(0,2).map(x=>x.callData),[nonce(trader).data,reserve.data])
  assert.equal(jobs.filter(([m,x])=>m==='eth_call'&&x.to===p.amm).length,2)
 })
+
+test('235A Testnet primary serializes header reads on the single Kinetiq origin',async t=>{
+ const M=require('../v5/manual234a.cjs'),C=require('../chain.cjs')
+ const p=require('../v5/runtime234.cjs').plans().testnet
+ const hits=[]
+ t.mock.method(global,'fetch',async(url,{body})=>{
+  assert.equal(url,p.rpc)
+  hits.push(Date.now())
+  const q=JSON.parse(body)
+  return Response.json({id:q.id,jsonrpc:'2.0',result:'0x1'})
+ })
+ const a=M.direct(p,true,AbortSignal.timeout(6000))
+ await a('eth_getBlockByNumber',['latest',false])
+ await a('eth_getBlockByNumber',['finalized',false])
+ assert.equal(hits.length,2)
+ assert.ok(hits[1]-hits[0]>=C.rpcGap-5)
+})
+
+test('235A a verified pause can reject a public request early but never short-circuit an open market positively',async t=>{
+ const M=require('../v5/manual234a.cjs'),S=require('../v5/state23.cjs')
+ const p=require('../v5/runtime234.cjs').plans().testnet
+ let paused=true
+ t.mock.method(S,'state',async()=>({paused,verified:true,block:{number:'0xb',hash:E.id('current'),parentHash:E.id('previous')}}))
+ t.mock.method(global,'fetch',async(_,{body})=>{
+  const rows=JSON.parse(body)
+  const respond=q=>({id:q.id,jsonrpc:'2.0',result:q.method==='eth_chainId'?E.toQuantity(p.chain):
+   q.method==='eth_getBlockByNumber'?{number:'0xa',hash:E.id('fork')}:E.ZeroHash})
+  return Response.json(Array.isArray(rows)?rows.map(respond):respond(rows))
+ })
+ await assert.rejects(M.state(p,cp,p.roles.treasury,true),/MARKET_PAUSED/)
+ paused=false
+ await assert.rejects(M.state(p,cp,p.roles.treasury,true),/GENESIS_REORG/)
+})

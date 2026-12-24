@@ -17,7 +17,10 @@ function profile(p){
 }
 function reader(key,send,signal=AbortSignal.timeout(14500)){
  const c=require('../networks.cjs').profiles[key].network
- const batch=require('../../multi/reads.js').create(send,
+ // The single Testnet endpoint bills headers and eth_getCode as well as calls.
+ // Keep the scheduler off its burst limit, including on partial batch retries.
+ const transport=key==='testnet'?C.paced(send,signal,Date.now,undefined,null,c.rpcURL):send
+ const batch=require('../../multi/reads.js').create(transport,
   {capacity:1,spacing:550,timeout:8000})
  return C.bounded(batch(c,signal,'verify'),signal)
 }

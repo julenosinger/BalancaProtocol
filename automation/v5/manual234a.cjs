@@ -63,7 +63,9 @@ function direct(p,alternate,signal,drpc=false){
  }
  // Separate quota-heavy headers on Kinetiq. Pin requests on each origin
  // are grouped; no fallback may turn the same origin into two witnesses.
- const transport=alternate||drpc?send:C.paced(send,signal,Date.now,undefined,null,net.rpcURL)
+ // On a single-origin network the primary is still Kinetiq. Applying the
+ // PublicNode transport here would send consecutive header batches unpaced.
+ const transport=url!==net.rpcURL?send:C.paced(send,signal,Date.now,undefined,null,net.rpcURL)
  // PublicNode accepts the pool's five-call envelopes. Keep one in flight
  // at a time. On quota pressure the shared scheduler backs off to >=1100 ms
  // and retries only failed reads. Other origins stay capped at three.
@@ -89,13 +91,15 @@ function direct(p,alternate,signal,drpc=false){
   }
  }
 }
-async function state(p,cp,trader){
+async function state(p,cp,trader,publicSwap=false){
  // Cancel the sibling branch immediately on a failed checkpoint. In-flight
  // reads and cooldown queues cannot escape the owning verification.
- const life=new AbortController(),signal=AbortSignal.any([life.signal,AbortSignal.timeout(11500)])
- try{return await snapshot(p,cp,trader,signal)}finally{life.abort()}
+ // Reserve transport time for Testnet's paced batches. The independent
+ // wall-clock age limit in fresh(), proof TTL and order expiry are unchanged.
+ const life=new AbortController(),signal=AbortSignal.any([life.signal,AbortSignal.timeout(p.network==='testnet'?14500:11500)])
+ try{return await snapshot(p,cp,trader,signal,publicSwap)}finally{life.abort()}
 }
-async function snapshot(p,cp,trader,signal){
+async function snapshot(p,cp,trader,signal,publicSwap){
  const a=direct(p,true,signal)
  const tag='0x'+cp.height.toString(16)
  const pin=async read=>{
@@ -103,7 +107,12 @@ async function snapshot(p,cp,trader,signal){
    read('eth_getBlockByNumber',['finalized',false])])
   check(+chain===p.chain&&block?.hash===cp.hash&&block.number===tag&&hash(f?.hash)&&+f.number>=cp.height,'GENESIS_REORG')
  }
- const primary=S.state(p,{direct:a},trader)
+ const primary=S.state(p,{direct:a},trader).then(s=>{
+  // A verified pause can only deny a trade. No signing, journal or authorization
+  // may proceed until both checkpoints and the ArbSys anchor have passed.
+  if(publicSwap&&s.verified&&s.paused)throw Error('MARKET_PAUSED')
+  return s
+ })
  const corroborate=async drpc=>{
   const b=direct(p,false,signal,drpc)
   const [s]=await Promise.all([primary,pin(b)])
@@ -122,7 +131,7 @@ async function snapshot(p,cp,trader,signal){
   if(e.message!=='SECONDARY_TRANSPORT')throw e
   return corroborate(false)
  })
- const [s]=await Promise.all([primary,pin(a),secondary,primary.then(x=>anchor(C.bounded(a,signal),p.chain,x.block))])
+ const [s]=await Promise.all([primary,pin(a),secondary,primary.then(x=>anchor(p.network==='testnet'?a:C.bounded(a,signal),p.chain,x.block))])
  fresh(s.block,Date.now())
  return s
 }

@@ -22,7 +22,7 @@ function anchors(block,samples,g){
 const desk=env=>(continuous?Continuous:Pub).desk(env.DB,plan,cp)
 function manual(env,role){
  const {store,identity}=M.lane(env,plan,role,cp)
- const state=trader=>M.state(plan,cp,trader)
+ const state=(trader,publicSwap=false)=>M.state(plan,cp,trader,publicSwap)
  if(role==='coordinator')return {store,state}
  F.check(identity==='MATCH','WRONG_SIGNER')
  const wallet={address:plan.roles[role],signTypedData:(domain,types,value)=>{
@@ -182,7 +182,7 @@ export class V5Coordinator extends WorkerEntrypoint {
     F.check(cp&&req.intent.purpose==='SWAP_ATOMIC','SCOPE')
     const a=await market.current()
     F.check(a.grant===pub,'SCOPE_CHANGED')
-    currentState=await D.at(ROLE23,'state',()=>state(req.intent.trader))
+    currentState=await D.at(ROLE23,'state',()=>state(req.intent.trader,true))
     v=Pub.scope(plan,a,{...req.intent,publicGrant:pub,nonce:String(currentState.nonce),
      revision:String(currentState.revision),sequence:String(currentState.sequence+1n)})
    }else{
