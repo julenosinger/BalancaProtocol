@@ -52,14 +52,29 @@ const mandateABI=new Interface(['event Mandate(address indexed operator,uint64 e
  'event Report(bytes32 indexed id,bytes32 indexed evidence,int256 fill,int256 remaining,bool closed)',
  'event PositionReconciled(address indexed user,bytes32 indexed market,uint256 indexed next,int256 previous,int128 size,uint128 freeMargin,uint64 start,uint64 end,bytes32 sourceA,bytes32 sourceB)'])
 export async function mandateLog(p,request=fetch){
- const signal=AbortSignal.timeout(9000)
+ const net=Networks.profiles[p.network]?.network
+ if(!net||net.chain!==p.chain||p.rpc!==net.rpcURL)throw Error('SCOPE')
+ // Restart an entire read on failover. Never retry a wrong chain, reorg or scope failure.
+ const endpoint=p.chain===99901?'https://elysium-rpc.publicnode.com':net.rpcURL
+ try{return await windowRead(p,request,endpoint)}
+ catch(e){
+  if(endpoint===net.rpcURL||e.message!=='RPC')throw e
+  return windowRead(p,request,net.rpcURL)
+ }
+}
+async function windowRead(p,request,endpoint){
+ const signal=AbortSignal.timeout(5900)
  let id=0
  const call=async(method,params)=>{
   const q={jsonrpc:'2.0',method,params,id:++id}
-  const r=await request(p.rpc,{method:'POST',body:JSON.stringify(q),signal,redirect:'manual',headers:{'Content-Type':'application/json'}})
-  if(!r.ok||r.redirected)throw Error('RPC')
-  const x=await r.json()
-  if(x.id!==q.id||x.error||!Object.hasOwn(x,'result'))throw Error('BATCH')
+  let x
+  try{
+   const r=await request(endpoint,{method:'POST',body:JSON.stringify(q),signal,redirect:'manual',credentials:'omit',headers:{'Content-Type':'application/json'}})
+   if(!r.ok||r.redirected)throw Error('RPC')
+   x=await r.json()
+  }catch{throw Error('RPC')}
+  if(x?.id!==q.id||x?.jsonrpc!=='2.0')throw Error('BATCH')
+  if(x.error||!Object.hasOwn(x,'result'))throw Error('RPC')
   return x.result
  }
  const block=tag=>call('eth_getBlockByNumber',[tag,false])
@@ -83,7 +98,7 @@ export async function mandateLog(p,request=fetch){
    operator:e.name==='Mandate'?e.args.operator:undefined,sequence:e.name==='PositionReconciled'?String(e.args.next):undefined})
  }
  if((await block(b.number)).hash!==b.hash)throw Error('REORG')
- return {from,to:+b.number,hash:b.hash,events}
+ return {from,to:+b.number,hash:b.hash,provider:endpoint===p.rpc?'Kinetiq':'PublicNode',events}
 }
 export async function margin(req,pack){
  const u=new URL(req.url),key=u.searchParams.get('network')

@@ -100,6 +100,7 @@ function mount(context){
    'Source wallet':allowed()?who:'No authorized source','Dedicated account':r.user,'USDC':r.token.address,
    'Route':'Circle CoreDepositWallet · depositFor','Contract':r.wallet.address,
    'Available USDC':money(item?.balance??v?.balance),'Allowance':money(item?.allowance??v?.allowance),
+   ...(v?.block&&!item?.fees?{'Source block':'#'+Number(v.block.number)+' · '+time(Number(v.block.timestamp)*1000)}:{}),
    'Spot · dedicated':money(a?.spotFree),'Current Perps margin':money(item?.before??a?.free),
    'Minimum Margin':money(x.floor),'Margin Deficit':money(x.gap),
    'Amount':money(amount),'Projected free margin':money(item?.net),'Transfer fee':a?.registered===true&&v?.exists?'No creation fee · existing account':'Unverified',
@@ -135,7 +136,7 @@ function mount(context){
   $('Review').disabled=!plan||busy
   put('Review',v&&value&&v.allowance<value?'Review USDC approval':'Review Margin Deposit')
   put('Message',msg||'Awaiting Review')
-  grid($('Info'),details(plan))
+  grid($('Info'),details(plan??(add&&value?{amount:value}:null)))
  }
  async function history(){
   const ref=r,account=who,entries=[]
@@ -159,7 +160,7 @@ function mount(context){
    const p=document.createElement('p');p.textContent=time(t)+' · '+label;return p
   }))
   put('Message','24h HyperCore ledger, fills and V5 checkpoints · wallet submissions stay on this device. '+
-   (m?'Mandate #'+m.from+'–'+m.to+'. ':'Recent mandate logs unavailable. ')+
+   (m?'Mandate #'+m.from+'–'+m.to+' · '+m.provider+'. ':'Recent mandate logs unavailable. ')+
    (!f?.ledgerAvailable||!f?.fillsAvailable?'Partial source coverage. ':'')+(entries.length?'':'No verified entries available.'))
  }
  async function balances(){
@@ -188,6 +189,7 @@ function mount(context){
   $('Official').href=(r.network==='testnet'?'https://app.hyperliquid-testnet.xyz':'https://app.hyperliquid.xyz')+'/trade/HYPE'
   for(const id of ['Actions','Quote','Recovery','Official','Info'])$(id).hidden=mode==='history'
   dialog.showModal()
+  dialog.scrollTop=0
   if(mode==='history')return void history()
   describe();refresh();balances()
  }
@@ -199,7 +201,7 @@ function mount(context){
    if(!i||!manual&&!i.hash)return
    recovering=true
    const status=await Transfer.recover(ref,from,manual?$('Hash').value.trim():null,()=>get(ref),()=>get(ref,'funding'))
-   if(ref===r&&who===from){paint();put('Status',status);if(dialog.open)put('Message',status)}
+   if(ref===r&&who===from){if(status==='Approval finalized'){v=null;balances()}paint();put('Status',status);if(dialog.open)put('Message',status)}
   }catch{if(ref===r)put(dialog.open?'Message':'Status','Recovery Required · verify the original transaction. Never resend.')}
   finally{recovering=false}
  }

@@ -159,3 +159,46 @@ test('mark-only estimate is never executable, even on agreement, and disappears 
  for(const diff of [{freshInfo:false},{atomic:false},{external:null},{sourceGap:true},{stamp:now-15000}])
   A.equal(valuation({...x,...diff},u/1000n,false,now),null)
 })
+
+test('private IOC executor denies an unset or exhausted daily budget before asking for credentials',async()=>{
+ const v=Op.transport(P.mainnet,{})
+ await A.rejects(v.ready(999,P.mainnet.roles.account),/DAILY_LIMIT/)
+})
+test('finalized history restarts the complete read on a transport failure, same network only',async()=>{
+ const {mandateLog}=await import('../../worker/margin237.mjs')
+ const calls=[]
+ const read=async(url,req)=>{
+  const {id,method,params}=JSON.parse(req.body)
+  calls.push([url,method])
+  if(url.includes('publicnode')&&method==='eth_getLogs')return new Response('',{status:429})
+  const result=method==='eth_chainId'?99901:method==='eth_getLogs'?[]:{hash:h,number:'0x1abc'}
+  if(method==='eth_getLogs')A.equal(params[0].address,P.mainnet.mandate)
+  return Response.json({id,jsonrpc:'2.0',result})
+ }
+ const result=await mandateLog(P.mainnet,read)
+ A.equal(result.provider,'Kinetiq');A.equal(result.to,0x1abc);A.equal(result.hash,h)
+ A.equal(calls.filter(a=>a[1]==='eth_chainId').length,2)
+ A.equal(new Set(calls.map(a=>a[0])).size,2)
+ await A.rejects(mandateLog({...P.mainnet,rpc:P.testnet.rpc},read),/SCOPE/)
+})
+test('a changed historical checkpoint fails closed without shopping for another answer',async()=>{
+ const {mandateLog}=await import('../../worker/margin237.mjs')
+ const endpoints=new Set()
+ await A.rejects(mandateLog(P.mainnet,async(url,req)=>{
+  endpoints.add(url)
+  const {method,id,params}=JSON.parse(req.body)
+  const result=method==='eth_chainId'?99901:method==='eth_getLogs'?[]:{hash:params[0]==='finalized'?h:other,number:'0x1abc'}
+  return Response.json({id,jsonrpc:'2.0',result})
+ }),/REORG/)
+ A.equal(endpoints.size,1)
+})
+test('only actual HYPE fills and incoming ledger entries appear in funding history',async()=>{
+ const {events}=await import('../../worker/margin237.mjs')
+ const user=R.scope('mainnet').user
+ const row={hash:h,time:now,delta:{type:'send',token:'USDC',amount:'10.2',destination:user,destinationDex:''}}
+ const fill={hash:other,time:now,tid:42,coin:'HYPE',side:'B',sz:'0.01'}
+ const entries=events([row,row,{...row,hash:other,delta:{...row.delta,destination:P.mainnet.amm}}],
+  [fill,fill,{...fill,tid:70,coin:'BTC'}],user,now-5000,now)
+ A.deepEqual(entries.map(x=>x.kind),['Perps credit','Buy fill'])
+ A.equal(entries[0].amount,'10200000')
+})

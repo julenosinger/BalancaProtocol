@@ -60,7 +60,7 @@ async function pair(p,chain,tx,key,request=fetch){
   return {...view,provider}
  }))
 }
-function transport(p,{db,control,agent,readState,observe,request=fetch,clock=Date.now}){
+function transport(p,{db,control,agent,readState,observe,dailyWrites=0,request=fetch,clock=Date.now}){
  const n=scope(p,p.source.chain,p.roles.account)
  const user=p.roles.account
  async function enabled(chain,account,expires=clock()){
@@ -75,10 +75,11 @@ function transport(p,{db,control,agent,readState,observe,request=fetch,clock=Dat
   return true
  }
  const terms=async()=>{
+  check(Number.isSafeInteger(dailyWrites)&&dailyWrites>0,'DAILY_LIMIT')
   const g=await control.get()
   check(g.role==='operator','WRONG_ROLE')
   const v=validate(p,g,await control.policy(g.grant_id),clock())
-  check(v.purpose==='HEDGE_IOC','HEDGE_ONLY')
+  check(v.purpose==='HEDGE_IOC'&&v.trader===p.roles.operator,'HEDGE_ONLY')
   return v
  }
  return {ready:async(chain,account)=>enabled(chain,account,(await terms()).end),
@@ -91,8 +92,9 @@ function transport(p,{db,control,agent,readState,observe,request=fetch,clock=Dat
    check(id===expected.id&&JSON.stringify(expected.action)===JSON.stringify(action),'ACTION_CHANGED')
    const nonce=clock(),a=message(p,action,id,nonce,expires)
    const reserved=await db.prepare("INSERT OR IGNORE INTO v5_ioc237(plan,intent,agent,nonce,digest) "+
-    "SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM v5_execution WHERE scope=? AND intent=? AND phase='IOC_UNCERTAIN')")
-    .bind(p.planHash,id,agent.address,nonce,a.connectionId,key,id).run()
+    "SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM v5_execution WHERE scope=? AND intent=? AND phase='IOC_UNCERTAIN') "+
+    "AND (SELECT COUNT(*) FROM v5_ioc237 WHERE plan=? AND nonce>=?) < ?")
+    .bind(p.planHash,id,agent.address,nonce,a.connectionId,key,id,p.planHash,Math.floor(nonce/86400000)*86400000,dailyWrites).run()
    check(reserved.meta.changes===1,'DUPLICATE_OR_UNCONFIRMED')
    check(JSON.stringify(await terms())===JSON.stringify(v),'GRANT_CHANGED')
    const signed=await agent.signTypedData(domain,types,a)

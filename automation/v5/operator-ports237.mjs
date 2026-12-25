@@ -42,7 +42,7 @@ function executor(env){
  let agent
  try{agent=new Wallet(env.AGENT_PRIVATE_KEY)}catch{throw Error('AGENT_UNAVAILABLE')}
  F.check(agent.address===env.AUTHORIZED_API_AGENT,'WRONG_AGENT')
- return Ports.transport(p,{db:env.DB,agent,control:Private.store(env.DB,p,'operator'),
+ return Ports.transport(p,{db:env.DB,dailyWrites:+env.MAX_DAILY_WRITES,agent,control:Private.store(env.DB,p,'operator'),
   readState,observe:()=>State.collect(p,true)})
 }
 export class V5Executor extends WorkerEntrypoint{
