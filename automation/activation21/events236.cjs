@@ -35,22 +35,59 @@ function decode(p,l,b,r,t){
  return [p.chain,p.planHash,+b.number,b.hash,l.transactionHash,+l.logIndex,e.name,
   text({utc:new Date(+b.timestamp*1000).toISOString(),fields:{...fields,emitter}})]
 }
-function transport(p,request=fetch){
+function transport(p,request=fetch,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),clock=Date.now){
  const c=profiles[p.network].network
  check(c.chain===p.chain,'WRONG_CHAIN')
  const url=p.chain===99901?'https://elysium-rpc.publicnode.com':c.rpcURL
- let id=0
+ // This queue belongs to one read-only index pass. Give Testnet a quiet
+ // interval after header sampling, including when the last read was throttled.
+ let id=0,tail=Promise.resolve(),retries=0
+ const start=clock(),gap=p.chain===99801?1050:0
+ let next=start+gap
+ async function send(method,params){
+  while(true){
+   const delay=Math.max(0,next-clock())
+   check(clock()+delay<start+42000&&delay<=6500,'INDEX_BUDGET')
+   if(delay)await wait(delay)
+   const n=++id
+   next=clock()+gap
+   let r
+   try{
+    r=await request(url,{method:'POST',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(6500),
+     headers:{'Content-Type':'application/json'},body:text({method,params,id:n,jsonrpc:'2.0'})})
+   }catch(e){
+    if(!['TypeError','TimeoutError'].includes(e.name)||retries>=2)throw Error('RPC_UNAVAILABLE')
+    next=clock()+1250*2**retries++
+    continue
+   }
+   check(!r.redirected,'RPC_UNAVAILABLE')
+   if([429,502,503,504].includes(r.status)&&retries<2){
+    const value=r.headers.get('retry-after')
+    const timeout=value==null?0:/^[0-9]+$/.test(value)?1000*Number(value):Date.parse(value)-clock()
+    check(Number.isFinite(timeout),'INDEX_BUDGET')
+    next=clock()+Math.max(1250*2**retries++,timeout)
+    continue
+   }
+   check(r.ok,'RPC_UNAVAILABLE')
+   const raw=await r.text()
+   check(raw.length<1600000,'RANGE_TOO_LARGE')
+   const x=JSON.parse(raw)
+   check(x.id===n,'RPC_UNAVAILABLE')
+   if(x.error?.code===-32017&&x.result==null&&retries<2){
+    next=clock()+1250*2**retries++
+    continue
+   }
+   check(x.result!=null&&!x.error,'RPC_UNAVAILABLE')
+   return x.result
+  }
+ }
  return async(method,params)=>{
   check(['eth_getLogs','eth_chainId','eth_getBlockByNumber','eth_getTransactionReceipt','eth_getTransactionByHash'].includes(method),'READ_ONLY')
-  const n=++id
-  const r=await request(url,{method:'POST',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(6500),
-   headers:{'Content-Type':'application/json'},body:text({method,params,id:n,jsonrpc:'2.0'})})
-  check(r.ok&&!r.redirected,'RPC_UNAVAILABLE')
-  const raw=await r.text()
-  check(raw.length<1600000,'RANGE_TOO_LARGE')
-  const x=JSON.parse(raw)
-  check(x.id===n&&x.result!=null&&!x.error,'RPC_UNAVAILABLE')
-  return x.result
+  // Preserve the rejection so a failed pass cannot continue advancing its cursor.
+  const task=tail.then(()=>send(method,params))
+  tail=task.then(()=>undefined)
+  tail.catch(()=>{})
+  return task
  }
 }
 async function collect(p,call,from,end){

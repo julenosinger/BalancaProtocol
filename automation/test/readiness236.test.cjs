@@ -273,3 +273,32 @@ test('236 sponsor stress prices use a supported redirect policy and reject redir
  assert.equal(x.changeBps,-800)
  assert.equal(require('../v5/readiness233.cjs').stress(99801,x,70n*val,val,now+70000),null)
 })
+
+test('236 Testnet index serializes concurrent reads and honors bounded backoff on HTTP and RPC throttle',async()=>{
+ let t=0
+ const at=[]
+ const call=require('../activation21/events236.cjs').transport(plans.testnet,async(url,x)=>{
+  const {id}=JSON.parse(x.body)
+  at.push(t)
+  if(id===1)return new Response(null,{status:429,headers:{'retry-after':'2'}})
+  if(id===2)return Response.json({id,error:{code:-32017}})
+  return Response.json({id,result:id})
+ },async ms=>{t+=ms},()=>t)
+ assert.deepEqual(await Promise.all([call('eth_chainId',[]),call('eth_getBlockByNumber',['finalized',false])]),[3,4])
+ assert.deepEqual(at,[1050,3050,5550,6600])
+ await assert.rejects(call('eth_sendRawTransaction',[]),/READ_ONLY/)
+})
+for(const failure of ['timeout','budget','revert','identity'])test('236 index handles '+failure+' without skipping untrusted events',async()=>{
+ let t=0,count=0
+ const call=require('../activation21/events236.cjs').transport(plans.mainnet,async(url,x)=>{
+  count++
+  const {id}=JSON.parse(x.body)
+  if(failure==='timeout')throw new DOMException('slow','TimeoutError')
+  if(failure==='budget')return new Response(null,{status:429,headers:{'retry-after':'60'}})
+  if(failure==='revert')return Response.json({id,error:{code:3}})
+  return Response.json({id:id+1,result:[]})
+ },async ms=>{t+=ms},()=>t)
+ await assert.rejects(call('eth_getLogs',[{}]),/INDEX_BUDGET|RPC_UNAVAILABLE/)
+ await assert.rejects(call('eth_chainId',[]),/INDEX_BUDGET|RPC_UNAVAILABLE/)
+ assert.equal(count,failure==='timeout'?3:1)
+})

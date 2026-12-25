@@ -232,7 +232,8 @@ function mount(checkQuote){
   $('deskStrategyPlot').setAttribute('aria-label',desc+' · '+hours+'h · UTC')
   plot($('deskStrategyPlot'),points[selected],chart?chart[1]:selected==='pool'?6:18,selected==='pool'?green:purple,
    projection&&!ledger?(projection.atomic?'V5 ledger pending':projection.key==='mainnet'?'No V4 deployment':'Pool data unavailable'):!history?waiting||'No verified market':
-   selected==='pool'?'Waiting for pool history':pnl===0n&&!points.hedge.length?'No settled fills':'Waiting for fill history',chart?.[2])
+   selected==='coverage'?(projection?.risk?.held===0n?'No inventory to hedge':'Waiting for verified hedge ratio'):
+   selected==='net'?'Waiting for verified exposure':selected==='pool'?'Waiting for pool history':pnl===0n&&!points.hedge.length?'No settled fills':'Waiting for fill history',chart?.[2])
  }
  for(const [id,metric,label] of [['deskExposure','net','Net exposure'],['deskRatio','coverage','Hedge ratio']]){
   const el=$(id)

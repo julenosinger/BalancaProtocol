@@ -36,6 +36,7 @@ async function run(){
     }
     assert(series[3].type&&series[4].type)
     if(key==='mainnet')assert(series[5].painted)
+    else if(!series[5].painted)assert.match(series[5].empty,/No inventory to hedge|Waiting for verified hedge ratio/)
     assert(seen.includes(200))
     await page.locator('#deskAmount').fill('0,001')
     const input=()=>page.evaluate(()=>({asset:document.getElementById('deskAmount').closest('#baseBox,#quoteBox')?.id,

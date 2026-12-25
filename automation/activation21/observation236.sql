@@ -1,6 +1,6 @@
 -- Read only. Run independently on the Mainnet automation and Testnet oracle databases.
--- First full UTC interval after Preview 50. The right endpoint is exclusive.
-WITH window(lo,hi) AS (VALUES(5993866,5994730)),
+-- Observation window for Preview 51. The right endpoint is exclusive.
+WITH window(lo,hi) AS (VALUES(5993869,5994733)),
 samples AS (
  SELECT a.chain,a.slot,completed,
  json_extract(body,'$.elapsedMs') AS ms,

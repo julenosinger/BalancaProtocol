@@ -2,6 +2,9 @@
 // Opt-in Portuguese public labels. Keep transaction payloads, numbers,
 // identities, token symbols and wallet-provided strings verbatim.
 const pt={
+ 'No inventory to hedge':'Sem inventário a proteger','Waiting for verified exposure':'Aguardando exposição verificada',
+ 'Waiting for verified hedge ratio':'Aguardando cobertura verificada','Waiting for pool history':'Aguardando histórico da pool',
+ 'No settled fills':'Nenhuma execução liquidada','Waiting for fill history':'Aguardando histórico de execuções',
  'Overview':'Visão geral','Unified Balance':'Saldo unificado','Liquidity':'Liquidez','Trading':'Negociação',
  'Risk':'Risco','Activity':'Atividade','Connect wallet':'Conectar carteira','Disconnect':'Desconectar',
  'Pool value':'Valor da pool','Pool Value':'Valor da pool','Strategy P&L':'Resultado da estratégia',
