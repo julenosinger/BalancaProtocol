@@ -259,3 +259,17 @@ for(const [net,p] of Object.entries(plans)){
    assert.equal(Venue.acceptedCredit(p,ref,proof,rows),null)
  })
 }
+test('236 sponsor stress prices use a supported redirect policy and reject redirects',async()=>{
+ const {benchmark}=await import('../../worker/stress233.mjs')
+ let mode
+ const refused=await benchmark(async(url,opts)=>{
+  mode=opts.redirect
+  return new Response(null,{status:302,headers:{location:'https://example.org'}})
+ },now)
+ assert.equal(mode,'manual')
+ assert.equal(refused,null)
+ const x=await benchmark(async()=>Response.json({hyperliquid:{usd:70,usd_24h_change:-8,last_updated_at:(now+70000)/1000}}),now+70000)
+ assert.equal(x.chain,99901)
+ assert.equal(x.changeBps,-800)
+ assert.equal(require('../v5/readiness233.cjs').stress(99801,x,70n*val,val,now+70000),null)
+})
