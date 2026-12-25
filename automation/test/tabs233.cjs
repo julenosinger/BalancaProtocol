@@ -1,7 +1,7 @@
 'use strict'
 // Read-only live preview. No wallet injection, interception, or seeded storage.
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict')
-const root='https://balanca-automation-preview.julenosinger.workers.dev',dir=process.argv[2]
+const root=(process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev':'https://balanca-automation-preview.julenosinger.workers.dev'),dir=process.argv[2]
 const {hashes}=require('../v5/testnet-history233.json')
 // Mainnet was opened and funded by the Treasury after the V5 release.
 async function liveLedger(network,ledger){

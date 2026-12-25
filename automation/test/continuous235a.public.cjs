@@ -6,7 +6,7 @@ const E=require('../../vault/node_modules/ethers')
 const {messages}=require('../v5/typed.cjs')
 const {plans}=require('../v5/runtime234.cjs')
 const {AtomicAMM,AtomicMandate}=require('../v5/compiler232.json')
-const root='https://balanca-automation-preview.julenosinger.workers.dev'
+const root=(process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev':'https://balanca-automation-preview.julenosinger.workers.dev')
 async function run(key,direction,quantity,provider){
  assert(['mainnet','testnet'].includes(key)&&['buy','sell'].includes(direction))
  const p=plans()[key],a=new E.Interface(AtomicAMM.abi),m=new E.Interface(AtomicMandate.abi)

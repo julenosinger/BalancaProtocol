@@ -22,7 +22,7 @@ function runtime(artifact,observed){
 }
 async function validate(data,c,pin){
  check(Object.keys(data).sort().join(',')==='contracts,schema'&&data.schema==='contractforge.deployment/v1'&&Array.isArray(data.contracts)&&
-  data.contracts.length>=1&&data.contracts.length<=2,'Select a Balança manifest with one market')
+  data.contracts.length>=1&&data.contracts.length<=2,'Select a PROMMX manifest with one market')
  const known={}
  for(const r of data.contracts){
   check(r.chainId===c.chain&&Object.hasOwn(pin.contracts,r.contract),'Unrecognized network or contract')

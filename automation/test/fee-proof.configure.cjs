@@ -7,7 +7,7 @@ const {reader,prefix}=require('./fee-proof.public.cjs')
 const T=require('../v5/treasury23.cjs')
 const {mainnet:m}=require('../evidence/phase233a.json')
 const art=require('../v5/compiler232.json')
-const origin='https://balanca-automation-preview.julenosinger.workers.dev'
+const origin=(process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev':'https://balanca-automation-preview.julenosinger.workers.dev')
 const archive=require('../evidence/deployment-acknowledgments.json')
 const recovery=require('../v5/recovery233a.cjs')
 const recent=archive.additionalReceipts.map(r=>r.hash)

@@ -1,8 +1,12 @@
 name: V5 receipt integrity
 on:
   push:
-    branches: [feature/autonomous-protocol-engine, feature/hackathon-readiness-2.3.6]
+    branches: [feature/autonomous-protocol-engine, feature/hackathon-readiness-2.3.6, feature/prommx-2.3.7-financial-activation]
     paths:
+      - 'automation/test/*237*'
+      - 'worker/*237*'
+      - 'vault/*237*'
+      - 'automation/v5/*237*'
       - 'automation/activation21/*'
       - 'automation/evidence/phase236.json'
       - 'automation/test/*234*'
@@ -33,6 +37,8 @@ on:
       - '.github/workflows/v5-fee-evidence.yml'
 permissions:
   contents: read
+env:
+  PROMMX_PREVIEW: ${{ github.ref_name == 'feature/prommx-2.3.7-financial-activation' && '1' || '0' }}
 jobs:
   receipt:
     runs-on: ubuntu-latest
@@ -143,6 +149,9 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 @metamask/providers@22 --no-audit --no-fund
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
           python3 -m pip install playwright==1.57.0 pillow
+      - name: Isolated PROMMX public read and screenshot checks
+        if: env.PROMMX_PREVIEW == '1'
+        run: node automation/test/prommx237.public.cjs "$RUNNER_TEMP/prommx"
       - run: node automation/test/ux231.cjs "$RUNNER_TEMP/ux"
       - name: Check human review expiry independent of proof lifetime
         run: python3 automation/test/review235.py
@@ -197,17 +206,21 @@ jobs:
           import {createHash} from 'node:crypto'
           import assert from 'node:assert/strict'
           const {default:worker}=await import(process.env.RUNNER_TEMP+'/preview.mjs')
-          const origin='https://balanca-automation-preview.julenosinger.workers.dev'
+          const origin=process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev':'https://balanca-automation-preview.julenosinger.workers.dev'
           const digest=async r=>createHash('sha256').update(new Uint8Array(await r.arrayBuffer())).digest('hex')
           const {readFileSync}=await import('node:fs')
           const release=createHash('sha256').update(readFileSync(process.env.RUNNER_TEMP+'/preview.mjs')).digest('hex')
           const published=['f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0',
            'c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0',
            '4e0f24c20790f6726b01834df5bf2425ab27ba0f39edb6a90c66f6cbf9c93288',
-           '308d8b4a68742330c791652643794a8d22d953af32b3980e5300fd5578941ce8','2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80','8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5','9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818','2432616fea51bfe5cc083a322ee27d7222bc35d72f22d7324f935505c8c8a842','35c7e59ab87d7ebdaf6a6c9178eac15cb5ab6440182140ddf85b72c3dc6acd02','41d93a118b88a0f8d77e7d8e1ce5eb0b1eddd51dc218eeaf8b9d33566609753d','92e6cdff4ad58b8ad811aceee8ab902117612a83cba571db38196a87f60fc099','e7553744cec9fa53eabdfcc96eae2db6493ee179d1cca1aaf61b0ef2bec2eee6','786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72'].includes(release)
+           '308d8b4a68742330c791652643794a8d22d953af32b3980e5300fd5578941ce8','2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80','8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5','9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818','2432616fea51bfe5cc083a322ee27d7222bc35d72f22d7324f935505c8c8a842','35c7e59ab87d7ebdaf6a6c9178eac15cb5ab6440182140ddf85b72c3dc6acd02','41d93a118b88a0f8d77e7d8e1ce5eb0b1eddd51dc218eeaf8b9d33566609753d','92e6cdff4ad58b8ad811aceee8ab902117612a83cba571db38196a87f60fc099','e7553744cec9fa53eabdfcc96eae2db6493ee179d1cca1aaf61b0ef2bec2eee6','786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72','3695bed2ad087a6bffd873beca409b6c9c80ae46adeefcad0e62f7f6fd8ca268'].includes(release)
           const assets=['/v5/mainnet','/v5/testnet','/v5/manifest.json','/v5/compiler.json','/']
           if(published)assets.push('/v5/deploy.js')
-          if(['4e0f24c20790f6726b01834df5bf2425ab27ba0f39edb6a90c66f6cbf9c93288','308d8b4a68742330c791652643794a8d22d953af32b3980e5300fd5578941ce8','2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80','8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5','9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818','2432616fea51bfe5cc083a322ee27d7222bc35d72f22d7324f935505c8c8a842','35c7e59ab87d7ebdaf6a6c9178eac15cb5ab6440182140ddf85b72c3dc6acd02','41d93a118b88a0f8d77e7d8e1ce5eb0b1eddd51dc218eeaf8b9d33566609753d','92e6cdff4ad58b8ad811aceee8ab902117612a83cba571db38196a87f60fc099','e7553744cec9fa53eabdfcc96eae2db6493ee179d1cca1aaf61b0ef2bec2eee6','786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72'].includes(release))assets.push('/vault/forge-reader.js')
+          if(['4e0f24c20790f6726b01834df5bf2425ab27ba0f39edb6a90c66f6cbf9c93288','308d8b4a68742330c791652643794a8d22d953af32b3980e5300fd5578941ce8','2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80','8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5','9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818','2432616fea51bfe5cc083a322ee27d7222bc35d72f22d7324f935505c8c8a842','35c7e59ab87d7ebdaf6a6c9178eac15cb5ab6440182140ddf85b72c3dc6acd02','41d93a118b88a0f8d77e7d8e1ce5eb0b1eddd51dc218eeaf8b9d33566609753d','92e6cdff4ad58b8ad811aceee8ab902117612a83cba571db38196a87f60fc099','e7553744cec9fa53eabdfcc96eae2db6493ee179d1cca1aaf61b0ef2bec2eee6','786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72','3695bed2ad087a6bffd873beca409b6c9c80ae46adeefcad0e62f7f6fd8ca268'].includes(release))assets.push('/vault/forge-reader.js')
+          if(process.env.PROMMX_PREVIEW==='1'){
+           assert.equal(release,'3695bed2ad087a6bffd873beca409b6c9c80ae46adeefcad0e62f7f6fd8ca268')
+           assets.push('/about','/vault/margin237.css','/vault/forge-reader.js')
+          }
           for(const path of assets){
            const live=await fetch(origin+path,{redirect:'error'})
            const ref=await worker.fetch(new Request(origin+path))
@@ -238,10 +251,10 @@ jobs:
         if: always()
         run: |
           release=$(sha256sum "$RUNNER_TEMP/preview.mjs" | cut -d' ' -f1)
-          if [ "$release" = "f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0" ] || [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ] || [ "$release" = "4e0f24c20790f6726b01834df5bf2425ab27ba0f39edb6a90c66f6cbf9c93288" ] || [ "$release" = "308d8b4a68742330c791652643794a8d22d953af32b3980e5300fd5578941ce8" ] || [ "$release" = "2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80" ] || [ "$release" = "8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5" ] || [ "$release" = "9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818" ] || [ "$release" = "2432616fea51bfe5cc083a322ee27d7222bc35d72f22d7324f935505c8c8a842" ] || [ "$release" = "35c7e59ab87d7ebdaf6a6c9178eac15cb5ab6440182140ddf85b72c3dc6acd02" ] || [ "$release" = "41d93a118b88a0f8d77e7d8e1ce5eb0b1eddd51dc218eeaf8b9d33566609753d" ] || [ "$release" = "92e6cdff4ad58b8ad811aceee8ab902117612a83cba571db38196a87f60fc099" ] || [ "$release" = "e7553744cec9fa53eabdfcc96eae2db6493ee179d1cca1aaf61b0ef2bec2eee6" ] || [ "$release" = "786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72" ]; then
+          if [ "$release" = "f5eb0739f64da90e3010274d2d83f220363f2fcfa80227804b74529973ab4bb0" ] || [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ] || [ "$release" = "4e0f24c20790f6726b01834df5bf2425ab27ba0f39edb6a90c66f6cbf9c93288" ] || [ "$release" = "308d8b4a68742330c791652643794a8d22d953af32b3980e5300fd5578941ce8" ] || [ "$release" = "2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80" ] || [ "$release" = "8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5" ] || [ "$release" = "9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818" ] || [ "$release" = "2432616fea51bfe5cc083a322ee27d7222bc35d72f22d7324f935505c8c8a842" ] || [ "$release" = "35c7e59ab87d7ebdaf6a6c9178eac15cb5ab6440182140ddf85b72c3dc6acd02" ] || [ "$release" = "41d93a118b88a0f8d77e7d8e1ce5eb0b1eddd51dc218eeaf8b9d33566609753d" ] || [ "$release" = "92e6cdff4ad58b8ad811aceee8ab902117612a83cba571db38196a87f60fc099" ] || [ "$release" = "e7553744cec9fa53eabdfcc96eae2db6493ee179d1cca1aaf61b0ef2bec2eee6" ] || [ "$release" = "786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72" ] || [ "$release" = "3695bed2ad087a6bffd873beca409b6c9c80ae46adeefcad0e62f7f6fd8ca268" ]; then
             node automation/test/fee-proof.browser.cjs --published
           fi
-          if [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ] || [ "$release" = "4e0f24c20790f6726b01834df5bf2425ab27ba0f39edb6a90c66f6cbf9c93288" ] || [ "$release" = "308d8b4a68742330c791652643794a8d22d953af32b3980e5300fd5578941ce8" ] || [ "$release" = "2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80" ] || [ "$release" = "8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5" ] || [ "$release" = "9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818" ] || [ "$release" = "2432616fea51bfe5cc083a322ee27d7222bc35d72f22d7324f935505c8c8a842" ] || [ "$release" = "35c7e59ab87d7ebdaf6a6c9178eac15cb5ab6440182140ddf85b72c3dc6acd02" ] || [ "$release" = "41d93a118b88a0f8d77e7d8e1ce5eb0b1eddd51dc218eeaf8b9d33566609753d" ] || [ "$release" = "92e6cdff4ad58b8ad811aceee8ab902117612a83cba571db38196a87f60fc099" ] || [ "$release" = "e7553744cec9fa53eabdfcc96eae2db6493ee179d1cca1aaf61b0ef2bec2eee6" ] || [ "$release" = "786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72" ]; then
+          if [ "$release" = "c112034284b37b0996be62579d69e6ab648afc294695a5d2023b83c24aa17ed0" ] || [ "$release" = "4e0f24c20790f6726b01834df5bf2425ab27ba0f39edb6a90c66f6cbf9c93288" ] || [ "$release" = "308d8b4a68742330c791652643794a8d22d953af32b3980e5300fd5578941ce8" ] || [ "$release" = "2f096527524f8cb8007902049f091dd89ebcc920f1586533445e8cd128043c80" ] || [ "$release" = "8488e2829f76f86225069544422c9c4e8daecd0f17292d8405fcdac2f5f830b5" ] || [ "$release" = "9c52120a3681bd97f19ff27c31ce2868fb59f482ada935a1dcad7bb86ea11818" ] || [ "$release" = "2432616fea51bfe5cc083a322ee27d7222bc35d72f22d7324f935505c8c8a842" ] || [ "$release" = "35c7e59ab87d7ebdaf6a6c9178eac15cb5ab6440182140ddf85b72c3dc6acd02" ] || [ "$release" = "41d93a118b88a0f8d77e7d8e1ce5eb0b1eddd51dc218eeaf8b9d33566609753d" ] || [ "$release" = "92e6cdff4ad58b8ad811aceee8ab902117612a83cba571db38196a87f60fc099" ] || [ "$release" = "e7553744cec9fa53eabdfcc96eae2db6493ee179d1cca1aaf61b0ef2bec2eee6" ] || [ "$release" = "786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72" ] || [ "$release" = "3695bed2ad087a6bffd873beca409b6c9c80ae46adeefcad0e62f7f6fd8ca268" ]; then
             node automation/test/fee-proof.configure.cjs --published
           fi
       - name: Live preview navigation on both networks

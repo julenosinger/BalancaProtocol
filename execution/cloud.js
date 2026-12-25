@@ -54,7 +54,7 @@ const JournalCloud=(()=>{
   button('journalAuth',async(scope,c)=>{
    const owner=scope.address.toLowerCase(),s={owner,key:c.key}
    const {nonce,message}=await call(s,'challenge')
-   const expected=location.host+' wants you to sign in with your Ethereum account:\n'+owner+'\n\nAccess only your Balanca operation journal. No funds or trading permission.\n\nURI: https://'+location.host+'\nVersion: 1\nChain ID: '+c.chain+'\nNonce: '+nonce+'\nIssued At: '+new Date(Number(nonce.slice(0,13))).toISOString()
+   const expected=location.host+' wants you to sign in with your Ethereum account:\n'+owner+'\n\nAccess only your PROMMX operation journal. No funds or trading permission.\n\nURI: https://'+location.host+'\nVersion: 1\nChain ID: '+c.chain+'\nNonce: '+nonce+'\nIssued At: '+new Date(Number(nonce.slice(0,13))).toISOString()
    check(/^\d{13}[0-9a-f]{32}$/.test(nonce)&&message.toLowerCase()===expected.toLowerCase()&&getScope().scope===scope,'Incorrect challenge')
    const wallet=window.ethereum
    check(BigInt(await wallet.request({method:'eth_chainId'}))===BigInt(c.chain)&&getScope().scope===scope,'Wrong network')

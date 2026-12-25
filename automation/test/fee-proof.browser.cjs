@@ -5,7 +5,7 @@ const fs=require('node:fs'),assert=require('node:assert/strict')
 const {chromium}=require('playwright')
 const p=require('../v5/manifest23.json')
 const archive=require('../v5/testnet-history233.json')
-const origin='https://balanca-automation-preview.julenosinger.workers.dev'
+const origin=(process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev':'https://balanca-automation-preview.julenosinger.workers.dev')
 const deployed=process.argv.includes('--published')
 const asset=deployed?null:fs.readFileSync(process.env.RUNNER_TEMP+'/preview.mjs','utf8')
 const read=/^eth_(chainId|getTransactionByHash|getTransactionReceipt|getTransactionCount|getBalance|getBlockByNumber|getStorageAt|getCode|call|estimateGas|gasPrice)$/

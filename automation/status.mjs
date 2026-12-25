@@ -47,16 +47,16 @@ function page(s){
   return '<tr><td>'+k[0].toUpperCase()+k.slice(1)+'<br>'+addr(pins[k])+'</td><td>'+role+'</td><td>'+gas(k)+'</td></tr>'
  }).join('')
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>Balança · Automation Control Center</title><style>${BASE_CSS}
+ <meta name="application-name" content="PROMMX Protocol"><meta property="og:title" content="PROMMX Protocol"><meta name="description" content="Intelligent Liquidity. Autonomous Execution. Explore live reserves, permissionless quotes and hedge risk on Elysium. Trading depends on verified market conditions."><link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNCAzNCI+PHJlY3Qgd2lkdGg9IjM0IiBoZWlnaHQ9IjM0IiByeD0iOCIgZmlsbD0iIzAwN2Y2YiIvPjxwYXRoIGQ9Ik01IDI5VjVoMTBhNyA3IDAgMCAxIDAgMTRINU0xNiAxNWwxMyAxNE0yOSAxNUwxNiAyOSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjIuOCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+"><title>PROMMX Protocol · Automation Control Center</title><style>${BASE_CSS}
  .item{border-bottom:1px solid var(--line);padding:12px 0}.item span:last-child{max-width:100%;overflow-wrap:anywhere}
  a{color:var(--green)}.scroll{overflow-x:auto}td,th{padding:10px 5px}td{overflow-wrap:anywhere}
  main>section{margin-top:15px}summary{cursor:pointer;color:var(--green)}.row h1{overflow-wrap:anywhere}
  @media(prefers-color-scheme:light){body:not(.dark):not(.light){${LIGHT_TOKENS}}}
  @media(max-width:580px){.item{display:grid;gap:5px}table{table-layout:fixed}h1{font-size:24px}b{font-size:19px}}
  </style><script defer src="/theme.js"></script></head><body>
- <header><div class="row">${LOGO}<strong>Balança</strong><span class="tag">Elysium ${pins.chain===99801?'Testnet':'Mainnet'}</span></div>
+ <header><div class="row">${LOGO}<strong>PROMMX</strong><span class="tag">Elysium ${pins.chain===99801?'Testnet':'Mainnet'}</span></div>
  <div class="row"><select aria-label="Theme" id="theme"><option>System</option><option>Dark</option><option>Light</option></select><button id="reload">Refresh</button></div></header>
- <main><div class="row"><h1>Automation Control Center</h1><a href="https://balanca-automation-preview.julenosinger.workers.dev/${s.pins?'?v5='+pins.chain+'#'+(pins.chain===99901?'mainnet':'testnet')+'/liquidity':''}">Open manual preview</a></div>
+ <main><div class="row"><h1>Automation Control Center</h1><a href="/${s.pins?'?v5='+pins.chain+'#'+(pins.chain===99901?'mainnet':'testnet')+'/liquidity':''}">Open manual preview</a></div>
  <div class="metrics">${card('Automation',s.enabled?'One pair':'Disabled',s.dryRun?'Dry run · No signing':mode)}${card('Market',x.paused?'Paused':x.paused===false?'Open':'Unverified',x.block?'Block '+Number(x.block):'Awaiting a verified read')}
  ${card('Protection',validity,time(x.validUntil?x.validUntil*1000:null))}${card('Free margin',x.available!=null?units(x.available,6)+' USDC':'—',s.pins?'Minimum '+units(x.minMargin,6)+' USDC':'Minimum 10 USDC')}</div>
  <div class="grid"><section><h2>Signer policies</h2><div class="scroll"><table><thead><tr><th>Role</th><th>Mode</th><th>Gas at last check</th></tr></thead>

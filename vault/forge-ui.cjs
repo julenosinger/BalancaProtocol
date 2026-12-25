@@ -134,6 +134,9 @@ function positionStatus(state){
  update()
 }
 const manifests=new Map()
+const hedgeMargin=require('./margin-ui237.cjs').mount(()=>({
+ network:$('netSelect').value,enabled:choseV5()&&!source&&!live&&!$('forgeManifest').files.length,tab,direct,publicView
+}))
 const liquidity=require('./liquidity-ui.cjs').mount({
  context:()=>({view:publicView,verified:live,tab,selection:choseV5()?'V5':$('forgeManifest').files[0]||source}),
  async manifest(c,signal){
@@ -174,6 +177,7 @@ const liquidity=require('./liquidity-ui.cjs').mount({
 const riskBoard=require('./risk231.cjs').mount()
 function render(){
  liquidity.sync()
+ hedgeMargin.sync()
  riskBoard(tab,publicView,live,reading)
  clearTimeout(expiryTimer);clearTimeout(positionTimer)
  put('positionStatus','Verify a current manifest to check the dedicated account.')

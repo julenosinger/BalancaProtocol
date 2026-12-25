@@ -5,7 +5,7 @@ const networks={'testnet':99801,'mainnet':99901,'arc-testnet':5042002,'arc-mainn
 const digest=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('')
 const check=(ok,reason='Invalid request')=>{if(!ok)throw Error(reason)}
 function message(host,account,nonce,chain){
- return host+' wants you to sign in with your Ethereum account:\n'+getAddress(account)+'\n\nAccess only your Balanca operation journal. No funds or trading permission.\n\nURI: https://'+host+'\nVersion: 1\nChain ID: '+chain+'\nNonce: '+nonce+'\nIssued At: '+new Date(Number(nonce.slice(0,13))).toISOString()
+ return host+' wants you to sign in with your Ethereum account:\n'+getAddress(account)+'\n\nAccess only your PROMMX operation journal. No funds or trading permission.\n\nURI: https://'+host+'\nVersion: 1\nChain ID: '+chain+'\nNonce: '+nonce+'\nIssued At: '+new Date(Number(nonce.slice(0,13))).toISOString()
 }
 const idPattern=/^[0-9a-f-]{36}$/
 const safeWord=x=>typeof x==='string'&&/^0x[0-9a-f]{64}$/i.test(x)

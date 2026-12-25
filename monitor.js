@@ -233,7 +233,7 @@
    document.querySelector('.links').hidden=active
    put('mode',key.toUpperCase())
    window.scrollTo(0,0)
-   if(!active){document.title='Balança · Market simulator';plot();return}
+   if(!active){document.title='PROMMX Protocol · Market simulator';plot();return}
 
    $('paperMode').open=false
    put('tradeTab','Trading')
@@ -244,7 +244,7 @@
    put('arbTitle',el?'ArbSys':'RPC verification')
    put('rpcHint',el?'Three calls at 0x64 check the block height, chain ID and ArbOS version against the same RPC block.':'Chain ID, block height, hash and timestamp checked on the selected RPC.')
    put('readHint',el?'EL1Read · Pending verified network address and ABI.':adapter.family==='Arc'?'Arc uses external Hyperliquid data only.':'HyperEVM L1Read · Use Read market for a separate price check.')
-   document.title='Balança · '+title
+   document.title='PROMMX Protocol · '+title
    put('networkTitle',title)
    put('networkId','Chain ID '+chain+' · '+adapter.symbol+' · Read only')
    put('networkType',key==='mainnet'?'Mainnet · Real balances':'Testnet · Test balances')
@@ -264,7 +264,7 @@
    else refresh()
  }
  // Optional direct links use the same environment and tab handlers as navigation.
- const route=/^#(testnet|mainnet)\/(overview|balance|liquidity|trading|risk|activity)$/.exec(location.hash|| (location.hostname==='balanca-automation-preview.julenosinger.workers.dev'?'#testnet/overview':''))
+ const route=/^#(testnet|mainnet)\/(overview|balance|liquidity|trading|risk|activity)$/.exec(location.hash|| (location.hostname==='prommx-237-preview.julenosinger.workers.dev'?'#mainnet/overview':location.hostname==='balanca-automation-preview.julenosinger.workers.dev'?'#testnet/overview':''))
  if(route)window.addEventListener('DOMContentLoaded',()=>{
    enter(route[1])
    const pages={overview:'homeTab',balance:'balanceTab',liquidity:'readTab',trading:'tradeTab',risk:'riskTab',activity:'eventsTab'}

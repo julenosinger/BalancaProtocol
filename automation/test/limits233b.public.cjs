@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const E=require('../../vault/node_modules/ethers')
 const {mainnet:p}=require('../evidence/phase233a.json')
 const hist=require('../v5/history233b.cjs')
-const origin='https://balanca-automation-preview.julenosinger.workers.dev'
+const origin=(process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev':'https://balanca-automation-preview.julenosinger.workers.dev')
 const {receiptURL}=require('../../worker/explorer234.cjs')
 const hash='0x926acf0074f979b42d0ba7bcb71a3225fbff2fbf86d1548bdf1ef9c43b98a1e5'
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))

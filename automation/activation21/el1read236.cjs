@@ -44,7 +44,7 @@ function bundle(p){
   ['813',coder.encode(['address','uint32'],[p.roles.account,p.source.asset])],
   ['80f',coder.encode(['uint32','address'],[0,p.roles.account])],['8ef','0x14818eaf'+asset.slice(2)]]
 }
-async function observe(p,call,clock=Date.now){
+async function observe(p,call,clock=Date.now,diagnostic=false){
  const n=profiles[p.network]
  check(p.chain===n.network.chain&&p.source.chain===n.hyper.chain&&p.source.asset===n.index,'WRONG_CHAIN')
  const [chain,stampCheck]=await Promise.all([call('eth_chainId',[]),call('eth_call',[{to:addr(tag),data:'0x200d2ed2'},'latest'])])
@@ -83,6 +83,9 @@ async function observe(p,call,clock=Date.now){
   query('8ef','0x14818eaf'+asset.slice(2),['int64','uint64','uint64']).catch(()=>null)])
  const [after,sealed]=await Promise.all([call('eth_getBlockByNumber',[b.number,false]),read(tag,'0x200d2ed2')])
  check(after?.hash===b.hash&&sealed===stamp&&timed(),'NATIVE_REORG_OR_STALE')
+ if(diagnostic&&mark>0n&&oracle>0n&&(!bid||!ask||ask<=bid))return text({...identity,state:'INCOMPLETE_BOOK',height,ms,age,epoch,arb,account:user,
+  mark18:mark*10n**14n,oracle18:oracle*10n**14n,bid18:bid?bid*10n**14n:null,ask18:ask?ask*10n**14n:null,
+  position:size*10n**16n,free:equity>used?equity-used:0n,used,equity})
  check(mark>0n&&oracle>0n&&bid>0n&&ask>bid,'NATIVE_BOOK')
  const abs=x=>x<0n?-x:x
  const distance=abs(mark-oracle)*10000n

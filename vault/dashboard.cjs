@@ -289,18 +289,18 @@ function mount(checkQuote){
    if(!/^\d+(?:\.\d{1,18})?$/.test(input)||input.length>70)throw Error()
    n=x.atomic?require('./payment236.cjs').input(input,buy,x).size:parseUnits(input,18)
    if(n<=0n)throw Error()
-   q=MarketView.indicative(x,n,buy)
+   q=MarketView.indicative(x,n,buy)??require('./valuation237.cjs').valuation(x,n,buy)
   }catch{invalid=true}
   put('deskReceive',q?buy&&x.atomic?formatUnits(n,18):display(q.value,6,6):dash)
-  const b=x.book,ref=buy?b?.ask:b?.bid
+  const b=x.book,ref=q?.markOnly?q.price:buy?b?.ask:b?.bid
   const fee=s?.fee!=null?display(s.fee,2,2)+'%':dash
   const available=s?display(buy?s.base.available:s.quote.available,buy?18:6):dash
   const cost=$('deskCosts')
   cost.replaceChildren()
-  const rows=[['Reference price',price(ref)],['Gross value',q?'$'+display(q.gross,6,6):dash],
+  const rows=[[q?.markOnly?'Mark only':'Reference price',price(ref)],['Gross value',q?'$'+display(q.gross,6,6):dash],
    ['Pool fee',q?.fee!=null?display(q.fee,6,6)+' USDC':fee],['Available '+(buy?'WHYPE':'USDC'),available],
    ['Max swap',s?.cap!=null?display(s.cap,18)+' WHYPE':dash],
-   [q?'Slip / impact':'Mark / oracle',q?String(q.slippage)+' bps / '+price(q.impact):price(x.mark)+' / '+price(x.oracle)]]
+   [q&&!q.markOnly?'Slip / impact':'Mark / oracle',q&&!q.markOnly?String(q.slippage)+' bps / '+price(q.impact):price(x.mark)+' / '+price(x.oracle)]]
   for(const [name,v] of rows){
    const dt=document.createElement('dt'),dd=document.createElement('dd')
    dt.textContent=name;dd.textContent=v;cost.append(dt,dd)
@@ -319,10 +319,10 @@ function mount(checkQuote){
    if(before*after<0n||abs(after)>=abs(before))warning='Insufficient margin for increased exposure'
   }
   put('deskRiskText',warning)
-  const source=!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
+  const source=q?.markOnly?'Indicative mark only · insufficient depth · '+x.quality:!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
   put('liveQuoteStatus',invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':
    source+' · '+warning+' · No gas estimate')
-  $('deskReceive').title=q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
+  $('deskReceive').title=q?.markOnly?'Mark valuation only. Depth unavailable. Not executable.':q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
  }
  function preview(){
   const id=++requestId,s=current

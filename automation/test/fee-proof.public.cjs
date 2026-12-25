@@ -8,7 +8,7 @@ const {budget}=require('../v5/batch23.cjs')
 const {mainnet:m}=require('../evidence/phase233a.json')
 const history=require('../evidence/deployment-acknowledgments.json')
 const release=require('../v5/testnet-history233.json')
-const origin='https://balanca-automation-preview.julenosinger.workers.dev'
+const origin=(process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev':'https://balanca-automation-preview.julenosinger.workers.dev')
 const hash5='0x603eb0564d3504a37acc691a9e8b8dfb01121b271d973fb038273a5597749ec8'
 function reader(url){
  return budget(async (batch,single)=>{

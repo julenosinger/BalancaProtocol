@@ -40,7 +40,7 @@ function mount(session,read,execute){
  }
  function paint(enabled,owner,paused,ready){
   panel().hidden=!enabled
-  $('Owner').hidden=!owner
+  $('Owner').hidden=!owner||location.hostname==='prommx-237-preview.julenosinger.workers.dev'
   $('Pair').hidden=!session().account
   $('Pair').disabled=!ready||paused!==false||working
   $('Prepare').disabled=!ready||paused!==false||working

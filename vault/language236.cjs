@@ -2,6 +2,16 @@
 // Opt-in Portuguese public labels. Keep transaction payloads, numbers,
 // identities, token symbols and wallet-provided strings verbatim.
 const pt={
+ 'Hedge Margin Management':'Gestão de margem de hedge','Add Hedge Margin':'Adicionar margem de hedge',
+ 'Refresh Margin':'Atualizar margem','View Hedge Account':'Ver conta de hedge','View Funding History':'Ver histórico da margem',
+ 'Available Margin':'Margem disponível','Total Equity':'Patrimônio total','Used Margin':'Margem usada','Hedge Position':'Posição de hedge',
+ 'Maintenance Margin':'Margem de manutenção','Minimum Margin':'Margem mínima','Margin Deficit':'Déficit de margem',
+ 'Funding Status':'Estado do aporte','Liquidation Risk':'Risco de liquidação','Account Status':'Estado da conta',
+ 'Last Reconciliation':'Última reconciliação','Review Margin Deposit':'Revisar depósito de margem',
+ 'Verify account control':'Verificar controle da conta','Check transfer':'Verificar transferência',
+ 'Not registered':'Sem registro','No open position':'Sem posição aberta','Manual funding':'Aporte manual',
+ 'Account not registered. Verify the dedicated account on Hyperliquid before funding.':'Conta sem registro. Verifique a conta dedicada na Hyperliquid antes do aporte.',
+ 'Awaiting Review':'Aguardando revisão','Recovery Required':'Recuperação necessária','Reconciled':'Reconciliado',
  'No inventory to hedge':'Sem inventário a proteger','Waiting for verified exposure':'Aguardando exposição verificada',
  'Waiting for verified hedge ratio':'Aguardando cobertura verificada','Waiting for pool history':'Aguardando histórico da pool',
  'No settled fills':'Nenhuma execução liquidada','Waiting for fill history':'Aguardando histórico de execuções',

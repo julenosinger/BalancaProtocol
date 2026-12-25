@@ -1,7 +1,7 @@
 'use strict'
 // Public smoke test. No provider injection, wallet or write calls.
 const {chromium}=require('playwright'),assert=require('node:assert/strict')
-const root='https://balanca-automation-preview.julenosinger.workers.dev/'
+const root=(process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev/':'https://balanca-automation-preview.julenosinger.workers.dev/')
 async function run(){
  const browser=await chromium.launch({executablePath:process.env.CHROME,...(process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY}}:{})})
  try{

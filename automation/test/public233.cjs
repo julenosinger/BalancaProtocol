@@ -5,7 +5,7 @@ const {BaseProvider}=require('@metamask/providers')
 const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto')
 const {keccak256}=require('../v5/hash23.mjs')
 const p=require('../v5/manifest23.json')
-const origin='https://balanca-automation-preview.julenosinger.workers.dev'
+const origin=(process.env.PROMMX_PREVIEW==='1'?'https://prommx-237-preview.julenosinger.workers.dev':'https://balanca-automation-preview.julenosinger.workers.dev')
 const h='0xaa03ea33537e1de241761c38b8feb0a297fd9e7713e838991c6d21c768eed640'
 const path=process.argv[2],numbered=process.argv.includes('--numbered-only'),reload=process.argv.includes('--reload')
 assert(path&&!path.startsWith('--'))

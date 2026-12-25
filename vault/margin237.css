@@ -1,0 +1,22 @@
+#hedgeMargin[hidden],#hmAlert[hidden],#hmDialog [hidden],#hedgeMargin [hidden],#hmRisk[hidden],#hmActivity[hidden]{display:none!important}
+#liquidityManager #hmMetrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}
+#liquidityManager #hmMetrics dd{font-size:15px}
+#hedgeMargin small,#hmMessage{display:block;line-height:1.45;overflow-wrap:anywhere}
+#hedgeMargin .lp-buttons,#hmActions,#hmRecovery{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+#hmAlert{margin-bottom:10px}
+#hmShortcut{font-size:13px;color:var(--green);text-align:left}
+#hmDialog{box-sizing:border-box;max-height:88dvh;overflow:auto;width:min(520px,94vw);padding:22px;border-radius:16px;background:var(--card);border:1px solid var(--line);color:var(--ink);overflow-wrap:anywhere}
+#hmDialog::backdrop{background:rgba(8,20,32,.55)}
+#hmDialog .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+#hmDialog h2{font-size:19px;margin:0}
+#hmDialog label{display:block;margin-block:12px 6px}
+#hmDialog input{width:100%;min-width:0;box-sizing:border-box}
+#hmDialog dl{display:grid;grid-template-columns:36% minmax(0,1fr);font-size:14px;gap:10px;border-block:1px solid var(--line);padding-block:14px}
+#hmDialog dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#hmDialog dt,#hmLog{color:var(--dim)}
+#hmDialog a{color:var(--green)}
+#hmLog p{padding-block:8px;border-bottom:1px solid var(--line)}
+@media(max-width:480px){#hmDialog{padding:14px}#hmDialog dl{font-size:13px}#hedgeMargin .lp-buttons button{flex:1 0 45%;white-space:normal}}
+#hedgeMargin #hmHealth[data-ok=false]{color:var(--ink);background:transparent;border:1px solid var(--line)}
+#liquidityManager #hedgeMargin .lp-buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#hedgeMargin #hmStatus{margin-top:10px}
