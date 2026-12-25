@@ -63,7 +63,7 @@ async function requestProof(position,body,signal,request=fetch,wait=delay){
   const x=await r.json()
   if(r.ok)return x
   const retryable=['STALE_READING','STALE_OBSERVATION','ROUND_EXPIRED','BUSY','EXPIRED','UNORDERED',
-   'RPC_UNAVAILABLE','RPC_THROTTLED','HYPER_RPC_UNAVAILABLE','STALE_BLOCK','STALE_SOURCE'].includes(x.error)||
+   'L1_PRICE_CHANGED','STALE_CANDLES','RPC_UNAVAILABLE','RPC_THROTTLED','HYPER_RPC_UNAVAILABLE','STALE_BLOCK','STALE_SOURCE'].includes(x.error)||
    /^RPC_(KINETIQ|PUBLICNODE)_(FINALITY|CHAIN|CODE|BLOCK|CALL)_(UNAVAILABLE|THROTTLED|TIMEOUT)$/.test(x.error)
   if(i>=2||!(r.status===409&&retryable||r.status===429&&x.error==='BUSY'))
    throw Error(position&&x.error==='OWNER_AUTHORIZATION_REQUIRED'?'V5 · A position permit for this wallet is required. Check its expiry.':explain(x))
@@ -92,6 +92,14 @@ function explain(x){
   OPEN_ORDERS:'The dedicated account has open orders.',
   ORDER_PENDING:'Reconcile the pending mandate order first.',
   LIQUIDITY:'Insufficient available output reserves.',
+  L1_PRICE_CHANGED:'Price changed between independent reads. Refresh the evidence before trading.',
+  QUOTE_EXPIRED:'The quote expired. Wait for a fresh proof.',
+  SEQUENCE_CHANGED:'A different transaction changed the sequence. Review the new quote.',
+  INSUFFICIENT_BALANCE:'Check the input token balance of the connected wallet.',
+  INSUFFICIENT_ALLOWANCE:'Review an exact token approval for this market.',
+  INSUFFICIENT_LIQUIDITY:'Available output reserves are below this order. Reduce the amount.',
+  INSUFFICIENT_GAS:'There is not enough native HYPE in the transaction wallet for gas.',
+  RISK_LIMIT_EXCEEDED:'The projected exposure violates a contract limit. Reduce the amount.',
   STALE_CANDLES:'The last six closed market candles are unavailable.',
   RPC_UNAVAILABLE:'RPC unavailable. The read will retry without submitting a transaction.',
   STATE_CHANGED:'Sequence or revision changed. Request a fresh quote.',

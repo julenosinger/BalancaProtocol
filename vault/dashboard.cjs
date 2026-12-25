@@ -310,10 +310,17 @@ function mount(checkQuote){
    dt.textContent='USDC budget';dd.textContent='Only the signed input is spent'
    cost.append(dt,dd)
   }
-  put('deskRiskText',reason)
+  const margin=x.atomic&&n&&x.matched&&x.position!=null&&x.free!=null&&s?.minimum!=null&&
+   MarketView.valid(x.accountTime,Date.now())&&x.free<s.minimum
+  let warning=reason
+  if(!s?.paused&&margin&&typeof s.base?.reserves==='bigint'){
+   const before=s.base.reserves+x.position,after=before+(buy?-n:n)
+   if(before*after<0n||abs(after)>=abs(before))warning='Insufficient margin for increased exposure'
+  }
+  put('deskRiskText',warning)
   const source=!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
   put('liveQuoteStatus',invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':
-   source+' · '+reason+' · No gas estimate')
+   source+' · '+warning+' · No gas estimate')
   $('deskReceive').title=q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
  }
  function preview(){

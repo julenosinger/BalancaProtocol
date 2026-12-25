@@ -200,3 +200,22 @@ test('236 visual clock cannot extend the actual wallet inclusion window',()=>{
  assert.equal(R.inclusionHeadroom({proof},now),17000)
  assert(R.inclusionHeadroom({proof},now+17001)<0)
 })
+for(const error of ['L1_PRICE_CHANGED','STALE_CANDLES','INSUFFICIENT_MARGIN']){
+ test('236 retry policy · '+error,async()=>{
+  const R=require('../../vault/review235.cjs')
+  let calls=0
+  const read=async(path,config)=>{
+   assert.equal(path,'/api/v5/quote')
+   assert.equal(config.body,'same request')
+   return ++calls<2?Response.json({error},{status:409}):Response.json({fresh:true})
+  }
+  const job=R.requestProof(false,'same request',new AbortController().signal,read,async()=>{})
+  if(error==='INSUFFICIENT_MARGIN'){
+   await assert.rejects(job,/margin/)
+   assert.equal(calls,1)
+  }else{
+   assert((await job).fresh)
+   assert.equal(calls,2)
+  }
+ })
+}

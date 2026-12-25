@@ -16,7 +16,7 @@ function rowsFor(x){
   'L1Read mark / oracle':usd(x.lmark)+' / '+usd(x.loracle),
   'L1Read vs Info':!x.freshL1||!x.freshInfo||x.sourceGap==null?'Unconfirmed':x.sourceGap?'Outside 1%':'Within 1%'}
  const account={'Current hedge':unit(x.position),'Open orders · HYPE':x.orders?.hype??dash,'Free margin':dollars(x.free,6),
-  'L1Read position':x.freshL1?unit(x.external?.position):dash,'L1Read free margin':x.freshL1?dollars(x.external?.free,6):dash,
+  'L1Read position':x.freshL1?unit(x.external?.position):dash,'L1Read free margin':x.freshL1?dollars(x.external?.free==null?null:BigInt(x.external.free),6):dash,
   'Position / margin':x.matched==null?'Unconfirmed':x.matched?'Sources agree':'Sources differ'}
  const funds=s?{'WHYPE reserve':qty(s.base.reserves),'USDC reserve':qty(s.quote.reserves,6),'Pool value':dollars(x.nav,6),
   'Available WHYPE':qty(s.base.available),'Available USDC':qty(s.quote.available,6),
@@ -44,6 +44,11 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
  const s=x.market,g=s?.state,b=x.book,a=x.archive
  const {market,account,funds,inventory,limits,controls,reconciliation}=rowsFor(x)
  dashboard.project(x,c)
+ if(x.atomic&&$('readHint')){
+  const n=x.controls?.el1
+  put('readHint',n?'Elysium EL1Read · #'+n.block+' · HyperCore #'+n.height+' · '+date(+n.at)+' · Scheduled observation.':
+   'EL1Read · No verified native snapshot. Market data uses Hyperliquid Info and external HyperEVM L1Read.')
+ }
  $('summaryEmpty').hidden=true
  const state=s?s.paused?'Paused':'Open at snapshot':x.key==='mainnet'?(x.atomic?'V5 ledger check pending':'No verified V4 deployment'):'Pool unavailable'
  const src=s?(x.atomic&&!s.provider?.startsWith('V5')?'V5 · ':'')+(s.historical?'Snapshot · ':'')+s.provider+' · #'+s.height+' · '+date(s.stamp):c.name+' · '+state

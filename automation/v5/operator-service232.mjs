@@ -27,10 +27,10 @@ function inputs(env,live){
  const send=async raw=>{
   // This is the only send path. A timeout after the durable reservation
   // leaves the local signed hash as the sole recovery handle.
-  const r=await fetch(Networks.profiles[p.network].network.rpcURL,{method:'POST',redirect:'error',
+  const r=await fetch(Networks.profiles[p.network].network.rpcURL,{method:'POST',redirect:'manual',
    signal:AbortSignal.timeout(6500),headers:{'Content-Type':'application/json'},
    body:JSON.stringify({id:1,jsonrpc:'2.0',method:'eth_sendRawTransaction',params:[raw]})})
-  check(r.ok,'UNKNOWN')
+  check(r.ok&&!r.redirected,'UNKNOWN')
   const b=await r.json();check(b.id===1&&!b.error,'UNKNOWN');return b.result
  }
  return {plan:p,minimumNotional:Margin.minimum,wallet,gasCap:cap,mode:live?'authorized':'dry',db:env.DB,control:P.store(env.DB,p,'operator'),read,

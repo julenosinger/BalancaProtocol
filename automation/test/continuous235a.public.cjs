@@ -7,7 +7,7 @@ const {messages}=require('../v5/typed.cjs')
 const {plans}=require('../v5/runtime234.cjs')
 const {AtomicAMM,AtomicMandate}=require('../v5/compiler232.json')
 const root='https://balanca-automation-preview.julenosinger.workers.dev'
-async function run(key,direction,quantity){
+async function run(key,direction,quantity,provider){
  assert(['mainnet','testnet'].includes(key)&&['buy','sell'].includes(direction))
  const p=plans()[key],a=new E.Interface(AtomicAMM.abi),m=new E.Interface(AtomicMandate.abi)
  const addr=E.getAddress(E.hexlify(E.randomBytes(20)))
@@ -18,7 +18,9 @@ async function run(key,direction,quantity){
   const r=await fetch(url,{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(40000),body:JSON.stringify(body)})
   return r.json()
  }
- const rpc=(method,params)=>call(p.rpc,{method,params,jsonrpc:'2.0',id:1})
+ const endpoint=key==='mainnet'&&provider==='PublicNode'?'https://elysium-rpc.publicnode.com':p.rpc
+ const rpc=(method,params)=>call(endpoint,{method,params,jsonrpc:'2.0',id:1})
+ assert.equal(Number((await rpc('eth_chainId',[])).result),p.chain)
  const q=await (await fetch(root+'/api/v5/quorum?network='+key,{redirect:'error',cache:'no-store'})).json()
  assert.equal(q.mode,'CONTINUOUS_PUBLIC',q.error)
  assert.equal(q.chain,p.chain)
@@ -27,7 +29,7 @@ async function run(key,direction,quantity){
  const request={chain:p.chain,planHash:p.planHash,trader:addr,buy,size}
  const start=Date.now()
  const r=await call(root+'/api/v5/quote',request)
- const proof={request,started:start,elapsedMs:Date.now()-start,service:q.marketPolicy.id,
+ const proof={request,provider:endpoint===p.rpc?"Kinetiq":"PublicNode",started:start,elapsedMs:Date.now()-start,service:q.marketPolicy.id,
   adminPermitActive:q.active,ready:q.ready,signers:q.members,writes:0}
  if(r.error)return {...proof,denial:{reason:r.error,role:r.role,stage:r.stage}}
  assert(r.method==='swapAtomic'&&r.publicGrant===q.marketPolicy.id&&!r.grant)
@@ -47,7 +49,9 @@ async function run(key,direction,quantity){
   return {id,method:'eth_call',params:[{to:amm?p.amm:p.mandate,data:abi.encodeFunctionData(key,key==='nonces'?[addr]:[])},tag],jsonrpc:'2.0'}
  })
  for(let i=0;i<items.length;i+=3){
-  const replies=await call(p.rpc,items.slice(i,i+3))
+  const replies=await call(endpoint,items.slice(i,i+3))
+  assert(Array.isArray(replies)&&replies.length===3&&new Set(replies.map(x=>x.id)).size===3&&
+   replies.every(x=>Number.isInteger(x.id)&&x.id>=i&&x.id<i+3))
   for(const row of replies){
    const key=fields[row.id],abi=items[row.id].params[0].to===p.amm?a:m
    assert(row.result&&!row.error)
