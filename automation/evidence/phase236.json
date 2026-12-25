@@ -1,0 +1,3258 @@
+{
+  "phase": "2.3.6",
+  "status": "PARTIAL",
+  "recoveryNotes": [
+    "Pre-release sample 5993866 demonstrates margin and native checks. See observations for the release boundary.",
+    "Three live runs and an instrumented run timed out waiting for Testnet indicative buy. Separate successful chart and indicative checks on each network are listed. A diagnostic run captured a real one-sided book. Screenshots and signed probes are separate checks.",
+    "Pulse errors include upstream availability, stale candles, margin denials and paused-market refusals. No additional wallet transactions."
+  ],
+  "testnetOrderBookDuringDiagnostic": [
+    {
+      "network": "testnet",
+      "observed": 1798160854922,
+      "started": 1798160850399,
+      "contextTime": 1798160850948,
+      "bookTime": 1798160850388,
+      "asks": 0,
+      "bids": 17
+    },
+    {
+      "network": "testnet",
+      "observed": 1798160867577,
+      "started": 1798160862938,
+      "contextTime": 1798160863993,
+      "bookTime": 1798160862313,
+      "asks": 0,
+      "bids": 16
+    },
+    {
+      "network": "testnet",
+      "observed": 1798160880747,
+      "started": 1798160875592,
+      "contextTime": 1798160876745,
+      "bookTime": 1798160875266,
+      "asks": 0,
+      "bids": 16
+    },
+    {
+      "network": "testnet",
+      "observed": 1798160896320,
+      "started": 1798160888761,
+      "contextTime": 1798160896310,
+      "bookTime": 1798160888385,
+      "asks": 0,
+      "bids": 16
+    }
+  ],
+  "preview51Activated": "2026-12-25T00:58:29.809Z",
+  "captured": "2026-12-25T01:08:23.044Z",
+  "repository": "julenosinger/BalancaProtocol",
+  "branch": "feature/hackathon-readiness-2.3.6",
+  "source": "b0030995b85ef94cb2e9b65e06c41cd2734cdbaa",
+  "runtimeSource": "4dc501c968c49018741fb0f4e8841f845d9d7d3b",
+  "runtimeCommits": [
+    {
+      "sha": "af13aa67e9c76ab45c245117df7f055490931fad",
+      "actions": 51694562421
+    },
+    {
+      "sha": "b9507e309bd40aaa5e3f338f64474135a6aff6cb",
+      "actions": 51695474399
+    },
+    {
+      "sha": "71ac091b0f1fed69a00b972f8018e48ed82c3b34",
+      "actions": 51696132629
+    },
+    {
+      "sha": "1427c327f539a257e384c5bbe55105033436b038",
+      "actions": 51696779163
+    },
+    {
+      "sha": "4dc501c968c49018741fb0f4e8841f845d9d7d3b",
+      "actions": 51697779819
+    }
+  ],
+  "preview": "https://balanca-automation-preview.julenosinger.workers.dev",
+  "measurements": {
+    "from": "2026-12-25T01:05:00Z",
+    "untilExclusive": "2026-12-28T01:05:00Z",
+    "intervalsRequired": 864,
+    "certified": false,
+    "check": "automation/activation21/observation236.sql",
+    "notes": "Counters include diagnostics and requests by other clients. Degraded intervals include failed indexing. Unelapsed intervals are not downtime."
+  },
+  "baseline": {
+    "node": 1002,
+    "foundry": 55,
+    "fuzz": 1280,
+    "invariant": 2048,
+    "browser": 10,
+    "ux": 60,
+    "visual": 128
+  },
+  "local": {
+    "core": 254,
+    "automation": 790,
+    "foundryV5": 50,
+    "participation": 9,
+    "fuzz": 1536,
+    "invariant": 2048,
+    "browser": 10,
+    "ux": 60,
+    "visual": 128,
+    "differences": 0,
+    "clock": [
+      390,
+      768,
+      1440
+    ]
+  },
+  "financial": {
+    "newChainWrites": 0,
+    "hedgeOrders": 0,
+    "marginTransfers": 0,
+    "settledPublicSwaps": 0,
+    "administrativePermissionsChanged": false
+  },
+  "cloud": {
+    "inventory": [
+      {
+        "name": "balanca-audit-preview",
+        "previous": "d46480b5-d16f-47fb-a418-5fac6c4a0846",
+        "bindings": []
+      },
+      {
+        "name": "balanca-automation-mainnet",
+        "previous": "f6101827-5cfc-4a71-ae08-4f5fcf396d84",
+        "number": 18,
+        "current": "a2e59957-24da-4fa9-930a-240249175190",
+        "deployment": "6395cf1c-2d74-47bd-b59a-4dd2887f6bf1",
+        "sha256": "208be0ccb2e817098c8fdd591ef51de4df3d5301ca1fd05f0e9fe103586179ce",
+        "bindingsPreserved": true,
+        "services": [
+          [
+            "ORACLE",
+            "balanca-oracle-mainnet",
+            null
+          ],
+          [
+            "RECONCILER",
+            "balanca-reconciler-mainnet",
+            null
+          ],
+          [
+            "V5_RECONCILER",
+            "balanca-reconciler-mainnet",
+            "V5Operational"
+          ],
+          [
+            "V5_REPORTER",
+            "balanca-reporter-mainnet",
+            "V5Operational"
+          ],
+          [
+            "V5_VERIFIER",
+            "balanca-verifier-mainnet",
+            "V5Operational"
+          ],
+          [
+            "V5_WITNESS",
+            "balanca-witness-mainnet",
+            "V5Operational"
+          ],
+          [
+            "WITNESS",
+            "balanca-witness-mainnet",
+            null
+          ]
+        ],
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "CYCLES:durable_object_namespace",
+          "DB:d1",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "ORACLE:service",
+          "RECONCILER:service",
+          "V5_RECONCILER:service",
+          "V5_REPORTER:service",
+          "V5_VERIFIER:service",
+          "V5_WITNESS:service",
+          "WITNESS:service"
+        ]
+      },
+      {
+        "name": "balanca-automation-preview",
+        "previous": "09093cb6-662c-4afa-bba2-2d15d05ed8c6",
+        "number": 51,
+        "current": "52485073-819c-4bf2-834b-26fca846047a",
+        "deployment": "f82f416f-6d41-4505-8e00-fcb65f5c3dff",
+        "sha256": "786900cbb7c2f0e5936d1c8afc6799cd7b2d664c28401039ed4b952683819f72",
+        "bindingsPreserved": true,
+        "services": [
+          [
+            "LIVE",
+            "balanca-automation-testnet",
+            null
+          ],
+          [
+            "MAINNET_STATUS",
+            "balanca-automation-mainnet",
+            null
+          ],
+          [
+            "TESTNET_STATUS",
+            "balanca-oracle-testnet",
+            null
+          ],
+          [
+            "V5_MAINNET",
+            "balanca-automation-mainnet",
+            "V5Coordinator"
+          ],
+          [
+            "V5_MAINNET_RECONCILER",
+            "balanca-reconciler-mainnet",
+            "V5Read"
+          ],
+          [
+            "V5_MAINNET_REPORTER",
+            "balanca-reporter-mainnet",
+            "V5Read"
+          ],
+          [
+            "V5_MAINNET_VERIFIER",
+            "balanca-verifier-mainnet",
+            "V5Read"
+          ],
+          [
+            "V5_MAINNET_WITNESS",
+            "balanca-witness-mainnet",
+            "V5Read"
+          ],
+          [
+            "V5_RECONCILER",
+            "balanca-reconciler-testnet",
+            "V5Read"
+          ],
+          [
+            "V5_REPORTER",
+            "balanca-reporter-testnet",
+            "V5Read"
+          ],
+          [
+            "V5_TESTNET",
+            "balanca-oracle-testnet",
+            "V5Coordinator"
+          ],
+          [
+            "V5_VERIFIER",
+            "balanca-verifier-testnet",
+            "V5Read"
+          ],
+          [
+            "V5_WITNESS",
+            "balanca-witness-testnet",
+            "V5Read"
+          ]
+        ],
+        "bindings": [
+          "DB:d1",
+          "LIVE:service",
+          "MAINNET_STATUS:service",
+          "TESTNET_STATUS:service",
+          "V5_MAINNET:service",
+          "V5_MAINNET_RECONCILER:service",
+          "V5_MAINNET_REPORTER:service",
+          "V5_MAINNET_VERIFIER:service",
+          "V5_MAINNET_WITNESS:service",
+          "V5_RECONCILER:service",
+          "V5_REPORTER:service",
+          "V5_TESTNET:service",
+          "V5_VERIFIER:service",
+          "V5_WITNESS:service"
+        ]
+      },
+      {
+        "name": "balanca-automation-testnet",
+        "previous": "4b98d189-e87c-4111-8779-177b3cb0fd16",
+        "bindings": [
+          "ALCHEMY_API_KEY:secret_text",
+          "ALCHEMY_MAINNET_API_KEY:secret_text",
+          "AMM_ADDRESS:plain_text",
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "CYCLES:durable_object_namespace",
+          "DB:d1",
+          "DEDICATED_ACCOUNT:plain_text",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "GAS_CEILING:plain_text",
+          "HEDGE_MANDATE_ADDRESS:plain_text",
+          "MARKET_ID:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "RECONCILER:service",
+          "WITNESS:service"
+        ]
+      },
+      {
+        "name": "balanca-execution-preview",
+        "previous": "9d918c7a-e61f-4668-b530-73d95361542f",
+        "bindings": []
+      },
+      {
+        "name": "balanca-protocol",
+        "previous": "57d3884d-ce66-4b9e-bed2-8d73ad2787fc",
+        "bindings": []
+      },
+      {
+        "name": "balanca-reconciler-mainnet",
+        "previous": "35ee51d7-542a-472f-b74f-734b3b215e7a",
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DB:d1",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "RECONCILER_PRIVATE_KEY:secret_text"
+        ]
+      },
+      {
+        "name": "balanca-reconciler-testnet",
+        "previous": "d2051c46-ad73-4e9c-bd28-b1442af9ecf9",
+        "bindings": [
+          "AMM_ADDRESS:plain_text",
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DB:d1",
+          "DEDICATED_ACCOUNT:plain_text",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "GAS_CEILING:plain_text",
+          "HEDGE_MANDATE_ADDRESS:plain_text",
+          "MARKET_ID:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "RECONCILER_PRIVATE_KEY:secret_text"
+        ]
+      },
+      {
+        "name": "balanca-reporter-mainnet",
+        "previous": "c715f180-9706-4127-b96c-4b1a460b165d",
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DB:d1",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "REPORTER_PRIVATE_KEY:secret_text"
+        ]
+      },
+      {
+        "name": "balanca-reporter-testnet",
+        "previous": "5b55813a-9137-4835-bdde-2537580419d6",
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DB:d1",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "REPORTER_PRIVATE_KEY:secret_text"
+        ]
+      },
+      {
+        "name": "balanca-verifier-testnet",
+        "previous": "b6396340-e95c-4742-9c5a-219a936d4db2",
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DB:d1",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "VERIFIER_PRIVATE_KEY:secret_text"
+        ]
+      },
+      {
+        "name": "balanca-wallet-review-preview",
+        "previous": "f3ee2f09-de46-4238-8456-5212f89ce3d0",
+        "bindings": [
+          "DB:d1"
+        ]
+      },
+      {
+        "name": "balanca-witness-mainnet",
+        "previous": "84e841de-24be-4cb9-8361-f49739114fd7",
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DB:d1",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "WITNESS_PRIVATE_KEY:secret_text"
+        ]
+      },
+      {
+        "name": "balanca-witness-testnet",
+        "previous": "91ff6dd1-972e-48ac-872b-d3c588979e0b",
+        "bindings": [
+          "AMM_ADDRESS:plain_text",
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DB:d1",
+          "DEDICATED_ACCOUNT:plain_text",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "GAS_CEILING:plain_text",
+          "HEDGE_MANDATE_ADDRESS:plain_text",
+          "MARKET_ID:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "WITNESS_PRIVATE_KEY:secret_text"
+        ]
+      },
+      {
+        "name": "balanca-multichain-preview",
+        "previous": "0dbf6d06-d049-4545-a1ba-d9dd9e9e881d",
+        "bindings": []
+      },
+      {
+        "name": "balanca-oracle-mainnet",
+        "previous": "fb5a3e0d-bfea-40a9-bdb0-fe4634a52c39",
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "REPORTER:service",
+          "VERIFIER:service"
+        ]
+      },
+      {
+        "name": "balanca-oracle-testnet",
+        "previous": "b0d06af2-6ed3-4392-8e25-6019351c0ae0",
+        "number": 7,
+        "current": "a42b91a0-d754-43b0-a6fb-b741ea4c58a4",
+        "deployment": "8554b2f7-56fc-48bd-b448-cf7688f373f7",
+        "sha256": "dcc449ee29e6253dc5fba37b83f4357e3d30668b5cdbaa6b195bf47c9507b121",
+        "bindingsPreserved": true,
+        "services": [
+          [
+            "REPORTER",
+            "balanca-reporter-testnet",
+            null
+          ],
+          [
+            "V5_RECONCILER",
+            "balanca-reconciler-testnet",
+            "V5Operational"
+          ],
+          [
+            "V5_REPORTER",
+            "balanca-reporter-testnet",
+            "V5Operational"
+          ],
+          [
+            "V5_VERIFIER",
+            "balanca-verifier-testnet",
+            "V5Operational"
+          ],
+          [
+            "V5_WITNESS",
+            "balanca-witness-testnet",
+            "V5Operational"
+          ],
+          [
+            "VERIFIER",
+            "balanca-verifier-testnet",
+            null
+          ]
+        ],
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "CYCLES:durable_object_namespace",
+          "DB:d1",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "REPORTER:service",
+          "V5_RECONCILER:service",
+          "V5_REPORTER:service",
+          "V5_VERIFIER:service",
+          "V5_WITNESS:service",
+          "VERIFIER:service"
+        ]
+      },
+      {
+        "name": "balanca-position-preview",
+        "previous": "883b83bf-9ce4-40b9-985d-fd7ff88021c2",
+        "bindings": [
+          "DB:d1"
+        ]
+      },
+      {
+        "name": "balanca-propamm-integration-preview",
+        "previous": "2f73be5b-e2b1-4d4c-87ca-ed7ec2b404f7",
+        "bindings": [
+          "DB:d1"
+        ]
+      },
+      {
+        "name": "balanca-rpc-preview",
+        "previous": "9c6878da-4c67-47e5-8048-48482f754df8",
+        "bindings": [
+          "DB:d1"
+        ]
+      },
+      {
+        "name": "balanca-trading-preview",
+        "previous": "b811e463-401c-4db5-b83e-d2f6a010a9dc",
+        "bindings": []
+      },
+      {
+        "name": "balanca-unified-preview",
+        "previous": "77be6231-88cb-4a8a-89b3-c4ad3e8ec414",
+        "bindings": []
+      },
+      {
+        "name": "balanca-vault-preview",
+        "previous": "90c6320b-584d-4559-9cef-3ce7b4580e73",
+        "bindings": [
+          "DB:d1"
+        ]
+      },
+      {
+        "name": "balanca-verifier-mainnet",
+        "previous": "f65baeac-a3ca-4630-b1c7-e0cd6137a94c",
+        "bindings": [
+          "AUTOMATION_ENABLED:plain_text",
+          "AUTO_HEDGE_ENABLED:plain_text",
+          "CHAIN_ID:plain_text",
+          "DB:d1",
+          "DRY_RUN:plain_text",
+          "ENVIRONMENT:plain_text",
+          "MAX_DAILY_WRITES:plain_text",
+          "VERIFIER_PRIVATE_KEY:secret_text"
+        ]
+      }
+    ],
+    "databases": [
+      "balanca-oracle-testnet-db",
+      "balanca-automation-mainnet-db",
+      "balanca-automation-preview-db",
+      "balanca-automation-testnet-db",
+      "balanca-wallet-review-preview",
+      "balanca-position-preview",
+      "balanca-rpc-preview",
+      "balanca-propamm-index-preview",
+      "balanca-live-preview",
+      "balanca-vault-preview"
+    ]
+  },
+  "depositAndResumeReceipts": [
+    {
+      "transactionHash": "0xbdc0968504741141f6cdb2bd43630a68d2255a34eccd4fd3d5bba73b890324ab",
+      "blockNumber": "0x1d57753",
+      "blockHash": "0xb055311aed2b6046460b1faf3b77001ef88540bba038f30e8c5e85c6b063ad54",
+      "transactionIndex": "0x3",
+      "from": "0x228dd6cfe98d736b2ef5e21e3e9e520528549822",
+      "to": "0xc80648b76312c2f0d8867811e0a4488f6ca001f6",
+      "gasUsed": "0xb6cb",
+      "effectiveGasPrice": "0x1dde2de0",
+      "status": "0x1",
+      "feeWei": "23448974500000",
+      "stamp": 1798139526000,
+      "final": {
+        "hash": "0x77c6420a0cbcd10dea2939bb3c4dbad00bcfcc6a0bbd8769491b2bf5b95f7843",
+        "number": 30885049
+      }
+    },
+    {
+      "transactionHash": "0xb6a76c3d244ee3e7acaefa84123bc3f86b54440fa643677116b59818985e07d1",
+      "blockNumber": "0x1d599a3",
+      "blockHash": "0xf57b5efe72a555b2e7729ac4a89a2231e756079b2e7170757166541a7669cf97",
+      "transactionIndex": "0x1",
+      "from": "0x228dd6cfe98d736b2ef5e21e3e9e520528549822",
+      "to": "0xc80648b76312c2f0d8867811e0a4488f6ca001f6",
+      "gasUsed": "0x1cfeb",
+      "effectiveGasPrice": "0x1dd07240",
+      "status": "0x1",
+      "feeWei": "59405252600000",
+      "stamp": 1798140802000,
+      "final": {
+        "hash": "0x77c6420a0cbcd10dea2939bb3c4dbad00bcfcc6a0bbd8769491b2bf5b95f7843",
+        "number": 30885049
+      }
+    },
+    {
+      "transactionHash": "0xb898d0b0a4dea8c70ab10894ec6d298d866a9f7d665311c1083431deac58d7d2",
+      "blockNumber": "0x1d5aa6b",
+      "blockHash": "0xabb01a9e104a0074aabcb1c6f0cdbe55185ec1bb48748241f706ca09ba551f9c",
+      "transactionIndex": "0x2",
+      "from": "0x228dd6cfe98d736b2ef5e21e3e9e520528549822",
+      "to": "0xc80648b76312c2f0d8867811e0a4488f6ca001f6",
+      "gasUsed": "0x1d125",
+      "effectiveGasPrice": "0x1dd442d0",
+      "status": "0x1",
+      "feeWei": "59592084650000",
+      "stamp": 1798141409000,
+      "final": {
+        "hash": "0x77c6420a0cbcd10dea2939bb3c4dbad00bcfcc6a0bbd8769491b2bf5b95f7843",
+        "number": 30885049
+      }
+    }
+  ],
+  "v4Testnet": {
+    "chain": 99801,
+    "amm": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+    "height": 38105311,
+    "time": 1798158572,
+    "hash": "0x31e658e5fab8426e7e951340befe86a1ce512726bea5d8b2617c24c6e8886f77",
+    "paused": false,
+    "rows": [
+      {
+        "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+        "reserves": "4000000000000000",
+        "committed": "0",
+        "hedge": "0",
+        "fees": "0",
+        "actual": "4000000000000000"
+      },
+      {
+        "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+        "reserves": "5000000",
+        "committed": "0",
+        "hedge": "0",
+        "fees": "0",
+        "actual": "5000000"
+      }
+    ]
+  },
+  "native": [
+    {
+      "provider": "Kinetiq",
+      "chain": 99801,
+      "observedAt": 1798158146093,
+      "source": "Elysium EL1Read",
+      "asset": 135,
+      "block": "0x2456dc7",
+      "hash": "0x22353236b9638f0c8fd99a2897d380092e15183d8da45689274505c5070d0511",
+      "state": "PINNED",
+      "height": "826951707",
+      "ms": "1798158145957",
+      "age": "236",
+      "blocks": "0",
+      "epoch": "0",
+      "arb": "38104519",
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "szDecimals": 2,
+      "mark18": "45692700000000000000",
+      "oracle18": "110010000000000000000",
+      "bid18": "44531000000000000000",
+      "ask18": "52330000000000000000",
+      "position": "0",
+      "free": "0",
+      "used": "0",
+      "equity": "0",
+      "paidFunding": null,
+      "spreadOK": false,
+      "gapBps": "5847"
+    },
+    {
+      "provider": "PublicNode",
+      "chain": 99901,
+      "observedAt": 1798158151108,
+      "source": "Elysium EL1Read",
+      "asset": 159,
+      "state": "NO_STATUS_DATA"
+    }
+  ],
+  "publicBrowser": {
+    "views": [
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99801#testnet/liquidity",
+        "tab": "readTab",
+        "selection": "liquidity"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99801#testnet/liquidity",
+        "tab": "homeTab",
+        "selection": "overview"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99801#testnet/liquidity",
+        "tab": "balanceTab",
+        "selection": "balance"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99801#testnet/liquidity",
+        "tab": "tradeTab",
+        "selection": "trading"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99801#testnet/liquidity",
+        "tab": "riskTab",
+        "selection": "risk"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99801#testnet/liquidity",
+        "tab": "eventsTab",
+        "selection": "activity"
+      },
+      "testnet Light 390",
+      "testnet System 768",
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99901#mainnet/liquidity",
+        "tab": "readTab",
+        "selection": "liquidity"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99901#mainnet/liquidity",
+        "tab": "homeTab",
+        "selection": "overview"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99901#mainnet/liquidity",
+        "tab": "balanceTab",
+        "selection": "balance"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99901#mainnet/liquidity",
+        "tab": "tradeTab",
+        "selection": "trading"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99901#mainnet/liquidity",
+        "tab": "riskTab",
+        "selection": "risk"
+      },
+      {
+        "url": "https://balanca-automation-preview.julenosinger.workers.dev/?v5=99901#mainnet/liquidity",
+        "tab": "eventsTab",
+        "selection": "activity"
+      },
+      "mainnet Light 390",
+      "mainnet System 768"
+    ],
+    "errors": [],
+    "charts": [
+      {
+        "key": "mainnet",
+        "chain": 99901,
+        "series": [
+          {
+            "description": "Pool value · USDC including capital flows and indicative Hyperliquid marks · 1h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 82,
+            "empty": null
+          },
+          {
+            "description": "Pool value · USDC including capital flows and indicative Hyperliquid marks · 6h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 784,
+            "empty": null
+          },
+          {
+            "description": "Pool value · USDC including capital flows and indicative Hyperliquid marks · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 1762,
+            "empty": null
+          },
+          {
+            "description": "Realized P&L · returned hedge fills only, before fees and funding · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 1816,
+            "empty": null
+          },
+          {
+            "description": "Net exposure · HYPE · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 1761,
+            "empty": null
+          },
+          {
+            "description": "Hedge ratio · % · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 768,
+            "empty": null
+          },
+          {
+            "description": "Pool value · USDC including capital flows and indicative Hyperliquid marks · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 1762,
+            "empty": null
+          }
+        ],
+        "sell": {
+          "asset": "baseBox",
+          "unit": "You pay · WHYPE",
+          "direction": "sell",
+          "stage": "Indicative · L2 + fee · Insufficient margin for increased exposure · No gas estimate",
+          "receive": "0.070063"
+        },
+        "buy": {
+          "asset": "quoteBox",
+          "unit": "You pay · USDC maximum",
+          "direction": "buy",
+          "stage": "Indicative · L2 + fee · Check V5 quote · No gas estimate",
+          "receive": "0.00095352876754196"
+        },
+        "seen": [
+          200
+        ],
+        "errors": []
+      },
+      {
+        "key": "testnet",
+        "chain": 99801,
+        "series": [
+          {
+            "description": "Pool value · USDC including capital flows and indicative Hyperliquid marks · 1h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 83,
+            "empty": null
+          },
+          {
+            "description": "Pool value · USDC including capital flows and indicative Hyperliquid marks · 6h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 167,
+            "empty": null
+          },
+          {
+            "description": "Pool value · USDC including capital flows and indicative Hyperliquid marks · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 167,
+            "empty": null
+          },
+          {
+            "description": "Realized P&L · returned hedge fills only, before fees and funding · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 167,
+            "empty": null
+          },
+          {
+            "description": "Net exposure · HYPE · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 167,
+            "empty": null
+          },
+          {
+            "description": "Hedge ratio · % · 24h · UTC",
+            "painted": null,
+            "empty": "No inventory to hedge"
+          },
+          {
+            "description": "Pool value · USDC including capital flows and indicative Hyperliquid marks · 24h · UTC",
+            "type": "path",
+            "painted": true,
+            "segments": 167,
+            "empty": null
+          }
+        ],
+        "sell": {
+          "asset": "baseBox",
+          "unit": "You pay · WHYPE",
+          "direction": "sell",
+          "stage": "Indicative · L2 + fee · Paused · No gas estimate",
+          "receive": "0.053612"
+        },
+        "buy": {
+          "asset": "quoteBox",
+          "unit": "You pay · USDC maximum",
+          "direction": "buy",
+          "stage": "Indicative · L2 + fee · Paused · No gas estimate",
+          "receive": "0.000778384599967233"
+        },
+        "seen": [
+          200
+        ],
+        "errors": []
+      }
+    ],
+    "pngSHA256": {
+      "mainnet-390.png": "1a6cd88ef70ef831e599266f0fa2c86abc249c89a66e51ed3b31ffbc7ab2f005",
+      "mainnet-768.png": "c75181cd52063fd27d04129e0abb112aa3d6cf216b3599c72f44eb4773edde0e",
+      "mainnet-activity.png": "c792172e4fdf8c0bbbb39835c1a1740b803956db209132553cb2654d10c025d1",
+      "mainnet-balance.png": "2544401e9149f33e743c28703a231f80dd96100b9df4d47b703415751f2cb2d3",
+      "mainnet-liquidity.png": "b3e07fe6d98918b27f25c9cc6841d56c2824ec5a5ea94be6229aa441f59c05d4",
+      "mainnet-overview.png": "b934044c8289170649810e5dd1d3ec9a4f11d49037b1ce75933e3fd90ca62b73",
+      "mainnet-risk.png": "ec9659cdabae7ff7f10d8da6c8a4e8d230ca1e542e3c6ca7f157c360a71be2c5",
+      "mainnet-trading.png": "8c94e095ec0fd12213e34a89d7f7d080f6d944db26907e4420d55a242f832272",
+      "testnet-390.png": "35d01914b2d534d0b4f66689f48c5c5940e63fe48da86e06e6aa2b22c219db71",
+      "testnet-768.png": "251ddaccb04172805652a028bd464d766fdff41ac363a434e1f9975f27a9b09d",
+      "testnet-activity.png": "c98ca92a8a281adfcd68c712518e1e07a49e4b4ff3111c66e9faf2baac808ffb",
+      "testnet-balance.png": "0f5ecfdbf7acd5e3a10bf322c3286e790d94e280133e09ad0d91d64b8b48b667",
+      "testnet-liquidity.png": "b396eb7f1b0a93d11656dbb749c07e4bb06982c27f3c0873fe836b292baaf75e",
+      "testnet-overview.png": "269f0cc4cdedc79c96ee1fba9192484b4aa5918eb3ad721a633005f1fc44f604",
+      "testnet-risk.png": "a260889336b74a0fee940855979330dd70f53a78887996f73acb2977a2cd35b4",
+      "testnet-trading.png": "f044ade6f2db4ce60d5acadfc42112f18758a7cae73aac8eb66ca3b6d5ccd26f"
+    }
+  },
+  "quoteChecks": [
+    {
+      "preview": 49,
+      "request": {
+        "chain": 99901,
+        "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+        "trader": "0xee62F595b505c1d0dFB01E2f45F8FBe9B0ac5A5c",
+        "buy": true,
+        "size": "500000000000000"
+      },
+      "provider": "PublicNode",
+      "started": 1798159157169,
+      "elapsedMs": 10194,
+      "service": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "signatures": [
+        {
+          "role": "witness",
+          "who": "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+          "digest": "0xc6275a060ab27cb3ca3b8ce812eca564d33be29db70577454465652d393b0706"
+        },
+        {
+          "role": "reconciler",
+          "who": "0x4527c601cf8972dD984021962596c7C181Cf4657",
+          "digest": "0xda5b2f862b7ec6890adb14fdc7666cf20efa7b6795492f9a18341b9c1f9ef85a"
+        },
+        {
+          "role": "reporter",
+          "who": "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+          "digest": "0x3906086a9ecb59311d614ddaceb17aaff350d13b31fe0e4c1482a1df167de985"
+        },
+        {
+          "role": "verifier",
+          "who": "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e",
+          "digest": "0x242065ff4cb9d0d3056dd6327c4bd25713484673701b99b2d3fb7cd76352a651"
+        }
+      ],
+      "block": {
+        "number": "0x1d7ac10",
+        "hash": "0xf6b0f2e4904daa6c13d349309a49f081e9b1cd13ff35665060de1e1c83571537"
+      },
+      "maxIn": "35581",
+      "minOut": "500000000000000",
+      "deadline": 1798159178,
+      "expires": 1798159173530,
+      "revision": "8",
+      "sequence": "2",
+      "nonce": "0",
+      "feed": {
+        "oracle": "70221000",
+        "mark": "70258000",
+        "depth": "696970000000000000000",
+        "time": 1798159160,
+        "spread": "1",
+        "volatility": "11",
+        "slippage": "3",
+        "funding": "1"
+      },
+      "position": "0",
+      "freeMargin": "0",
+      "simulation": {
+        "success": false,
+        "code": 3,
+        "reason": "ERC20: insufficient allowance"
+      }
+    },
+    {
+      "preview": 49,
+      "request": {
+        "chain": 99901,
+        "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+        "trader": "0x7C993f90d074db61bbea2D1703e5A4DcE7591077",
+        "buy": true,
+        "size": "800000000000000"
+      },
+      "provider": "PublicNode",
+      "started": 1798159198305,
+      "elapsedMs": 10276,
+      "service": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "signatures": [
+        {
+          "role": "witness",
+          "who": "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+          "digest": "0x9b2cf53fb538957d84943cf1f34061ed171927218ba83b3cb70a3c067c61159e"
+        },
+        {
+          "role": "reconciler",
+          "who": "0x4527c601cf8972dD984021962596c7C181Cf4657",
+          "digest": "0x8e49873081507f55098fa3208230c7e13bca382804b7b356691b0e91745381c5"
+        },
+        {
+          "role": "reporter",
+          "who": "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+          "digest": "0x9a5585e4d97f9bdabcd44d485c67d1688586e7c93ca40cf7581fe26c863cd28b"
+        },
+        {
+          "role": "verifier",
+          "who": "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e",
+          "digest": "0x7f5f148aa634b447f8ffb44ad8464e6c23f4d71c0e35c03bea70b2a4d9a6e3f8"
+        }
+      ],
+      "block": {
+        "number": "0x1d7ad6f",
+        "hash": "0x2da6b252b6256b1eff9df8343d92c7e7ffb92181414fde96117f1e0a319a6e2f"
+      },
+      "maxIn": "56825",
+      "minOut": "800000000000000",
+      "deadline": 1798159219,
+      "expires": 1798159214829,
+      "revision": "8",
+      "sequence": "2",
+      "nonce": "0",
+      "feed": {
+        "oracle": "70081500",
+        "mark": "70113000",
+        "depth": "687300000000000000000",
+        "time": 1798159201,
+        "spread": "1",
+        "volatility": "14",
+        "slippage": "2",
+        "funding": "1"
+      },
+      "position": "0",
+      "freeMargin": "0",
+      "simulation": {
+        "success": false,
+        "code": 3,
+        "reason": "ERC20: insufficient allowance"
+      }
+    },
+    {
+      "preview": 49,
+      "request": {
+        "chain": 99901,
+        "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+        "trader": "0x2120991b101BbFc19f21E2062331E27D22918C01",
+        "buy": false,
+        "size": "1000000000000000"
+      },
+      "provider": "PublicNode",
+      "started": 1798159116388,
+      "elapsedMs": 5243,
+      "service": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "denial": {
+        "reason": "INSUFFICIENT_MARGIN",
+        "role": "coordinator",
+        "stage": "assembly"
+      }
+    },
+    {
+      "preview": 49,
+      "request": {
+        "chain": 99801,
+        "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+        "trader": "0x967DC0FC760BFA26bBeC54ABF8f59f74b5B3fC4A",
+        "buy": true,
+        "size": "100000000000000"
+      },
+      "provider": "Kinetiq",
+      "started": 1798159132011,
+      "elapsedMs": 11333,
+      "service": "0x2ea6f1537d45b65dc97e00571230e8dc27417409c7ff8e3323bffb9c6e86f3ea",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "denial": {
+        "reason": "MARKET_PAUSED",
+        "role": "coordinator",
+        "stage": "state"
+      }
+    },
+    {
+      "preview": 50,
+      "request": {
+        "chain": 99901,
+        "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+        "trader": "0xC9d9872497850703f13Cb300D39fb27D6Cb60654",
+        "buy": false,
+        "size": "1000000000000000"
+      },
+      "provider": "PublicNode",
+      "started": 1798159795551,
+      "elapsedMs": 5110,
+      "service": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "denial": {
+        "reason": "STALE_CANDLES",
+        "role": "coordinator",
+        "stage": "assembly"
+      }
+    },
+    {
+      "preview": 50,
+      "request": {
+        "chain": 99901,
+        "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+        "trader": "0xA48660692BAbBa2773c8E7e8CdEcdA743D09b894",
+        "buy": true,
+        "size": "800000000000000"
+      },
+      "provider": "PublicNode",
+      "started": 1798159807914,
+      "elapsedMs": 10163,
+      "service": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "signatures": [
+        {
+          "role": "witness",
+          "who": "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+          "digest": "0x1204f9f6c0727973081a9c90dac42fd0bf71048a627c03dc8b61fa187c9411a5"
+        },
+        {
+          "role": "reconciler",
+          "who": "0x4527c601cf8972dD984021962596c7C181Cf4657",
+          "digest": "0xb1acaeb7f74f0324a62e0566613830c1e7d03908ecfe46a2c76e3037f7f6c6a4"
+        },
+        {
+          "role": "reporter",
+          "who": "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+          "digest": "0x83c3459ce5a3218c81e1dd3c6b18d28ebce5dfd43653f047879af012a2936b5a"
+        },
+        {
+          "role": "verifier",
+          "who": "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e",
+          "digest": "0xeda480d214243cda240e61e421e70e54655dcc6c3d14c503c1bdd7cde2f28ebd"
+        }
+      ],
+      "block": {
+        "number": "0x1d7bee6",
+        "hash": "0x5298ea76309104e7f46f6aa0205a638f30325a67c563a22137ca843ab58582d6"
+      },
+      "maxIn": "56841",
+      "minOut": "800000000000000",
+      "deadline": 1798159829,
+      "expires": 1798159824000,
+      "revision": "8",
+      "sequence": "2",
+      "nonce": "0",
+      "feed": {
+        "oracle": "70154500",
+        "mark": "70163000",
+        "depth": "238440000000000000000",
+        "time": 1798159811,
+        "spread": "1",
+        "volatility": "6",
+        "slippage": "4",
+        "funding": "1"
+      },
+      "position": "0",
+      "freeMargin": "0",
+      "simulation": {
+        "success": false,
+        "code": 3,
+        "reason": "ERC20: insufficient allowance"
+      }
+    },
+    {
+      "preview": 50,
+      "request": {
+        "chain": 99801,
+        "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+        "trader": "0x1d503823ffe0B09F37A48aBa3b4715e51EcDE504",
+        "buy": false,
+        "size": "500000000000000"
+      },
+      "provider": "Kinetiq",
+      "started": 1798159826411,
+      "elapsedMs": 9916,
+      "service": "0x2ea6f1537d45b65dc97e00571230e8dc27417409c7ff8e3323bffb9c6e86f3ea",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "denial": {
+        "reason": "MARKET_PAUSED",
+        "role": "coordinator",
+        "stage": "state"
+      }
+    },
+    {
+      "preview": 50,
+      "request": {
+        "chain": 99901,
+        "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+        "trader": "0x80BB6EB0a9958EdA3f8557a42C24042D0DD4D33E",
+        "buy": false,
+        "size": "1000000000000000"
+      },
+      "provider": "PublicNode",
+      "started": 1798159839021,
+      "elapsedMs": 5242,
+      "service": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "denial": {
+        "reason": "INSUFFICIENT_MARGIN",
+        "role": "coordinator",
+        "stage": "assembly"
+      }
+    },
+    {
+      "preview": 51,
+      "request": {
+        "chain": 99901,
+        "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+        "trader": "0x31455F894D90CEfDAa57df7d7664772e583F357b",
+        "buy": true,
+        "size": "500000000000000"
+      },
+      "provider": "PublicNode",
+      "started": 1798160341362,
+      "elapsedMs": 10030,
+      "service": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "signatures": [
+        {
+          "role": "witness",
+          "who": "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+          "digest": "0x83139c074ca1e3618f4e9ea017db0062fe6f129445e95bd64bfdc2d4842f60ba"
+        },
+        {
+          "role": "reconciler",
+          "who": "0x4527c601cf8972dD984021962596c7C181Cf4657",
+          "digest": "0x4988d5c66da9f00195b87a176eafa253b6ffbcae517766802652ef1ca4a3d208"
+        },
+        {
+          "role": "reporter",
+          "who": "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+          "digest": "0xccb16dae8300dedd3ce709070fb0ce857c7693117f5cdf37cf4edd930b7ee890"
+        },
+        {
+          "role": "verifier",
+          "who": "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e",
+          "digest": "0x4901c8dc056a90add5562a9f92d0cbf2689b3abfd88aedb2b1bee2cab638eb88"
+        }
+      ],
+      "block": {
+        "number": "0x1d7cf1c",
+        "hash": "0x77e46d632e883a3dd2a1c672f9ff30f21afd6687d7bdb3084f249bf875471a64"
+      },
+      "maxIn": "35470",
+      "minOut": "500000000000000",
+      "deadline": 1798160362,
+      "expires": 1798160358000,
+      "revision": "8",
+      "sequence": "2",
+      "nonce": "0",
+      "feed": {
+        "oracle": "70049000",
+        "mark": "70060000",
+        "depth": "157860000000000000000",
+        "time": 1798160344,
+        "spread": "1",
+        "volatility": "7",
+        "slippage": "2",
+        "funding": "1"
+      },
+      "position": "0",
+      "freeMargin": "0",
+      "simulation": {
+        "success": false,
+        "code": 3,
+        "reason": "ERC20: insufficient allowance"
+      }
+    },
+    {
+      "preview": 51,
+      "request": {
+        "chain": 99901,
+        "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+        "trader": "0x0Cc957303327C151e74CB63a164dD0f94c472a0A",
+        "buy": false,
+        "size": "1000000000000000"
+      },
+      "provider": "PublicNode",
+      "started": 1798160365257,
+      "elapsedMs": 5086,
+      "service": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "denial": {
+        "reason": "INSUFFICIENT_MARGIN",
+        "role": "coordinator",
+        "stage": "assembly"
+      }
+    },
+    {
+      "preview": 51,
+      "request": {
+        "chain": 99801,
+        "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+        "trader": "0xC78588D566b41e48214312B60fB32fC9560003Ef",
+        "buy": true,
+        "size": "400000000000000"
+      },
+      "provider": "Kinetiq",
+      "started": 1798160378837,
+      "elapsedMs": 8695,
+      "service": "0x2ea6f1537d45b65dc97e00571230e8dc27417409c7ff8e3323bffb9c6e86f3ea",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "denial": {
+        "reason": "MARKET_PAUSED",
+        "role": "coordinator",
+        "stage": "state"
+      }
+    },
+    {
+      "preview": 51,
+      "request": {
+        "chain": 99801,
+        "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+        "trader": "0xdbD87f1f672F9e8150b2e77f9Db908652964ef74",
+        "buy": false,
+        "size": "500000000000000"
+      },
+      "provider": "Kinetiq",
+      "started": 1798160393706,
+      "elapsedMs": 13004,
+      "service": "0x2ea6f1537d45b65dc97e00571230e8dc27417409c7ff8e3323bffb9c6e86f3ea",
+      "adminPermitActive": false,
+      "ready": true,
+      "signers": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "writes": 0,
+      "denial": {
+        "reason": "MARKET_PAUSED",
+        "role": "coordinator",
+        "stage": "state"
+      }
+    }
+  ],
+  "mainnet": {
+    "baseline": {
+      "block": {
+        "time": 1798156990000,
+        "height": 30893660,
+        "tag": "0x1d7665c",
+        "hash": "0x656a017d76af638b713b9a260efc728d1142377f752fb21f1511f804c4a0885f",
+        "chain": 99901
+      },
+      "arb": {
+        "height": "30893660",
+        "id": "99901",
+        "version": "116",
+        "parent": "0x8baf2bf5fd4a6c14561f9fce2ed419469f38ec622ebc4a95ff1345af0bf59e7f"
+      },
+      "state": {
+        "vault": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+        "paused": false,
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "1",
+        "revision": "8",
+        "minMargin": "10000000",
+        "margin": "0",
+        "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+        "position": "0",
+        "economicExposure": "10000000000000000"
+      }
+    },
+    "onchain": {
+      "chain": 99901,
+      "block": {
+        "time": 1798158711000,
+        "height": 30907736,
+        "tag": "0x1d79d58",
+        "hash": "0x151acb00f6e67d1a30c879906e36b4160d463d9ae841612f5e3401e5f02bc458",
+        "chain": 99901
+      },
+      "arb": {
+        "height": "30907736",
+        "id": "99901",
+        "version": "116",
+        "parent": "0x6b92b48435ac71a3a723ab623206e946fc4a6f8a3f3888daedc3f07b38530906"
+      },
+      "expectedRuntime": {
+        "amm": "0x033afaa6ac67e33d651b58e56bdc8853c4c4ab6fe2bde36b6ae3cbc6f215e875",
+        "mandate": "0x8a34e24aed274d4ded47ec05acdde69089150cb64db74b8fde430b1422964f83",
+        "proofs": "0x843bccb3c136416b9df9c3680e5592d6c8b48c5aab626d4027c5a61679ca04c8"
+      },
+      "treasury": {
+        "from": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+        "native": "93449705989301793",
+        "base": {
+          "balance": "90000000000000000",
+          "allowance": "0",
+          "from": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822"
+        },
+        "quote": {
+          "balance": "1357064",
+          "allowance": "0",
+          "from": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822"
+        },
+        "gasPrice": "500350000",
+        "nonce": 15,
+        "pending": 15
+      },
+      "probeUnits": {
+        "WHYPE": "1000000000000",
+        "USDC": "1000"
+      },
+      "writes": 0,
+      "simulationOnly": true,
+      "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+      "state": {
+        "base": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+        "usd": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+        "unit": "1000000000000000000",
+        "target": "40000000000000000",
+        "maxSize": "5000000000000000",
+        "treasury": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+        "guardian": "0x5a7cC278665a365818B30fEbBD54c5d47a650561",
+        "recoveryAdmin": "0xDc2DE06FdDa298924d2C6c588DA6400815e94350",
+        "reporter": "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+        "verifier": "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e",
+        "proofs": "0x80f295C45c05010b5AB7756827F47CFFd01e8743",
+        "hedgeMandate": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+        "roleEpoch": "1",
+        "paused": false,
+        "proposedTreasury": "0x0000000000000000000000000000000000000000",
+        "revision": "8",
+        "minInventory": "0",
+        "maxInventory": "100000000000000000",
+        "maxGrossExposure": "200000000000000000",
+        "maxSkew": "60000000000000000",
+        "dailyVolumeLimit": "20000000000000000",
+        "dailyVolume": "0",
+        "volumeDay": "0",
+        "FEE": "10",
+        "economicExposure": "10000000000000000",
+        "referenceTime": "0",
+        "referencePrice": "0",
+        "lastHyperHeight": "0",
+        "vault": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+        "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+        "marketId": "0x847856d780c92fcbb0d24092d743d80e4f439b29fdab8a80e43fed33151139c3",
+        "MAX_AGE": "300",
+        "reconciler": "0x4527c601cf8972dD984021962596c7C181Cf4657",
+        "witness": "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "position": "0",
+        "positionAt": "0",
+        "dailyLimit": "20000000000000000",
+        "dailyUsed": "0",
+        "marginAt": "0",
+        "margin": "0",
+        "positionFresh": false,
+        "riskBreach": true,
+        "marginFresh": false,
+        "riskConfigured": true,
+        "nativeAligned": true,
+        "marginDeficit": true,
+        "minMargin": "10000000",
+        "maxPosition": "100000000000000000",
+        "maxResidual": "50000000000000000",
+        "epoch": "1",
+        "lastObservation": "0",
+        "firstAt": "0",
+        "sequence": "1",
+        "pending": "0",
+        "active": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "expiry": "0",
+        "maxOrder": "0",
+        "maxAge": "300",
+        "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+        "market": "0x847856d780c92fcbb0d24092d743d80e4f439b29fdab8a80e43fed33151139c3",
+        "mandate": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E"
+      },
+      "calls": {
+        "resume": {
+          "result": "REVERT",
+          "reason": "ExpectedPause"
+        },
+        "pause": {
+          "gas": "55379",
+          "estimatedWei": "27708882650000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "wrap": {
+          "gas": "40918",
+          "estimatedWei": "20473321300000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "unwrap": {
+          "gas": "50570",
+          "estimatedWei": "25302699500000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "approveWHYPE": {
+          "gas": "54197",
+          "estimatedWei": "27117468950000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "depositWHYPE": {
+          "result": "REVERT",
+          "reason": "Error",
+          "decoded": "ERC20: insufficient allowance"
+        },
+        "withdrawWHYPE": {
+          "gas": "88134",
+          "estimatedWei": "44097846900000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "approveUSDC": {
+          "gas": "57145",
+          "estimatedWei": "28592500750000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "depositUSDC": {
+          "result": "REVERT",
+          "reason": "Error",
+          "decoded": "ERC20: insufficient allowance"
+        },
+        "withdrawUSDC": {
+          "gas": "88440",
+          "estimatedWei": "44250954000000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "quoteSell": {
+          "result": "REVERT",
+          "reason": "Error",
+          "decoded": "stale"
+        },
+        "quoteBuy": {
+          "result": "REVERT",
+          "reason": "Error",
+          "decoded": "stale"
+        }
+      }
+    },
+    "quorum": {
+      "epoch": 1,
+      "generation": 3,
+      "active": false,
+      "grant": null,
+      "expires": null,
+      "members": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "chain": 99901,
+      "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+      "ready": true,
+      "mode": "CONTINUOUS_PUBLIC",
+      "automatic": false,
+      "broadcast": false,
+      "operator": false,
+      "marketPolicy": {
+        "continuous": true,
+        "id": "0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0",
+        "enabled": true,
+        "serial": 1,
+        "epoch": 1,
+        "maxSize": "5000000000000000",
+        "roleEpoch": "1"
+      },
+      "automaticProofs": true,
+      "standalonePermitActive": false,
+      "execution": "TRADER_WALLET",
+      "positionUpdate": "IN_SWAP"
+    },
+    "dedicatedLedger24h": {
+      "now": 1798159388308,
+      "network": "mainnet",
+      "user": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+      "count": 0,
+      "transfers": 0
+    },
+    "history": {
+      "chain": 99901,
+      "network": "mainnet",
+      "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+      "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "asOf": 1798160300775,
+      "writes": 0,
+      "events": [
+        {
+          "height": 30780011,
+          "hash": "0xabb01a9e104a0074aabcb1c6f0cdbe55185ec1bb48748241f706ca09ba551f9c",
+          "tx": "0xb898d0b0a4dea8c70ab10894ec6d298d866a9f7d665311c1083431deac58d7d2",
+          "idx": 12,
+          "kind": "Capital",
+          "body": "{\"utc\":\"2026-12-24T19:43:29.000Z\",\"fields\":{\"token\":\"0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65\",\"revision\":\"8\",\"balances\":{\"reserves\":\"700000\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\"},\"flow\":\"deposit\",\"amount\":\"700000\",\"emitter\":\"0xC80648b76312C2F0D8867811e0a4488F6CA001F6\"}}"
+        },
+        {
+          "height": 30775715,
+          "hash": "0xf57b5efe72a555b2e7729ac4a89a2231e756079b2e7170757166541a7669cf97",
+          "tx": "0xb6a76c3d244ee3e7acaefa84123bc3f86b54440fa643677116b59818985e07d1",
+          "idx": 2,
+          "kind": "Capital",
+          "body": "{\"utc\":\"2026-12-24T19:33:22.000Z\",\"fields\":{\"token\":\"0xbA876237B0F021A6c6D852d6c26E107997cC5E81\",\"revision\":\"7\",\"balances\":{\"reserves\":\"10000000000000000\",\"committed\":\"0\",\"hedge\":\"0\",\"fees\":\"0\"},\"flow\":\"deposit\",\"amount\":\"10000000000000000\",\"emitter\":\"0xC80648b76312C2F0D8867811e0a4488F6CA001F6\"}}"
+        },
+        {
+          "height": 30766931,
+          "hash": "0xb055311aed2b6046460b1faf3b77001ef88540bba038f30e8c5e85c6b063ad54",
+          "tx": "0xbdc0968504741141f6cdb2bd43630a68d2255a34eccd4fd3d5bba73b890324ab",
+          "idx": 3,
+          "kind": "Unpaused",
+          "body": "{\"utc\":\"2026-12-24T19:12:06.000Z\",\"fields\":{\"account\":\"0x228DD6CfE98D736B2EF5e21e3E9e520528549822\",\"emitter\":\"0xC80648b76312C2F0D8867811e0a4488F6CA001F6\"}}"
+        }
+      ],
+      "finalizedRows": 138,
+      "periods": {
+        "1h": 8,
+        "6h": 67,
+        "24h": 138
+      },
+      "pricedRows": 130,
+      "bounds": [
+        {
+          "stamp": 1798117509000,
+          "height": 30605298,
+          "hash": "0x9dcdc00e29d91b9ed90d7050a5276ce47816b78b94f903472c1880a196d2fe7f",
+          "body": {
+            "unit": "1000000000000000000",
+            "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+            "chain": 99901,
+            "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+            "height": 30605298,
+            "hash": "0x9dcdc00e29d91b9ed90d7050a5276ce47816b78b94f903472c1880a196d2fe7f",
+            "revision": "5",
+            "sequence": "1",
+            "base": {
+              "reserves": "0",
+              "available": "0",
+              "fees": "0",
+              "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+            },
+            "quote": {
+              "reserves": "0",
+              "available": "0",
+              "fees": "0",
+              "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+            },
+            "finalHeight": 30885049,
+            "finalHash": "0x77c6420a0cbcd10dea2939bb3c4dbad00bcfcc6a0bbd8769491b2bf5b95f7843",
+            "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+            "position": "0",
+            "free": "0",
+            "inventory": "0",
+            "observedAt": 1798117510209,
+            "net": "0",
+            "ratioBps": null,
+            "accounting": null,
+            "noHypeFills24h": true,
+            "prices": {
+              "asset": "HYPE",
+              "index": 159,
+              "szDecimals": 2,
+              "hyperChain": 999,
+              "block": "0x3438a0a",
+              "hash": "0x380bee5754af097bcce8b7ab70df6c0a0553977571afb8f0c7b0adf74e4e7aa6",
+              "time": 1798117510000,
+              "infoAt": 1798117510679,
+              "mark": "69321000000000000000",
+              "oracle": "69341000000000000000",
+              "externalMark": "69321000000000000000",
+              "externalOracle": "69342200000000000000",
+              "funding": "12500000000000",
+              "divergenceBps": 3,
+              "agree": true,
+              "validSpread": true,
+              "sameEconomicSource": true
+            },
+            "indicative": {
+              "source": "Hyperliquid Info",
+              "crossCheck": "HyperEVM L1Read",
+              "received": 1798117510679,
+              "started": 1798117510000,
+              "mark18": "69321000000000000000",
+              "value": "0",
+              "tradeSpreadOK": true
+            }
+          }
+        },
+        {
+          "stamp": 1798158910000,
+          "height": 30909412,
+          "hash": "0x6c6582083cbb2720e37b7d9cfa462466dbce7cf6834f65e84a2cf4e15d9ebb67",
+          "body": {
+            "unit": "1000000000000000000",
+            "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+            "chain": 99901,
+            "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+            "height": 30909412,
+            "hash": "0x6c6582083cbb2720e37b7d9cfa462466dbce7cf6834f65e84a2cf4e15d9ebb67",
+            "revision": "8",
+            "sequence": "1",
+            "base": {
+              "reserves": "10000000000000000",
+              "available": "10000000000000000",
+              "fees": "0",
+              "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81"
+            },
+            "quote": {
+              "reserves": "700000",
+              "available": "700000",
+              "fees": "0",
+              "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+            },
+            "finalHeight": 30911443,
+            "finalHash": "0x51ca4238f9b20cfd9c304b5e237942340179555c91871bbf2324077b32ebb51f",
+            "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+            "position": "0",
+            "free": "0",
+            "inventory": "10000000000000000",
+            "observedAt": 1798158909997,
+            "net": "10000000000000000",
+            "ratioBps": "0",
+            "accounting": {
+              "stamp": 1798158910130,
+              "at": 1798158909997,
+              "mode": "default",
+              "registered": false,
+              "isolatedOnly": false,
+              "maxLeverage": 10,
+              "spotFree": "0",
+              "free": "0",
+              "equity": "0",
+              "used": "0",
+              "maintenance": "0",
+              "perp": "0",
+              "unrealized18": "0",
+              "funding24h18": "0"
+            },
+            "noHypeFills24h": true,
+            "prices": {
+              "asset": "HYPE",
+              "index": 159,
+              "szDecimals": 2,
+              "hyperChain": 999,
+              "block": "0x3442e74",
+              "hash": "0x060f180c3eb9725ec5ee479876773901abc53aef1d191da4a22e9712f0cdffd8",
+              "time": 1798158910000,
+              "infoAt": 1798158910671,
+              "mark": "70249000000000000000",
+              "oracle": "70213500000000000000",
+              "externalMark": "70249000000000000000",
+              "externalOracle": "70213500000000000000",
+              "funding": "12500000000000",
+              "divergenceBps": 6,
+              "agree": true,
+              "validSpread": true,
+              "sameEconomicSource": true
+            },
+            "indicative": {
+              "source": "Hyperliquid Info",
+              "crossCheck": "HyperEVM L1Read",
+              "received": 1798158910671,
+              "started": 1798158910000,
+              "mark18": "70249000000000000000",
+              "value": "1402490",
+              "tradeSpreadOK": true
+            }
+          }
+        }
+      ]
+    },
+    "screenshotBlock": {
+      "height": 30920772,
+      "hash": "0xd260806f2b29dfa3bb7ca6955a097629c051fb34ab80746d28ab4fa2835ccfb0",
+      "paused": false,
+      "base": "10000000000000000",
+      "quote": "700000"
+    },
+    "referenceAvailable": false,
+    "localOnly": {
+      "publicWrites": 0,
+      "anvil": [
+        {
+          "mode": "buy",
+          "gas": 491755,
+          "signatures": 4,
+          "sequence": "3"
+        },
+        {
+          "mode": "sell",
+          "gas": 491708,
+          "signatures": 4,
+          "sequence": "4"
+        },
+        {
+          "mode": "reconcile",
+          "gas": 344615,
+          "signatures": 2,
+          "sequence": "5"
+        },
+        {
+          "mode": "publicBuy",
+          "gas": 491755,
+          "signatures": 4,
+          "sequence": "6"
+        },
+        {
+          "mode": "publicSell",
+          "gas": 491717,
+          "signatures": 4,
+          "sequence": "7"
+        }
+      ]
+    },
+    "cursor": [
+      {
+        "chain": 99901,
+        "height": 30911443,
+        "hash": "0x51ca4238f9b20cfd9c304b5e237942340179555c91871bbf2324077b32ebb51f"
+      }
+    ],
+    "readOnlySample": {
+      "stamp": 1798159810000,
+      "head": {
+        "number": "0x1d7bee1",
+        "hash": "0x48012bc63f3362f5ae8a7b3e51ff1cf1cf21c0b49560d40fe4f0cffee21e5dd2",
+        "timestamp": "0x6b2dbdc2"
+      },
+      "finalized": {
+        "number": "0x1d7abd3",
+        "hash": "0x51ca4238f9b20cfd9c304b5e237942340179555c91871bbf2324077b32ebb51f",
+        "timestamp": "0x6b2dbb31"
+      },
+      "prices": {
+        "asset": "HYPE",
+        "index": 159,
+        "szDecimals": 2,
+        "hyperChain": 999,
+        "block": "0x3443207",
+        "hash": "0x93bc5bf9e052dfc54dc140cc67ed32ee230a7f6fd8c3bdf5e6a423d0b9194a3a",
+        "time": 1798159810000,
+        "infoAt": 1798159810675,
+        "mark": "70163000000000000000",
+        "oracle": "70154500000000000000",
+        "externalMark": "70163000000000000000",
+        "externalOracle": "70154500000000000000",
+        "funding": "12500000000000",
+        "divergenceBps": 2,
+        "agree": true,
+        "validSpread": true,
+        "sameEconomicSource": true
+      },
+      "management": {
+        "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+        "stamp": 1798159812929,
+        "accounting": {
+          "stamp": 1798159810117,
+          "at": 1798159810000,
+          "mode": "default",
+          "registered": false,
+          "isolatedOnly": false,
+          "maxLeverage": 10,
+          "spotFree": "0",
+          "free": "0",
+          "equity": "0",
+          "used": "0",
+          "maintenance": "0",
+          "perp": "0",
+          "unrealized18": "0",
+          "funding24h18": "0"
+        },
+        "net": "10000000000000000",
+        "projected": "10000000000000000",
+        "pending": "0",
+        "floor": "10000000",
+        "free": "0",
+        "deficit": "10000000",
+        "initialMarginLowerBound": "0",
+        "requiredLowerBound": "10000000",
+        "hedge": {
+          "lot": "10000000000000000",
+          "quantity": "10000000000000000",
+          "notional": "701630",
+          "minimum": "10000000",
+          "reason": "BELOW_MIN_NOTIONAL",
+          "delta": "0"
+        },
+        "fundingRate18": "12500000000000",
+        "dedicatedAuthorized": 0,
+        "flags": [
+          "OPERATOR_REVOKED",
+          "RECONCILE_POSITION",
+          "INSUFFICIENT_MARGIN",
+          "BELOW_MIN_NOTIONAL",
+          "ACCOUNT_UNCONFIRMED",
+          "NO_AUTHORIZED_CAPITAL"
+        ],
+        "financialWrites": 0
+      },
+      "native": {
+        "chain": 99901,
+        "observedAt": 1798159810349,
+        "source": "Elysium EL1Read",
+        "asset": 159,
+        "state": "NO_STATUS_DATA"
+      },
+      "controls": {
+        "stopped": 1,
+        "emergency_stop": 0,
+        "generation": 1
+      },
+      "publicSwaps": {
+        "configured": true,
+        "members": 4,
+        "serial": 1,
+        "sequence": "1",
+        "position": "REFRESH_IN_SWAP",
+        "broadcast": false
+      }
+    },
+    "observations": [
+      {
+        "slot": 5993869,
+        "ms": 3189,
+        "block": "0x1d7db58",
+        "final": "0x1d7abd3",
+        "rpc": null,
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 0,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993868,
+        "ms": 3337,
+        "block": "0x1d7d124",
+        "final": "0x1d7abd3",
+        "rpc": null,
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 0,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993867,
+        "ms": 3283,
+        "block": "0x1d7c838",
+        "final": "0x1d7abd3",
+        "rpc": null,
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 0,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993866,
+        "ms": 3497,
+        "block": "0x1d7bee1",
+        "final": "0x1d7abd3",
+        "rpc": null,
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 1,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993865,
+        "ms": 3498,
+        "block": "0x1d7b6b4",
+        "final": "0x1d7abd3",
+        "rpc": null,
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 4,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993864,
+        "ms": 3004,
+        "block": "0x1d7adb8",
+        "final": "0x1d77b4f",
+        "rpc": null,
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 0,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993863,
+        "ms": 3047,
+        "block": "0x1d7a3e4",
+        "final": "0x1d77b4f",
+        "rpc": null,
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 0,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993862,
+        "ms": 3521,
+        "block": "0x1d799ec",
+        "final": "0x1d77b4f",
+        "rpc": null,
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 1,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993861,
+        "ms": 3254,
+        "block": "0x1d79019",
+        "final": "0x1d77b4f",
+        "rpc": null,
+        "marginError": "ACCOUNT_UNAVAILABLE",
+        "eventError": "INDEX_DELAYED",
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 4,
+        "members": 4,
+        "writes": 0
+      }
+    ],
+    "proofCounters": [
+      {
+        "stamp": 1798158704765,
+        "ok": 0,
+        "ms": 5120,
+        "reason": "INSUFFICIENT_MARGIN"
+      },
+      {
+        "stamp": 1798158715002,
+        "ok": 0,
+        "ms": 7883,
+        "reason": "STALE_CANDLES"
+      },
+      {
+        "stamp": 1798158744621,
+        "ok": 1,
+        "ms": 9912,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798158819071,
+        "ok": 1,
+        "ms": 9772,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798158845744,
+        "ok": 1,
+        "ms": 9487,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798159089576,
+        "ok": 1,
+        "ms": 10105,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798159116665,
+        "ok": 0,
+        "ms": 4933,
+        "reason": "INSUFFICIENT_MARGIN"
+      },
+      {
+        "stamp": 1798159157437,
+        "ok": 1,
+        "ms": 9619,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798159198569,
+        "ok": 1,
+        "ms": 9718,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798159795827,
+        "ok": 0,
+        "ms": 4802,
+        "reason": "STALE_CANDLES"
+      },
+      {
+        "stamp": 1798159808186,
+        "ok": 1,
+        "ms": 9583,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798159839294,
+        "ok": 0,
+        "ms": 4934,
+        "reason": "INSUFFICIENT_MARGIN"
+      },
+      {
+        "stamp": 1798159867441,
+        "ok": 1,
+        "ms": 9938,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798159913270,
+        "ok": 0,
+        "ms": 8252,
+        "reason": "STALE_CANDLES"
+      },
+      {
+        "stamp": 1798159993997,
+        "ok": 0,
+        "ms": 5293,
+        "reason": "INSUFFICIENT_MARGIN"
+      },
+      {
+        "stamp": 1798160066063,
+        "ok": 1,
+        "ms": 10672,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798160123410,
+        "ok": 1,
+        "ms": 10564,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798160341642,
+        "ok": 1,
+        "ms": 9446,
+        "reason": "PRODUCED"
+      },
+      {
+        "stamp": 1798160365526,
+        "ok": 0,
+        "ms": 4785,
+        "reason": "INSUFFICIENT_MARGIN"
+      }
+    ],
+    "windowAtExport": [
+      {
+        "chain": 99901,
+        "samples": 1,
+        "missing": 863,
+        "complete_reads": 1,
+        "degraded": 0,
+        "recovered": null,
+        "mean_ms": 3189,
+        "p95_ms": 3189,
+        "four_members": 1,
+        "checkpoints": 0,
+        "native_reports": 0,
+        "service_versions": 1,
+        "safety_generations": 1,
+        "proof_requests": 0,
+        "proofs_issued": null,
+        "proof_mean_ms": null,
+        "proof_p95_ms": null,
+        "first_report": "2026-12-25 01:05:13",
+        "last_report": "2026-12-25 01:05:13"
+      }
+    ]
+  },
+  "testnet": {
+    "baseline": {
+      "block": {
+        "time": 1798157010000,
+        "height": 38102320,
+        "tag": "0x2456530",
+        "hash": "0x21b3f0c97f1061c85eda9edfb38066f7ee9da2e823a38f17a2f991afedd463bb",
+        "chain": 99801
+      },
+      "arb": {
+        "height": "38102320",
+        "id": "99801",
+        "version": "116",
+        "parent": "0x676e2b082e6eb6c95bd19bc60c2d52017fe778a3733c4703a0454ddde6b57152"
+      },
+      "state": {
+        "vault": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+        "paused": true,
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "1",
+        "revision": "5",
+        "minMargin": "10000000",
+        "margin": "0",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "position": "0",
+        "economicExposure": "0"
+      }
+    },
+    "onchain": {
+      "chain": 99801,
+      "block": {
+        "time": 1798158770000,
+        "height": 38105641,
+        "tag": "0x2457229",
+        "hash": "0x59cc4a18d4280ae6459bccc2fedd5bd2e083b63af8a8c2e092a5a91828859dd3",
+        "chain": 99801
+      },
+      "arb": {
+        "height": "38105641",
+        "id": "99801",
+        "version": "116",
+        "parent": "0xf753d2dcff240075249e4931d8171dac2d910e9660c6ee7b26cb4538c424a112"
+      },
+      "expectedRuntime": {
+        "amm": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+        "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+        "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+      },
+      "treasury": {
+        "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "native": "16956400194040000",
+        "base": {
+          "balance": "1000000000000000",
+          "allowance": "0",
+          "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+        },
+        "quote": {
+          "balance": "15000000",
+          "allowance": "0",
+          "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d"
+        },
+        "gasPrice": "100000000",
+        "nonce": 25,
+        "pending": 25
+      },
+      "probeUnits": {
+        "WHYPE": "1000000000000",
+        "USDC": "1000"
+      },
+      "writes": 0,
+      "simulationOnly": true,
+      "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+      "state": {
+        "base": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+        "usd": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+        "unit": "1000000000000000000",
+        "target": "4000000000000000",
+        "maxSize": "500000000000000",
+        "treasury": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+        "guardian": "0xBBE4Bf2D53A4A752c0eF21573FA0162BddafCD12",
+        "recoveryAdmin": "0x698717129dDD6Ea853802a8927E4a590710655D6",
+        "reporter": "0x2d9c30b9BF8804f7f5F460dd813b3fAAFdf463e8",
+        "verifier": "0x29372e8Ca6CE268a20a3ED3b0b6FAC4F4BB4fa33",
+        "proofs": "0x24CDa32933878143D7D9cE55C4084E724fe27889",
+        "hedgeMandate": "0x495345867327EDC68116497b1e2fF46C788364B0",
+        "roleEpoch": "1",
+        "paused": true,
+        "proposedTreasury": "0x0000000000000000000000000000000000000000",
+        "revision": "5",
+        "minInventory": "0",
+        "maxInventory": "10000000000000000",
+        "maxGrossExposure": "20000000000000000",
+        "maxSkew": "6000000000000000",
+        "dailyVolumeLimit": "2000000000000000",
+        "dailyVolume": "0",
+        "volumeDay": "0",
+        "FEE": "10",
+        "economicExposure": "0",
+        "referenceTime": "0",
+        "referencePrice": "0",
+        "lastHyperHeight": "0",
+        "vault": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "marketId": "0x6b2a4c9e60888033ea17b1995dc08f61cd7b000284f975a2ec6ea55d661f157c",
+        "MAX_AGE": "300",
+        "reconciler": "0x1F10CC82F0007430D6C9dddfabAd0CAb54cDE383",
+        "witness": "0xCA54803244EB16Ad50e5C1dBEeef5Bad2Ec8f8c4",
+        "operator": "0x0000000000000000000000000000000000000000",
+        "position": "0",
+        "positionAt": "0",
+        "dailyLimit": "2000000000000000",
+        "dailyUsed": "0",
+        "marginAt": "0",
+        "margin": "0",
+        "positionFresh": false,
+        "riskBreach": true,
+        "marginFresh": false,
+        "riskConfigured": true,
+        "nativeAligned": true,
+        "marginDeficit": true,
+        "minMargin": "10000000",
+        "maxPosition": "10000000000000000",
+        "maxResidual": "5000000000000000",
+        "epoch": "1",
+        "lastObservation": "0",
+        "firstAt": "0",
+        "sequence": "1",
+        "pending": "0",
+        "active": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "expiry": "0",
+        "maxOrder": "0",
+        "maxAge": "300",
+        "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+        "market": "0x6b2a4c9e60888033ea17b1995dc08f61cd7b000284f975a2ec6ea55d661f157c",
+        "mandate": "0x495345867327EDC68116497b1e2fF46C788364B0"
+      },
+      "calls": {
+        "resume": {
+          "gas": "51828",
+          "estimatedWei": "5182800000000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "pause": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "wrap": {
+          "gas": "40982",
+          "estimatedWei": "4098200000000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "unwrap": {
+          "gas": "50645",
+          "estimatedWei": "5064500000000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "approveWHYPE": {
+          "gas": "54286",
+          "estimatedWei": "5428600000000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "depositWHYPE": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "withdrawWHYPE": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "approveUSDC": {
+          "gas": "57235",
+          "estimatedWei": "5723500000000",
+          "result": "ETH_CALL_ONLY"
+        },
+        "depositUSDC": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "withdrawUSDC": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "quoteSell": {
+          "result": "REVERT",
+          "reason": "Error",
+          "decoded": "stale"
+        },
+        "guardOnlyAtomicSell": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "quoteBuy": {
+          "result": "REVERT",
+          "reason": "Error",
+          "decoded": "stale"
+        },
+        "guardOnlyAtomicBuy": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        },
+        "guardOnlyReconciliation": {
+          "result": "REVERT",
+          "reason": "EnforcedPause"
+        }
+      }
+    },
+    "quorum": {
+      "epoch": 1,
+      "generation": 0,
+      "active": false,
+      "grant": null,
+      "expires": null,
+      "members": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ],
+      "chain": 99801,
+      "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+      "ready": true,
+      "mode": "CONTINUOUS_PUBLIC",
+      "automatic": false,
+      "broadcast": false,
+      "operator": false,
+      "marketPolicy": {
+        "continuous": true,
+        "id": "0x2ea6f1537d45b65dc97e00571230e8dc27417409c7ff8e3323bffb9c6e86f3ea",
+        "enabled": true,
+        "serial": 1,
+        "epoch": 1,
+        "maxSize": "500000000000000",
+        "roleEpoch": "1"
+      },
+      "automaticProofs": true,
+      "standalonePermitActive": false,
+      "execution": "TRADER_WALLET",
+      "positionUpdate": "IN_SWAP"
+    },
+    "dedicatedLedger24h": {
+      "now": 1798159392776,
+      "network": "testnet",
+      "user": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "count": 0,
+      "transfers": 0
+    },
+    "history": {
+      "chain": 99801,
+      "network": "testnet",
+      "planHash": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+      "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "asOf": 1798160341174,
+      "writes": 0,
+      "events": [],
+      "finalizedRows": 12,
+      "periods": {
+        "1h": 7,
+        "6h": 12,
+        "24h": 12
+      },
+      "pricedRows": 12,
+      "bounds": [
+        {
+          "stamp": 1798155010000,
+          "height": 38098277,
+          "hash": "0x716f7f5700f5ebf8b564d7f7da5c726dc3e7a4de9f5f5efc8c4a05a264e599a8",
+          "body": {
+            "unit": "1000000000000000000",
+            "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+            "chain": 99801,
+            "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+            "height": 38098277,
+            "hash": "0x716f7f5700f5ebf8b564d7f7da5c726dc3e7a4de9f5f5efc8c4a05a264e599a8",
+            "revision": "5",
+            "sequence": "1",
+            "base": {
+              "reserves": "0",
+              "available": "0",
+              "fees": "0",
+              "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234"
+            },
+            "quote": {
+              "reserves": "0",
+              "available": "0",
+              "fees": "0",
+              "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2"
+            },
+            "finalHeight": 38101818,
+            "finalHash": "0x376b9db940fd6ca15f0ff3a6075e073d310893e69e6d63ffc158cf8d18d7a478",
+            "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+            "position": "0",
+            "free": "0",
+            "inventory": "0",
+            "observedAt": 1798155010131,
+            "net": "0",
+            "ratioBps": null,
+            "accounting": null,
+            "noHypeFills24h": true,
+            "prices": {
+              "asset": "HYPE",
+              "index": 135,
+              "szDecimals": 2,
+              "hyperChain": 998,
+              "block": "0x45c141e",
+              "hash": "0x94d3569776c07c417ddfe82fd554aec653b2876b8d237f7736886c9b19427120",
+              "time": 1798155010000,
+              "infoAt": 1798155010823,
+              "mark": "49766000000000000000",
+              "oracle": "110010000000000000000",
+              "externalMark": "49766000000000000000",
+              "externalOracle": "110010000000000000000",
+              "funding": "0",
+              "divergenceBps": 5477,
+              "agree": true,
+              "validSpread": false,
+              "sameEconomicSource": true
+            },
+            "indicative": {
+              "source": "Hyperliquid Info",
+              "crossCheck": "HyperEVM L1Read",
+              "received": 1798155010823,
+              "started": 1798155010000,
+              "mark18": "49766000000000000000",
+              "value": "0",
+              "tradeSpreadOK": false
+            }
+          }
+        },
+        {
+          "stamp": 1798158910000,
+          "height": 38105952,
+          "hash": "0x17e9ac04ec34fa9092c8e84fea106367853b37c6f4b4f317b69016e9509ef583",
+          "body": {
+            "unit": "1000000000000000000",
+            "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+            "chain": 99801,
+            "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+            "height": 38105952,
+            "hash": "0x17e9ac04ec34fa9092c8e84fea106367853b37c6f4b4f317b69016e9509ef583",
+            "revision": "5",
+            "sequence": "1",
+            "base": {
+              "reserves": "0",
+              "available": "0",
+              "fees": "0",
+              "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234"
+            },
+            "quote": {
+              "reserves": "0",
+              "available": "0",
+              "fees": "0",
+              "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2"
+            },
+            "finalHeight": 38107136,
+            "finalHash": "0x9348ec7ad9674d3b0680c9eff7f2f0b17d15ed327c1bab7bf9c7b65d1cd072ac",
+            "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+            "native": {
+              "chain": 99801,
+              "observedAt": 1798158910774,
+              "source": "Elysium EL1Read",
+              "asset": 135,
+              "block": "0x2457360",
+              "hash": "0x17e9ac04ec34fa9092c8e84fea106367853b37c6f4b4f317b69016e9509ef583",
+              "state": "PINNED",
+              "height": "826963371",
+              "ms": "1798158910328",
+              "age": "205",
+              "blocks": "0",
+              "epoch": "0",
+              "arb": "38105952",
+              "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+              "szDecimals": 2,
+              "mark18": "47522000000000000000",
+              "oracle18": "120000000000000000000",
+              "bid18": "46363000000000000000",
+              "ask18": "47409000000000000000",
+              "position": "0",
+              "free": "0",
+              "used": "0",
+              "equity": "0",
+              "paidFunding": null,
+              "spreadOK": false,
+              "gapBps": "6040"
+            },
+            "position": "0",
+            "free": "0",
+            "inventory": "0",
+            "observedAt": 1798158910022,
+            "net": "0",
+            "ratioBps": null,
+            "accounting": {
+              "stamp": 1798158910115,
+              "at": 1798158910174,
+              "mode": "default",
+              "registered": false,
+              "isolatedOnly": true,
+              "maxLeverage": 10,
+              "spotFree": "0",
+              "free": "0",
+              "equity": "0",
+              "used": "0",
+              "maintenance": "0",
+              "perp": "0",
+              "unrealized18": "0",
+              "funding24h18": "0"
+            },
+            "noHypeFills24h": true,
+            "prices": {
+              "asset": "HYPE",
+              "index": 135,
+              "szDecimals": 2,
+              "hyperChain": 998,
+              "block": "0x45c239b",
+              "hash": "0xd5550e5e414d6edbda84f46c4eee42f6e32d4f0411fc77705c568ceac41f1e8b",
+              "time": 1798158910000,
+              "infoAt": 1798158910757,
+              "mark": "47537000000000000000",
+              "oracle": "120000000000000000000",
+              "externalMark": "47522000000000000000",
+              "externalOracle": "120000000000000000000",
+              "funding": "0",
+              "divergenceBps": 6039,
+              "agree": true,
+              "validSpread": false,
+              "sameEconomicSource": true
+            },
+            "indicative": {
+              "source": "Hyperliquid Info",
+              "crossCheck": "HyperEVM L1Read",
+              "received": 1798158910757,
+              "started": 1798158910000,
+              "mark18": "47537000000000000000",
+              "value": "0",
+              "tradeSpreadOK": false
+            }
+          }
+        }
+      ]
+    },
+    "screenshotBlock": {
+      "height": 38109127,
+      "hash": "0x8eafe1087106714b5b9b1adb66616f420cf06094e28314ab3166a102343b4bdf",
+      "paused": true,
+      "base": "0",
+      "quote": "0"
+    },
+    "referenceAvailable": false,
+    "localOnly": {
+      "publicWrites": 0,
+      "anvil": [
+        {
+          "mode": "buy",
+          "gas": 491737,
+          "signatures": 4,
+          "sequence": "3"
+        },
+        {
+          "mode": "sell",
+          "gas": 491661,
+          "signatures": 4,
+          "sequence": "4"
+        },
+        {
+          "mode": "reconcile",
+          "gas": 344597,
+          "signatures": 2,
+          "sequence": "5"
+        },
+        {
+          "mode": "publicBuy",
+          "gas": 491728,
+          "signatures": 4,
+          "sequence": "6"
+        },
+        {
+          "mode": "publicSell",
+          "gas": 491690,
+          "signatures": 4,
+          "sequence": "7"
+        }
+      ]
+    },
+    "cursor": [
+      {
+        "chain": 99801,
+        "height": 38107590,
+        "hash": "0x17790276db2fd538e3a12be5aff55e7299bdf727b147edf4fd9d4914244f54c5"
+      }
+    ],
+    "readOnlySample": {
+      "stamp": 1798159810001,
+      "head": {
+        "number": "0x2457b28",
+        "hash": "0xc7eb29227af2b5ddf4018371aa0e1e53bc3c54cf6b5950f6d4ed002d375e2300",
+        "timestamp": "0x6b2dbdc3"
+      },
+      "finalized": {
+        "number": "0x2457800",
+        "hash": "0x9348ec7ad9674d3b0680c9eff7f2f0b17d15ed327c1bab7bf9c7b65d1cd072ac",
+        "timestamp": "0x6b2dbc7a"
+      },
+      "prices": {
+        "asset": "HYPE",
+        "index": 135,
+        "szDecimals": 2,
+        "hyperChain": 998,
+        "block": "0x45c272e",
+        "hash": "0x839d834fd5f394e90e1f78dbf88464a12af37978426cba923426e345fd9b1e1f",
+        "time": 1798159810000,
+        "infoAt": 1798159810689,
+        "mark": "46572000000000000000",
+        "oracle": "120000000000000000000",
+        "externalMark": "46572000000000000000",
+        "externalOracle": "120000000000000000000",
+        "funding": "0",
+        "divergenceBps": 6119,
+        "agree": true,
+        "validSpread": false,
+        "sameEconomicSource": true
+      },
+      "management": {
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "stamp": 1798159822916,
+        "accounting": {
+          "stamp": 1798159810125,
+          "at": 1798159810094,
+          "mode": "default",
+          "registered": false,
+          "isolatedOnly": true,
+          "maxLeverage": 10,
+          "spotFree": "0",
+          "free": "0",
+          "equity": "0",
+          "used": "0",
+          "maintenance": "0",
+          "perp": "0",
+          "unrealized18": "0",
+          "funding24h18": "0"
+        },
+        "net": "0",
+        "projected": "0",
+        "pending": "0",
+        "floor": "10000000",
+        "free": "0",
+        "deficit": "10000000",
+        "initialMarginLowerBound": "0",
+        "requiredLowerBound": "10000000",
+        "hedge": {
+          "lot": "10000000000000000",
+          "quantity": "0",
+          "notional": "0",
+          "minimum": "10000000",
+          "reason": "FLAT",
+          "delta": "0"
+        },
+        "fundingRate18": "0",
+        "dedicatedAuthorized": 0,
+        "flags": [
+          "MARKET_PAUSED",
+          "OPERATOR_REVOKED",
+          "PRICE_CHECK",
+          "RECONCILE_POSITION",
+          "INSUFFICIENT_MARGIN",
+          "NATIVE_PRICE_DIVERGENCE",
+          "FLAT",
+          "PRICE_DIVERGENCE",
+          "ACCOUNT_UNCONFIRMED",
+          "NO_AUTHORIZED_CAPITAL"
+        ],
+        "financialWrites": 0
+      },
+      "native": {
+        "chain": 99801,
+        "observedAt": 1798159811640,
+        "source": "Elysium EL1Read",
+        "asset": 135,
+        "block": "0x2457b2c",
+        "hash": "0xaeadbe1046b885b2652b34af5f6a7b2a31fa90bf7675bf7d2e54ddd651d9586a",
+        "state": "PINNED",
+        "height": "826977251",
+        "ms": "1798159813470",
+        "age": "324",
+        "blocks": "0",
+        "epoch": "0",
+        "arb": "38107948",
+        "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+        "szDecimals": 2,
+        "mark18": "46572000000000000000",
+        "oracle18": "120000000000000000000",
+        "bid18": "45913000000000000000",
+        "ask18": "47229000000000000000",
+        "position": "0",
+        "free": "0",
+        "used": "0",
+        "equity": "0",
+        "paidFunding": null,
+        "spreadOK": false,
+        "gapBps": "6119"
+      },
+      "controls": {
+        "stopped": 1,
+        "emergency_stop": 0,
+        "generation": 1
+      },
+      "publicSwaps": {
+        "configured": true,
+        "members": 4,
+        "serial": 1,
+        "sequence": "1",
+        "position": "REFRESH_IN_SWAP",
+        "broadcast": false
+      }
+    },
+    "observations": [
+      {
+        "slot": 5993869,
+        "ms": 25421,
+        "block": "0x24582ff",
+        "final": "0x245802c",
+        "rpc": null,
+        "marginError": "UNVERIFIED_OBSERVATION",
+        "crossCheck": "EXTERNAL_ONLY",
+        "historyChecked": 2,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993868,
+        "ms": 6672,
+        "rpc": "RPC_THROTTLED",
+        "marginError": "UNVERIFIED_OBSERVATION",
+        "crossCheck": "EXTERNAL_ONLY",
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993867,
+        "ms": 11933,
+        "block": "0x2457d6e",
+        "final": "0x2457800",
+        "rpc": null,
+        "eventError": "INDEX_DELAYED",
+        "crossCheck": "NATIVE_PRICE_DIVERGENCE",
+        "historyChecked": 0,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993866,
+        "ms": 16006,
+        "block": "0x2457b28",
+        "final": "0x2457800",
+        "rpc": null,
+        "eventError": "INDEX_DELAYED",
+        "crossCheck": "NATIVE_PRICE_DIVERGENCE",
+        "historyChecked": 2,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993865,
+        "ms": 6557,
+        "rpc": "RPC_UNAVAILABLE",
+        "marginError": "UNVERIFIED_OBSERVATION",
+        "crossCheck": "NATIVE_UNPAIRED",
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993864,
+        "ms": 7540,
+        "rpc": "RPC_UNAVAILABLE",
+        "marginError": "UNVERIFIED_OBSERVATION",
+        "crossCheck": "NATIVE_UNPAIRED",
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993863,
+        "ms": 15660,
+        "block": "0x2457360",
+        "final": "0x24570df",
+        "rpc": null,
+        "eventError": "INDEX_DELAYED",
+        "crossCheck": "NATIVE_PRICE_DIVERGENCE",
+        "historyChecked": 2,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993862,
+        "ms": 12686,
+        "block": "0x2457129",
+        "final": "0x2456a26",
+        "rpc": null,
+        "crossCheck": "NATIVE_PRICE_DIVERGENCE",
+        "historyChecked": 0,
+        "members": 4,
+        "writes": 0
+      },
+      {
+        "slot": 5993861,
+        "ms": 15302,
+        "block": "0x2456ecb",
+        "final": "0x2456a26",
+        "rpc": null,
+        "marginError": "ACCOUNT_UNAVAILABLE",
+        "eventError": "INDEX_DELAYED",
+        "crossCheck": "NATIVE_PRICE_DIVERGENCE",
+        "historyChecked": 3,
+        "members": 4,
+        "writes": 0
+      }
+    ],
+    "proofCounters": [
+      {
+        "stamp": 1798158730197,
+        "ok": 0,
+        "ms": 7513,
+        "reason": "RPC_KINETIQ_CODE_UNAVAILABLE"
+      },
+      {
+        "stamp": 1798158876182,
+        "ok": 0,
+        "ms": 9618,
+        "reason": "MARKET_PAUSED"
+      },
+      {
+        "stamp": 1798159132268,
+        "ok": 0,
+        "ms": 11067,
+        "reason": "MARKET_PAUSED"
+      },
+      {
+        "stamp": 1798159826666,
+        "ok": 0,
+        "ms": 9655,
+        "reason": "MARKET_PAUSED"
+      },
+      {
+        "stamp": 1798160379094,
+        "ok": 0,
+        "ms": 8427,
+        "reason": "MARKET_PAUSED"
+      },
+      {
+        "stamp": 1798160393961,
+        "ok": 0,
+        "ms": 12743,
+        "reason": "MARKET_PAUSED"
+      }
+    ],
+    "windowAtExport": [
+      {
+        "chain": 99801,
+        "samples": 1,
+        "missing": 863,
+        "complete_reads": 0,
+        "degraded": 1,
+        "recovered": 0,
+        "mean_ms": 25421,
+        "p95_ms": 25421,
+        "four_members": 1,
+        "checkpoints": 0,
+        "native_reports": 0,
+        "service_versions": 1,
+        "safety_generations": 1,
+        "proof_requests": 0,
+        "proofs_issued": null,
+        "proof_mean_ms": null,
+        "proof_p95_ms": null,
+        "first_report": "2026-12-25 01:05:35",
+        "last_report": "2026-12-25 01:05:35"
+      }
+    ]
+  }
+}
