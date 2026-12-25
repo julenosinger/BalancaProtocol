@@ -39,7 +39,7 @@ function observer(p,request=fetch,now=Date.now){
  check(source?.network.chain===p.chain&&source.hyper.chain===p.source.chain&&source.index===p.source.asset,'WRONG_CHAIN')
  const post=async payload=>{
   const r=await request(source.network.infoURL,{method:'POST',headers:{'content-type':'application/json'},credentials:'omit',
-   redirect:'error',signal:AbortSignal.timeout(6000),body:JSON.stringify({...payload,user:p.roles.account})})
+   redirect:'manual',signal:AbortSignal.timeout(6000),body:JSON.stringify({...payload,user:p.roles.account})})
   check(r.ok&&!r.redirected,'HYPER_RPC_UNAVAILABLE')
   const raw=await r.text()
   check(raw.length<=1048576,'INCOMPLETE_FILLS')

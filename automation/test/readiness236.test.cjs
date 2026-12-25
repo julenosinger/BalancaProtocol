@@ -219,3 +219,43 @@ for(const error of ['L1_PRICE_CHANGED','STALE_CANDLES','INSUFFICIENT_MARGIN']){
   }
  })
 }
+const Venue=require('../activation21/capital236.cjs')
+const E=require('../../vault/node_modules/ethers')
+for(const [net,p] of Object.entries(plans)){
+ const user=p.roles.account,ref=p.chain+'/'+p.planHash+'/'+user+'/grant/1'
+ const intent={ref,amount:'10000000',user,toPerp:true,chain:p.source.chain}
+ const a=Venue.action(p,intent,now,now)
+ test('236 '+net+' segregated spot to perps action uses exact Q6, signer and venue domain',async()=>{
+  assert.equal(a.hyperliquidChain,net==='mainnet'?'Mainnet':'Testnet')
+  assert.equal(a.type,'usdClassTransfer')
+  assert.equal(a.amount,'10.0')
+  assert.equal(a.toPerp,true)
+  assert.equal(a.signatureChainId,'0x66eee')
+  assert.equal(Venue.action(p,{...intent,amount:'10000001'},now,now).amount,'10.000001')
+  const wallet=E.Wallet.createRandom()
+  const signature=E.Signature.from(await wallet.signTypedData(Venue.domain,Venue.types,a))
+  const body=Venue.signedEnvelope(wallet.address,a,signature)
+  assert.deepEqual(Object.keys(body),['action','nonce','signature'])
+  assert.throws(()=>Venue.signedEnvelope(user,a,signature),/CAPITAL_SIGNATURE/)
+  assert.throws(()=>Venue.signedEnvelope(wallet.address,{...a,toPerp:false},signature),/CAPITAL_SIGNATURE/)
+  assert.throws(()=>Venue.action(p,{...intent,user:p.roles.treasury},now,now),/CAPITAL_INTENT/)
+  assert.throws(()=>Venue.action(p,{...intent,toPerp:false},now,now),/CAPITAL_INTENT/)
+  assert.throws(()=>Venue.action(p,intent,now,now+15000),/CAPITAL_INTENT/)
+  assert.throws(()=>Venue.action(p,{...intent,ref:'wrong'},now,now),/CAPITAL_INTENT/)
+ })
+ test('236 '+net+' credit requires matching canonical finality, exact ledger delta and a unique receipt',async()=>{
+  const proof={ref,user,chain:p.source.chain,asset:'USDC',credit:'10000000',destination:'perps',canonical:true,finalized:true,time:now,hash:h}
+  const row={time:now,hash:h,delta:{type:'accountClassTransfer',usdc:'10.000000',toPerp:true}}
+  const ok=await Venue.ledger(p,now-1,now+1,async(url,c)=>{
+   assert.equal(url,require('../networks.cjs').profiles[net].network.infoURL)
+   assert.equal(c.redirect,'manual')
+   assert.deepEqual(JSON.parse(c.body),{type:'userNonFundingLedgerUpdates',user,startTime:now-1,endTime:now+1})
+   return Response.json([row])
+  })
+  assert.equal(Venue.acceptedCredit(p,ref,proof,ok),proof)
+  for(const bad of [{user:p.roles.witness},{credit:'9999999'},{canonical:false},{finalized:false},{hash:end},{destination:'spot'}])
+   assert.equal(Venue.acceptedCredit(p,ref,{...proof,...bad},ok),null)
+  for(const rows of [[],[row,row],[{...row,delta:{...row.delta,toPerp:false}}],[{...row,delta:{...row.delta,type:'deposit'}}]])
+   assert.equal(Venue.acceptedCredit(p,ref,proof,rows),null)
+ })
+}
