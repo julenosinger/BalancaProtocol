@@ -30,9 +30,20 @@ function mount({context,manifest,after,lock,update}){
   return {c,account,provider,signal,plan:s?.plan,paint,valid:()=>c&&id===run&&c===network&&from===account&&
    provider===window.ethereum&&selection==='V5'&&!signal.aborted&&!busy&&tab==='readTab'}
  },read,execute)
- let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote
+ let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote,sized
+ const pay=require('./payment236.cjs')
+ function input(){
+  if(selection!=='V5')return panel.input()
+  const view=context().view,buy=$('forgeDirection').value==='buy',text=$('forgeSize').value
+  const key=[network?.chain,from,buy,text,view?.market?.address].join('/')
+  if(sized?.key===key)return sized.order
+  ensure(view?.chain===network?.chain,'Waiting for the selected V5 network.')
+  const order=pay.input(text,buy,view)
+  sized={key,order}
+  return order
+ }
  function cancelQuote(){
-  clearTimeout(quoteTimer);quoteEpoch++;atomicQuote=null;panel.clear()
+  clearTimeout(quoteTimer);quoteEpoch++;atomicQuote=sized=null;panel.clear()
  }
  function schedule(delay=650){
   clearTimeout(quoteTimer)
@@ -44,8 +55,14 @@ function mount({context,manifest,after,lock,update}){
    }
    try{
     if(from&&log().pending())return
-    panel.input()
-   }catch{return}
+    input()
+   }catch(e){
+    if(selection==='V5'&&$('forgeSize').value.trim()){
+     if(/Waiting|Fresh/.test(e.message))quoteTimer=setTimeout(refresh,3000)
+     if(tab==='tradeTab'){panel.reveal(false);put('v4Message',e.message)}
+    }
+    return
+   }
    // Only the existing read path can run without a user gesture. Preserve legacy handling.
    if(!context().verified||context().verified.pin===require('./forge-build.json'))execute('forgeQuote')
   }
@@ -409,7 +426,7 @@ function mount({context,manifest,after,lock,update}){
   }finally{following=false}
  }
  async function swapPlan(fresh,mode,who,signal,prior){
-  const {buy,size}=panel.input()
+  const payment=input(),{buy,size}=payment
   let q
   if(fresh.plan){
    const blockers=require('../automation/v5/readiness233.cjs').constraints(fresh,buy,size,context().view)
@@ -422,6 +439,8 @@ function mount({context,manifest,after,lock,update}){
     atomicQuote={key,proof}
    }
    q=await A.trade(fresh,who,buy,size,atomicQuote.proof)
+   const unspent=pay.bound(payment,q)
+   if(buy)Object.assign(q.detail,{'Maximum budget':fmt(payment.budget,6)+' USDC','Not spent':fmt(unspent,6)+' USDC'})
   }else q=await O.trade(fresh,who,buy,size,prior)
   ensure(Date.now()<q.until,'Quote expired. Request a fresh quote.')
   if(mode==='forgeQuote'){
@@ -438,7 +457,8 @@ function mount({context,manifest,after,lock,update}){
   }
   ensure(q.w.balance>=q.required,'Insufficient token balance.')
   if(fresh.plan){
-   if(mode==='approveSwap')return {...O.approval(fresh,who,q.v,q.w.allowance,q.required),until:q.until}
+   // An exact allowance is a separate transaction, never an extension of the proof.
+   if(mode==='approveSwap')return O.approval(fresh,who,q.v,q.w.allowance,q.required)
    ensure(q.w.allowance>=q.required,'Approval required.')
    return q
   }
@@ -489,7 +509,7 @@ function mount({context,manifest,after,lock,update}){
     proposal=view
    }
    if(quote&&!selection&&['testnet','mainnet'].includes(c.key)){
-    const {buy,size}=panel.input()
+    const payment=input(),{buy,size}=payment
     const view=await Swap.remote(c,buy,size,signal).catch(()=>null)
     if(!valid())return
     const st=view?.state
@@ -517,7 +537,7 @@ function mount({context,manifest,after,lock,update}){
     }
    }
    if(quote&&selection==='V5'&&!who){
-    const {buy,size}=panel.input()
+    const payment=input(),{buy,size}=payment
     const current=s&&s.b.time>Date.now()-15000?s:await read(c,signal)
     const reasons=require('../automation/v5/readiness233.cjs').constraints(current,buy,size,context().view)
     if(valid())put(target,'V5 · '+(reasons.length?reasons.join(' · '):'Connect a wallet for a trader-bound quote.'))
@@ -610,7 +630,13 @@ function mount({context,manifest,after,lock,update}){
     row=await navigator.locks.request(j.key,async()=>{
      ensure(valid()&&Date.now()<expires,'Review expired. Start a new review.')
      ensure(!j.pending(),'Submission pending. Recover it in Activity before making another transaction.')
-     const next=await prepare(p)
+     let next=await prepare(p)
+     if(next.p.proof&&(!R.current(next.p)||R.inclusionHeadroom(next.p)<8000)){
+      progress('Renewing short-lived proofs before opening your wallet')
+      await R.nextRound(next.p.proof,0,signal,progress,valid)
+      atomicQuote=null
+      next=await prepare()
+     }
      const original=await next.fresh.raw('eth_getBlockByNumber',[p.block.tag,false])
      ensure(original?.hash===p.block.hash&&next.fresh.b.height>=p.block.height,'Review block changed. Check canonical history.')
      changes=R.compare(p,next.p)
@@ -618,6 +644,7 @@ function mount({context,manifest,after,lock,update}){
      p=next.p;fresh=next.fresh
      if(changes)return null
      if(p.proof)await require('./reconcile234a.cjs').active(fresh,p.proof,signal)
+     if(p.proof)ensure(R.inclusionHeadroom(p)>5000,'Insufficient inclusion time. No transaction sent. Review a fresh proof.')
      const safe=()=>valid()&&R.current(p)&&(p.evidenceTime==null||Position.fresh(p.evidenceTime))
      ensure(safe(),'Evidence expired before wallet request. No transaction sent.')
      return L.dispatch({s:fresh,p,provider,log:j,valid:safe,handoff:TxReview.handoff})

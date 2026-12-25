@@ -31,15 +31,38 @@ async function release(c,signal){
  cache.set(c.chain,ref)
  return ref
 }
+const archives=new Map()
+function cacheHistory(c,raw,now=Date.now()){
+ const r=record(c.chain)
+ require('./market234.cjs').scope(c,raw)
+ check(raw.amm===r.history[0].to&&raw.asOf<=now+2000&&now-raw.asOf<180000&&Array.isArray(raw.history)&&
+  raw.history.length<=290,'Invalid history scope.')
+ const seen=new Set()
+ const history=raw.history.filter(row=>{
+  try{
+   const a=JSON.parse(row.body)
+   if(a.chain!==c.chain||a.plan!==r.planHash||a.amm!==raw.amm||a.account!==r.input.account||
+     a.base.token!==c.wrapped||a.quote.token!==c.usdc||!hash(a.hash)||!hash(a.finalHash)||a.finalHeight<a.height||
+     a.hash!==row.hash||row.height!==a.height||row.stamp>now||row.stamp<now-86400000||seen.has(a.height))return false
+   seen.add(a.height)
+   return true
+  }catch{return false}
+ })
+ const events=(raw.events||[]).filter(e=>hash(e.hash)&&hash(e.tx)&&Number.isSafeInteger(e.idx)&&Number.isSafeInteger(e.height))
+ if((archives.get(c.chain)?.asOf||0)<=raw.asOf)archives.set(c.chain,{amm:raw.amm,history,asOf:raw.asOf,events})
+}
 function project(view,row){
  const clean={...view,atomic:true,archive:null,controls:null,arb:null,error:null,market:null,nav:null,risk:null,finalityLag:null}
  if(!row||view.chain!==row.chain)return {...clean,position:null,free:null,orders:null,fills:null,matched:null,external:null,freshL1:false}
  if(view.observedAccount!==row.account&&view.external?.account!==row.account)Object.assign(clean,{position:null,free:null,orders:null,fills:null,matched:null,external:null,freshL1:false})
  const result=require('./operations.cjs').project({...clean,market:{address:row.address,account:row.account,height:0}},row)
+ const a=archives.get(row.chain)
+ const prior=a?.amm===row.address?a:null
+ const history=(prior?.history||[]).filter(h=>h.height<=row.height)
  const f=row.finalized
  const finalityLag=f&&hash(f.hash)&&f.height<=row.height&&f.time>0&&f.time<=row.stamp?(row.stamp-f.time)/1000:null
  return {...result,finalityLag,arb:row.arb,error:view.error,controls:view.controls,
-  archive:{history:[],events:[...(view.activity||[]),...(row.deploymentEvents||[])],cursors:[]}}
+  archive:{history,events:[...(prior?.events||[]).filter(e=>e.height<=row.height),...(view.activity||[]),...(row.deploymentEvents||[])],cursors:history.length?[{height:history[0].height}]:[]}}
 }
 async function fetchProof(s,trader,buy,size,signal){
  check(s.arb&&BigInt(s.arb.id)===BigInt(s.c.chain)&&BigInt(s.arb.height)===BigInt(s.b.height),'V5 · ArbSys anchor not confirmed. Refresh the market.')
@@ -82,4 +105,4 @@ async function trade(s,trader,buy,size,proof,clock=Date.now){
   Slippage:'0% · exact V5 bounds','Available reserve':fmt(out.available,out),Balance:fmt(w.balance,v),Allowance:fmt(w.allowance,v),
   'Evidence cutoff':new Date(until).toISOString(),'Inclusion deadline':new Date(limits.inclusionUntil).toISOString()}}
 }
-module.exports={deploymentEvents,selected,release,open,project,fetchProof,trade}
+module.exports={cacheHistory,deploymentEvents,selected,release,open,project,fetchProof,trade}

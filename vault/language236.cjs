@@ -1,0 +1,55 @@
+'use strict'
+// Opt-in Portuguese public labels. Keep transaction payloads, numbers,
+// identities, token symbols and wallet-provided strings verbatim.
+const pt={
+ 'Overview':'Visão geral','Unified Balance':'Saldo unificado','Liquidity':'Liquidez','Trading':'Negociação',
+ 'Risk':'Risco','Activity':'Atividade','Connect wallet':'Conectar carteira','Disconnect':'Desconectar',
+ 'Pool value':'Valor da pool','Pool Value':'Valor da pool','Strategy P&L':'Resultado da estratégia',
+ 'Net exposure':'Exposição líquida','Hedge ratio':'Cobertura','Strategy performance':'Desempenho da estratégia',
+ 'Hedge P&L':'Resultado do hedge','Hedge decision':'Decisão de hedge','View details ↗':'Ver detalhes ↗',
+ 'Hide details ↑':'Ocultar detalhes ↑','Swap':'Troca','You pay':'Você paga','You receive':'Você recebe',
+ 'Review swap':'Revisar troca','Review swap in wallet':'Revisar troca na carteira','Open':'Aberto',
+ 'Protocol settings':'Configurações do protocolo','Market status':'Estado do mercado','Available USDC':'USDC disponível',
+ 'Available WHYPE':'WHYPE disponível','Pool fee':'Taxa da pool','Mark / oracle':'Mark / oráculo','USDC budget':'Limite em USDC',
+ 'Only the signed input is spent':'Gasta-se apenas a entrada assinada','Reference price':'Preço de referência',
+ 'Gross value':'Valor bruto','Max swap':'Limite por troca','USDC maximum':'Máximo em USDC','WHYPE amount':'Valor em WHYPE',
+ 'Add Liquidity':'Adicionar liquidez','Remove Liquidity':'Retirar liquidez','Total Liquidity':'Liquidez total',
+ 'Available Liquidity':'Liquidez disponível','Committed Liquidity':'Liquidez comprometida',
+ 'WHYPE Reserve':'Reserva WHYPE','USDC Reserve':'Reserva USDC','Hedge Reserve':'Reserva de hedge','Pool Fee':'Taxa da pool',
+ 'Market Status':'Mercado','Wallet not connected':'Carteira desconectada','Direction':'Direção',
+ 'PropAMM swap':'Troca na PropAMM','Trader address':'Endereço do trader','Get contract quote':'Cotar no contrato',
+ 'Review approval':'Revisar aprovação','Review exact approval':'Revisar aprovação exata',
+ 'Allowance and swap require separate confirmations. Only the quoted input is requested. Changing the network cancels the review.':
+ 'A aprovação e a troca exigem confirmações separadas. Só o valor cotado será solicitado. Mudar de rede cancela a revisão.',
+ 'Paused':'Pausado','Refresh':'Atualizar','Contract':'Contrato','Wallet':'Carteira','Market':'Mercado','Trader':'Trader',
+ 'Available':'Disponível','Free margin':'Margem livre','Minimum margin':'Margem mínima','Current hedge':'Hedge atual',
+ 'Protection':'Proteção','Hedge position':'Posição de hedge','Risk overview':'Resumo do risco','Risk limits':'Limites de risco',
+ 'Open orders':'Ordens abertas','Gross exposure':'Exposição bruta','Residual exposure':'Exposição residual',
+ 'Market data quality':'Qualidade dos dados','Risk scenarios':'Cenários de risco','Target inventory':'Inventário alvo',
+ 'Observed position':'Posição observada','Network':'Rede','Assets':'Ativos','Balance':'Saldo',
+ 'Amount':'Quantidade','Allowance':'Permissão','Deposit':'Depósito','Withdraw':'Retirada','Block':'Bloco',
+ 'Transaction':'Transação','Event':'Evento','Details':'Detalhes','View':'Ver','Open in explorer ↗':'Abrir no explorador ↗',
+ 'Indicative':'Indicativo','Min received':'Mínimo recebido','Estimated receive':'Recebimento estimado',
+ 'Pool':'Pool','Network fee':'Taxa da rede','Output':'Saída','Input':'Entrada','After deposit':'Após o depósito',
+ 'Market management':'Gestão do mercado','Estimated gas':'Gas estimado','Gas estimate':'Estimativa de gas',
+ 'Cancel':'Cancelar','History':'Histórico','Pending':'Pendente','Light':'Claro','Dark':'Escuro','System':'Sistema'
+}
+function translate(){
+ if(new URLSearchParams(location.search).get('lang')!=='pt')return
+ document.documentElement.lang='pt-BR'
+ const visit=n=>{
+  if(n.nodeType!==3||!n.parentElement||n.parentElement.closest('script,style,textarea,code,pre,input,option,[contenteditable],#txReview'))return
+  const name=n.data.trim()
+  if(Object.hasOwn(pt,name)&&pt[name]!==name)n.data=n.data.replace(name,pt[name])
+ }
+ const scan=n=>{
+  if(n.nodeType===3)return visit(n)
+  const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT)
+  while(w.nextNode())visit(w.currentNode)
+ }
+ scan(document.body)
+ new MutationObserver(rows=>{
+  for(const r of rows)if(r.type==='characterData')visit(r.target);else for(const node of r.addedNodes)scan(node)
+ }).observe(document.body,{subtree:true,childList:true,characterData:true})
+}
+module.exports={translate}

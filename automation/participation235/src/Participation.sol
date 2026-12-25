@@ -48,10 +48,15 @@ contract Participation is ReentrancyGuard {
         require(token.balanceOf(msg.sender) == (deposit ? wallet - n : wallet + n), "wallet delta");
     }
 
+    // Extension point for the isolated revenue ledger. Settle old units
+    // before changing ownership. No external callback or fund management.
+    function _accrue(address) internal virtual {}
+
     function join(uint128 max0, uint128 max1, uint256 minUnits, uint256 deadline) external nonReentrant {
         (uint256 n, uint256 a, uint256 b) = previewJoin(max0, max1);
         require(block.timestamp <= deadline && minUnits > 0 && n >= minUnits && a <= max0 && b <= max1, "bounds");
         require(base.balanceOf(address(this)) >= baseAssets && quote.balanceOf(address(this)) >= quoteAssets, "deficit");
+        _accrue(msg.sender);
         move(base, a, true);
         move(quote, b, true);
         baseAssets += a;
@@ -66,6 +71,7 @@ contract Participation is ReentrancyGuard {
         require(base.balanceOf(address(this)) >= baseAssets && quote.balanceOf(address(this)) >= quoteAssets, "deficit");
         (uint256 a, uint256 b) = previewExit(n);
         require(a >= min0 && b >= min1 && (a != 0 || b != 0), "minimum");
+        _accrue(msg.sender);
         units[msg.sender] -= n;
         supply -= n;
         baseAssets -= a;

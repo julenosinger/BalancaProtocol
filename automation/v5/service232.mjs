@@ -12,6 +12,7 @@ import M from './manual234a.cjs'
 import Pub from './public235.cjs'
 import Continuous from './continuous235a.cjs'
 const continuous=typeof CONTINUOUS235A!=='undefined'&&CONTINUOUS235A===true
+import Analytics from '../activation21/analytics236.cjs'
 import D from './failure235.cjs'
 const plan=S.release
 const cp=typeof MANUAL234A==='undefined'?null:MANUAL234A
@@ -172,7 +173,17 @@ export class V5Coordinator extends WorkerEntrypoint {
   }catch{return {error:'PAUSED_PROOF_DENIED'}}
   finally{for(const s of Object.values(sessions))s[Symbol.dispose]?.()}
  }
+ async analytics(){
+  F.check(continuous&&this.env.ENVIRONMENT===plan.network&&+this.env.CHAIN_ID===plan.chain,'WRONG_CHAIN')
+  return Analytics.history(this.env.DB,plan)
+ }
  async quote(req){
+  const started=Date.now(),value=await this.#collect(req)
+  if(continuous&&req?.publicGrant&&this.ctx?.waitUntil)
+   this.ctx.waitUntil(Analytics.metric(this.env.DB,plan.chain,started,value).catch(()=>{}))
+  return value
+ }
+ async #collect(req){
   try{
    const {store,state}=context(this.env,'coordinator')
    const pub=req.publicGrant,market=pub&&desk(this.env)

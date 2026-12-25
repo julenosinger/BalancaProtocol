@@ -15,6 +15,7 @@ const dashboard=Dashboard.mount(checkQuote)
 const Live=require('./live-view.cjs')
 const Atomic=require('./atomic232.cjs')
 const choseV5=()=>['testnet','mainnet'].includes($('netSelect').value)&&Atomic.selected(ChainRegistry.get($('netSelect').value))
+const historyAt=new Map()
 let publicView=null,reading='',direct=null,reserveRead=null
 const web=/^https?:$/.test(location.protocol)
 const stream=Live.connect({
@@ -23,6 +24,15 @@ const stream=Live.connect({
   if(v5){
    const V=require('./market234.cjs')
    const selected=()=>!signal.aborted&&c.key===$('netSelect').value&&Atomic.selected(c)&&!live&&!source&&!$('forgeManifest').files.length
+   if(Date.now()-(historyAt.get(c.chain)||0)>60000){
+    const token=Date.now()
+    historyAt.set(c.chain,token)
+    V.read(c,'history',signal).then(raw=>{
+     if(!selected()){historyAt.delete(c.chain);return}
+     Atomic.cacheHistory(c,raw)
+     if(direct&&publicView?.chain===c.chain){publicView=Atomic.project(publicView,direct);render()}
+    }).catch(()=>{if(historyAt.get(c.chain)===token)historyAt.set(c.chain,token-40000)})
+   }
    if(reserveRead?.chain===c.chain&&!reserveRead.signal.aborted){
     return await V.tape(c,signal)||{chain:c.chain,network:c.key,maySign:false,writes:0,lastError:'OBSERVER_UNAVAILABLE'}
    }
@@ -984,3 +994,5 @@ render()
 
 restore()
 startData()
+
+require('./language236.cjs').translate()

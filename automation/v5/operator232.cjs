@@ -76,7 +76,7 @@ function bookFills(plan,original,fills,info,external){
  return {filled,executedPosition:position+filled,exposure:original.exposure+filled,
   phase:!filled?'NO_FILL':filled===delta?'FILLED':'PARTIAL',requiresSettlement:true}
 }
-async function execute({plan:p,db,read,ownRead,readState,control,wallet,clock=Date.now,send,exchange,mode,gasCap,dailyLimit=1}){
+async function execute({plan:p,db,read,ownRead,readState,control,wallet,clock=Date.now,send,exchange,mode,gasCap,dailyLimit=1,minimumNotional}){
  const g=await control.get(),r=await control.policy(g.grant_id)
  const auth=async()=>{
   const current=await control.get(),terms=await control.policy(current.grant_id)
@@ -96,6 +96,7 @@ async function execute({plan:p,db,read,ownRead,readState,control,wallet,clock=Da
  check(+chain===p.chain&&base.hash===g.finalized_hash&&+base.number===+g.finalized_number&&+finalized.number>=+base.number&&
   nonce===pending&&BigInt(nonce)===BigInt(v.nonce)&&BigInt(gasPrice)>0n&&BigInt(gasPrice)<=BigInt(p.priceCapWei),'NONCE_OR_NETWORK')
  const z=order(p,v,s,t,clock())
+ if(minimumNotional!=null)check(abs(z.delta)*BigInt(v.minOut)>=minimumNotional*10n**30n,'BELOW_MIN_NOTIONAL')
  const tx={from:v.trader,to:p.mandate,value:'0x0',data:abi.encodeFunctionData('propose',[z.id,v.revision,z.delta])}
  const [sim,estimate]=await Promise.all([read('eth_call',[tx,'latest']),read('eth_estimateGas',[tx])])
  const gasLimit=BigInt(estimate)*12n/10n+1n,cost=gasLimit*BigInt(gasPrice)
@@ -120,7 +121,7 @@ async function execute({plan:p,db,read,ownRead,readState,control,wallet,clock=Da
 }
 // Require matching canonical finalized receipts before handing off an IOC.
 // Lost acknowledgements must be reconciled by client order id, never submitted twice.
-async function afterProposal({plan:p,db,control,views,readState,ownRead,exchange,clock=Date.now}){
+async function afterProposal({plan:p,db,control,views,readState,ownRead,exchange,clock=Date.now,minimumNotional}){
  const verify=async()=>{
   const g=await control.get(),v=validate(p,g,await control.policy(g.grant_id),clock())
   check(g.role==='operator'&&v.purpose==='HEDGE_IOC','NO_OPERATOR_GRANT')
@@ -142,6 +143,7 @@ async function afterProposal({plan:p,db,control,views,readState,ownRead,exchange
  const [s,{t}]=await Promise.all([readState(v.trader),ownRead()])
  check(+s.block.number>=+observations[0].receipt.blockNumber&&await exchange.ready(p.source.chain,p.roles.account),'EXECUTOR')
  const z=order(p,v,s,t,clock(),r.intent)
+ if(minimumNotional!=null)check(abs(z.delta)*BigInt(v.minOut)>=minimumNotional*10n**30n,'BELOW_MIN_NOTIONAL')
  check(await j.advance(r.phase,'IOC_UNCERTAIN',z.id,0,clock()),'DUPLICATE')
  check(JSON.stringify(await verify())===JSON.stringify(v),'GRANT_CHANGED')
  order(p,v,s,t,clock(),r.intent)

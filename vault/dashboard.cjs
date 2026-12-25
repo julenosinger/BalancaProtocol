@@ -39,12 +39,21 @@ function snapshotRow(row,s){
  }catch{ return }
 }
 function series(snapshot,archive,hours,now=Date.now()){
- const pool=[],hedge=[],cutoff=now-hours*3600000
+ const pool=[],hedge=[],quiet=[],net=[],coverage=[],cutoff=now-hours*3600000
  if(!snapshot)return {pool,hedge}
  for(const row of [...(archive?.history||[])].reverse()){
   const t=row?.stamp
   if(!Number.isSafeInteger(t)||t<cutoff||t>now||t<pool.at(-1)?.t)continue
   const data=snapshotRow(row,snapshot)
+  if(data?.plan){
+   for(const [k,points] of [['net',net],['ratioBps',coverage]]){
+    if(/^-?\d+$/.test(data[k])){
+     if(t===points.at(-1)?.t)points.pop()
+     points.push({t,value:BigInt(data[k])})
+    }
+   }
+   if(data.noHypeFills24h===true&&t!==quiet.at(-1)?.t)quiet.push({t,value:0n})
+  }
   const point=data?.nav??data?.indicative?.value
   if(point==null)continue
   // D1 is ordered by height descending. Keep the highest block in each second.
@@ -64,7 +73,8 @@ function series(snapshot,archive,hours,now=Date.now()){
   if(t===hedge.at(-1)?.t)hedge.at(-1).value=sum
   else hedge.push({t,value:sum})
  }
- return {pool,hedge}
+ if(!hedge.length&&quiet.length)hedge.push(...quiet)
+ return net.length||coverage.length?{pool,hedge,net,coverage}:{pool,hedge}
 }
 function valuation(s,now=Date.now()){
  if(!s)return {}
@@ -75,7 +85,7 @@ function valuation(s,now=Date.now()){
  const nav=fresh?s.summary.base.reserves*s.mark/s.unit+s.summary.quote.reserves:null
  return {nav,status,exposure,observed,fresh}
 }
-function plot(svg,points,dp,color,empty){
+function plot(svg,points,dp,color,empty,axis=dollars){
  const w=svg.clientWidth,h=svg.clientHeight
  svg.replaceChildren()
  if(!w||!h)return
@@ -97,7 +107,7 @@ function plot(svg,points,dp,color,empty){
    if(!ready)continue
    if(hi!==lo||i===2){
     const price=hi-(hi-lo)*BigInt(i)/4n
-    const label=dollars(price,dp)
+    const label=axis(price,dp)
     const short=label.length>9?new Intl.NumberFormat('en-US',{notation:'compact',maximumSignificantDigits:3}).format(Number(formatUnits(price,dp))):label
     const tick=draw('text',{x:1,y:y+4,style:'font-size:'+(w<440?10:11)+'px'},short)
     draw('title',{},label,tick)
@@ -107,6 +117,13 @@ function plot(svg,points,dp,color,empty){
     draw('text',{x:x0+(x1-x0)*i/4,y:h-6,'text-anchor':'middle'},t.toISOString().slice(11,16))
    }
   }
+ }
+ if(points.length===1){
+  const point=points[0],label=axis(point.value,dp)+' · Collecting history'
+  draw('circle',{cx:(x0+x1)/2,cy:(y0+y1)/2,r:mini?2:4,fill:color,'data-series':'observed'})
+  if(!mini)draw('text',{x:(x0+x1)/2,y:(y0+y1)/2+23,'text-anchor':'middle'},label)
+  draw('title',{},label+' · '+new Date(point.t).toISOString())
+  return
  }
  if(!ready){
   if(mini){
@@ -131,7 +148,7 @@ function plot(svg,points,dp,color,empty){
  draw('path',{d:path,stroke:color,'stroke-width':mini?1.6:2.3,fill:'none','stroke-linejoin':'round','data-series':'observed'})
  if(!mini){
   draw('circle',{cx:x1,cy,r:4,fill:color})
-  draw('title',{},dollars(lo,dp)+' to '+dollars(hi,dp)+' · '+points.length+' observations · UTC')
+  draw('title',{},axis(lo,dp)+' to '+axis(hi,dp)+' · '+points.length+' observations · UTC')
  }
 }
 function mount(checkQuote){
@@ -154,7 +171,7 @@ function mount(checkQuote){
   projection=current=archive=null;waiting=''
   $('deskAmount').value=''
   $('forgeSize').value=''
-  buy=false
+  buy=false;flip()
  }
  function clear(){
   resetQuote()
@@ -194,11 +211,12 @@ function mount(checkQuote){
   const ledger=projection?.market
   const history=ledger?{unit:10n**18n,summary:ledger,core:{coin:'HYPE',rows:projection.fills?.rows||[]}}:current
   const points=series(history,archive,hours)
-  if(ledger&&projection.nav!=null&&projection.freshInfo&&projection.stamp>=(points.pool.at(-1)?.t||0)&&
+  if(ledger&&!projection.atomic&&projection.nav!=null&&projection.freshInfo&&projection.stamp>=(points.pool.at(-1)?.t||0)&&
     Math.abs(ledger.stamp-projection.stamp)<=15000){
    if(projection.stamp===points.pool.at(-1)?.t)points.pool.pop()
    points.pool.push({t:projection.stamp,value:projection.nav})
   }
+  if(!points[selected])selected='pool'
   const pnl=projection?MarketView.realized(projection,hours):points.hedge.at(-1)?.value
   put('deskPnl',dollars(pnl,18))
   put('pnlScope',pnl!=null?' · Hedge fills':'')
@@ -209,17 +227,35 @@ function mount(checkQuote){
   const green='var(--green)',purple='var(--lilac)'
   plot($('deskPoolMini'),points.pool,6,green)
   plot($('deskPnlMini'),points.hedge,18,purple)
-  const desc=selected==='pool'?'Pool value · USDC including capital flows and indicative Hyperliquid marks':'Realized P&L · returned hedge fills only, before fees and funding'
+  const chart={net:['Net exposure · HYPE',18,(x,d)=>display(x,d,6)],coverage:['Hedge ratio · %',2,(x,d)=>display(x,d,2)+'%']}[selected]
+  const desc=chart?chart[0]:selected==='pool'?'Pool value · USDC including capital flows and indicative Hyperliquid marks':'Realized P&L · returned hedge fills only, before fees and funding'
   $('deskStrategyPlot').setAttribute('aria-label',desc+' · '+hours+'h · UTC')
-  plot($('deskStrategyPlot'),points[selected],selected==='pool'?6:18,selected==='pool'?green:purple,
+  plot($('deskStrategyPlot'),points[selected],chart?chart[1]:selected==='pool'?6:18,selected==='pool'?green:purple,
    projection&&!ledger?(projection.atomic?'V5 ledger pending':projection.key==='mainnet'?'No V4 deployment':'Pool data unavailable'):!history?waiting||'No verified market':
-   selected==='pool'?'Waiting for pool history':pnl===0n&&!points.hedge.length?'No settled fills':'Waiting for fill history')
+   selected==='pool'?'Waiting for pool history':pnl===0n&&!points.hedge.length?'No settled fills':'Waiting for fill history',chart?.[2])
+ }
+ for(const [id,metric,label] of [['deskExposure','net','Net exposure'],['deskRatio','coverage','Hedge ratio']]){
+  const el=$(id)
+  el.onclick=()=>{if(projection?.atomic){selected=metric;charts()}}
+  el.onkeydown=e=>{if(projection?.atomic&&['Enter',' '].includes(e.key)){e.preventDefault();el.click()}}
+  el.dataset.chartLabel=label
  }
  $('plotPool').onclick=()=>{selected='pool';charts()}
  $('plotHedge').onclick=()=>{selected='hedge';charts()}
  for(const b of $('deskPeriods').children)b.onclick=()=>{hours=parseInt(b.textContent);charts()}
  new ResizeObserver(charts).observe($('deskStrategyPlot'))
  function flip(){
+  const atomicBuy=projection?.atomic&&buy
+  const incoming=$(atomicBuy?'quoteBox':'baseBox').querySelector('div')
+  const outgoing=$(atomicBuy?'baseBox':'quoteBox').querySelector('div')
+  if(!$('deskAmount').parentNode.isSameNode(incoming)){
+   incoming.prepend($('deskAmount'));outgoing.prepend($('deskReceive'))
+  }
+  $('deskAmount').setAttribute('aria-label',atomicBuy?'You pay · USDC maximum':buy?'You receive · WHYPE':'You pay · WHYPE')
+  if(projection?.atomic){
+   $('forgeDirection').value=buy?'buy':'sell'
+   $('forgeSize').parentNode.firstChild.textContent=buy?'USDC maximum ':'WHYPE amount '
+  }else $('forgeSize').parentNode.firstChild.textContent='WHYPE amount '
   put('baseSide',buy?'You receive':'You pay')
   put('quoteSide',buy?'You pay':'You receive')
   const arrow=$('deskDownArrow')
@@ -250,11 +286,11 @@ function mount(checkQuote){
   const input=$('deskAmount').value.trim().replace(',','.')
   if(input)try{
    if(!/^\d+(?:\.\d{1,18})?$/.test(input)||input.length>70)throw Error()
-   n=parseUnits(input,18)
+   n=x.atomic?require('./payment236.cjs').input(input,buy,x).size:parseUnits(input,18)
    if(n<=0n)throw Error()
    q=MarketView.indicative(x,n,buy)
   }catch{invalid=true}
-  put('deskReceive',q?display(q.value,6,6):dash)
+  put('deskReceive',q?buy&&x.atomic?formatUnits(n,18):display(q.value,6,6):dash)
   const b=x.book,ref=buy?b?.ask:b?.bid
   const fee=s?.fee!=null?display(s.fee,2,2)+'%':dash
   const available=s?display(buy?s.base.available:s.quote.available,buy?18:6):dash
@@ -269,9 +305,14 @@ function mount(checkQuote){
    dt.textContent=name;dd.textContent=v;cost.append(dt,dd)
   }
   const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':x.atomic?'Check V5 quote':'Check V4 quote'
+  if(x.atomic&&buy&&q){
+   const dt=document.createElement('dt'),dd=document.createElement('dd')
+   dt.textContent='USDC budget';dd.textContent='Only the signed input is spent'
+   cost.append(dt,dd)
+  }
   put('deskRiskText',reason)
   const source=!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
-  put('liveQuoteStatus',invalid?'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':
+  put('liveQuoteStatus',invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':
    source+' · '+reason+' · No gas estimate')
   $('deskReceive').title=q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
  }
@@ -309,7 +350,22 @@ function mount(checkQuote){
   }
  }
  $('deskAmount').oninput=quoteInput
- $('deskDownArrow').onclick=()=>{buy=!buy;flip();quoteInput()}
+ $('deskDownArrow').onclick=()=>{
+  if(projection?.atomic)$('deskAmount').value=''
+  buy=!buy;flip();quoteInput()
+ }
+ $('forgeDirection').addEventListener('input',()=>{
+  if(!projection?.atomic)return
+  buy=$('forgeDirection').value==='buy'
+  $('deskAmount').value=$('forgeSize').value=''
+  flip();preview()
+ })
+ $('forgeSize').addEventListener('input',()=>{
+  if(!projection?.atomic)return
+  buy=$('forgeDirection').value==='buy'
+  $('deskAmount').value=$('forgeSize').value
+  flip();preview()
+ })
  $('deskReview').onclick=()=>{
   if(!current&&!projection&&!$('forgeManifest').files.length){settings();return}
   $('forgeDirection').value=buy?'buy':'sell'
@@ -329,6 +385,11 @@ function mount(checkQuote){
   for(const id of ['baseGlyph','swapGlyph'])put(id,'W')
   put('settingsNetwork',c.family+' '+c.name+' · Chain '+c.chain)
   put('marketState',s?s.paused?'Paused':'Open':x.key==='mainnet'?'Market data only':'Pool unavailable')
+  for(const id of ['deskExposure','deskRatio']){
+   const el=$(id)
+   if(x.atomic){el.tabIndex=0;el.setAttribute('role','button');el.title='Show history · '+el.dataset.chartLabel;el.style.cursor='pointer'}
+   else for(const a of ['role','tabindex','title','style'])el.removeAttribute(a)
+  }
   put('deskPool',dollars(x.nav,6))
   put('deskExposure',r?.net!=null?display(r.net,18)+' HYPE':dash)
   put('deskRatio',ratio!=null?display(ratio,2,2)+'%':r?.held===0n?'N/A':dash)

@@ -37,7 +37,7 @@ const runtime=require('../automation/v5/runtime234.cjs').reader()
 const code=buildSync({stdin:{contents:`import mainnetRelease from './automation/v5/mainnet-history234.json'
 import {center} from './worker/center234.mjs'
 import {serve} from './automation/status.mjs'
-import {v5market} from './worker/market234.mjs'
+import {archive236,v5market} from './worker/market234.mjs'
 const verifiedMarkets=${JSON.stringify(runtime)}
 import testnetRelease from './automation/v5/testnet-history233.json'
 import {guardianReceipt,feeReceipt} from './worker/guardian-receipt.cjs'
@@ -59,6 +59,7 @@ export default {async scheduled(event,env){await tick(env)},async fetch(req,env,
  if(path==='/api/v5/fee-receipt')return feeReceipt(req)
  if(['/api/v5/quorum','/api/v5/quorum/check','/api/v5/preflight','/api/v5/permit'].includes(path))return quorum(req,env,verifiedMarkets)
  if(path==='/api/v5/quote'||path==='/api/v5/reconcile')return atomicQuote(req,env,verifiedMarkets)
+ if(path==='/api/v5/history')return archive236(req,ctx,verifiedMarkets,env)
  if(path==='/api/v5/live'||path==='/api/v5/pool')return v5market(req,ctx,verifiedMarkets,env)
  if(path==='/api/v5/release'&&req.method==='GET'){
   const network=new URL(req.url).searchParams.get('network')

@@ -93,9 +93,26 @@ function explain(x){
   ORDER_PENDING:'Reconcile the pending mandate order first.',
   LIQUIDITY:'Insufficient available output reserves.',
   STALE_CANDLES:'The last six closed market candles are unavailable.',
+  RPC_UNAVAILABLE:'RPC unavailable. The read will retry without submitting a transaction.',
+  STATE_CHANGED:'Sequence or revision changed. Request a fresh quote.',
+  STALE_BLOCK:'The RPC returned an old block. Refreshing evidence.',
+  MARKET_PAUSED:'Market paused. No executable swap is possible until it reopens.',
+  INVENTORY:'The projected inventory breaches a contract limit. Reduce the amount.',
+  INSUFFICIENT_DEPTH:'Insufficient market depth. Reduce your trade size.',
+  GROSS_LIMIT:'Gross exposure would exceed the limit. Reduce your trade size.',
+  RESIDUAL_LIMIT:'Residual exposure would exceed the limit.',
+  REDUCTION_ONLY:'Only a reduction of existing exposure is allowed.',
   DAILY_VOLUME:'Daily trading volume limit reached.'
  }
  const safe=k=>typeof k==='string'&&/^[a-zA-Z0-9_]{1,64}$/.test(k)?k.replaceAll('_',' '):''
  return ['V5',safe(x.role),safe(x.stage),why[x.error]||safe(x.error)||'Verification unavailable'].filter(Boolean).join(' · ')
 }
-module.exports={duration,terms,compare,current,explain,nextRound,requestProof}
+// Keep actual contract time separate from the shorter evidence freshness gate.
+function inclusionHeadroom(p,now=Date.now()){
+ if(!p.proof)return Infinity
+ const {order:o,prices:m,pair}=p.proof
+ const deadlines=[Number(o.deadline),Number(pair.info.observedAt)+300,Number(pair.read.observedAt)+300]
+ if(m)deadlines.push(Number(m.time)+30,Number(m.feed.time)+30)
+ return Math.min(...deadlines)*1000-now
+}
+module.exports={inclusionHeadroom,duration,terms,compare,current,explain,nextRound,requestProof}

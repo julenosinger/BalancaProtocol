@@ -51,7 +51,20 @@ export async function controls(service,p){
   const emergency=o.error==='EMERGENCY_STOP'
   if(!emergency&&(o.ledger?.planHash!==p.planHash||c?.stopped!==1||c.emergency_stop!==0))return null
   const reason=emergency?'EMERGENCY_STOP':Array.isArray(o.blocked)?o.blocked.filter(x=>typeof x==='string'&&/^[A-Z_]{2,48}$/.test(x)).slice(0,12).join(' · '):''
-  return {enabled:false,dryRun:true,emergency,at:o.completed,
+  const native=o.native,manager=o.management
+  const scalar=x=>/^-?\d{1,78}$/.test(String(x))?String(x):null
+  const el1=native?.state==='PINNED'&&native.chain===p.chain&&native.account===p.roles.account&&
+   native.asset===p.source.asset&&/^0x[0-9a-f]{64}$/i.test(native.hash)?
+   {height:scalar(native.height),block:scalar(+native.block),hash:native.hash,mark:scalar(native.mark18),
+    oracle:scalar(native.oracle18),gapBps:scalar(native.gapBps),at:scalar(native.ms),position:scalar(native.position),
+    free:scalar(native.free),bid:scalar(native.bid18),ask:scalar(native.ask18)}:null
+  const margin=p.roles?.account&&manager?.account===p.roles.account&&manager.financialWrites===0?{
+   deficit:scalar(manager.deficit),used:scalar(manager.accounting?.used),at:scalar(manager.accounting?.at),
+   maintenance:scalar(manager.accounting?.maintenance),spot:scalar(manager.accounting?.spotFree),
+   net:scalar(manager.net),notional:scalar(manager.hedge?.notional),minimum:scalar(manager.hedge?.minimum),
+   flags:manager.flags?.filter(x=>/^[A-Z_]{2,48}$/.test(x)).slice(0,15)
+  }:null
+  return {enabled:false,dryRun:true,emergency,at:o.completed,el1,margin,
    cycles:[{at:o.completed,stage:'V5 monitor',status:emergency?'Stopped':'Read only',reason}]}
  }catch{return null}finally{clearTimeout(timer)}
 }
@@ -98,4 +111,21 @@ export async function v5market(req,ctx,pack,env={}){
   const error=pool?ledgerFailure(e):'MARKET_DATA_UNAVAILABLE'
   return Response.json({error,chain:c.chain,writes:0,maySign:false},{status:503,headers})
  }
+}
+
+export async function archive236(req,ctx,pack,env){
+ const u=new URL(req.url),key=u.searchParams.get('network')
+ if(req.method!=='GET'||!['mainnet','testnet'].includes(key)||[...u.searchParams].length!==1)
+  return Response.json({error:'INVALID_ENVIRONMENT'},{status:400,headers})
+ const p=pack.plans[key]
+ const url=new URL('/api/v5/history?schema=236&plan='+p.planHash,u.origin).href
+ try{
+  const hit=await caches.default.match(url)
+  if(hit)return new Response(hit.body,{headers})
+  const result=await env['V5_'+key.toUpperCase()].analytics()
+  if(result.chain!==p.chain||result.planHash!==p.planHash||result.amm!==p.amm||!Array.isArray(result.history))throw Error()
+  const bytes=encode(result)
+  ctx.waitUntil(caches.default.put(url,new Response(bytes,{headers:{...headers,'Cache-Control':'public, max-age=60'}})).catch(()=>{}))
+  return new Response(bytes,{headers})
+ }catch{return Response.json({error:'HISTORY_UNAVAILABLE'},{status:503,headers})}
 }

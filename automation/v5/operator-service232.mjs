@@ -7,6 +7,7 @@ import F from './finality.cjs'
 import P from './private23.cjs'
 import S from './state23.cjs'
 import Settlement from './settlement235.cjs'
+import Margin from '../activation21/margin236.cjs'
 import Op from './operator232.cjs'
 import {Wallet} from './operator-ethers232.mjs'
 import Networks from '../networks.cjs'
@@ -32,7 +33,7 @@ function inputs(env,live){
   check(r.ok,'UNKNOWN')
   const b=await r.json();check(b.id===1&&!b.error,'UNKNOWN');return b.result
  }
- return {plan:p,wallet,gasCap:cap,mode:live?'authorized':'dry',db:env.DB,control:P.store(env.DB,p,'operator'),read,
+ return {plan:p,minimumNotional:Margin.minimum,wallet,gasCap:cap,mode:live?'authorized':'dry',db:env.DB,control:P.store(env.DB,p,'operator'),read,
   send,ownRead:()=>S.collect(p,true),readState:async trader=>{
    const s=await S.state(p,undefined,trader)
    if(!s.verified)throw Error('NOT_DEPLOYED')

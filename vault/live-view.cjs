@@ -78,6 +78,16 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
  if(x.arb)element('small',notes,'ArbSys · ArbOS '+x.arb.version+' · '+x.arb.id+' · #'+x.arb.height)
  if(s)element('small',notes,'Pool reserves and dedicated margin are separate from your wallet. '+(s.paused?'Swaps, deposits and withdrawals are paused. ':'')+
   'Observed exposure includes fills only. No pending order counts as protection.')
+ if(x.atomic&&['riskTab','readTab','tradeTab'].includes(tab)){
+  const n=x.controls?.el1,d=x.controls?.margin
+  if(n)element('small',notes,'Elysium EL1Read · #'+n.block+' · HyperCore #'+n.height+' · '+date(+n.at)+
+   ' · Mark / oracle '+usd(n.mark)+' / '+usd(n.oracle)+' · '+qty(n.gapBps,2,2)+'% · Scheduled snapshot only.')
+  else element('small',notes,'Native EL1Read unavailable at last check. Prices above use Hyperliquid Info and external HyperEVM L1Read.')
+  if(d)element('small',notes,'Autonomous Margin Manager · '+date(+d.at)+' · Deficit '+unit(d.deficit,'USDC',6)+
+   ' · Spot free '+unit(d.spot,'USDC',6)+' · Used / maintenance '+unit(d.used,'USDC',6)+' / '+unit(d.maintenance,'USDC',6)+
+   ' · Hedge notional / minimum '+unit(d.notional,'USD',6)+' / '+unit(d.minimum,'USD',6)+
+   ' · '+d.flags.join(' · ').replaceAll('_',' ').toLowerCase()+'. No fund transfer.')
+ }
  if(g)element('small',notes,'Contract revision '+g.revision+' · dedicated account '+s.account+' · '+reconciliation+
   ' · '+g.maxAge+' s window. '+(g.marginDeficit?'Margin below minimum.':''))
  if(x.error||Object.keys(x.errors).length)element('small',notes,'Partial data · '+[x.error,...Object.keys(x.errors)].filter(Boolean).join(' · ')+'. Retrying automatically.')
@@ -95,10 +105,11 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
   const pool=[]
   for(const row of [...a.history].reverse()){
    const d=s&&require('./dashboard.cjs').snapshotRow(row,{unit:10n**18n,summary:s})
-   if(d?.nav!=null)pool.push({height:row.height,value:d.nav})
+   const value=d?.nav??d?.indicative?.value
+   if(value!=null)pool.push({height:row.height,value})
   }
   if(pool.length>1)renderSeries('Pool value · USDC',pool,6)
-  if(x.atomic)element('small',notes,'V5 · '+a.events.length+' deployment receipts · V4 reserves are held separately.')
+  if(x.atomic)element('small',notes,'V5 · '+a.history.length+' finalized snapshots · '+a.events.length+' recorded events · V4 reserves are held separately.')
   else element('small',notes,'D1 · '+a.history.length+' observations · '+a.events.length+' indexed events.')
  }
  if(!['tradeTab','riskTab','eventsTab'].includes(tab))return

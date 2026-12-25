@@ -4,6 +4,12 @@ import guard from './guards.cjs'
 import model from './collect.cjs'
 import C from '../chain.cjs'
 import nets from '../networks.cjs'
+import Analytics from './analytics236.cjs'
+import Native from './el1read236.cjs'
+import Events from './events236.cjs'
+import Margin from './margin236.cjs'
+import Gateway from './rpc234.cjs'
+import Monitoring from './v5-monitor.cjs'
 import {sample} from './oracle.mjs'
 const key=ENVIRONMENT21,chain=nets.profiles[key].network.chain
 const id='activation21/'+chain
@@ -61,10 +67,13 @@ export class ActivationCycle extends DurableObject{
     const read=C.clients(AbortSignal.timeout(26000),undefined,key)
     let rpcError=null
     const v5Test=key==='testnet'&&typeof CONTINUOUS235A!=='undefined'&&CONTINUOUS235A
-    const [ledger,quote,witness,reconciler]=await Promise.all([
+    const [ledger,quote,witness,reconciler,account,native]=await Promise.all([
      model.headers(key,read.call).catch(e=>{rpcError=cfg.reason(e);return null}),
      v5Test?model.tape(key).then(market=>({market,signers:{}})):key==='testnet'?sample(this.env):this.env.ORACLE.sample(),
-     key==='mainnet'?this.env.WITNESS.inspect():null,key==='mainnet'?this.env.RECONCILER.inspect():null])
+     key==='mainnet'?this.env.WITNESS.inspect():null,key==='mainnet'?this.env.RECONCILER.inspect():null,
+     typeof CONTINUOUS235A!=='undefined'&&CONTINUOUS235A?Margin.read(PUBLIC23).catch(()=>null):null,
+     typeof CONTINUOUS235A!=='undefined'&&CONTINUOUS235A?
+      Gateway.gateway(key)(send=>Native.observe(PUBLIC23,Monitoring.reader(key,send))).catch(()=>({state:'NATIVE_UNAVAILABLE'})):null])
     // Share the verified V5 ledger only for the scheduled display. Each
     // operational signer still reads its own fresh state before signing.
     if(v5Test)for(const role of ['reporter','verifier']){
@@ -76,7 +85,23 @@ export class ActivationCycle extends DurableObject{
     const roles={...quote.signers,...(witness&&reconciler?{witness,reconciler}:{})}
     report={...model.combine(key,ledger,quote.market,roles),controls,rpcError}
     if(typeof CONTINUOUS235A!=='undefined'&&CONTINUOUS235A)
+    {
+     report.release236=1
+     report.native=native
+     report.crossCheck=Native.compare(native,report)
+     if(!['NATIVE_MATCH','EXTERNAL_ONLY'].includes(report.crossCheck)){
+      report.blocked=[...new Set([...report.blocked,report.crossCheck])]
+      if(report.risk?.flags)report.risk.flags.push(report.crossCheck)
+     }
      await observePublic(this.env,report,start).catch(()=>{report.publicServiceError='MONITOR_UNAVAILABLE'})
+     try{report.management=Margin.evaluate(PUBLIC23,report,account)}
+     catch{report.managementError=account?'UNVERIFIED_OBSERVATION':'ACCOUNT_UNAVAILABLE'}
+     if(ledger)try{
+      report.historyChecked=await Gateway.gateway(key)(send=>Analytics.checkpoint(db,PUBLIC23,ledger,Monitoring.reader(key,send),slot))
+     }catch{report.historyError='FINALITY_UNAVAILABLE'}
+     if(ledger)try{report.indexed=await Events.index(db,PUBLIC23,ledger)}
+     catch(e){report.eventError=e.message==='CURSOR_REORG'?'CURSOR_REORG':'INDEX_DELAYED'}
+    }
    }catch(e){report={key,chain,error:cfg.reason(e),maySign:false,writes:0}}
    const completed=Date.now()
    const doc={...report,slot,started:start,completed,elapsedMs:completed-start,next}
