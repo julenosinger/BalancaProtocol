@@ -2,7 +2,7 @@ name: PROMMX 239 candidate build
 on:
   push:
     branches: [feature/prommx-2.3.9-structural-swap-settlement]
-    paths: ['.github/workflows/prommx239-build.yml', 'vault/bundle*.cjs', 'vault/liquidity-ui.cjs', 'vault/intent*.cjs', 'worker/*239*']
+    paths: ['.github/workflows/prommx239-build.yml', 'vault/bundle*.cjs', 'vault/liquidity-ui.cjs', 'vault/intent*.cjs', 'worker/*239*','worker/build.cjs']
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
           git diff --exit-code -- vault/forge-reader.js
           node vault/bundle-settlement239.cjs
           sha256sum vault/forge-reader.js
-          node worker/build.cjs > after-preview.js
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > after-preview.js
           node --check --input-type=module < after-preview.js
           node <<'BUILD'
           'use strict'

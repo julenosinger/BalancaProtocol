@@ -9,6 +9,9 @@ const page=fs.readFileSync('index.html','utf8').replaceAll('Balança','PROMMX')
  .replace(/M17 4v25M10 29[^"]+/, 'M5 29V5h10a7 7 0 0 1 0 14H5M16 15l13 14M29 15L16 29')
 const names=['index.html','vault/sample.json',...Array.from(page.matchAll(/(?:href|src)="([a-z0-9./-]+\.(?:js|css))"/g),m=>m[1])]
 const files=Object.fromEntries(names.map(f=>['/'+f,fs.readFileSync(f,'utf8')]))
+if(process.env.PROMMX_SETTLEMENT_BUILD==='239'){
+ files['/review.js']=require('../vault/bundle-settlement239.cjs').review(files['/review.js'])
+}
 files['/index.html']=page
 files['/about']=fs.readFileSync('worker/about237.html','utf8').replace('<!--tokens-->',page.split('<style>')[1].split('html{scroll-behavior')[0])
 const ui=fs.readFileSync('worker/identities.html','utf8')

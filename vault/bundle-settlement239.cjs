@@ -9,7 +9,8 @@ function insert(source,marker,code){
 }
 function integrate(source){
  source=insert(source,"  if(tab==='eventsTab'&&box.childElementCount){",`  if(selection==='V5'&&tab==='eventsTab')
-   require('./intent-route239.cjs').activity(box,network,from,pt)
+   require('./intent-route239.cjs').activity(box,network,from,pt,TxReview,
+    ()=>selection==='V5'&&tab==='eventsTab'&&!busy&&!updating,async()=>{lastPoll=0;await after();history()})
 `)
  return insert(source,"   const who=account||(quote",`   if(v5){
     if(auto)return
@@ -24,6 +25,17 @@ function integrate(source){
    }
 `)
 }
+// The existing 45 s warning concerns a possible broadcast. A pending
+// SwapIntent signature cannot broadcast anything. Keep the request lock.
+function review(source){
+ const marker="    stage('Wallet timeout · submission uncertain."
+ if(source.split(marker).length!==2)throw Error('Unexpected handoff version')
+ return source.replace(marker,`    if(payload.method==='eth_signTypedData_v4'){
+     stage(document.documentElement.lang==='pt-BR'?'Aguardando sua assinatura. Nenhuma transação enviada.':'Waiting for your signature. No transaction sent.')
+     return
+    }
+`+marker)
+}
 async function compile(){
  await build({entryPoints:[path.join(__dirname,'forge-ui.cjs')],bundle:true,platform:'browser',format:'iife',
   target:'es2022',minify:true,legalComments:'inline',outfile:path.join(__dirname,'forge-reader.js'),
@@ -34,4 +46,4 @@ async function compile(){
   }}]})
 }
 if(require.main===module)compile().catch(e=>{console.error(e.message);process.exitCode=1})
-module.exports={compile,integrate}
+module.exports={compile,integrate,review}

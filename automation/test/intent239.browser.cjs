@@ -87,7 +87,12 @@ async function run(){
     assert.equal(payload.message.buy,buy)
     // Deliberately wait in the wallet, after the actual request. There must
     // be no signing round for this user until the wallet returns consent.
-    await sleep(delay*1000)
+    const start=Date.now()
+    if(delay>45){
+     await sleep(46000)
+     assert.match(await page.innerText('#txReview [role=status]'),/Waiting for your signature|Aguardando sua assinatura/)
+    }
+    await sleep(Math.max(0,delay*1000-(Date.now()-start)))
     assert(!seen.includes(owner))
     authorized=Date.now()
     return w.signTypedData(payload.domain,types,payload.message)
@@ -102,7 +107,7 @@ async function run(){
    })
    await page.exposeFunction('status239',id=>request('/intent/'+id))
    await page.exposeFunction('refresh239',r=>{refresh.push(r.stage)})
-   await page.addScriptTag({path:'review.js'})
+   await page.addScriptTag({content:require('../../vault/bundle-settlement239.cjs').review(require('node:fs').readFileSync('review.js','utf8'))})
    await page.addScriptTag({content:ui.outputFiles[0].text})
    cases.push(async()=>{
     const started=Date.now()

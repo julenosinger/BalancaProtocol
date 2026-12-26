@@ -33,7 +33,7 @@ async function statusAt(rpc,c,owner,buy){
   t.allowance(owner,trader,opts),t.decimals(opts),rpc.getBalance(owner,b.number)])
  check(Number(chain)===c.chain&&E.keccak256(code)===c.codeHash&&E.keccak256(impl)===c.implementationHash&&
   market===c.amm&&trader===address&&Number(dp)===(buy?6:18)&&!paused&&(await rpc.getBlock(b.number)).hash===b.hash,'RELEASE')
- return {nonce,marketNonce,paused,balance,allowance,gas,timestamp:b.timestamp,trader}
+ return {nonce,marketNonce,paused,balance,allowance,gas,timestamp:b.timestamp,block:b.number,trader}
 }
 async function finalReceipt(c,providers,txHash){
  check(providers.length===2&&providers[0]!==providers[1]&&hash(txHash),'RPC')
@@ -52,20 +52,68 @@ async function finalReceipt(c,providers,txHash){
   JSON.stringify(a.r.logs)===JSON.stringify(b.r.logs),'DISAGREEMENT')
  return a
 }
+// Treat the relay as a hint, never as a source of finality. Look for an
+// independent fill, cancellation or lost approval even after a reload.
+async function discover(ctx,row){
+ const {providers,c,owner,save,valid}=ctx,i=row.intent
+ check(i.owner===owner&&(!row.id||encode(c,i).digest===row.id),'OWNER')
+ const heights=await Promise.all(providers.map(async rpc=>{
+  check(Number(await rpc.send('eth_chainId',[]))===c.chain,'CHAIN')
+  return (await rpc.getBlock('finalized')).number
+ }))
+ const end=Math.min(...heights)
+ const start=row.cursor??row.startBlock
+ if(!Number.isSafeInteger(start)||start<0||end<start)return row
+ const stop=Math.min(end,start+999)
+ const filters=row.id?[
+  {address:c.router,topics:iface.encodeFilterTopics('Settled',[row.id,null,owner])},
+  {address:c.router,topics:iface.encodeFilterTopics('Cancelled',[owner,i.nonce])}
+ ]:[{address:i.tokenIn,topics:erc.encodeFilterTopics('Approval',[owner,i.trader])}]
+ const scan=async rpc=>{
+  const ref=await rpc.getBlock(stop)
+  const rows=await Promise.all(filters.map(async filter=>(await rpc.getLogs({...filter,fromBlock:start,toBlock:stop}))
+   .filter(l=>!l.removed&&(row.id||erc.parseLog(l)?.args.value===BigInt(row.amount)))
+   .map(l=>l.transactionHash)))
+  const nonce=row.id?String(await new E.Contract(c.router,iface,rpc).nonces(owner,{blockTag:stop})):null
+  check(ref.hash===(await rpc.getBlock(stop)).hash,'REORG')
+  return {anchor:ref.hash,time:ref.timestamp,nonce,rows}
+ }
+ const [a,b]=await Promise.all(providers.map(scan))
+ check(valid()&&a&&b&&JSON.stringify(a)===JSON.stringify(b),'DISAGREEMENT')
+ if(a.rows[1]?.length){
+  const hash=a.rows[1][0],done=await finalReceipt(c,providers,hash)
+  check(done?.r.status===1&&done.t.from===owner&&done.t.to===c.router&&
+   done.t.data===iface.encodeFunctionData('cancel',[i.nonce]),'CANCEL_EVENT')
+  Object.assign(row,{stage:'CANCELLED',cancelHash:hash,cancelGas:String(done.r.fee),block:done.r.blockNumber})
+ }else if(a.rows[0].length){
+  check(a.rows[0].length===1,'AMBIGUOUS')
+  row.hash=a.rows[0][0];row.stage='PENDING'
+ }else if(row.id&&a.time>=Number(i.expires)&&a.nonce===i.nonce)row.stage='EXPIRED'
+ else row.cursor=stop+1
+ save(row)
+ if(a.rows[0].length&&row.hash&&row.stage==='PENDING')return track(ctx,row)
+ if(!pending(row))await ctx.refresh(row)
+ return row
+}
 async function track(ctx,row){
  const {c,providers,remote,valid,save}=ctx
+ if(row.stage==='ATTEMPT_REVERTED'||(row.cancelHash&&row.stage!=='PENDING'))return discover(ctx,row)
  if(!row.hash&&row.id){
-  const result=await remote.status(row.id)
-  if(!result)return row
+  const result=await remote.status(row.id).catch(()=>null)
+  if(!result)return discover(ctx,row)
   check(result.id===row.id&&result.chain===c.chain&&result.router===c.router,'RELAY')
   if(!result.hash){
-   if(['REFUSED','EXPIRED'].includes(result.stage))row.reason=result.reason||result.stage
+   if(['REFUSED','EXPIRED'].includes(result.stage)){
+    row.reason=result.reason||result.stage
+    return discover(ctx,row)
+   }
+   if(Date.now()>=Number(row.intent.expires)*1000)return discover(ctx,row)
    return row
   }
   check(hash(result.hash),'HASH')
   row.hash=result.hash;row.stage='PENDING';save(row)
  }
- if(!row.hash)return row
+ if(!row.hash)return discover(ctx,row)
  const done=await finalReceipt(c,providers,row.hash)
  if(!done||!valid())return row
  const {r,t}=done,i=row.intent
@@ -88,7 +136,7 @@ async function track(ctx,row){
    Object.assign(row,{paid:label(v.spent,i.buy),received:label(v.received,!i.buy),trade:v.id})
   }
  }
- row.stage=r.status===1?(row.id?'FINALIZED':'APPROVED'):'REVERTED'
+ row.stage=r.status===1?(row.id?'FINALIZED':'APPROVED'):(row.id?'ATTEMPT_REVERTED':'REVERTED')
  row.gas=String(r.fee);row.block=r.blockNumber;save(row)
  await ctx.refresh(row)
  return row
@@ -144,7 +192,7 @@ async function perform(ctx,quote,ui,pt=false){
    const next=await snapshot()
    if(next.allowance>=quote.budget){ui.close();s=next;break}
    check(next.allowance===s.allowance&&valid(),'ALLOWANCE_CHANGED')
-   const row={uid:crypto.randomUUID(),intent:i,amount,stage:'APPROVAL_REQUESTED',at:Date.now()}
+   const row={uid:crypto.randomUUID(),startBlock:next.block,intent:i,amount,stage:'APPROVAL_REQUESTED',at:Date.now()}
    save(row)
    try{row.hash=await ui.handoff(provider,{method:'eth_sendTransaction',params:[tx]})}
    catch(e){if(+e.code===4001){row.stage='REJECTED';save(row)}throw e}
@@ -156,7 +204,10 @@ async function perform(ctx,quote,ui,pt=false){
   }
   check(s.allowance>=quote.budget&&s.balance>=quote.budget,'FUNDING')
   const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)
-  const ok=await ui.ask({title:t('Review swap intent','Revisar intenção de swap'),visual:true,valid,
+  const intentNotice=t('Your signature permits settlement until expiry or on-chain cancellation. Proofs follow consent.',
+    'Sua assinatura permite a liquidação até expirar ou ser cancelada na rede. As provas vêm depois do consentimento.')
+  const ok=await ui.ask({actionState:()=>({mode:'direct',label:t('Sign intent','Assinar intenção'),
+   clock:t('Economic review','Revisão econômica'),notice:intentNotice}),title:t('Review swap intent','Revisar intenção de swap'),visual:true,valid,
    expires:Math.min(Date.now()+180000,Number(i.expires)*1000-30000),
    rows:{[t('Network','Rede')]:c.chain,[t('You pay at most','Pagamento máximo')]:label(i.maxIn,i.buy),
     [t('Minimum received','Recebimento mínimo')]:label(i.minOut,!i.buy),WHYPE:E.formatEther(i.size),
@@ -165,8 +216,7 @@ async function perform(ctx,quote,ui,pt=false){
     Gas:t('Executor pays settlement gas','Executor paga o gas da liquidação'),
     [t('Recipient','Destinatário')]:owner,AMM:i.market,[t('Personal adapter','Adaptador pessoal')]:i.trader,
     [t('Verifier','Verificador')]:c.router,Nonce:i.nonce,[t('Expires','Expira')]:new Date(+i.expires*1000).toISOString()},
-   notice:t('Signature permits execution until expiry or on-chain cancellation. Proofs follow consent.',
-    'A assinatura permite execução até expirar ou ser cancelada na rede. As provas vêm depois do consentimento.'),
+   notice:intentNotice,
    data:payload,label:t('Sign intent','Assinar intenção')})
   if(!ok)return
   await account()
@@ -175,10 +225,45 @@ async function perform(ctx,quote,ui,pt=false){
   await account()
   const packet={intent:i,signature}
   check(verify(c,packet)===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
-  const row={uid:crypto.randomUUID(),intent:i,stage:'AUTHORIZED',at:Date.now(),id:digest}
+  const row={uid:crypto.randomUUID(),startBlock:s.block,intent:i,stage:'AUTHORIZED',at:Date.now(),id:digest}
   save(row)
-  await remote.add(packet)
+  try{await remote.add(packet)}
+  catch{
+   row.stage='DELIVERY_UNCERTAIN'
+   save(row)
+   return await track(ctx,row)
+  }
   return await follow(row)
  }finally{busy.delete(k)}
 }
-module.exports={key,estimate,statusAt,session,perform,track,finalReceipt,pending}
+async function cancel(ctx,row,ui,pt=false){
+ const {c,provider,owner,providers,valid,save}=ctx,i=row.intent,rpc=providers[0]
+ const t=(en,ptBR)=>pt?ptBR:en
+ check(row.id&&i.owner===owner&&encode(c,i).digest===row.id&&pending(row)&&!row.cancelHash,'ORDER')
+ async function validate(){
+  const [chain,accounts,code,nonce]=await Promise.all([provider.request({method:'eth_chainId'}),
+   provider.request({method:'eth_accounts'}),rpc.getCode(c.router),new E.Contract(c.router,iface,rpc).nonces(owner)])
+  check(valid()&&Number(chain)===c.chain&&E.getAddress(accounts[0])===owner&&E.keccak256(code)===c.codeHash&&
+   BigInt(i.nonce)===nonce,'ACCOUNT_OR_NONCE')
+ }
+ await validate()
+ const tx={from:owner,to:c.router,data:iface.encodeFunctionData('cancel',[i.nonce]),value:'0x0',chainId:E.toQuantity(c.chain)}
+ const [estimate,fees,balance]=await Promise.all([rpc.estimateGas(tx),rpc.getFeeData(),rpc.getBalance(owner)])
+ const limit=(estimate*115n+99n)/100n,cost=limit*fees.maxFeePerGas
+ check(fees.maxFeePerGas>0n&&fees.maxPriorityFeePerGas!=null&&limit<=BigInt(c.approvalGasCap)&&
+  fees.maxFeePerGas<=BigInt(c.approvalPriceCap)&&cost<=balance,'GAS')
+ Object.assign(tx,{gas:E.toQuantity(limit),maxFeePerGas:E.toQuantity(fees.maxFeePerGas),
+  maxPriorityFeePerGas:E.toQuantity(fees.maxPriorityFeePerGas)})
+ const ok=await ui.ask({title:t('Cancel swap intent','Cancelar intenção de swap'),valid,visual:true,expires:Date.now()+180000,
+  rows:{[t('Network','Rede')]:c.chain,[t('Contract','Contrato')]:c.router,Nonce:i.nonce,
+   [t('Owner','Titular')]:owner,ID:row.id,[t('Maximum gas cost','Custo máximo de gas')]:E.formatEther(cost)+' HYPE'},
+  notice:t('The first included operation wins. Gas can be charged if the cancellation reverts. The token approval remains.',
+   'A primeira operação incluída prevalece. Se o cancelamento reverter, pode haver cobrança de gas. A autorização do token permanece.'),data:tx})
+ if(!ok)return
+ await validate()
+ row.cancelHash=await ui.handoff(provider,{method:'eth_sendTransaction',params:[tx]})
+ save(row)
+ ui.finish(t('Cancellation submitted. Check Activity for finality.','Cancelamento enviado. Confira a finalidade em Atividade.'))
+ return row
+}
+module.exports={key,estimate,statusAt,session,perform,track,finalReceipt,pending,cancel,discover}

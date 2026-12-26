@@ -39,7 +39,7 @@ function diagnostic({chain,view,order,owner,valid,ui,pt}){
  return {stage:'DISABLED'}
 }
 async function transport(c,url,body){
- const result=await fetch(c.origin+url,{method:body?'POST':'GET',redirect:'error',credentials:'omit',cache:'no-store',
+ const result=await fetch((c.relayOrigin||c.origin)+url,{method:body?'POST':'GET',redirect:'error',credentials:'omit',cache:'no-store',
   signal:AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
  if(result.status===404&&!body)return null
  if(!result.ok)throw Error('RELAY_'+result.status)
@@ -70,18 +70,44 @@ async function route(opts){
   }
  }finally{ctx.providers.forEach(p=>p.destroy())}
 }
-function activity(box,c,owner,pt){
+function activity(box,c,owner,pt,ui,isCurrent,refresh){
  const profile=available(c.chain)
  if(!profile)return
- const {key}=require('./intent239-ui.cjs')
+ const {key,cancel,track,pending}=require('./intent239-ui.cjs')
  for(const x of JSON.parse(localStorage.getItem(key(profile,owner))||'[]')){
   if(x.intent?.owner!==owner||x.intent.market!==profile.amm)continue
   const line=document.createElement('div')
   line.textContent=[new Date(x.at).toISOString(),x.id?'Swap':pt?'Aprovação':'Approval',x.stage,x.paid,x.received].filter(Boolean).join(' · ')
-  if(E.isHexString(x.hash,32)){
+  if(pending(x)){
+   const manage=async operation=>{
+    const provider=window.ethereum
+    const valid=()=>isCurrent()&&provider===window.ethereum&&box.contains(line)
+    const ctx=connect({provider,owner,valid,refresh},profile)
+    try{
+     await navigator.locks.request(ctx.k,{ifAvailable:true},async lock=>{
+      if(!lock||!valid())throw Error('BUSY')
+      const current=ctx.records().find(v=>v.uid===x.uid)
+      if(!pending(current))return refresh()
+      const result=await track(ctx,current)
+      if(!pending(result)||!valid())return
+      if(operation==='cancel')return cancel(ctx,result,ui,pt)
+      await refresh()
+     })
+    }catch(e){ui.failure(e)}
+    finally{ctx.providers.forEach(p=>p.destroy())}
+   }
+   const button=(action,label)=>{
+    const b=document.createElement('button')
+    b.type='button';b.textContent=label;b.onclick=()=>manage(action)
+    line.append(' ',b)
+   }
+   button('check',pt?'Conferir na rede':'Check on-chain')
+   if(x.id&&!x.cancelHash)button('cancel',pt?'Revisar cancelamento':'Review cancellation')
+  }
+  for(const hash of [x.hash,x.cancelHash].filter(h=>E.isHexString(h,32))){
    const a=document.createElement('a')
-   a.href=(c.chain===99801?'https://testnet.elysium.kinetiq.xyz':'https://elysium.kinetiq.xyz')+'/tx/'+x.hash
-   a.textContent=x.hash.slice(0,10)+' ↗';a.target='_blank';a.rel='noopener noreferrer';line.append(' ',a)
+   a.href=(c.chain===99801?'https://testnet.elysium.kinetiq.xyz':'https://elysium.kinetiq.xyz')+'/tx/'+hash
+   a.textContent=hash.slice(0,10)+' ↗';a.target='_blank';a.rel='noopener noreferrer';line.append(' ',a)
   }
   box.append(line)
  }

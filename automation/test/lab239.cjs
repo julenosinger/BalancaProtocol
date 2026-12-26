@@ -84,6 +84,7 @@ async function smoke(l){
    minOut:buy?100000000000000n:6000n,maxPoolFee:12n},
    {paused:await pool.paused(),timestamp:(await l.primary.getBlock('latest')).timestamp,
     nonce:await router.nonces(owner),marketNonce:await pool.nonces(trader)})
+  const startBlock=(await l.primary.getBlock('latest')).number
   const token=tokens[+buy]
   assert.equal(await token.allowance(owner,trader),0n)
   await l.receipt(token.connect(w).approve(trader,i.maxIn))
@@ -122,8 +123,37 @@ async function smoke(l){
   assert.equal(await token.balanceOf(trader),0n)
   assert.equal(await token.balanceOf(l.signer.address),7n)
   assert.equal((await relay.add(packet)).stage,'FINALIZED')
+  const client=require('../../vault/intent239-ui.cjs')
+  const ctx={c,owner,providers:[l.primary,l.audit],valid:()=>true,save:()=>{},refresh:async()=>{},remote:{status:async()=>{throw Error('offline')}}}
+  const approval=await client.track(ctx,{startBlock,intent:i,amount:i.maxIn,stage:'APPROVAL_REQUESTED'})
+  assert.equal(approval.stage,'APPROVED')
+  const found=await client.track(ctx,{id:row.id,startBlock,intent:i,stage:'DELIVERY_UNCERTAIN'})
+  assert.equal(found.hash,done.hash)
+  assert.equal(found.stage,'FINALIZED')
+  console.log('RECOVER239',c.chain,buy,approval.stage,found.stage,submissions)
   await new Promise(r=>setTimeout(r,1800))
  }
+ const api=require('../../vault/intent239-ui.cjs')
+ const startBlock=(await l.primary.getBlock('latest')).number
+ const holder=await l.wallet(),recipient=holder.address
+ const i=codec.terms(c,recipient,{buy:false,size:100000000000000n,budget:100000000000007n,minOut:6000n,maxPoolFee:12n},
+  {paused:false,timestamp:(await l.primary.getBlock('latest')).timestamp,nonce:0,marketNonce:0})
+ const ctx={c:{...c,approvalGasCap:'120000',approvalPriceCap:c.gasPriceCap},owner:recipient,
+   providers:[l.primary,l.audit],valid:()=>true,save:()=>{},refresh:async()=>{},
+   provider:{request:async({method})=>method==='eth_accounts'?[recipient]:E.toQuantity(c.chain)}}
+ const entry={id:codec.encode(c,i).digest,intent:i,startBlock,stage:'AUTHORIZED'}
+ const ui={ask:async()=>true,finish:()=>{},handoff:async(_,q)=>{
+  assert.equal(q.method,'eth_sendTransaction')
+  const [tx]=q.params
+  assert.equal(tx.data,codec.iface.encodeFunctionData('cancel',[0]))
+  const receipt=await l.receipt(holder.sendTransaction({to:tx.to,data:tx.data,gasLimit:tx.gas}))
+  await mine()
+  return receipt.hash
+ }}
+ await api.cancel(ctx,entry,ui)
+ assert.equal((await api.track(ctx,entry)).stage,'CANCELLED')
+ assert.equal(await router.nonces(recipient),1n)
+ console.log('CANCEL239',c.chain,entry.stage,entry.cancelHash)
  console.log('PERF',JSON.stringify(events))
 }
 async function main(){
