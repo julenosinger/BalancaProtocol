@@ -1,5 +1,5 @@
 """Supplement to the untouched historical capture. Render a separate control
-with precisely the three sections excluded by the Activity specification.
+with the three removed sections hidden and the new protocol history heading.
 Run in a separate directory, never write to the archive or the raw comparison.
 """
 import runpy
@@ -13,6 +13,13 @@ def open_control(page, *args, **kwargs):
         display:none !important
       }
     """)
+    page.evaluate("""() => {
+      document.getElementById('eventsTab').addEventListener('click', () => {
+        const title = document.getElementById('activityHeading')
+        if (title.textContent !== 'Strategy activity') throw Error('Unexpected historical title')
+        title.textContent = 'Protocol activity'
+      })
+    }""")
     return response
 
 Page.goto = open_control

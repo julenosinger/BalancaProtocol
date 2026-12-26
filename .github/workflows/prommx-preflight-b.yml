@@ -1,4 +1,4 @@
-name: Confirm Activity differences before release
+name: Verify full Activity pixels including the new heading
 on:
   push:
     branches: [feature/prommx-2.3.7b-hackathon-readiness]
