@@ -211,3 +211,44 @@ for(const mode of ['revoked','changed account','expired','rejection','lost respo
   a.equal(reserved,handoffs);a.equal(committed,0);a.equal(rejected,mode==='rejection'?1:0)
  })
 }
+const approvalCase=()=>{
+ const call=async(_,params)=>params[0].data.startsWith('0x70a08231')?
+  O.erc.encodeFunctionResult('balanceOf',[w.balance]):O.erc.encodeFunctionResult('allowance',[0n])
+ const state={...s,call,b:{...s.b,time:now}}
+ const next={...state,b:{height:6,time:now},arb:{...s.arb,height:'6'}}
+ const initial=T.approval(state,trader,pay,amount,w)
+ return {s:state,initial,who:trader,payment:pay,valid:()=>true,view:()=>null,clock:()=>now,
+  load:async()=>next,simulate:async(row,p)=>({...p,block:row.b}),progress:()=>{}}
+}
+t('237a · a 12-second-old approval checkpoint is renewed independently from the price proof',async()=>{
+ const opts=approvalCase()
+ opts.s.b.time=now-12000
+ const {p,fresh}=await T.simulateApproval(opts)
+ a.equal(fresh.b.height,6);a.deepEqual(p.tx,opts.initial.tx);a(!p.proof)
+})
+t('237a · slow RPC that expires during approval simulation retries only that read path once',async()=>{
+ const opts=approvalCase()
+ let calls=0
+ const out=await T.simulateApproval({...opts,simulate:async(row,p)=>{
+  if(!calls++)throw Error('Evidence expired · refresh the review.')
+  return opts.simulate(row,p)
+ }})
+ a.equal(calls,2);a.equal(out.fresh.b.height,6);a.equal(out.p.tx.data,opts.initial.tx.data)
+ calls=0
+ await a.rejects(T.simulateApproval({...opts,simulate:async()=>{calls++;throw Error('Evidence expired')}}),/expired/)
+ a.equal(calls,2)
+})
+t('237a · approval recovery cannot cross a changed block, market revision, sequence or network',async()=>{
+ const opts=approvalCase()
+ opts.s.b.time=now-13000
+ for(const altered of [{b:{...s.b,height:4}},{revision:9n},{sequence:2n},market(99801)])
+  await a.rejects(T.simulateApproval({...opts,load:async()=>({...await opts.load(),...altered})}),/changed/)
+})
+t('237a · no retry on insufficient gas, wallet changes or a failed financial check',async()=>{
+ const opts=approvalCase()
+ let loads=0
+ for(const error of ['Insufficient native gas balance.','Allowance already sufficient.','Wrong identity.'])
+  await a.rejects(T.simulateApproval({...opts,load:async()=>{loads++},simulate:async()=>{throw Error(error)}}),e=>e.message===error)
+ a.equal(loads,0)
+ await a.rejects(T.simulateApproval({...opts,valid:()=>false}),/changed/)
+})

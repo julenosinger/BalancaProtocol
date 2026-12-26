@@ -48,6 +48,37 @@ async function renewApproval(s,who,payment,intent){
  const w=await O.wallet(s,payment.buy?'quote':'base',who)
  return approval(s,who,payment,intent.required,w)
 }
+// The approved amount is a token instruction, not a reusable price proof.
+// A long signing round can leave too little RPC lifetime even for approve.
+// A new snapshot must revalidate the SAME order and allowance. Nothing here
+// can prompt a wallet, reserve a transaction nonce or broadcast.
+async function simulateApproval({s,who,payment,initial,intent,load,valid,view,progress,simulate=O.simulate,clock=Date.now}){
+ const bound=initial?.approvalIntent||intent
+ const height=s.b.height
+ for(let attempt=0;attempt<=1;attempt++){
+  ensure(valid(),'Wallet or market changed.')
+  if(attempt){
+   progress('Refreshing balance, exact allowance and approval gas…')
+   s=await load()
+   ensure(valid()&&s.b.height>=height,'Approval checkpoint changed. Review again.')
+  }
+  checkMarket(s,payment,view())
+  ensure(scope(s,who,payment)===bound.scope,'Market, sequence or order changed. Review the exact allowance again.')
+  if(!attempt&&initial&&s.b.time+15000-clock()<5000)continue
+  const plan=!attempt&&initial?initial:await renewApproval(s,who,payment,bound)
+  ensure(valid(),'Wallet or market changed.')
+  let p
+  try{p=await simulate(s,plan)}
+  catch(e){
+   if(!attempt&&/^Evidence expired/.test(e.message))continue
+   throw e
+  }
+  ensure(valid(),'Selection changed.')
+  if(!attempt&&!R.current(p,clock()))continue
+  ensure(R.current(p,clock()),'Approval checkpoint expired. Retry when the RPC is current. No transaction sent.')
+  return {p,fresh:s}
+ }
+}
 // Rechecking the exact, still fresh calldata avoids burning a whole round
 // for an immediate confirmation. Dispatch still performs latest eth_call,
 // nonce, fees, balance, canonical block, service and account checks.
@@ -126,4 +157,4 @@ function summary(s,q,simulation){
   gas:simulation?String(BigInt(simulation.gas)):null,
   detail:{...q.detail,'Network fee':simulation?fmt(BigInt(simulation.price)*BigInt(simulation.gas))+' HYPE':'Requires balance and approval'}}
 }
-module.exports={checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}
+module.exports={simulateApproval,checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}

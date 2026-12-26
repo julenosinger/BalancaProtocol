@@ -583,13 +583,9 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     ensure(valid(),'Selection changed.')
     if(rotating&&fresh.b.time<=Date.now()-15000)fresh=await load()
     pinned=fresh.b.height
-    if(prior?.approvalIntent){
-     // Renew the reviewed ERC-20 intent only. No trade is authorized by
-     // this transaction, and a new price cannot increase its exact amount.
-     Ticket.checkMarket(fresh,payment,context().view)
-     const plan=await Ticket.renewApproval(fresh,who,payment,prior.approvalIntent)
-     return {p:await O.simulate(fresh,plan),fresh}
-    }
+    const reviewApproval=initial=>Ticket.simulateApproval({s:fresh,who,payment,initial,
+     intent:prior?.approvalIntent,load,valid,view:()=>context().view,progress})
+    if(prior?.approvalIntent)return reviewApproval()
     let q,next,p
     try{
      const result=await Ticket.collect({s:fresh,who,payment,previous:usable?previous:null,
@@ -624,8 +620,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     }
     if(next==='approveSwap'){
      progress('Simulating the exact ERC-20 approval · swap confirmation is separate…')
-     const plan=Ticket.approval(fresh,who,payment,q.required,q.w,q.detail)
-     p=await O.simulate(fresh,plan)
+     return reviewApproval(Ticket.approval(fresh,who,payment,q.required,q.w,q.detail))
     }
     return {p,fresh}
    }
