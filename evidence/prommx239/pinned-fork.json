@@ -1,0 +1,29 @@
+{
+  "classification": "Local state replay only. No network receipt or live asset movements.",
+  "first": {
+    "action": 52003583786,
+    "logs": [
+      "FORK_PARENT_VERIFIED 32028446 0xa1e93d748c5b84d3d121fbd698843295961321c33d4f949210678ab0e4a12a91",
+      "FORK_PIN {\"height\":32028447,\"hash\":\"0x45cad5b425ebd0e2757dc07e32f3fdc7bd4de15f6585328093765a48c6879948\",\"anchor\":\"0xa1e93d748c5b84d3d121fbd698843295961321c33d4f949210678ab0e4a12a91\",\"priceTime\":1798316603,\"orderDeadline\":1798316621,\"timestamp\":1798316603,\"authorization\":\"0x8fe6719e89e6a5e50edf19759711b3fdf16e5cbe564277729f56a078e7387aa6\",\"trader\":\"0x9Cc311A10D4dCd12c1b1373580CFb6B8F00001f8\",\"remainingAtResponse\":9951,\"verified\":4,\"msToValidation\":6203}",
+      "FORK_RESULT [PASS] testRealV5Fork() (gas: 4377970)",
+      "FORK_RESULT     ├─ emit PinnedFill(id: 0x1b4f8a24b1ea3051dd0a9761a7636819d7b7cc83dd3a099f54420d06cdbdfcc4, paid: 500000000000000 [5e14], received: 34740 [3.474e4], revision: 14, chargedFee: 35)",
+      "FORK_RESULT Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 16.27s (15.40s CPU time)"
+    ]
+  },
+  "humanAndFloor": {
+    "action": 52003897680,
+    "logs": [
+      "FORK_PARENT_VERIFIED 32029760 0x5981a48490c0e4be05e94be5d55430727949a0be6312476c189a6c66f826f53a",
+      "FORK_PIN {\"original\":false,\"decisionMs\":120096,\"size\":\"500000000000000\",\"minimum\":\"30000\",\"offered\":\"34769\",\"height\":32029761,\"hash\":\"0xac816a68fe6d220a436ec83c6ed1a8d246d39d2ced6d04ce90525b23b21e5783\",\"anchor\":\"0x5981a48490c0e4be05e94be5d55430727949a0be6312476c189a6c66f826f53a\",\"priceTime\":1798316871,\"orderDeadline\":1798316889,\"timestamp\":1798316871,\"authorization\":\"0x0828a640df04bf0df20f0039554eb65698b2ba815f6c0ba2a94dab111b3e78eb\",\"trader\":\"0xe8bd815A6116C915a8864aEFF39442248fB06386\",\"remainingAtResponse\":9362,\"verified\":4,\"msToValidation\":6340}",
+      "FORK_RESULT [PASS] testRealV5Fork() (gas: 4395248)",
+      "FORK_RESULT     ├─ emit PinnedFill(id: 0x8921b56f8ef2714d3bba4e3aac09c5902fba563371ad1956ec850bd298e2cf8c, paid: 500000000000000 [5e14], received: 34769 [3.476e4], revision: 14, chargedFee: 35)",
+      "FORK_RESULT Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 16.46s (15.58s CPU time)",
+      "FORK_PARENT_VERIFIED 32029892 0xc001d9831f1d2b1cb8c23d07ff68ba61fe42a6b5463b2a9f9a0f4ac24f94d069",
+      "FORK_PIN {\"original\":true,\"decisionMs\":4,\"size\":\"2000000000000000\",\"minimum\":\"139328\",\"offered\":\"139103\",\"height\":32029893,\"hash\":\"0xe1b60b8b1d1a6cf2195eb8b660383a581f07f7a9a716e65910f3bd45df5f9d00\",\"anchor\":\"0xc001d9831f1d2b1cb8c23d07ff68ba61fe42a6b5463b2a9f9a0f4ac24f94d069\",\"priceTime\":1798316896,\"orderDeadline\":1798316914,\"timestamp\":1798316896,\"authorization\":\"0x6971531798798cf683e29883d148b242270becbb2829f57fbd31da39245f5316\",\"trader\":\"0x5Dd100882c6Ab6dcc32D8c2f797DEaA9a6fd9E47\",\"remainingAtResponse\":9921,\"verified\":4,\"msToValidation\":5701}",
+      "FORK_RESULT [PASS] testRealV5Fork() (gas: 3395507)",
+      "FORK_RESULT     │   └─ ← [Revert] order",
+      "FORK_RESULT     ├─ emit RefusedLimit(signedMinimum: 139328 [1.393e5], offeredOutput: 139103 [1.391e5])",
+      "FORK_RESULT Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 6.69s (5.80s CPU time)"
+    ]
+  }
+}

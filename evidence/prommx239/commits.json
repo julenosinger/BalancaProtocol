@@ -1,0 +1,314 @@
+{
+  "source": "feature/prommx-2.3.8-autonomous-swap-execution",
+  "base": "d648d78ff3a504431b1688f2bcb237a6d84ee413",
+  "main": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc",
+  "branch": "feature/prommx-2.3.9-structural-swap-settlement",
+  "scope": "implementation and verification before packaging",
+  "checkpoints": [
+    {
+      "commit": "18664afa223dc808bcf5b60cc4b39c56ba6f6553",
+      "message": "Record owner validation failure and verify both V5 deployments without transaction authority",
+      "files": [
+        ".github/workflows/v5-fee-evidence.yml",
+        ".github/workflows/prommx239-read.yml",
+        "PROMMX-2.3.9-IMPLEMENTATION-REPORT.md"
+      ]
+    },
+    {
+      "commit": "66d3660ddeeef7aeb94d6635bdb3fb3a835509d6",
+      "message": "Add capped owner intents, deterministic V5 traders and atomic accounting with cancellation tests",
+      "files": [
+        "automation/v5/src/IntentSettlement239.sol",
+        "automation/v5/test/Settlement239.t.sol",
+        ".github/workflows/prommx239-contracts.yml"
+      ]
+    },
+    {
+      "commit": "a1e113b443b7ea15687bea54c509bf1e81cfe8d2",
+      "message": "Verify all four public proofs for deterministic empty trader addresses without funding or broadcasts",
+      "files": [
+        "automation/test/identity239.cjs",
+        ".github/workflows/prommx239-identity.yml"
+      ]
+    },
+    {
+      "commit": "a7d6b402a6699e4e1987090e6d568147e150b48d",
+      "message": "Record upstream errors and bound independent no-funds interoperability checks",
+      "files": [
+        "automation/test/identity239.cjs",
+        ".github/workflows/prommx239-identity.yml"
+      ]
+    },
+    {
+      "commit": "be4f420a1d3366605840d55486bdd1cee4ce6886",
+      "message": "Connect persisted execution queue and four independent Worker lanes to exact V5 creation bytes on Anvil",
+      "files": [
+        "vault/intent239.cjs",
+        ".github/workflows/v5-fee-evidence.yml",
+        "automation/settlement239/relay.cjs",
+        "automation/v5/test/Arb239.sol",
+        "automation/test/lanes239.cjs",
+        "automation/test/lab239.cjs",
+        ".github/workflows/prommx239-system.yml"
+      ]
+    },
+    {
+      "commit": "13560b37c281c364d5c08ff08b056d5cfdc87778",
+      "message": "Synchronize Anvil with elapsed wall time for chain and authorization checks",
+      "files": [
+        ".github/workflows/prommx239-system.yml",
+        "automation/test/lab239.cjs",
+        "automation/settlement239/relay.cjs"
+      ]
+    },
+    {
+      "commit": "ab8864bdc783b7e7a96f817eb5b7fbd3d3009446",
+      "message": "Bind wallet review and limited token approvals to a signed intent and independently verify receipt finality",
+      "files": [
+        "vault/intent239-ui.cjs",
+        ".github/workflows/prommx239-system.yml",
+        "automation/test/lab239.cjs"
+      ]
+    },
+    {
+      "commit": "110a2f2ac368d3dad2b48f4eecab08591055d4c3",
+      "message": "Route the candidate through the existing review and Activity UI, and check local block anchors per signer",
+      "files": [
+        "vault/intent-route239.cjs",
+        "vault/liquidity-ui.cjs",
+        "vault/bundle-reader.cjs",
+        "automation/test/lanes239.cjs",
+        ".github/workflows/prommx239-build.yml"
+      ]
+    },
+    {
+      "commit": "85c8b6d7c33e9b2568b09c02dad4d4ebbece1608",
+      "message": "Exercise the full browser intent path with wall-clock wallet delays and keep the observation build byte-identical",
+      "files": [
+        "automation/test/intent239.browser.cjs",
+        ".github/workflows/prommx239-browser.yml",
+        "automation/settlement239/relay.cjs",
+        "vault/bundle-settlement239.cjs",
+        "vault/liquidity-ui.cjs",
+        "vault/bundle-reader.cjs",
+        ".github/workflows/prommx239-build.yml"
+      ]
+    },
+    {
+      "commit": "87874a51c9502eafc737db656df55d891b23d9de",
+      "message": "Capture signer timing after consent and isolate read-only Preview from live services and the 24-hour window",
+      "files": [
+        "worker/preview239.mjs",
+        "automation/settlement239/relay.cjs",
+        "automation/test/intent239.browser.cjs"
+      ]
+    },
+    {
+      "commit": "6ca3cdde98136e8c7d65c3de1df52a176694b6f1",
+      "message": "Exercise stateful alternating traders and add a rate-limited gas-service supervisor",
+      "files": [
+        "automation/settlement239/service.cjs",
+        "automation/settlement239/relay.cjs",
+        "automation/v5/test/Stateful239.t.sol"
+      ]
+    },
+    {
+      "commit": "cc9c64773387d7c1dcb8694fb77174136254af54",
+      "message": "Run the full historical gate with router invariants and prove the deployed Preview serves a read-only review",
+      "files": [
+        "automation/v5/test/Stateful239.t.sol",
+        "automation/test/preview239.browser.cjs",
+        ".github/workflows/prommx239-preview.yml",
+        ".github/workflows/v5-fee-evidence.yml"
+      ]
+    },
+    {
+      "commit": "865af45732e4d8bd7dd6ef3d4c478ac2f8700e3e",
+      "message": "Build exact constructor payloads, estimate public deployment and verify pinned AMM code on read-only forks",
+      "files": [
+        "automation/settlement239/deployment.cjs",
+        ".github/workflows/prommx239-artifacts.yml"
+      ]
+    },
+    {
+      "commit": "f79c0829a1738186063c4b4fd24db6e0ab89905d",
+      "message": "Verify dual-provider settlement, real HTTP intent delivery and recovery after a lost submission reply",
+      "files": [
+        "automation/test/lanes239.cjs",
+        "automation/test/lab239.cjs",
+        "automation/test/intent239.browser.cjs",
+        "automation/settlement239/relay.cjs"
+      ]
+    },
+    {
+      "commit": "c375bdb9c2e9df47bf9068007a7a02c8031971ea",
+      "message": "Measure immutable signer services through a test-only wrapper without mutating the protected instance",
+      "files": [
+        "automation/test/lanes239.cjs",
+        ".github/workflows/prommx239-browser.yml"
+      ]
+    },
+    {
+      "commit": "855d92a3a217525f4f00610081539b93b27f58fa",
+      "message": "Recover approvals, settlements and cancellations from finalized logs and distinguish waiting for signatures from pending transfers",
+      "files": [
+        "vault/intent239-ui.cjs",
+        "vault/intent-route239.cjs",
+        "vault/bundle-settlement239.cjs",
+        "automation/test/lab239.cjs",
+        "worker/build.cjs",
+        ".github/workflows/prommx239-build.yml",
+        "automation/test/intent239.browser.cjs"
+      ]
+    },
+    {
+      "commit": "a71eb4cffe4d034d5333e218d11e122c11e64c2e",
+      "message": "Enforce signed field coverage, Q18 and Q6 budgets, wallet isolation, explicit terminal states and intake quotas",
+      "files": [
+        "automation/test/settlement239.test.cjs"
+      ]
+    },
+    {
+      "commit": "21ac9478be42609b2f55c21bf61b26e28dca1563",
+      "message": "Price gas against independent input-token caps and settle browser orders derived from the actual economic estimator",
+      "files": [
+        "vault/intent239.cjs",
+        "vault/intent239-ui.cjs",
+        "automation/settlement239/relay.cjs",
+        "automation/test/lab239.cjs",
+        "automation/test/settlement239.test.cjs",
+        "automation/test/intent239.browser.cjs",
+        "automation/settlement239/service.cjs",
+        ".github/workflows/v5-fee-evidence.yml"
+      ]
+    },
+    {
+      "commit": "1524d509d3608c7e38e3b678af648bae09dea2a2",
+      "message": "Test no-send guarantees across insufficient funds, rejected consent, signer outages, cancellation and adverse quotes",
+      "files": [
+        "automation/test/adversarial239.cjs",
+        ".github/workflows/prommx239-refusal.yml"
+      ]
+    },
+    {
+      "commit": "1822e711b826bc9ea3b07f497b17db7a512a870d",
+      "message": "Check both HTTPS scripts byte for byte, reject POST and measure live Preview opening and depth",
+      "files": [
+        "automation/test/preview239.browser.cjs",
+        ".github/workflows/prommx239-preview.yml"
+      ]
+    },
+    {
+      "commit": "848c9c6a5b5f8f1d4379cdc8c66c2476376ad69e",
+      "message": "Replay a disposable holder sale against pinned Mainnet V5 bytecode, WHYPE deposit and four live attestations in Forge",
+      "files": [
+        "automation/settlement239/fork.sol",
+        "automation/settlement239/fork.cjs",
+        ".github/workflows/prommx239-fork.yml"
+      ]
+    },
+    {
+      "commit": "094edcdd988e44a03c44f19a3b37abc9132705ac",
+      "message": "Compare public timestamp, API and book availability across both previews without wallet access",
+      "files": [
+        "automation/test/tape239.cjs",
+        ".github/workflows/prommx239-tape.yml"
+      ]
+    },
+    {
+      "commit": "5a4fccaab30d2df956aa9c2c86746c5814ff3428",
+      "message": "Run the read-only tape comparison inside the configured GitHub job",
+      "files": [
+        ".github/workflows/prommx239-tape.yml"
+      ]
+    },
+    {
+      "commit": "77e024c4a33d485bb2ee4b8525c67d1249556506",
+      "message": "Verify the Elysium parent twice before supplying its exact hash to the local ArbSys shim",
+      "files": [
+        "automation/settlement239/fork.sol",
+        "automation/settlement239/fork.cjs"
+      ]
+    },
+    {
+      "commit": "1c6225fa8c25a775d7adc5e144eb864308e91f09",
+      "message": "Connect safe GET routes to the public Preview over a scoped binding, without private service access",
+      "files": [
+        "worker/preview239.mjs",
+        ".github/workflows/prommx239-build.yml"
+      ]
+    },
+    {
+      "commit": "c88f245417e29478485fae8ef63ae3e7f868f6d5",
+      "message": "Document architecture, risks and gas policy with reproducible creation bytes and isolated evidence",
+      "files": [
+        "PROMMX-2.3.9-ARCHITECTURE-REPORT.md",
+        "PROMMX-2.3.9-RELAYER-AND-GAS.md",
+        "evidence/prommx239/signers.json",
+        "evidence/prommx239/public-state.json",
+        "evidence/prommx239/local-browser.json",
+        "evidence/prommx239/local-executor.json",
+        "PROMMX-2.3.9-DEPLOYMENT-PLAN.md",
+        "PROMMX-2.3.9-CONTRACT-AUDIT.md",
+        "evidence/prommx239/creation-99801.json",
+        "evidence/prommx239/creation-99901.json"
+      ]
+    },
+    {
+      "commit": "5f979000dd769eb6e853a58c1222aa6473c5f2c4",
+      "message": "Register only the local test factory with Forge after checking its exact runtime hash",
+      "files": [
+        "automation/settlement239/fork.sol"
+      ]
+    },
+    {
+      "commit": "cfd22fa5937ad8822d352abf7925a79c895852ba",
+      "message": "Require verified depth, numeric output and pool fee on both live candidate networks",
+      "files": [
+        "automation/test/preview239.browser.cjs",
+        ".github/workflows/prommx239-tape.yml"
+      ]
+    },
+    {
+      "commit": "6cc18d111d14d56e4c686575b2fdde2adb8e6467",
+      "message": "Verify 120 seconds before consent on a pinned fork and test the owner's exact economic floor without repricing",
+      "files": [
+        "automation/settlement239/fork.sol",
+        "automation/settlement239/fork.cjs"
+      ]
+    },
+    {
+      "commit": "5b6dcca0c40e466ac7294d85ce351be034383924",
+      "message": "Keep public interface captures separate from disposable wallet and local settlement screenshots",
+      "files": [
+        "evidence/prommx239/local-mainnet-isRabby.jpg",
+        "evidence/prommx239/local-testnet-isMetaMask.jpg",
+        "evidence/prommx239/preview-mainnet-input.jpg",
+        "evidence/prommx239/preview-mainnet-review.jpg",
+        "evidence/prommx239/preview-testnet-input.jpg",
+        "evidence/prommx239/preview-testnet-review.jpg",
+        "evidence/prommx239/preview-after-1440-Dark-en.jpg",
+        "evidence/prommx239/preview-after-390-Light-pt.jpg",
+        "evidence/prommx239/preview-after-820-System-en.jpg"
+      ]
+    },
+    {
+      "commit": "7640b3d4134c68d5d9323734d0669f461235d6f7",
+      "message": "Record validated public modules, wallet delivery and timing distributions separately from network settlement",
+      "files": [
+        "evidence/prommx239/public-preview.json",
+        "evidence/prommx239/regression.json",
+        "PROMMX-2.3.9-PERFORMANCE-REPORT.md",
+        "PROMMX-2.3.9-IMPLEMENTATION-REPORT.md",
+        "PROMMX-2.3.9-INTENT-EXECUTION.md"
+      ]
+    },
+    {
+      "commit": "bba43f933f4955c1d3805481987c3ddff8435baa",
+      "message": "Recheck public state after isolated tests and independently rebuild each continuous signing role",
+      "files": [
+        ".github/workflows/prommx239-read.yml"
+      ]
+    }
+  ]
+}

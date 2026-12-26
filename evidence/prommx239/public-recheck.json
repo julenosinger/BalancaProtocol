@@ -1,0 +1,327 @@
+{
+  "action": 52004335823,
+  "state": [
+    {
+      "url": "https://elysium-rpc.publicnode.com",
+      "owner": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+      "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "tokens": [
+        {
+          "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+          "dp": "18",
+          "balance": "90000000000000000",
+          "allowance": "3000000000000000",
+          "reserve": "10000000000000000"
+        },
+        {
+          "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "dp": "6",
+          "balance": "1357064",
+          "allowance": "0",
+          "reserve": "700000"
+        }
+      ],
+      "block": 32030269,
+      "hash": "0x715f4e2d1327b16d3b2ad45cda6ce274762d3ebefc2208ad7d513a137c26e551",
+      "native": "93338079071401793",
+      "paused": false,
+      "maxSize": "5000000000000000",
+      "revision": "8",
+      "sequence": "1",
+      "operator": "0x0000000000000000000000000000000000000000",
+      "position": "0",
+      "minMargin": "10000000",
+      "margin": "0",
+      "pending": "0",
+      "maxOrder": "0",
+      "maxPosition": "100000000000000000",
+      "maxResidual": "50000000000000000"
+    },
+    {
+      "url": "https://rpc.elysium.kinetiq.xyz",
+      "owner": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+      "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "tokens": [
+        {
+          "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+          "dp": "18",
+          "balance": "90000000000000000",
+          "allowance": "3000000000000000",
+          "reserve": "10000000000000000"
+        },
+        {
+          "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "dp": "6",
+          "balance": "1357064",
+          "allowance": "0",
+          "reserve": "700000"
+        }
+      ],
+      "block": 32030269,
+      "hash": "0x715f4e2d1327b16d3b2ad45cda6ce274762d3ebefc2208ad7d513a137c26e551",
+      "native": "93338079071401793",
+      "paused": false,
+      "maxSize": "5000000000000000",
+      "revision": "8",
+      "sequence": "1",
+      "operator": "0x0000000000000000000000000000000000000000",
+      "position": "0",
+      "minMargin": "10000000",
+      "margin": "0",
+      "pending": "0",
+      "maxOrder": "0",
+      "maxPosition": "100000000000000000",
+      "maxResidual": "50000000000000000"
+    }
+  ],
+  "testnet": [
+    {
+      "chain": 99801,
+      "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "owner": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+      "block": 38441689,
+      "hash": "0x2de510f3f0576b5493a999c37824eeb65f7a060abc7d4d7e51e22d72c6ed6703",
+      "paused": true,
+      "tokens": [
+        {
+          "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+          "dp": "18",
+          "reserve": "0",
+          "balance": "1000000000000000",
+          "allowance": "0"
+        },
+        {
+          "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+          "dp": "6",
+          "reserve": "0",
+          "balance": "15000000",
+          "allowance": "0"
+        }
+      ],
+      "minMargin": "10000000",
+      "operator": "0x0000000000000000000000000000000000000000",
+      "native": "16956400194040000"
+    }
+  ],
+  "margin": [
+    {
+      "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+      "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+      "chain": 99901,
+      "hyper": 999,
+      "stamp": 1798316972380,
+      "at": 1798316972411,
+      "mode": "disabled",
+      "registered": true,
+      "isolatedOnly": false,
+      "maxLeverage": 10,
+      "spotFree": "0",
+      "free": "11800000",
+      "equity": "11800000",
+      "used": "0",
+      "maintenance": "0",
+      "perp": "0",
+      "unrealized18": "0",
+      "funding24h18": "0",
+      "infoRole": true,
+      "userExists": true,
+      "operatorAgent": false,
+      "source": "Hyperliquid Info + HyperEVM L1Read",
+      "verified": true,
+      "l1At": 1798316972000,
+      "anchor": "0x55eadb438cb31361ec1b53c1d35afc3dc46dd9123fbcaaed1b33c6f3cf28daaa",
+      "mark": "69633900000000000000",
+      "oracle": "69647500000000000000",
+      "issue": null
+    },
+    {
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+      "chain": 99801,
+      "hyper": 998,
+      "stamp": 1798316972380,
+      "at": 1798316972432,
+      "mode": "default",
+      "registered": false,
+      "isolatedOnly": true,
+      "maxLeverage": 10,
+      "spotFree": "0",
+      "free": "0",
+      "equity": "0",
+      "used": "0",
+      "maintenance": "0",
+      "perp": "0",
+      "unrealized18": "0",
+      "funding24h18": "0",
+      "infoRole": false,
+      "userExists": false,
+      "operatorAgent": false,
+      "source": "Hyperliquid Info + HyperEVM L1Read",
+      "verified": true,
+      "l1At": 1798316972000,
+      "anchor": "0x6c7d7be7856da4862e6fafce733efa900804746e33540b578598f431c246c3eb",
+      "mark": "77532000000000000000",
+      "oracle": "110500000000000000000",
+      "issue": "ACCOUNT_NOT_REGISTERED"
+    }
+  ],
+  "info": [
+    {
+      "user": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+      "mode": "disabled",
+      "time": 1798316972479,
+      "margin": {
+        "accountValue": "11.8",
+        "totalNtlPos": "0.0",
+        "totalRawUsd": "11.8",
+        "totalMarginUsed": "0.0"
+      },
+      "positions": [],
+      "openOrders": 0
+    }
+  ],
+  "quorum": [
+    {
+      "chain": 99901,
+      "mode": "CONTINUOUS_PUBLIC",
+      "ready": true,
+      "enabled": true,
+      "members": [
+        {
+          "role": "witness",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reconciler",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "reporter",
+          "connected": true,
+          "match": true
+        },
+        {
+          "role": "verifier",
+          "connected": true,
+          "match": true
+        }
+      ]
+    }
+  ],
+  "verifiedServices": [
+    {
+      "script": "balanca-witness-mainnet",
+      "date": "2026-12-24T23:42:25.731445Z",
+      "versions": [
+        {
+          "version_id": "84e841de-24be-4cb9-8361-f49739114fd7",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-reconciler-testnet",
+      "date": "2026-12-24T23:42:16.422907Z",
+      "versions": [
+        {
+          "version_id": "d2051c46-ad73-4e9c-bd28-b1442af9ecf9",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-automation-mainnet",
+      "date": "2026-12-25T00:57:33.493503Z",
+      "versions": [
+        {
+          "version_id": "a2e59957-24da-4fa9-930a-240249175190",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-reporter-testnet",
+      "date": "2026-12-24T23:42:07.732345Z",
+      "versions": [
+        {
+          "version_id": "5b55813a-9137-4835-bdde-2537580419d6",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-reconciler-mainnet",
+      "date": "2026-12-24T23:41:59.693891Z",
+      "versions": [
+        {
+          "version_id": "35ee51d7-542a-472f-b74f-734b3b215e7a",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-witness-testnet",
+      "date": "2026-12-24T23:42:22.997266Z",
+      "versions": [
+        {
+          "version_id": "91ff6dd1-972e-48ac-872b-d3c588979e0b",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-verifier-mainnet",
+      "date": "2026-12-24T23:42:07.685641Z",
+      "versions": [
+        {
+          "version_id": "f65baeac-a3ca-4630-b1c7-e0cd6137a94c",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-oracle-testnet",
+      "date": "2026-12-25T00:57:25.921282Z",
+      "versions": [
+        {
+          "version_id": "a42b91a0-d754-43b0-a6fb-b741ea4c58a4",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-verifier-testnet",
+      "date": "2026-12-24T23:42:18.124483Z",
+      "versions": [
+        {
+          "version_id": "b6396340-e95c-4742-9c5a-219a936d4db2",
+          "percentage": 100
+        }
+      ]
+    },
+    {
+      "script": "balanca-reporter-mainnet",
+      "date": "2026-12-24T23:42:25.488903Z",
+      "versions": [
+        {
+          "version_id": "c715f180-9706-4127-b96c-4b1a460b165d",
+          "percentage": 100
+        }
+      ]
+    }
+  ],
+  "rebuilt": [
+    "57272975344ea55efdf9499633a60af0bdea3f185377c2e9cecc60a11f84fc09  ./balanca-witness-mainnet.mjs",
+    "e9accf643aa764086c585222fb43cc58a1de1116065f230d5218e5a82b935c5a  ./balanca-reconciler-testnet.mjs",
+    "752a7d97cdd2d1f7dc3b3d6070375d64ccc84944221cdafd907ecca3f9fbf180  ./balanca-automation-mainnet.mjs",
+    "15c826b8f5b1a94bb032181585e0f013b15843fdff9e66684541170f3154df8b  ./balanca-reporter-testnet.mjs",
+    "bf57f112f06a8cac97f14744837434042eea4442877da8e2d859cd4ede7ec27f  ./balanca-reconciler-mainnet.mjs",
+    "127f8f01bb64db130844ab25b4f96766d61f388609163318bc263ba9537ceb18  ./balanca-witness-testnet.mjs",
+    "b890a19c2d552aa00e7c84d0f2032d8000af05cd4a53a3442dc4e4346328b086  ./balanca-verifier-mainnet.mjs",
+    "cea12efdad9bb6c517e469409f124858d756e263ffc2a917b8fd6728392944af  ./balanca-oracle-testnet.mjs",
+    "f1f29bb6004392f8512494bcb07937c5851c2aad01887aa63029d0608b6d1926  ./balanca-verifier-testnet.mjs",
+    "bff0c2e817ecc8b56ae004ae01c5c9db6bd9f4e693c4c7d6978d57d66b491933  ./balanca-reporter-mainnet.mjs"
+  ]
+}

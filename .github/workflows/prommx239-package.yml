@@ -1,0 +1,21 @@
+name: PROMMX 239 release archive
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-package.yml', 'evidence/build239.py', 'evidence/prommx239/*', 'PROMMX-2.3.9-*.md', 'PROMMX-2.3.9-Evidencias.zip*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          python3 -m pip install pillow
+          python3 evidence/build239.py

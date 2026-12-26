@@ -162,5 +162,113 @@
         "PASS published MetaMask adapter, 8 projected prices, 2 reviews, 0 sends"
       ]
     }
-  ]
+  ],
+  "repeat": {
+    "commit": "6cc18d111d14d56e4c686575b2fdde2adb8e6467",
+    "run": 52003897710,
+    "jobs": [
+      [
+        "browser",
+        160790292236,
+        "success"
+      ],
+      [
+        "receipt",
+        160790292512,
+        "success"
+      ],
+      [
+        "local-wallet (99801, legacy)",
+        160790292526,
+        "success"
+      ],
+      [
+        "contracts",
+        160790292600,
+        "success"
+      ],
+      [
+        "local-wallet (99901, typed)",
+        160790292608,
+        "success"
+      ],
+      [
+        "local-wallet (99801, typed)",
+        160790292638,
+        "success"
+      ],
+      [
+        "local-wallet (99801, alternate)",
+        160790292679,
+        "success"
+      ],
+      [
+        "published",
+        160790292687,
+        "success"
+      ],
+      [
+        "local-wallet (99901, legacy)",
+        160790292726,
+        "success"
+      ],
+      [
+        "local-wallet (99901, alternate)",
+        160790292732,
+        "success"
+      ]
+    ],
+    "results": [
+      {
+        "job": 160790292236,
+        "lines": [
+          "PASS 1920 60",
+          "ℹ tests 254",
+          "ℹ pass 254",
+          "ℹ fail 0",
+          "ℹ cancelled 0",
+          "ℹ skipped 0",
+          "ℹ todo 0",
+          "Images 128 differences 16 ['1440x900-Dark-events', '1440x900-Dark-review-dialog', '1440x900-Light-events', '1440x900-Light-review-dialog', '1920x1080-Dark-events', '1920x1080-Dark-review-dialog', '1920x1080-Light-events', '1920x1080-Light-review-dialog', '390x844-Dark-events', '390x844-Dark-review-dialog', '390x844-Light-events', '390x844-Light-review-dialog', '768x1024-Dark-events', '768x1024-Dark-review-dialog', '768x1024-Light-events', '768x1024-Light-review-dialog']",
+          "Unapproved changes []"
+        ]
+      },
+      {
+        "job": 160790292512,
+        "lines": [
+          "ℹ tests 968",
+          "ℹ pass 968",
+          "ℹ fail 0",
+          "ℹ cancelled 0",
+          "ℹ skipped 0",
+          "ℹ todo 0"
+        ]
+      },
+      {
+        "job": 160790292600,
+        "lines": [
+          "[PASS] testFuzzIsolatedSurplusNeverCreditsReserve(uint96) (runs: 256, μ: 1556744, ~: 1556725)",
+          "[PASS] testFuzzAuthorization(uint64,bool,uint32) (runs: 256, μ: 2798276, ~: 2794523)",
+          "[PASS] testFuzzAccounting(uint64,bool) (runs: 256, μ: 1541998, ~: 1543212)",
+          "[PASS] testFuzzDivergence(uint64) (runs: 256, μ: 1583749, ~: 1583745)",
+          "[PASS] testFuzzFinalityDelay(uint16) (runs: 256, μ: 1969602, ~: 1969602)",
+          "[PASS] invariantAtomicLedger() (runs: 64, calls: 2048, reverts: 0)",
+          "[PASS] invariant_conservationAndIsolation() (runs: 64, calls: 2048, reverts: 0)",
+          "Ran 8 test suites in 2.04s (5.06s CPU time): 122 tests passed, 0 failed, 0 skipped (122 total tests)",
+          "[PASS] testFuzzNoRoundingProfit(uint64) (runs: 256, μ: 511968, ~: 512009)",
+          "[PASS] testFuzzSegregateUnsolicitedTokens(uint64) (runs: 256, μ: 351336, ~: 351613)",
+          "[PASS] testFuzzConservation(uint32) (runs: 256, μ: 834989, ~: 834727)",
+          "Ran 3 test suites in 56.63ms (150.86ms CPU time): 12 tests passed, 0 failed, 0 skipped (12 total tests)"
+        ]
+      },
+      {
+        "job": 160790292687,
+        "lines": [
+          "PASS published checkpoint and independent historical debit 53427568530000",
+          "PASS published Rabby adapter, 8 projected prices, 2 reviews, 0 sends",
+          "PASS published MetaMask adapter, 8 projected prices, 2 reviews, 0 sends"
+        ]
+      }
+    ]
+  }
 }
