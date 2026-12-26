@@ -88,6 +88,10 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   const {intent:i,signature}=JSON.parse(x.packet),start=clock()
   try{
    if(start+20000>=Number(i.expires)*1000){update(x.id,'EXPIRED');return}
+   // Source observations include publication lag. Do not request a signed
+   // order while the latest closed observation predates authorization.
+   const opening=(Number(i.validAfter)+2)*1000
+   if(opening>clock())await new Promise(resolve=>setTimeout(resolve,Math.min(2000,opening-clock())))
    const head=await ready(i,signature,x.id)
    const addr=signer.address
    const [balance,nonce,pending,fees]=await Promise.all([primary.getBalance(addr),primary.getTransactionCount(addr,'latest'),
@@ -104,6 +108,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
     b.signatures?.length===4&&new Set(b.signatures).size===4&&b.order.trader===i.trader&&
     b.order.buy===i.buy&&String(b.order.size)===i.size&&String(b.order.nonce)===i.marketNonce,'EVIDENCE')
    check(BigInt(b.order.minOut)>=BigInt(i.minOut)&&BigInt(b.order.maxIn)+BigInt(i.executorFee)<=BigInt(i.maxIn),'OUTSIDE_LIMITS')
+   check(BigInt(b.pair.info.observedAt)>=BigInt(i.validAfter),'EXPIRED_PROOF')
    const timeLeft=()=>Number.isSafeInteger(b.expires)&&clock()+1500<b.expires&&clock()+3000<Number(b.order.deadline)*1000
    check(timeLeft(),'EXPIRED_PROOF')
    const data=router.interface.encodeFunctionData('execute',[i,signature,b.order,b.pair,b.prices,b.signatures])

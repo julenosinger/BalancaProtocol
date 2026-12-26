@@ -1,0 +1,136 @@
+'use strict'
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright')
+const {build}=require('../../vault/node_modules/esbuild')
+const {lab}=require('./lab239.cjs')
+const E=require('../../vault/node_modules/ethers')
+const {erc,types,encode}=require('../../vault/intent239.cjs')
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+async function run(){
+ const network=process.argv[2],l=await lab(network)
+ const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
+ const c={...l.config,approvalPriceCap:'5000000000',approvalGasCap:'120000'}
+ const ui=await build({stdin:{contents:`
+  const {BrowserProvider}=require('ethers'),api=require('./intent239-ui.cjs')
+  window.test239=async({c,owner,buy,brand})=>{
+   const wallet=window.ethereum={[brand]:true,request:window.wallet239}
+   const providers=[0,1].map(index=>new BrowserProvider({request:args=>window.read239(index,args)},'any',{cacheTimeout:-1}))
+   const ctx=api.session({c,provider:wallet,owner,providers,store:localStorage,valid:()=>window.ethereum===wallet,
+    remote:{add:window.add239,status:window.status239},refresh:window.refresh239})
+   const quote={buy,size:100000000000000n,budget:buy?7007n:100000000000007n,minOut:buy?100000000000000n:6000n,maxPoolFee:12n,slippageBps:50}
+   try{return await api.perform(ctx,quote,TxReview,buy)}
+   finally{providers.forEach(p=>p.destroy())}
+  }`,resolveDir:require('node:path').resolve('vault')},bundle:true,write:false,platform:'browser'})
+ const seen=[],results=[]
+ let running=false,failure
+ const timer=setInterval(async()=>{
+  if(running)return
+  running=true
+  try{
+   await l.call('evm_mine')
+   const r=await l.relay.tick()
+   if(r?.stage==='PENDING')await l.mine()
+   if(r&&['REFUSED','REVERTED','UNCERTAIN'].includes(r.stage))throw Error(JSON.stringify(r))
+  }catch(e){failure=e}finally{running=false}
+ },500)
+ try{
+  const cases=[]
+  for(const delay of [5,15,30,60,120])for(const buy of [false,true]){
+   const w=await l.wallet(),owner=w.address,token=l.tokens[+buy]
+   const approval=buy?delay!==15:delay===15
+   const trader=await l.router.traderFor(owner)
+   if(!approval)await l.receipt(token.connect(w).approve(trader,buy?7007n:100000000000007n))
+   const page=await browser.newPage({viewport:buy?{width:390,height:844}:{width:1440,height:960}})
+   page.setDefaultTimeout(25000)
+   await page.route('https://test.invalid/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}))
+   await page.goto('https://test.invalid/')
+   const brand=buy?'isMetaMask':'isRabby'
+   const methods=[],refresh=[]
+   let clicked,requested,submitted,authorized
+   await page.exposeFunction('read239',async(index,{method,params=[]})=>{
+    assert(/^eth_(call|get[A-Z]|chainId|estimateGas|gasPrice|maxPriorityFeePerGas|blockNumber)/.test(method))
+    return [l.primary,l.audit][index].send(method,params)
+   })
+   await page.exposeFunction('wallet239',async({method,params})=>{
+    if(method==='eth_accounts')return [owner]
+    if(method==='eth_chainId')return E.toQuantity(c.chain)
+    methods.push(method)
+    if(method==='eth_sendTransaction'){
+     const [tx]=params
+     assert(approval&&tx.from===owner&&tx.to===token.target&&BigInt(tx.value)===0n)
+     assert.equal(tx.data,erc.encodeFunctionData('approve',[trader,buy?7007n:100000000000007n]))
+     const raw=await w.sendTransaction({to:tx.to,data:tx.data,gasLimit:tx.gas,chainId:c.chain,
+      maxFeePerGas:tx.maxFeePerGas,maxPriorityFeePerGas:tx.maxPriorityFeePerGas})
+     const r=await l.receipt(raw)
+     await l.mine()
+     return r.hash
+    }
+    requested=Date.now()
+    assert.equal(method,'eth_signTypedData_v4')
+    assert.equal(params[0],owner)
+    const payload=JSON.parse(params[1])
+    assert.equal(payload.primaryType,'SwapIntent')
+    assert.equal(payload.message.trader.toLowerCase(),trader.toLowerCase())
+    assert.equal(payload.domain.verifyingContract.toLowerCase(),c.router.toLowerCase())
+    assert.equal(payload.message.buy,buy)
+    // Deliberately wait in the wallet, after the actual request. There must
+    // be no signing round for this user until the wallet returns consent.
+    await sleep(delay*1000)
+    assert(!seen.includes(owner))
+    authorized=Date.now()
+    return w.signTypedData(payload.domain,types,payload.message)
+   })
+   await page.exposeFunction('add239',async packet=>{
+    assert(authorized&&packet.intent.owner===owner)
+    const row=await l.relay.add(packet)
+    submitted=Date.now();seen.push(owner)
+    assert.equal(row.id,encode(c,packet.intent).digest)
+    return row
+   })
+   await page.exposeFunction('status239',id=>l.relay.status(id))
+   await page.exposeFunction('refresh239',r=>{refresh.push(r.stage)})
+   await page.addScriptTag({path:'review.js'})
+   await page.addScriptTag({content:ui.outputFiles[0].text})
+   cases.push(async()=>{
+    const started=Date.now()
+    await page.evaluate(args=>{window.result=window.test239(args).catch(e=>({error:e.message.slice(0,120),trace:e.stack.split('\n').slice(1,3).map(s=>s.slice(0,120))}))},{c,buy,owner,brand})
+    const confirm=page.locator('#txConfirm')
+    const ready=async()=>{
+     await Promise.race([confirm.waitFor({state:'visible'}),page.evaluate(()=>window.result).then(r=>{throw Error(JSON.stringify(r))})])
+    }
+    await ready()
+    const opened=Date.now()-started
+    if(approval){await confirm.click();await page.waitForFunction(()=>document.querySelector('#txHeading')?.textContent.includes('swap'))}
+    await ready()
+    clicked=Date.now()
+    await confirm.click()
+    const row=await page.evaluate(()=>window.result)
+    if(failure)throw failure
+    if(row.error)throw Error(JSON.stringify(row))
+    assert.equal(row.stage,'FINALIZED')
+    assert.equal(refresh.at(-1),'FINALIZED')
+    assert.deepEqual(methods,approval?['eth_sendTransaction','eth_signTypedData_v4']:['eth_signTypedData_v4'])
+    assert.equal(await token.allowance(owner,trader),0n)
+    assert.equal(await l.router.nonces(owner),1n)
+    assert.equal(await l.pool.nonces(trader),1n)
+    assert.equal(await token.balanceOf(trader),0n)
+    const proof=l.events.find(x=>x.id===row.id&&x.stage==='PROOFS')
+    const relay=l.events.find(x=>x.id===row.id&&x.stage==='PENDING')
+    assert(proof&&proof.at-proof.ms>=authorized&&relay)
+    const metrics={chain:c.chain,buy,brand,delay,approval,opened,click:requested-clicked,
+     wallet:authorized-requested,proof:proof.ms,queueToHash:relay.at-submitted,hashToVerified:Date.now()-relay.at,
+     hash:row.hash,block:row.block,paid:row.paid,received:row.received,gas:row.gas,trade:row.trade}
+    console.log('BROWSER239',JSON.stringify(metrics))
+    results.push(metrics)
+   })
+  }
+  await Promise.all(cases.map(fn=>fn()))
+  assert.equal(results.length,10)
+  for(const t of l.tokens){
+   const [actual,tracked]=await l.pool.reconcile(t.target)
+   assert.equal(actual,tracked)
+  }
+  console.log('PASS239',c.chain,results.length,'settled locally, both ledgers reconciled')
+ }finally{clearInterval(timer);await browser.close();await l.close()}
+}
+run().catch(e=>{console.error(e.message.slice(0,520),e.stack.split('\n').slice(1,5).map(s=>s.slice(0,140)));process.exit(1)})

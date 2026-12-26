@@ -2,7 +2,7 @@ name: PROMMX 239 candidate build
 on:
   push:
     branches: [feature/prommx-2.3.9-structural-swap-settlement]
-    paths: ['.github/workflows/prommx239-build.yml', 'vault/bundle-reader.cjs', 'vault/liquidity-ui.cjs', 'vault/intent*.cjs', 'worker/*239*']
+    paths: ['.github/workflows/prommx239-build.yml', 'vault/bundle*.cjs', 'vault/liquidity-ui.cjs', 'vault/intent*.cjs', 'worker/*239*']
 permissions:
   contents: read
 jobs:
@@ -21,8 +21,8 @@ jobs:
           node worker/build.cjs > before-preview.js
           node vault/bundle-reader.cjs
           sha256sum vault/forge-reader.js
-          if ! git diff --quiet -- vault/forge-reader.js; then echo "REBUILD DIFF"; fi
-          node vault/bundle-reader.cjs --settlement239
+          git diff --exit-code -- vault/forge-reader.js
+          node vault/bundle-settlement239.cjs
           sha256sum vault/forge-reader.js
           node worker/build.cjs > after-preview.js
           node --check --input-type=module < after-preview.js
@@ -54,6 +54,6 @@ jobs:
            const bytes=diff(a,b)
            const data=(name==='preview'?z.gzipSync(bytes,{level:9}):bytes).toString('base64')
            console.log('ASSET',name,digest(a),digest(b),data.length,b.length)
-           if(data.length<160000)for(let i=0;i<data.length;i+=3800)console.log('PART',name,i,data.slice(i,i+3800))
+           if(data.length<700000)for(let i=0;i<data.length;i+=3800)console.log('PART',name,i,data.slice(i,i+3800))
           }
           BUILD

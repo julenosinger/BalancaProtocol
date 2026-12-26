@@ -140,8 +140,6 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    }
    box.append(line)
   }
-  if(typeof PROMMX239!=='undefined'&&PROMMX239&&selection==='V5'&&tab==='eventsTab')
-   require('./intent-route239.cjs').activity(box,network,from,pt)
   if(tab==='eventsTab'&&box.childElementCount){
    const title=document.createElement('h3')
    title.textContent=t('This wallet on this device','Esta carteira neste dispositivo')+' · '+compact(from)
@@ -567,17 +565,6 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   busy=true;paint()
   try{
    ensure(c&&c.family==='Elysium','Choose the deployed market.')
-   if(typeof PROMMX239!=='undefined'&&PROMMX239&&v5){
-    if(auto)return
-    const view=context().view
-    ensure(view?.chain===c.chain&&view.atomic,t('Waiting for verified market data.','Aguardando dados verificados do mercado.'))
-    started=true
-    await require('./intent-route239.cjs').route({
-     chain:c.chain,view,order:input(),owner:account,provider,valid,ui:TxReview,pt,
-     notify:message=>put(target,message),refresh:async()=>{lastPoll=0;invalidate();funds.edited();await after();history()}
-    })
-    return
-   }
    const who=account||(quote&&$('forgeTrader').value.trim()?getAddress($('forgeTrader').value.trim()):null)
    if(prices){
     ensure(selection!=='V5','V5 uses independent atomic proofs. No V4 oracle transactions are required.')
