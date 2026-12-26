@@ -26,3 +26,36 @@ jobs:
       - run: |
           npm ci --prefix vault --no-audit --no-fund
       - run: node automation/test/swap-public-checks.cjs
+      - name: Reconcile subsequent changes in approved WHYPE
+        if: always()
+        run: |
+          node <<'NODE'
+          const E=require('./vault/node_modules/ethers'),{mainnet:p}=require('./automation/v5/runtime234.cjs').plans()
+          const {erc}=require('./vault/operations.cjs')
+          const providers=[p.rpc,'https://elysium-rpc.publicnode.com']
+          const topics=erc.encodeFilterTopics('Approval',[p.roles.treasury,p.amm])
+          let id=0
+          async function call(url,method,...params){
+           if(!['eth_chainId','eth_getLogs','eth_getTransactionReceipt','eth_getBlockByNumber'].includes(method))throw Error(method)
+           const r=await fetch(url,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',method,params,id:++id}),headers:{'Content-Type':'application/json'}})
+           const v=await r.json()
+           if(v.error)throw Error(v.error.message)
+           return v.result
+          }
+          ;(async()=>{
+           const url=providers[1],end=31569534
+           for(let i=31549366;i<=end;i+=900){
+            const entries=await call(url,'eth_getLogs',{address:p.tokens[0],topics,fromBlock:E.toQuantity(i),toBlock:E.toQuantity(Math.min(i+899,end))})
+            for(const l of entries){
+             const proof=await Promise.all(providers.map(async provider=>{
+              const [chain,r,b,f]=await Promise.all([call(provider,'eth_chainId'),call(provider,'eth_getTransactionReceipt',l.transactionHash),
+               call(provider,'eth_getBlockByNumber',l.blockNumber,false),call(provider,'eth_getBlockByNumber','finalized',false)])
+              if(+chain!==99901||r.status!=='0x1'||b.hash!==l.blockHash||r.blockHash!==b.hash||b.transactions[+r.transactionIndex]!==r.transactionHash||
+               !r.logs.some(x=>x.address===l.address&&x.logIndex===l.logIndex&&x.data===l.data&&JSON.stringify(x.topics)===JSON.stringify(l.topics)))throw Error('unverified')
+              return {provider,finalized:+f.number>=+l.blockNumber}
+             }))
+             console.log('later',JSON.stringify({hash:l.transactionHash,height:+l.blockNumber,amount:String(erc.parseLog(l).args.value),time:+(await call(url,'eth_getBlockByNumber',l.blockNumber,false)).timestamp,proof}))
+            }
+           }
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          NODE
