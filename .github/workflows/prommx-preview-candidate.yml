@@ -22,7 +22,8 @@ jobs:
       - name: Reproduce the current release and compile the candidate
         run: |
           cp vault/forge-reader.js before-reader.js
-          git restore --source=3d86cc64dce638229e095cefef5ec9196e58a8c2 -- dashboard.css vault
+          git restore --source=ee30003dfacf106834e651a9423331a62d150f1d -- dashboard.css vault
+          node vault/bundle-reader.cjs
           node worker/build.cjs > before-preview.js
           git restore -- dashboard.css vault
           node vault/bundle-reader.cjs
@@ -56,7 +57,7 @@ jobs:
           }
           for(const name of ['reader','preview']){
            const [a,b]=['before','after'].map(f=>fs.readFileSync(f+'-'+name+'.js','utf8'))
-           if(name==='preview'&&digest(a)!=='c51f9bd3ba0fce1bf13b43cc304d80f05d9b89081bc23b4c5a55471b5fc9ad9d')throw Error('old build mismatch '+digest(a))
+           if(name==='preview'&&digest(a)!=='4026b82619316576acd5a3bd2eb20881d7fd78653651f3d6bffdba757ac29f96')throw Error('old build mismatch '+digest(a))
            const bytes=diff(a,b)
            const data=(name==='preview'?z.gzipSync(bytes,{level:9}):bytes).toString('base64')
            console.log('ASSET',name,digest(a),digest(b),data.length,b.length)
