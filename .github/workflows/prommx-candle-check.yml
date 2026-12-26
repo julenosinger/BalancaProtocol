@@ -1,0 +1,22 @@
+name: PROMMX candle boundary check
+on:
+  push:
+    branches: [feature/prommx-2.3.7b-hackathon-readiness]
+    paths:
+      - '.github/workflows/prommx-candle-check.yml'
+      - 'automation/test/candle-boundary237b.cjs'
+permissions:
+  contents: read
+jobs:
+  candles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - run: node automation/test/candle-boundary237b.cjs
