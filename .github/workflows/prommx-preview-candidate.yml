@@ -22,9 +22,9 @@ jobs:
       - name: Reproduce the current release and compile the candidate
         run: |
           cp vault/forge-reader.js before-reader.js
-          git show ae1b70267cfd363838e439ed481d7041641de6bd:dashboard.css > dashboard.css
+          git restore --source=ae1b70267cfd363838e439ed481d7041641de6bd -- dashboard.css vault
           node worker/build.cjs > before-preview.js
-          git restore -- dashboard.css
+          git restore -- dashboard.css vault
           node vault/bundle-reader.cjs
           cp vault/forge-reader.js after-reader.js
           node worker/build.cjs > after-preview.js
