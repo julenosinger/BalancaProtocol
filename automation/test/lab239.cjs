@@ -55,7 +55,7 @@ async function lab(network){
  const router=await new E.ContractFactory(a.abi,a.bytecode.object,deploy).deploy(p.amm)
  const deployReceipt=await receipt(router.deploymentTransaction())
  const implementation=await router.implementation()
- const config={chain,amm:p.amm,tokens:p.tokens,planHash:p.planHash,router:router.target,implementation,
+ const config={chain,amm:p.amm,mandate:p.mandate,tokens:p.tokens,planHash:p.planHash,router:router.target,implementation,
   maxSize:p.limits.maxSize,gasCap:'2000000',gasPriceCap:'5000000000',executorFees:['7','9'],
   codeHash:E.keccak256(await primary.getCode(router.target)),implementationHash:E.keccak256(await primary.getCode(implementation))}
  console.log('LOCAL_DEPLOY',chain,deployReceipt.gasUsed.toString(),config.codeHash)

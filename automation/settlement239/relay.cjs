@@ -6,7 +6,7 @@ const E=require('../../vault/node_modules/ethers')
 const {encode,verify,iface,erc,check,feeFor}=require('../../vault/intent239.cjs')
 const V5=new E.Interface(require('../v5/compiler232.json').AtomicAMM.abi)
 const terminal=['FINALIZED','REVERTED','EXPIRED','REFUSED','CANCELLED']
-const TRANSIENT=new Set(['BUSY','CANDLE_ROLLOVER','STALE_CANDLES','HYPER_RPC_UNAVAILABLE','RPC_THROTTLED',
+const TRANSIENT=new Set(['BUSY','UNORDERED','CANDLE_ROLLOVER','STALE_CANDLES','HYPER_RPC_UNAVAILABLE','RPC_THROTTLED',
  'EXPIRED_PROOF','SIGNER_UNAVAILABLE','STALE_READING','SOURCE_UNAVAILABLE','NETWORK_ERROR','TIMEOUT','SERVER_ERROR','STATE_CHANGED'])
 const same=(a,b)=>typeof a==='string'&&a.toLowerCase()===b?.toLowerCase()
 function verifyEvents(c,i,id,receipt){
@@ -56,22 +56,26 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    admissionToFinality:ms(t.final,t.received)}:{}
  }
  const router=new E.Contract(c.router,abi,primary)
- const ready=async(i,signature,id)=>{
+ const mandate=new E.Contract(c.mandate,['function lastObservation() view returns(uint256)'],primary)
+ const ready=async(i,signature,id,preparing=false)=>{
   const head=await primary.getBlock('latest')
   check(head&&Math.abs(clock()-head.timestamp*1000)<15000,'STALE_BLOCK')
   const blockTag=head.number
-  const [networkId,code,implementation,market,confirmed,impl,otherId,canonical,verified,mirror,mirrorImpl,source,ownerCode,otherCode]=await Promise.all([
+  const [networkId,code,implementation,market,confirmed,impl,otherId,canonical,verified,mirror,mirrorImpl,source,ownerCode,otherCode,prev,otherPrev]=await Promise.all([
    primary.send('eth_chainId',[]),primary.getCode(c.router,blockTag),router.implementation({blockTag}),
    router.pool({blockTag}),router.validate(i,signature,{blockTag}),primary.getCode(c.implementation,blockTag),
    audit.send('eth_chainId',[]),audit.getBlock(blockTag),router.connect(audit).validate(i,signature,{blockTag}),
    audit.getCode(c.router,blockTag),audit.getCode(c.implementation,blockTag),primary.getBlock(blockTag),
-   primary.getCode(i.owner,blockTag),audit.getCode(i.owner,blockTag)])
+   primary.getCode(i.owner,blockTag),audit.getCode(i.owner,blockTag),
+   preparing?mandate.lastObservation({blockTag}):null,
+   preparing?mandate.connect(audit).lastObservation({blockTag}):null])
   check(mirror===code&&mirrorImpl===impl&&source?.hash===head.hash&&ownerCode===otherCode,'STATE_CHANGED')
   if(ownerCode==='0x')check(verify(c,{intent:i,signature},Math.floor(clock()/1000))===id,'SIGNATURE')
   check(Number(otherId)===c.chain&&canonical?.hash===head.hash&&verified===id,'STATE_CHANGED')
   check(Number(networkId)===c.chain&&market===c.amm&&implementation===c.implementation&&E.keccak256(code)===c.codeHash&&
    E.keccak256(impl)===c.implementationHash&&confirmed===id,'RELEASE')
-  return head
+  check(prev===otherPrev&&(!preparing||prev<=BigInt(head.timestamp)),'STATE_CHANGED')
+  return {head,previous:Number(prev)}
  }
  let busy=false
  const health=()=>({chain:c.chain,router:c.router,busy,queue:db.prepare(
@@ -147,10 +151,9 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    // Source observations include publication lag. Do not request a signed
    // order while the latest closed observation predates authorization.
    mark(x.id,'started')
-   const opening=(Number(i.validAfter)+2)*1000
    const addr=signer.address
-   const [head,balance,nonce,pending,fees,altNonce,altPending]=await Promise.all([
-    ready(i,signature,x.id),primary.getBalance(addr),primary.getTransactionCount(addr,'latest'),
+   const [{head,previous},balance,nonce,pending,fees,altNonce,altPending]=await Promise.all([
+    ready(i,signature,x.id,true),primary.getBalance(addr),primary.getTransactionCount(addr,'latest'),
     primary.getTransactionCount(addr,'pending'),primary.getFeeData(),
     audit.getTransactionCount(addr,'latest'),audit.getTransactionCount(addr,'pending')])
    check(nonce===altNonce&&pending===altPending,'STATE_CHANGED')
@@ -158,13 +161,24 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    check(fees.maxFeePerGas>0n&&fees.maxFeePerGas<=BigInt(c.gasPriceCap)&&fees.maxPriorityFeePerGas!=null,'GAS_PRICE')
    const ceiling=BigInt(c.gasCap)*fees.maxFeePerGas
    check(balance>=ceiling&&await price(i,ceiling,head),'UNFUNDED')
-   if(opening>clock())await new Promise(resolve=>setTimeout(resolve,Math.min(2000,opening-clock())))
+   // A second order can enter the lane just after a fill. The V5 witness
+   // must be strictly later than the last accepted read. The data source
+   // reports whole seconds and may lag one second behind wall time.
+   const opening=Math.max(Number(i.validAfter)+2,previous+2)*1000
+   check(opening-clock()<=3000,'STATE_CHANGED')
+   if(opening>clock())await new Promise(resolve=>setTimeout(resolve,opening-clock()))
    mark(x.id,'proofStart')
    const t=clock()
    const b=await proof({chain:c.chain,planHash:c.planHash,trader:i.trader,buy:i.buy,size:i.size})
    const measured=clock()
    log({id:x.id,at:measured,stage:'PROOFS',ms:measured-t})
-   if(b.error)throw Error(TRANSIENT.has(b.error)?b.error:'PROOF_REFUSED')
+   if(b.error){
+    const reason=TRANSIENT.has(b.error)?b.error:'PROOF_REFUSED'
+    const e=Error(reason)
+    if(['CANDLE_ROLLOVER','STALE_CANDLES'].includes(reason)&&Number.isSafeInteger(b.retryAfterMs)&&b.retryAfterMs>0&&b.retryAfterMs<=9000)
+     e.retryAfterMs=Math.max(850,b.retryAfterMs)
+    throw e
+   }
    check(b.chain===c.chain&&b.planHash===c.planHash&&b.publicGrant&&b.method==='swapAtomic'&&
     b.signatures?.length===4&&new Set(b.signatures).size===4&&b.order.trader===i.trader&&
     b.order.buy===i.buy&&String(b.order.size)===i.size&&String(b.order.nonce)===i.marketNonce,'EVIDENCE')
@@ -199,7 +213,8 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   }catch(e){
    if(row(x.id).hash)return
    const code=/^[A-Z_]{2,36}$/.test(e.message)?e.message:(e.code||'PREPARATION')
-   if(x.tries<3&&TRANSIENT.has(code)&&clock()+45000<Number(i.expires)*1000)update(x.id,'QUEUED',{reason:code},21000)
+   if(x.tries<3&&TRANSIENT.has(code)&&clock()+45000<Number(i.expires)*1000)update(x.id,'QUEUED',{reason:code},
+    code==='UNORDERED'?1500:code==='CANDLE_ROLLOVER'||code==='STALE_CANDLES'?e.retryAfterMs||21000:21000)
    else update(x.id,'REFUSED',{reason:code})
   }
  }

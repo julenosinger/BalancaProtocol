@@ -53,7 +53,7 @@ async function requestProof(input){
  const res=await fetch(preview+'/api/v5/quote',{method:'POST',redirect:'error',credentials:'omit',
   headers:{Origin:preview,'Content-Type':'application/json'},signal:AbortSignal.timeout(16000),body:JSON.stringify(input)})
  const body=await res.json()
- if(!res.ok)return {error:res.status===429?'RPC_THROTTLED':body.error||'NO_PROOF'}
+ if(!res.ok)return {error:res.status===429?'RPC_THROTTLED':body.error||'NO_PROOF',retryAfterMs:body.retryAfterMs}
  return body
 }
 // Independent gas-coverage policy. The operator supplies a verified
@@ -84,7 +84,7 @@ function serve({file,signer,config:c,abi,gasQuote,port=8090,log}){
   req.timeout=8500
   return new E.JsonRpcProvider(req,c.chain,{cacheTimeout:-1,batchMaxCount:new URL(url).hostname==='rpc.elysium.kinetiq.xyz'?1:16})
  })
- const relay=create({file,signer,config:c,primary,audit,proof:requestProof,abi,price:costPolicy(gasQuote),log})
+ const relay=create({file,signer,config:{...c,mandate:p.mandate},primary,audit,proof:requestProof,abi,price:costPolicy(gasQuote),log})
  const server=createServer({requestTimeout:6000,headersTimeout:5000},handler(relay,c.origin,wake))
  let timer,stopping=false,running=false,requested=false
  function wake(){
