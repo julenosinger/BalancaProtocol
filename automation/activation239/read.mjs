@@ -1,8 +1,7 @@
 import {keccak256,toQuantity} from '../../vault/node_modules/ethers/lib.esm/index.js'
 import {check,p,a,same,envelope,verifyTx} from './envelope.mjs'
 const urls=['https://rpc.elysium.kinetiq.xyz','https://elysium-rpc.publicnode.com']
-// Group compatible reads from a single height. Never mix endpoints when
-// retrying transport failures. Public gateways may throttle simultaneous HTTP.
+// Serialize requests per endpoint. This gateway throttles individual batch members.
 function client(url){
  let seq=0,queued=[],scheduled=false,tail=Promise.resolve(),next=0
  const label=url===urls[0]?'KINETIQ':'PUBLICNODE'
@@ -10,7 +9,7 @@ function client(url){
  async function send(rows){
   for(let attempt=0;attempt<2;attempt++){
    if(next>Date.now())await wait(next-Date.now())
-   next=Date.now()+(label==='KINETIQ'?1050:140)
+   next=Date.now()+(label==='KINETIQ'?245:115)
    const batch=rows.map(x=>x.body)
    const response=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},
     body:JSON.stringify(batch.length===1?batch[0]:batch),credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)})
@@ -22,9 +21,14 @@ function client(url){
    check(response.ok,'RPC_'+label+'_'+response.status)
    const results=[].concat(await response.json())
    check(results.length===rows.length,'RPC_'+label+'_COUNT')
+   const first=results[0]
+   if(first?.error&&([-32005,-32016,429].includes(first.error.code)||/rate limit|too many requests/i.test(first.error.message))){
+    if(!attempt){await wait(1500);continue}
+    throw Error('RPC_'+label+'_429')
+   }
    const values=batch.map(({id,method})=>{
     const row=results.find(item=>item.id===id)
-    check(row?.jsonrpc==='2.0'&&!row.error&&'result' in row,'RPC_'+label+'_'+method)
+    check(row?.jsonrpc==='2.0'&&!row.error&&'result' in row,'RPC_'+label+'_'+method+(row?.error?.code?'_'+Math.abs(row.error.code):''))
     return row.result
    })
    rows.forEach((r,i)=>r.resolve(values[i]))
@@ -38,7 +42,7 @@ function client(url){
    queueMicrotask(()=>{
     scheduled=false
     while(queued.length){
-     const group=queued.splice(0,5)
+     const group=queued.splice(0,1)
      tail=tail.then(()=>send(group)).catch(err=>group.forEach(q=>q.reject(err)))
     }
    })

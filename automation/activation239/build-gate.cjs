@@ -25,6 +25,10 @@ async function test(){
  const js=await (await request('/deploy.js')).text()
  assert.equal(js,app)
  console.log('PINS239',digest(html),digest(js))
+ if(process.env.PROBE_MAINNET==='1'){
+   const live=await request('/check')
+   console.log('RPC_DIAGNOSTIC239',live.status,(await live.text()).slice(0,380))
+ }
  const p=require('./plan-99901.json'),a=require('./creation-99901.json')
  const {chromium}=require('playwright')
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
