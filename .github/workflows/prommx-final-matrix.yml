@@ -137,4 +137,3 @@ jobs:
             wait "$anvil_pid" || true
             trap - EXIT
           done
-

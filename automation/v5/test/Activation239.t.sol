@@ -62,8 +62,8 @@ contract Activation239Test is AtomicBase {
         unchanged();
     }
     function testOldObservationAfterConsentRejected() public {
-        vm.warp(block.timestamp+1);
-        i.validAfter++;
+        i.validAfter = p.info.observedAt + 1;
+        require(p.info.observedAt < i.validAfter && i.validAfter <= block.timestamp);
         consent = sign(321,r.digest(i));
         vm.expectRevert(bytes("freshness"));
         fill();

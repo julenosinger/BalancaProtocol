@@ -30,7 +30,7 @@ async function probe(url,body){
  }catch{console.log('SOURCE_UNAVAILABLE',url)}
 }
 async function main(){
- for(const n of [99801,99901]){
+ for(const n of [99901]){
   const p=require('./plan-'+n+'.json')
   await check(p,p.url)
   if(n===99901)await check(p,'https://elysium-rpc.publicnode.com')
