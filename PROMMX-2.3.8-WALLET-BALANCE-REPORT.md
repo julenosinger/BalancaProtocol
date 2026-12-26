@@ -21,3 +21,7 @@ O painel descartava o snapshot após falha ou vencimento. A leitura de exibiçã
 | 99801 | 0.001 | 0.001 (antigo) | 0.001 | 9 |
 
 As imagens stale-mainnet, stale-testnet, recovered-mainnet e recovered-testnet do pacote registram as duas transições. Os 72 cenários adicionais verificaram os dois idiomas, as redes, os temas claro, escuro e do sistema, três larguras, a inversão de ativos e o campo sem linha de foco. Os controles de teclado e a cor do rótulo foram preservados.
+
+## Mensagens nos dois idiomas
+
+O teste adicional [Actions 51982055277](https://github.com/julenosinger/BalancaProtocol/actions/runs/51982055277) revelou que a última frase do diagnóstico de desvio de oráculo terminava em ponto e o dicionário só tinha a versão sem ponto. A oferta de compra sem profundidade também manteve dois fragmentos em inglês. A versão 21 cobre esses textos, com verificações específicas de tradução e de geometria no navegador.

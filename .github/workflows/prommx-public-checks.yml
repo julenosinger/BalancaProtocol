@@ -28,6 +28,9 @@ jobs:
           curl --fail --show-error --silent --retry 2 --max-time 25 https://prommx-237-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live-reader.js"
           cmp vault/forge-reader.js "$RUNNER_TEMP/live-reader.js"
           sha256sum "$RUNNER_TEMP/live-reader.js"
+          if [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.8-autonomous-swap-execution" ]; then
+            echo "9231993f56fabeb8c0607a02d298e2b6be481403be20b509a8a40e22dc701f30  $RUNNER_TEMP/live-reader.js" | sha256sum --check
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24

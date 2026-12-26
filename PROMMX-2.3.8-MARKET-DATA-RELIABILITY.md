@@ -32,6 +32,6 @@ O código de [automation/live.cjs](https://github.com/julenosinger/BalancaProtoc
 
 ## Observação
 
-A ativação do cron foi conferida pelo plano de controle. A consulta ao histórico detalhado de logs solicitou reautenticação para leitura. Na entrega, verificar os dados de observação incluídos no pacote. Nenhuma janela incompleta foi contada como 24 horas. A reavaliação foi programada para 27/12/2026 às 14h32 de Brasília.
+A ativação do cron foi conferida pelo plano de controle. A versão 21, ativada às 17:32:33 UTC, preservou esse agendamento e as dependências privadas. A checagem deve distinguir os dois intervalos de versão. A consulta ao histórico detalhado de logs solicitou reautenticação para leitura. Na entrega, verificar os dados de observação incluídos no pacote. Nenhuma janela incompleta foi contada como 24 horas. A reavaliação foi programada para 27/12/2026 às 15h05 de Brasília.
 
 A SQL original de 72 h produziu um corte parcial de 481 dos 864 intervalos por rede, até 26/12 às 17:05 UTC. A Mainnet teve 466 leituras completas, 15 degradadas e 15 recuperações. A Testnet teve 71 completas e 410 degradadas. Os 383 slots restantes incluem tempo ainda futuro. A observação anterior permanece independente e sem alteração.

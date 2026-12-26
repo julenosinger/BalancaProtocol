@@ -25,10 +25,14 @@ O contrato exige allowance ao adaptador exatamente igual ao máximo do consentim
 3. Validar separadamente o ciclo de integração com a carteira real, o mapeamento de eventos do adaptador para o titular na Activity, a neutralidade de execução, proteção contra alterações de tokens e recusa do executor. Não há rota pública de envio de intents.
 4. Submeter o código e o plano de gas a auditoria, ensaiar em rede isolada, verificar as quatro provas para o endereço do adaptador e obter autorização específica para qualquer criação pública ou nova permissão. Não há migração de reserva V5 prevista. Nunca reaproveitar allowance do AMM como allowance do adaptador.
 
+## Revisão adicional da versão 21
+
+O teste de compra encontrou retorno ausente na leitura pendente do adaptador de medição. Uma repetição diagnóstica encontrou HTTP 429 e código -32017. A primeira amostra não registrou o HTTP original. O cliente agora valida explicitamente as duas respostas de nonce de transação. Só a leitura ausente da carteira ou erro de limitação reconhecido sem instrução de espera pode repetir uma vez após 900 ms. Uma mudança de conta ou rede ou perda de validade impede prosseguir. Não há segunda chamada de envio. Os erros de identidade das provas continuam fatais. [Actions 51982684911](https://github.com/julenosinger/BalancaProtocol/actions/runs/51982684911) verificou a compilação, 942 testes de automação e a comparação visual da candidata.
+
 ## Rollback restrito ao Preview
 
-1. Verificar se a versão ativa ainda é 080295d7-dd87-4914-8f75-08797003d789 e o deployment 201b4055-46dc-456e-aec1-55057ee6e9b1. Caso terceiros tenham publicado outra, reconciliar o histórico antes de reverter.
-2. No Worker prommx-237-preview, remover apenas o novo agendamento de um minuto e restabelecer a configuração anterior de observabilidade, ausente na versão 19. Preservar qualquer agendamento posterior de terceiros.
+1. Verificar se a versão ativa ainda é 7e9b4e8e-1484-4de9-b394-86c6a1ac13a0 e o deployment c472246a-d837-4696-addb-1ace24a2ead4. Caso terceiros tenham publicado outra, reconciliar o histórico antes de reverter.
+2. Para reverter somente a última correção, direcionar o Preview à versão 20, 080295d7-dd87-4914-8f75-08797003d789 com SHA-256 074c93352cfd475c46ec5c8f82232292f5f1e1b6cc88591d427bfb3ebe663866, mantendo a agenda de observação desta fase. Para a reversão integral, seguir os próximos passos. No Worker prommx-237-preview, remover apenas o novo agendamento de um minuto e restabelecer a configuração anterior de observabilidade, ausente na versão 19. Preservar qualquer agendamento posterior de terceiros.
 3. Direcionar 100% exclusivamente à versão 19, c15b00c7-9930-4401-991f-baa6883d8a1a, anteriormente ativa no deployment 1d7bf9fc-4ebc-4bc7-8b76-601ba0df9ac2. Não editar outros Workers ou seus vínculos.
 4. Validar o SHA-256 do pacote anterior e2692c4ffcff342789e521587e0ea4e82061bdd62e35960815b8eac6f12b7cd8 e do leitor 32561b3aaab8d8a42cd568ebd89f841f5164709ace5281c2e2a3992f5b71f863. Conferir os dois seletores de rede, as seis abas, serviços e diferenças no Git. Se necessário, reverter os commits da branch isolada com novos commits, sem reset ou força.
 5. A reversão do aplicativo não altera transações já assinadas nem cancela o que permanece aberto na extensão. Verificar Activity e recibos antes de repetir qualquer operação.
