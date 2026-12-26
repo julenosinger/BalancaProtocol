@@ -1,0 +1,21 @@
+name: PROMMX 239 immutable runtime checks
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx-final-runtime.yml', 'automation/activation239/verify-runtime.cjs', 'automation/activation239/plan-*.json']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/activation239/verify-runtime.cjs

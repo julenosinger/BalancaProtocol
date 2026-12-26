@@ -1,0 +1,21 @@
+{
+  "chain": 99801,
+  "from": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+  "nonce": 25,
+  "address": "0x1FBCd7ca8F81F654BFcB08d4a7F23900FC40C3f5",
+  "implementation": "0x90b79aa17518853C76DfF5Ca70C9e6007ec3d274",
+  "creationHash": "0xa30cee490b9b12a709b4f6e10934be933baec568991f81b761e0f975dcc84c21",
+  "runtime": "0x75804c99691e6dd2cb2c6eb1e8bb1b744764c6c93d3ae468ada1b7f346882ba5",
+  "gasLimit": "3753200",
+  "maxFeePerGas": "200000000",
+  "maxPriorityFeePerGas": "0",
+  "cap": "750640000000000",
+  "pool": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+  "expected": {
+    "amm": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+    "mandate": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+    "proofs": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8"
+  },
+  "url": "https://testnet-rpc.elysium.kinetiq.xyz",
+  "at": 38462095
+}
