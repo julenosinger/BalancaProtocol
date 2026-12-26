@@ -30,10 +30,10 @@ for scene, baseline in before.items():
         check(scene not in diffs, 'unexpected pixel or geometry change')
         continue
     # Only the Activity route and the backdrop of its review dialog may change.
-    for key in ('deskStrategy','deskSwapPreview','marketSummary','deskOperations'):
+    for key in ('deskStrategyPlot','deskSwapPreview','marketSummary','deskOperations'):
         check(not item(current,key), 'leaked '+key)
     check(bool(item(current,'activityFeed')), 'activity missing')
-    check(bool(item(baseline,'deskStrategy')), 'wrong historical input')
+    check(bool(item(baseline,'deskSwapPreview')) and bool(item(baseline,'marketSummary')), 'wrong historical input')
     check(current['width'] == baseline['width'] == a.width == b.width, 'width')
     for key in ('deskNav','eventsTab','homeTab','accountMenu','protocolSettings'):
         check(item(baseline,key) == item(current,key), 'navigation '+key)
