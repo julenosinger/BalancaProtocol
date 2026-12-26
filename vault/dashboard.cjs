@@ -197,10 +197,10 @@ function mount(checkQuote){
   $('liquidityActions').hidden=key!=='readTab'
   $('riskActions').hidden=key!=='riskTab'
   $('tradingActions').hidden=key!=='tradeTab'
-  $('deskOperations').hidden=!['readTab','riskTab','tradeTab','eventsTab'].includes(key)
+  $('deskOperations').hidden=!['readTab','riskTab','tradeTab'].includes(key)
   $('activityFeed').hidden=!['tradeTab','eventsTab','riskTab'].includes(key)
-  $('marketSummary').hidden=key==='balanceTab'
-  put('activityHeading',key==='tradeTab'?'Swap history':key==='riskTab'?'Risk activity':'Strategy activity')
+  $('marketSummary').hidden=key==='balanceTab'||key==='eventsTab'
+  put('activityHeading',key==='tradeTab'?'Swap history':key==='riskTab'?'Risk activity':new URLSearchParams(location.search).get('lang')==='pt'?'Atividade do protocolo':'Protocol activity')
   // Keep trading and reconciliation adjacent to their context even with long histories.
   const dock=$('summaryDock')
   if(key==='eventsTab')dock.append($('marketSummary'),$('activityFeed'),$('deskOperations'))

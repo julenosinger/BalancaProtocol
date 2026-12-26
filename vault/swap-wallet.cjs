@@ -93,7 +93,7 @@ function mount(get){
  const lines=['WHYPE','USDC'].map(symbol=>{
   const node=document.createElement('div')
   node.className='swapInline'
-  node.innerHTML='<span>'+t('Balance','Saldo')+' <b id="swapWallet'+symbol+'"></b> '+symbol+'</span>'
+  node.innerHTML='<span>'+t('Balance','Saldo')+': <b id="swapWallet'+symbol+'"></b> '+symbol+'</span>'
   return node
  })
  const receive=document.createElement('div')
@@ -134,6 +134,7 @@ function mount(get){
   put(connect,$('accountMenu').classList.contains('wrong')?t('Switch network','Trocar rede'):t('Connect wallet','Conectar carteira'))
   if(!owner)return
   put($('swapWalletWHYPE'),value(v.base,18));put($('swapWalletUSDC'),value(v.quote,6))
+  for(const line of lines)line.firstElementChild.title=line.firstElementChild.textContent
   put(gas.firstElementChild,t('Gas balance','Saldo para gas'))
   put($('swapWalletHYPE'),value(v.native,18)+' HYPE')
   put(gas.querySelectorAll('span')[1],t('Est. fee','Taxa est.'))

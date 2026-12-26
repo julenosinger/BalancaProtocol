@@ -29,7 +29,7 @@
    onBalance=key==='balanceTab'
    nav.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.id===key)))
    $('gasHint').hidden=!onTrade
-   $('deskStrategy').hidden=onBalance||onTrade||key==='readTab'||key==='riskTab'
+   $('deskStrategy').hidden=key!=='homeTab'
    $('riskBoard').hidden=key!=='riskTab'
    $('chartArea').hidden=key==='riskTab'
    $('liveMonitor').hidden=key!=='homeTab'&&key!=='readTab'
@@ -59,12 +59,12 @@
    if(scroll){
      const target={balanceTab:'unifiedBalance',readTab:$('liquidityManager').hidden?'liveMonitor':'liquidityManager',riskTab:'riskBoard',
        eventsTab:'activityFeed',tradeTab:onTrade?'trading':'swapPreview'}[key]
-     const block=key==='eventsTab'&&!$('summaryEmpty').hidden?'end':'start'
+     const block='start'
      if(target)$(target).scrollIntoView({block,behavior:'instant'})
      else window.scrollTo({top:0,behavior:'instant'})
    }
  }
- nav.forEach(btn=>btn.onclick=()=>view(btn.id))
+ nav.forEach(btn=>btn.onclick=()=>{view(btn.id);remember(btn.id)})
  let spec=Pricing.asset('ETH')
  let adapter=null,wallet=null,controller=null
  function invalidate(){
@@ -264,14 +264,37 @@
    else refresh()
  }
  // Optional direct links use the same environment and tab handlers as navigation.
- const route=/^#(testnet|mainnet)\/(overview|balance|liquidity|trading|risk|activity)$/.exec(location.hash|| (location.hostname==='prommx-237-preview.julenosinger.workers.dev'?'#mainnet/overview':location.hostname==='balanca-automation-preview.julenosinger.workers.dev'?'#testnet/overview':''))
- if(route)window.addEventListener('DOMContentLoaded',()=>{
+ const pages={overview:'homeTab',balance:'balanceTab',liquidity:'readTab',trading:'tradeTab',risk:'riskTab',activity:'eventsTab'}
+ const fallback=location.hostname==='prommx-237-preview.julenosinger.workers.dev'?'#mainnet/overview':
+   location.hostname==='balanca-automation-preview.julenosinger.workers.dev'?'#testnet/overview':''
+ function remember(key,replace=false){
+   const network=$('netSelect').value,page=Object.keys(pages).find(p=>pages[p]===key)
+   if(!page||!['mainnet','testnet'].includes(network)||!/^https?:$/.test(location.protocol))return
+   const url=new URL(location.href)
+   url.hash=network+'/'+page
+   if(['99801','99901'].includes(url.searchParams.get('v5')))url.searchParams.set('v5',String(adapter.chain))
+   if(url.href!==location.href)history[replace?'replaceState':'pushState'](null,'',url)
+ }
+ function restorePage(){
+   const route=/^#(testnet|mainnet)\/(overview|balance|liquidity|trading|risk|activity)$/.exec(location.hash||fallback)
+   if(!route)return
+   const key=pages[route[2]]
+   if(active&&$('netSelect').value===route[1]&&$(key).getAttribute('aria-pressed')==='true')return
    enter(route[1])
-   const pages={overview:'homeTab',balance:'balanceTab',liquidity:'readTab',trading:'tradeTab',risk:'riskTab',activity:'eventsTab'}
-   view(pages[route[2]])
- },{once:true})
- $('netSelect').onchange=()=>enter($('netSelect').value)
- controls.forEach(btn=>btn.onclick=()=>enter(btn.dataset.env))
+   view(key)
+   remember(key,true)
+ }
+ window.addEventListener('DOMContentLoaded',restorePage,{once:true})
+ window.addEventListener('popstate',restorePage)
+ window.addEventListener('hashchange',restorePage)
+ function selectNetwork(next){
+   const activity=active&&$('eventsTab').getAttribute('aria-pressed')==='true'
+   enter(next)
+   if(activity&&active)view('eventsTab')
+   if(active)remember(activity?'eventsTab':'homeTab')
+ }
+ $('netSelect').onchange=()=>selectNetwork($('netSelect').value)
+ controls.forEach(btn=>btn.onclick=()=>selectNetwork(btn.dataset.env))
  $('autoRead').checked=false
  setInterval(()=>{
    unified.tick()
