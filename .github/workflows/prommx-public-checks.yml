@@ -1,0 +1,51 @@
+name: PROMMX public swap checks
+on:
+  push:
+    branches: [feature/prommx-2.3.7a-swap-reliability]
+    paths:
+      - '.github/workflows/prommx-public-checks.yml'
+      - 'automation/test/swap-public-checks.cjs'
+permissions:
+  contents: read
+concurrency:
+  group: prommx-237a-public-observation
+  cancel-in-progress: false
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      CAPTURE_SWAP: '1'
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+      - name: Read two canonical providers, margin and ERC-20 receipts
+        run: node automation/test/swap-public-checks.cjs
+      - name: Inspect the deployed preview with a rejecting EIP-1193 adapter
+        if: always()
+        run: |
+          node automation/test/swap-public-checks.cjs browser
+      - name: Simulate each direction independently without broadcast
+        if: always()
+        run: |
+          failed=0
+          for side in sell buy; do
+            sleep 32
+            node automation/test/swap237a.public.cjs "$side" || { sleep 32; node automation/test/swap237a.public.cjs "$side" publicnode || failed=1; }
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prommx-swap-browser
+          path: shots/*.png
+          if-no-files-found: warn

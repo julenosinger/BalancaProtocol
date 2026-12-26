@@ -16,6 +16,19 @@ async function check(direction,trader,amount,surface){
   const page=await browser.newPage({ignoreHTTPSErrors:process.env.PROXY_TEST_TLS==='1',viewport:{width:1440,height:1024}})
   page.setDefaultTimeout(100000)
   const errors=[],orders=[]
+  const fs=require('node:fs')
+  const shot=async name=>{
+   if(!process.env.CAPTURE_SWAP)return
+   fs.mkdirSync('shots',{recursive:true})
+   await page.screenshot({path:'shots/'+surface+'-'+direction+'-'+name+'.png',fullPage:true,animations:'disabled'})
+  }
+  const trace=async name=>console.log(name,JSON.stringify(await page.evaluate(()=>Object.fromEntries(
+   ['deskAmount','deskDepth','deskReceive','liveQuoteStatus','v4Message','txReview','address','deskWallet'].map(id=>{
+    const n=document.getElementById(id)
+    return [id,(n?.value||n?.innerText||'').slice(0,1000)]
+   })))))
+  page.on('response',async r=>{if(r.url().endsWith('/api/v5/quote')&&!r.ok())console.log('quote failure',r.status(),(await r.text()).slice(0,150))})
+  try{
   page.on('pageerror',e=>errors.push(e.message))
   page.on('response',async res=>{
    if(res.url()!==origin+'/api/v5/quote'||!res.ok())return
@@ -47,8 +60,12 @@ async function check(direction,trader,amount,surface){
   else if(buy)await page.click('#deskDownArrow')
   await page.fill(desk?'#deskAmount':'#forgeSize',amount)
   await page.waitForTimeout(1450) // deliberately click during the debounced read
+  await trace('before-review')
+  await shot('input')
   await page.click(desk?'#deskReview':'#sendSwap')
   await page.waitForSelector('#txConfirm',{state:'visible'})
+  await trace('review')
+  await shot('review')
   const review=await page.innerText('#txReview')
   assert(orders.length&&orders.every(o=>o.signatures===4&&o.buy===buy&&o.trader.toLowerCase()===trader.toLowerCase()))
   assert.match(review,/Review · (18[0]|17\d|60|59)s/)
@@ -77,6 +94,7 @@ async function check(direction,trader,amount,surface){
   await page.waitForFunction(()=>document.getElementById('txReview').textContent.includes('nothing sent'))
   assert.deepEqual(errors,[])
   return {surface,direction,orders,requests,adapter:desk?'Rabby':'MetaMask',rejected:4001,transmitted:0}
+  }catch(e){await trace('failure');await shot('error');throw e}
  }finally{await browser.close()}
 }
 if(require.main===module)check(...process.argv.slice(2)).then(x=>console.log(JSON.stringify(x,null,2))).catch(e=>{console.error(e.message);process.exitCode=1})
