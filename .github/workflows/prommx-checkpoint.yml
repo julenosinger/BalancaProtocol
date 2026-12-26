@@ -1,7 +1,7 @@
 name: PROMMX post-session finance checkpoint
 on:
   push:
-    branches: [feature/prommx-2.3.7a-swap-reliability]
+    branches: [feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness]
     paths:
       - '.github/workflows/prommx-checkpoint.yml'
 permissions:

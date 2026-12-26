@@ -1,7 +1,7 @@
 name: V5 receipt integrity
 on:
   push:
-    branches: [feature/autonomous-protocol-engine, feature/hackathon-readiness-2.3.6, feature/prommx-2.3.7-financial-activation, feature/prommx-2.3.7a-swap-reliability]
+    branches: [feature/autonomous-protocol-engine, feature/hackathon-readiness-2.3.6, feature/prommx-2.3.7-financial-activation, feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness]
     paths:
       - 'automation/test/*237*'
       - 'worker/*237*'
@@ -38,7 +38,7 @@ on:
 permissions:
   contents: read
 env:
-  PROMMX_PREVIEW: ${{ (github.ref_name == 'feature/prommx-2.3.7-financial-activation' || github.ref_name == 'feature/prommx-2.3.7a-swap-reliability') && '1' || '0' }}
+  PROMMX_PREVIEW: ${{ (github.ref_name == 'feature/prommx-2.3.7-financial-activation' || github.ref_name == 'feature/prommx-2.3.7a-swap-reliability' || github.ref_name == 'feature/prommx-2.3.7b-hackathon-readiness') && '1' || '0' }}
 jobs:
   receipt:
     runs-on: ubuntu-latest

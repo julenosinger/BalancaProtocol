@@ -1,7 +1,7 @@
 name: PROMMX inline swap cards
 on:
   push:
-    branches: [feature/prommx-2.3.7a-swap-reliability]
+    branches: [feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness]
     paths:
       - '.github/workflows/prommx-cards.yml'
       - 'automation/test/swap-cards.browser.cjs'

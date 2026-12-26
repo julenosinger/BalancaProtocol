@@ -1,7 +1,7 @@
 name: PROMMX isolated preview latency
 on:
   push:
-    branches: [feature/prommx-2.3.7a-swap-reliability]
+    branches: [feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness]
     paths:
       - '.github/workflows/prommx-latency.yml'
       - 'automation/test/swap-latency.browser.cjs'
