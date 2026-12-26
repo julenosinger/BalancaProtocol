@@ -2,7 +2,7 @@
 
 **Intelligent Liquidity. Autonomous Execution.**
 
-[Preview](https://prommx-237-preview.julenosinger.workers.dev/) · [Protocol and demo](PROMMX-REBRANDING-2.3.7.md) · [Funding](PROMMX-MARGIN-MANAGEMENT-2.3.7.md) · [Activation limits](FINANCIAL-ACTIVATION-2.3.7.md)
+[Mainnet Preview](https://prommx-237-preview.julenosinger.workers.dev/?v5=99901&lang=en#mainnet/overview) · [Testnet Preview](https://prommx-237-preview.julenosinger.workers.dev/?v5=99801&lang=en#testnet/overview) · [Protocol and demo](PROMMX-REBRANDING-2.3.7.md) · [Funding](PROMMX-MARGIN-MANAGEMENT-2.3.7.md) · [Activation limits](FINANCIAL-ACTIVATION-2.3.7.md)
 
 PROMMX is the public name of Balança Protocol. Existing on-chain identities, signed domains, ledger keys and prior release evidence retain their original names. Public quotes remain subject to liquidity, margin and price checks. Live automated transfers and hedging require separate authority.
 

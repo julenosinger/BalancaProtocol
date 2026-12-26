@@ -1,0 +1,37 @@
+name: PROMMX B.1 language, keyboard and wallet states live
+on:
+  push:
+    branches: [feature/prommx-2.3.7b-hackathon-readiness]
+    paths: ['.github/workflows/prommx-b1-ui-live.yml']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [en, pt]
+    env:
+      CHROME: /usr/bin/google-chrome
+      LANG_UI: ${{ matrix.language }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+      - run: |
+          curl -fsS --retry 2 https://prommx-237-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live"
+          cmp vault/forge-reader.js "$RUNNER_TEMP/live"
+          sha256sum "$RUNNER_TEMP/live"
+          node automation/test/b1-validation.cjs
+      - name: Confirm six-tab navigation and browser history on the published interface
+        if: always()
+        run: node automation/test/ui-b.browser.cjs

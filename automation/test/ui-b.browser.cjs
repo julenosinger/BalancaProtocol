@@ -80,14 +80,17 @@ async function inspect(browser,network,pt){
     return {width:innerWidth,body:document.documentElement.scrollWidth,card:box('deskSwapPreview').height,
      pay:box('baseBox').height,receive:box('quoteBox').height,plot:box('deskStrategyPlot').height,
      left:box('deskDecision').bottom-box('deskPerformance').top,
-     gap:box('marketSummary').top-box('deskDecision').bottom,outline:i.outlineStyle,focus:i.boxShadow,balances}
+     gap:box('marketSummary').top-box('deskDecision').bottom,outline:i.outlineStyle,focus:i.boxShadow,border:i.borderBottomWidth,decoration:i.textDecorationLine,background:i.backgroundImage,balances}
    })
    console.log('geometry',JSON.stringify({network,pt,old,...dims}))
    await page.evaluate(()=>window.scrollTo(0,Math.max(0,document.getElementById('deskSwapPreview').getBoundingClientRect().top+scrollY-(innerWidth<900?8:200))))
    if(!test)await capture('dashboard-'+width,false)
    if(!old){
     assert.equal(dims.outline,'none')
-    assert.notEqual(dims.focus,'none')
+    assert.equal(dims.focus,'none')
+    assert.equal(dims.border,'0px')
+    assert.equal(dims.decoration,'none')
+    assert.equal(dims.background,'none')
     assert.equal(dims.plot,start[0])
     assert(dims.body<=width+1)
     assert.equal(dims.balances.length,2)

@@ -34,7 +34,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
  let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote,sized,inflight
  const pay=require('./payment236.cjs')
  const Flow=require('./swap-flow.cjs')
- const pt=new URLSearchParams(location.search).get('lang')==='pt'
+ const pt=document.documentElement.lang==='pt-BR'
  const t=(en,br)=>pt?br:en
  const flow=Flow.create(state=>{$('deskSwapPreview').dataset.swapState=$('swapPreview').dataset.swapState=state})
  window.prommxSwapDiagnostics=flow.diagnostics

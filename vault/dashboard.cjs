@@ -200,7 +200,7 @@ function mount(checkQuote){
   $('deskOperations').hidden=!['readTab','riskTab','tradeTab'].includes(key)
   $('activityFeed').hidden=!['tradeTab','eventsTab','riskTab'].includes(key)
   $('marketSummary').hidden=key==='balanceTab'||key==='eventsTab'
-  put('activityHeading',key==='tradeTab'?'Swap history':key==='riskTab'?'Risk activity':new URLSearchParams(location.search).get('lang')==='pt'?'Atividade do protocolo':'Protocol activity')
+  put('activityHeading',key==='tradeTab'?'Swap history':key==='riskTab'?'Risk activity':document.documentElement.lang==='pt-BR'?'Atividade do protocolo':'Protocol activity')
   // Keep trading and reconciliation adjacent to their context even with long histories.
   const dock=$('summaryDock')
   if(key==='eventsTab')dock.append($('marketSummary'),$('activityFeed'),$('deskOperations'))
@@ -257,7 +257,7 @@ function mount(checkQuote){
    $('forgeDirection').value=buy?'buy':'sell'
    $('forgeSize').parentNode.firstChild.textContent=buy?'USDC maximum ':'WHYPE amount '
   }else $('forgeSize').parentNode.firstChild.textContent='WHYPE amount '
-  const pt=projection?.atomic&&new URLSearchParams(location.search).get('lang')==='pt'
+  const pt=projection?.atomic&&document.documentElement.lang==='pt-BR'
   const pay=pt?'Você paga':'You pay',receive=pt?'Você recebe':'You receive'
   put('baseSide',buy?receive:pay)
   put('quoteSide',buy?pay:receive)

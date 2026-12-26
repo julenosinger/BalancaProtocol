@@ -81,7 +81,7 @@ function portion(buy,balance,view,percent,now=Date.now()){
 }
 function mount(get){
  const $=id=>document.getElementById(id)
- const pt=new URLSearchParams(location.search).get('lang')==='pt'
+ const pt=document.documentElement.lang==='pt-BR'
  const t=(en,br)=>pt?br:en
  const root=document.createElement('div')
  root.id='deskWallet';root.hidden=true

@@ -10,6 +10,7 @@ const H=require('./hypercore.cjs')
 const $=id=>document.getElementById(id),put=(id,s)=>$(id).textContent=s
 const check=(ok,msg)=>{if(!ok)throw Error(msg)}
 const json=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?v.toString():v,2)
+require('./language236.cjs').start()
 const Dashboard=require('./dashboard.cjs')
 const dashboard=Dashboard.mount(checkQuote)
 const Live=require('./live-view.cjs')

@@ -147,7 +147,7 @@ const TxReview=(()=>{
    const result=wallet.request(payload)
    if(!inclusion)stage('Request forwarded to provider · awaiting wallet signature. Open your extension if needed.')
    else{
-    const pt=new URLSearchParams(location.search).get('lang')==='pt'
+    const pt=document.documentElement.lang==='pt-BR'
     const show=()=>{
      const left=Math.floor((inclusion-Date.now())/1000)
      stage(left>0?(pt?'Enviada à carteira. Inclusão em até ':'Wallet requested. Inclusion due within ')+left+'s. '+

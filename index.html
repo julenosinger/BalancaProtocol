@@ -156,6 +156,12 @@ body[data-env="testnet"]{--accent:var(--blue)}
 <hr><details><summary>Wallet network settings</summary><p class="dim"><span id="walletChain"></span><br><span id="rpc"></span><br>Open on HTTPS or localhost if your extension cannot access local files.</p></details></section></div></header>
 <dialog id="settingsDialog" class="tools" aria-labelledby="settingsTitle">
  <div class="row"><h2 id="settingsTitle">Protocol Settings</h2><button id="closeSettings" aria-label="Close Protocol Settings">Close</button></div>
+ <div id="languageSettings" class="row" role="group" aria-labelledby="languageTitle" hidden>
+  <strong id="languageTitle">Language</strong>
+  <button type="button" lang="en" data-language="en">English</button>
+  <button type="button" lang="pt-BR" data-language="pt">Português</button>
+  <small role="status" id="languageResult"></small>
+ </div>
  <p id="settingsNetwork"></p>
  <p class="dim" id="forgeStatus" role="status">Select a deployment to view verified reserves.</p>
  <details id="forgePanel" open>

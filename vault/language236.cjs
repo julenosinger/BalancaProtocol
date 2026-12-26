@@ -67,22 +67,87 @@ const pt={
  'Market management':'Gestão do mercado','Estimated gas':'Gas estimado','Gas estimate':'Estimativa de gas',
  'Cancel':'Cancelar','History':'Histórico','Pending':'Pendente','Light':'Claro','Dark':'Escuro','System':'Sistema'
 }
-function translate(){
- if(new URLSearchParams(location.search).get('lang')!=='pt')return
- document.documentElement.lang='pt-BR'
- const visit=n=>{
-  if(n.nodeType!==3||!n.parentElement||n.parentElement.closest('script,style,textarea,code,pre,input,option,[contenteditable],#txReview'))return
-  const name=n.data.trim()
-  if(Object.hasOwn(pt,name)&&pt[name]!==name)n.data=n.data.replace(name,pt[name])
+
+// A link only affects this visit. Only an explicit settings action stores a preference.
+const preferenceKey='prommx-language'
+const supported=v=>v==='pt'||v==='en'
+function resolveLanguage(query,read){
+ const requested=new URLSearchParams(query).get('lang')
+ if(supported(requested))return requested
+ try{const chosen=read(preferenceKey);if(supported(chosen))return chosen}catch{}
+ return 'en'
+}
+function start(){
+ const language=resolveLanguage(location.search,k=>localStorage.getItem(k))
+ document.documentElement.lang=language==='pt'?'pt-BR':'en'
+ const box=document.getElementById('languageSettings')
+ if(!box||!/^https?:$/.test(location.protocol))return
+ box.hidden=false
+ for(const button of box.querySelectorAll('[data-language]')){
+  const code=button.dataset.language
+  button.setAttribute('aria-pressed',String(code===language))
+  button.onclick=()=>{
+   if(!supported(code))return
+   const next=new URL(location.href)
+   let saved=false
+   try{
+    localStorage.setItem(preferenceKey,code)
+    saved=localStorage.getItem(preferenceKey)===code
+   }catch{}
+   if(saved)next.searchParams.delete('lang')
+   else next.searchParams.set('lang',code)
+   // Keep this network and tab, never reopen a transaction or replay an action.
+   history.replaceState(history.state,'',next)
+   if(code!==language)location.reload()
+   else document.getElementById('languageResult').textContent=saved?
+    (code==='pt'?'Idioma salvo':'Language saved'):(code==='pt'?'Somente nesta página':'This page only')
+  }
  }
- const scan=n=>{
-  if(n.nodeType===3)return visit(n)
-  const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT)
+}
+const more=require('./pt237b1.cjs')
+const catalog={...pt,...more.labels}
+const direct=s=>Object.hasOwn(catalog,s)?catalog[s]:null
+function localize(text){
+ const name=text.trim()
+ if(!name||!/[a-zA-Z]/.test(name))return text
+ const part=s=>direct(s)??more.dynamic(s)
+ const out=part(name)??name.split(' · ').map(s=>part(s)??s).join(' · ')
+ return out===name?text:text.replace(name,()=>out)
+}
+function translate(){
+ if(document.documentElement.lang!=='pt-BR')return
+ const skip='script,style,textarea,code,pre,input,[contenteditable],[translate="no"],[data-language],option:not([value])'
+ const attrs=['aria-label','title','placeholder']
+ const visit=node=>{
+  if(node.nodeType!==3||!node.parentElement||node.parentElement.closest(skip))return
+  const out=localize(node.data)
+  if(out!==node.data)node.data=out
+ }
+ const label=el=>{
+  if(el.closest('pre,code,[translate="no"],[data-language]'))return
+  for(const key of attrs){
+   const old=el.getAttribute(key)
+   if(old){
+    const out=localize(old)
+    if(old!==out)el.setAttribute(key,out)
+   }
+  }
+ }
+ const scan=node=>{
+  if(node.nodeType===3)return visit(node)
+  if(node.nodeType!==1)return
+  label(node)
+  for(const el of node.querySelectorAll('[aria-label],[title],[placeholder]'))label(el)
+  const w=document.createTreeWalker(node,NodeFilter.SHOW_TEXT)
   while(w.nextNode())visit(w.currentNode)
  }
  scan(document.body)
  new MutationObserver(rows=>{
-  for(const r of rows)if(r.type==='characterData')visit(r.target);else for(const node of r.addedNodes)scan(node)
- }).observe(document.body,{subtree:true,childList:true,characterData:true})
+  for(const r of rows){
+   if(r.type==='characterData')visit(r.target)
+   else if(r.type==='attributes')label(r.target)
+   else for(const n of r.addedNodes)scan(n)
+  }
+ }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs})
 }
-module.exports={translate}
+module.exports={start,translate,resolveLanguage,localize,preferenceKey}
