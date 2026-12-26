@@ -1,0 +1,22 @@
+name: PROMMX 239 Mainnet receipt and read-only reporting
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-receipt.yml','automation/activation239/status.mjs','automation/activation239/metrics.cjs','automation/activation239/latency.test.cjs','automation/activation239/MAINNET.md']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node --test automation/activation239/latency.test.cjs automation/test/settlement239.test.cjs
+          node automation/activation239/status.mjs
