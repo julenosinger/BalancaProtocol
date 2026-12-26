@@ -12,6 +12,7 @@ const {permit}=require('../v5/operations232.cjs')
 const {messages}=require('../v5/typed.cjs')
 const roles=['witness','reconciler','reporter','verifier']
 async function run(network='mainnet',continuous=false){
+ console.log('isolated V5 scope',network,continuous)
  const x=await fixture({network,publicTrading:continuous}),{p,people,s}=x
  const cp={height:1,hash:E.id('local checkpoint')}
  const ctrl='coordinator',ctx={chain:p.chain,planHash:p.planHash}
@@ -138,17 +139,31 @@ async function run(network='mainnet',continuous=false){
 async function verifyPublic({db,call,p,ctx,s}){
  // The public bridge also has a static Testnet release pin. Bundle this test
  // with the isolated deployment record rather than bypassing either check.
- const bridge=await build({entryPoints:[path.resolve(__dirname,'../../worker/v5quote232.mjs')],bundle:true,platform:'node',
+ const bridge=await build({entryPoints:[path.resolve(__dirname,'../../worker/v5quote232.mjs')],bundle:true,platform:'browser',
   format:'esm',write:false,plugins:[{name:'fixture-release',setup(b){
-   b.onLoad({filter:/testnet-history233\.json$/},()=>({contents:JSON.stringify({planHash:p.planHash}),loader:'json'}))
+   b.onResolve({filter:/testnet-history233\.json$/},args=>{
+    if(args.importer.endsWith('v5quote232.mjs'))return {path:args.path,namespace:'fixture-release'}
+   })
+   b.onLoad({filter:/.*/,namespace:'fixture-release'},()=>({contents:JSON.stringify({planHash:p.planHash}),loader:'json'}))
   }}]})
- const {quote}=await import('data:text/javascript;base64,'+Buffer.from(bridge.outputFiles[0].contents).toString('base64'))
+ // Import the bundled bridge from a fresh file for each release. Embedding
+ // the full application in the module URL makes any loader error enormous
+ // and hides which invocation failed in a worker trace.
+ const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'prommx-bridge-'))
+ const file=path.join(dir,'bridge.mjs')
+ let quote
+ try{
+  fs.writeFileSync(file,bridge.outputFiles[0].contents)
+  console.log('loading isolated bridge',p.chain,bridge.outputFiles[0].contents.length)
+  ;({quote}=await import(require('node:url').pathToFileURL(file).href))
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
  const {inspect}=await import('../../worker/quorum234a.mjs')
  const api={health:()=>call('health'),quote:arg=>call('quote',arg)}
  const origin='https://preview.invalid',endpoint=origin+'/api/v5/quote'
  const service=p.network==='testnet'?'V5_TESTNET':'V5_MAINNET'
  const post=(q,env={[service]:api})=>quote(new Request(endpoint,{method:'POST',headers:{
   'Content-Type':'application/json','Origin':origin},body:JSON.stringify(q)}),env,{plans:{[p.network]:p}}).then(r=>r.json())
+ console.log('checking continuous policy',p.chain)
  const h=await inspect(api,p)
  assert.equal(h.mode,'CONTINUOUS_PUBLIC',JSON.stringify(h))
  assert(h.ready&&!h.active&&h.marketPolicy.continuous&&h.marketPolicy.enabled&&!h.marketPolicy.expires)
