@@ -109,9 +109,16 @@ async function read(){
    assert.deepEqual(first,second)
   }),
   ...['mainnet','testnet'].map(network=>run('margin '+network,async()=>{
-   const x=await http(root+'/api/v5/margin?network='+network)
+   let x
+   for(let attempt=0;attempt<3;attempt++){
+    if(attempt)await sleep(4500*attempt)
+    x=await http(root+'/api/v5/margin?network='+network)
+    assert.equal(x.account,network==='mainnet'?p.roles.account:testnet.roles.account)
+    assert.equal(x.chain,network==='mainnet'?99901:99801)
+    if(x.verified||x.issue!=='L1_UNAVAILABLE')break
+    print('marginUnavailable',{attempt,network,issue:x.issue})
+   }
    print('margin',x)
-   assert.equal(x.account,network==='mainnet'?p.roles.account:testnet.roles.account)
    assert(x.verified)
   })),
   run('info',async()=>{

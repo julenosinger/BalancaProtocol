@@ -76,7 +76,10 @@ async function run(){
   console.log('approval preparation ms (replay)',Date.now()-start)
   assert.equal(await page.evaluate(()=>window.replay.quotes),0)
   await page.click('#txConfirm')
-  await page.waitForFunction(()=>document.getElementById('txBadge').textContent==='Swap'&&document.getElementById('txConfirm').offsetWidth)
+  const swapLabel=language==='pt'?'Troca':'Swap'
+  await page.waitForFunction(label=>document.getElementById('txBadge').textContent===label&&
+   window.prommxSwapDiagnostics().state==='SWAP_READY'&&document.getElementById('txConfirm').offsetWidth>0,swapLabel)
+  assert.equal(await page.innerText('#txBadge'),swapLabel)
   assert.equal(await page.inputValue('#deskAmount'),'0,001')
   assert.equal(await page.inputValue('#forgeDirection'),'sell')
   assert.equal(await page.evaluate(()=>window.replay.requests.length),1)
