@@ -1,0 +1,30 @@
+name: PROMMX 239 deployment checks
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx-final-activation.yml', 'automation/activation239/preflight.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          (cd automation/v5 && forge build --use 0.8.30 src/IntentSettlement239.sol)
+          node automation/activation239/preflight.cjs
+      - if: always()
+        run: node automation/test/swap-public-checks.cjs
+      - if: always()
+        run: node automation/test/identity239.cjs
