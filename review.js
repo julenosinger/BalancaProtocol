@@ -57,13 +57,14 @@ const TxReview=(()=>{
   q('details').open=false;q('details').hidden=true;q('pre').textContent=''
   q('label').hidden=true;q('input').value=''
   q('#txCopy').textContent='Copy transaction data'
+  delete go.dataset.mode
   go.hidden=renew.hidden=back.hidden=true
   clock.textContent=''
   stage(reuse?'Refreshing evidence · review all updated values':'Preparing · Reading contract state')
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
  }
- function ask({title,rows,data,label='Confirm in wallet',expires,until,valid,visual=false,renewable=false,input=false,notice,prepared=false}){
+ function ask({title,rows,data,actionState,label='Confirm in wallet',expires,until,valid,visual=false,renewable=false,input=false,notice,prepared=false}){
   if(!prepared)start(title)
   if(prepared&&active.provider!==window.ethereum)throw Error("Wallet provider changed · restart review")
   const t=active
@@ -98,6 +99,13 @@ const TxReview=(()=>{
       (until?' · Witness window '+Math.max(0,Math.ceil((until-now)/1000))+'s':'')
      clock.dataset.warn=seconds<=5||!!t.expired
     }
+    if(actionState&&!t.expired){
+     const next=actionState(now)
+     if(go.textContent!==next.label)go.textContent=next.label
+     go.dataset.mode=next.mode
+     if(q('[role=status]').textContent!==next.notice)stage(next.notice,next.mode!=='direct')
+     clock.textContent=next.clock+' · '+seconds+'s'
+    }
     go.disabled=!!t.expired
     return !go.disabled
    }
@@ -128,17 +136,29 @@ const TxReview=(()=>{
    /expired/i.test(message)?'Evidence expired · '+message:message
   finish(reason,true)
  }
- async function handoff(wallet,payload){
+ async function handoff(wallet,payload,inclusion){
   if(!active||active.provider!==wallet||active.resolve||active.done||providerBusy||!wallet?.request||wallet!==window.ethereum)
    throw Error('Wallet unavailable or request pending · reconnect and review')
   const sending=payload.method==='eth_sendTransaction'
   providerBusy=true
   stage('Requesting wallet')
-  let timer
+  let timer,countdown
   try{
    const result=wallet.request(payload)
-   stage('Request forwarded to provider · awaiting wallet signature. Open your extension if needed.')
+   if(!inclusion)stage('Request forwarded to provider · awaiting wallet signature. Open your extension if needed.')
+   else{
+    const pt=new URLSearchParams(location.search).get('lang')==='pt'
+    const show=()=>{
+     const left=Math.floor((inclusion-Date.now())/1000)
+     stage(left>0?(pt?'Enviada à carteira. Inclusão em até ':'Wallet requested. Inclusion due within ')+left+'s. '+
+      (pt?'Confira os valores e o prazo na extensão.':'Check the values and deadline in the extension.'):
+      (pt?'Janela encerrada. Recuse se a carteira ainda estiver aberta. Se já enviou, confira Atividade.':
+       'Window closed. Reject if the wallet is still open. If submitted, check Activity.'),left<=5)
+    }
+    show();countdown=setInterval(show,250)
+   }
    timer=setTimeout(()=>{
+    clearInterval(countdown)
     stage('Wallet timeout · submission uncertain. Check the extension and history. Do not resubmit.',true)
     back.hidden=false;back.textContent='Hide progress'
     active.hide=true
@@ -153,7 +173,7 @@ const TxReview=(()=>{
    if(Number(e?.code)===4001||Number(e?.code)===-32002)throw e
    throw Error((sending?'Submission uncertain · check wallet history before recovery · ':'Wallet request failed · ')+(e?.message||e))
   }finally{
-   clearTimeout(timer);providerBusy=false
+   clearTimeout(timer);clearInterval(countdown);providerBusy=false
    if(active?.hide){active.hide=false;back.hidden=true;if(!modal.open)modal.showModal()}
   }
  }

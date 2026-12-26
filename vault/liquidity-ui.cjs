@@ -120,22 +120,30 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   let rows
   try{rows=log().list()}catch{return}
   for(const row of rows.slice(0,tab==='eventsTab'?30:4)){
+   const value=require('./activity237b.cjs').wallet(network,from,row)
+   if(value===null)continue
    const line=document.createElement('div'),text=document.createElement('span')
    const target=row.amm===s?.a.address||row.amm===context().view?.market?.address
    const scope=selection==='V5'||row.atomic||row.version===5?(row.atomic||row.version===5||target&&selection==='V5'?'V5 · ':'Other market · '):''
    text.textContent=scope+L.status(row)+(row.included?' · #'+Number(row.block)+' · '+stamp(row.stamp):' · '+stamp(row.created))
+   if(value)text.textContent+=' · '+value
    if(row.cost?.chargedWei)text.textContent+=' · paid '+fmt(BigInt(row.cost.chargedWei))+' HYPE'+(row.cost.deviation?' · wallet limits changed':'')
    else if(row.included&&row.fees)text.textContent+=' · fee verification pending'
    line.append(text)
    if(L.validHash(row.hash)){
     const a=document.createElement('a')
-    a.href=(network.key==='testnet'?'https://testnet.elysium.kinetiq.xyz':network.key==='mainnet'?'https://elysium.kinetiq.xyz':network.explorer)+'/tx/'+row.hash;a.target='_blank';a.rel='noopener noreferrer';a.textContent=compact(row.hash)+' ↗'
+    a.href=(network.key==='testnet'?'https://testnet.elysium.kinetiq.xyz':network.key==='mainnet'?'https://elysium.kinetiq.xyz':network.explorer)+'/tx/'+row.hash;a.target='_blank';a.rel='noopener noreferrer';a.title=row.hash;a.textContent=compact(row.hash)+' ↗'
     line.append(a)
    }else{
     const btn=document.createElement('button')
     btn.textContent='Recover by hash';btn.onclick=()=>recover(row);line.append(btn)
    }
    box.append(line)
+  }
+  if(tab==='eventsTab'&&box.childElementCount){
+   const title=document.createElement('h3')
+   title.textContent=t('This wallet on this device','Esta carteira neste dispositivo')+' · '+compact(from)
+   box.prepend(title)
   }
   box.hidden=!box.childElementCount
  }
@@ -297,7 +305,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   const m=await manifest(c,signal)
   ensure(!signal.aborted,'Selection changed.')
   const fallback=window.ethereum
-  try{return await O.open(m?.v5&&['homeTab','tradeTab'].includes(tab)?Flow.registry(ChainRegistry,from):ChainRegistry,c,signal,m,progress)}
+  try{return await O.open(m?.v5&&['homeTab','tradeTab'].includes(tab)?{...Flow.registry(ChainRegistry,from),tokenInterface:O.erc,inputSide:$('forgeDirection').value==='buy'?'quote':'base'}:ChainRegistry,c,signal,m,progress)}
   catch(e){
    if(!e.temporary||!from||signal.aborted||!fallback?.request)throw e
    progress?.('Public RPC delayed · rechecking through the connected wallet')
@@ -631,8 +639,10 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    async function atomic(prior,attempt=0){
     const payment=input()
     const state=atomicQuote?.state
-    const previous=atomicQuote
-    const usable=state&&Ticket.reusable(previous,Ticket.scope(state,who,payment))&&
+    // Approval confirmation clears the price, but not the previous nonce lease.
+    // A receipt is never a standing instruction to send a swap.
+    const previous=atomicQuote||(!prior&&confirmed?.lease?{proof:confirmed.lease}:null)
+    const usable=!prior&&state&&Ticket.reusable(previous,Ticket.scope(state,who,payment))&&
      state.b.time>Date.now()-8000&&!state.signal?.aborted
     // A second click during the short proof window can reuse only the
     // same simulated swap. Dispatch still repeats the current eth_call,
@@ -643,7 +653,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      if(quote){quote=false;paint();await startReview()}
      return {p:previous.simulation,fresh:state}
     }
-    const rotating=previous&&!usable
+    const rotating=previous&&(!usable||!!prior)
     if(rotating)atomicQuote=null
     progress('Checking the V5 release, network, reserves and risk limits…')
     const load=async(readSignal=signal)=>{
@@ -655,8 +665,14 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     // A prior lease only delays signing. Overlap it with read-only
     // verification and recheck the full state during the new round.
     const initialRead=async()=>{
-     if(usable)return state
-     if(rotating&&state?.plan&&!state.signal?.aborted&&state.b.time>Date.now()-10000)return state
+     if(usable&&!prior)return state
+     if(rotating){
+      // Verify near lease rotation. Starting a full RPC read at the beginning
+      // of the wait can result in an already stale checkpoint at proof time.
+      const lead=Number(previous.proof.order.deadline)*1000+1000-Date.now()-4000
+      if(lead>0&&lead<=30000)await R.delay(lead,signal)
+      ensure(valid(),'Selection changed.')
+     }
      if(!prior&&!attempt&&!confirmed&&lastRead?.key===key){
       const data=await lastRead.task
       if(data?.plan&&valid()&&!data.signal.aborted&&data.b.time>Date.now()-10500&&data.b.time<=Date.now()+2000)return data
@@ -690,7 +706,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      }
     }
     try{
-     const result=await Ticket.collect({s:fresh,who,payment,previous:usable?previous:null,
+     const result=await Ticket.collect({s:fresh,who,payment,previous:usable&&!prior?previous:null,
       read:load,valid,signal,progress,measure,view:()=>context().view,save:x=>{atomicQuote=x}})
      fresh=result.s;q=result.q;next=result.next
      pinned=fresh.b.height
@@ -791,11 +807,20 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    if(quote||v5&&!p)return
    ensure(valid(),'Selection changed. Review again.')
    const j=log()
-   let row,changes,confirmAt,renewals=0
+   let row,changes,confirmAt,renewals=0,reviewEnd
+   const noteWindow=(stage,plan)=>{
+    const x=Ticket.windowFor(plan)
+    flow.note('evidenceAt'+stage,x.evidence)
+    flow.note('inclusionAt'+stage,x.inclusion)
+   }
    const handoff=(provider,payload)=>{
     if(v5){
      flow.move('WALLET_CONFIRMATION')
      flow.note('confirmToProvider',performance.now()-confirmAt)
+    }
+    if(v5&&p.proof){
+     noteWindow('Wallet',p)
+     return TxReview.handoff(provider,payload,Date.now()+R.inclusionHeadroom(p))
     }
     return TxReview.handoff(provider,payload)
    }
@@ -809,23 +834,32 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      ...p.detail,'Estimated gas':BigInt(p.gas),'Estimated network fee':fmt(BigInt(p.gas)*BigInt(p.price))+' HYPE',
      'Native value':fmt(BigInt(p.tx.value))+' HYPE','Pending nonce':BigInt(p.nonce),'Block / revision':p.block.height+' / '+p.revision,Simulation:'Passed · eth_call'}
     if(p.fees)Object.assign(rows,require('./fees234.cjs').display(p.fees))
-    const expires=Date.now()+R.duration(p.kind)
-    const answer=TxReview.ask({prepared:true,rows,visual:true,
+    const isAtomic=v5&&p.kind==='swap'&&!!p.proof
+    if(isAtomic){
+     noteWindow('Review',p)
+     rows[t('Authorized bounds','Limites autorizados')]=t('Spend up to ','Gastar até ')+p.detail.Input+
+      t(' · receive at least ',' · receber no mínimo ')+p.detail['Min received']+
+      t(' · pool fee up to ',' · taxa da pool até ')+p.detail['Pool fee']
+     reviewEnd=Date.now()+Ticket.reviewMs
+    }
+    const expires=isAtomic?reviewEnd:Date.now()+R.duration(p.kind)
+    const actionState=isAtomic?now=>{
+     const w=Ticket.windowFor(p,now)
+     const direct=w.ready&&w.direct>=500
+     const secs=Math.max(0,Math.floor(w.inclusion/1000))
+     return {mode:direct?'direct':'renew',clock:t('Review','Revisão'),
+      label:direct?t('Confirm swap','Confirmar swap'):t('Refresh within limits & open wallet','Renovar nos limites e abrir carteira'),
+      notice:direct?t('Current inclusion deadline in ','Prazo de inclusão em ')+secs+
+       t('s, including wallet and network time. After that we need fresh evidence.','s, incluindo carteira e rede. Depois será preciso renovar.'):
+       t('For review only. Fresh proofs required. The wallet opens only within the displayed limits. Otherwise review the changes.',
+        'Somente para revisão. É preciso renovar as provas. A carteira só abre dentro dos limites exibidos. Fora deles, confira as mudanças.')}
+    }:undefined
+    const answer=TxReview.ask({prepared:true,rows,visual:true,actionState,
      label:v5&&p.kind==='swap'?t('Confirm swap','Confirmar swap'):undefined,
      notice:p.proof?'Proof validity is separate. Evidence refreshes automatically. Confirm in your wallet before the inclusion deadline.':
       'Balances, fees, nonce and simulation will be checked again before the wallet request.',
-     data:{...p.tx,...p.fees?.fields,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:true})
-    let timer
-    if(v5&&p.proof){
-     const show=()=>{
-      const seconds=Math.max(0,Math.floor(Math.min(Ticket.remaining(p)-2800,R.inclusionHeadroom(p)-8000)/1000))
-      TxReview.stage(seconds>0?t('Ready · confirm within ','Pronto · confirme em até ')+seconds+
-       t('s for direct wallet verification.','s para validar e abrir a carteira.'):
-       t('Evidence will refresh once. Any price or cost change requires your review.','As provas serão renovadas uma vez. Mudanças de preço ou custo exigem nova revisão.'))
-     }
-     show();timer=setInterval(show,250)
-    }
-    const approved=await answer.finally(()=>clearInterval(timer))
+     data:{...p.tx,...p.fees?.fields,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:!isAtomic})
+    const approved=await answer
     confirmAt=performance.now()
     if(approved===TxReview.refresh){renew=true;return}
     if(!approved){if(v5&&valid()){flow.move('READY');put(target,'Review cancelled. No transaction sent.')}return}
@@ -842,14 +876,15 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      let next
      if(v5){
       flow.note('remainingAtConfirm',Ticket.remaining(p))
-      if(Ticket.ready(p))next={p,fresh}
+      noteWindow('Confirm',p)
+      if(Ticket.ready(p)&&Ticket.windowFor(p).direct>=500)next={p,fresh}
       else{
        ensure(++renewals<=2,t('Price changed repeatedly. No request sent. Start a new review.','O preço mudou repetidamente. Nenhuma solicitação enviada. Inicie outra revisão.'))
        flow.move('PREPARING_SWAP')
-       progress(t('Refreshing expired swap evidence once…','Renovando as provas do swap uma vez…'))
-       next=await measure('renewal',()=>atomic(p))
-       ensure(next.p?.proof&&R.current(next.p)&&R.inclusionHeadroom(next.p)>8000,
-        'Fresh proof has insufficient inclusion time. No transaction sent.')
+       progress(t('Renewing evidence for these limits…','Renovando provas para estes limites…'))
+       next=await Ticket.renew({prior:p,valid:()=>valid()&&Date.now()<expires,
+        prepare:prior=>atomic(prior),measure,progress})
+       noteWindow('Renewal',next.p)
       }
      }else{
       next=await prepare(p)
@@ -864,7 +899,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
       const original=await next.fresh.raw('eth_getBlockByNumber',[reviewed.block.tag,false])
       ensure(original?.hash===reviewed.block.hash&&next.fresh.b.height>=reviewed.block.height,'Review block changed. Check canonical history.')
      }
-     changes=next.p===p?'':R.compare(p,next.p)
+     changes=next.p===p?'':R.compare(p,next.p,isAtomic)
      if(v5&&changes){
       const delta=['Input','Min received','Pool fee'].filter(k=>p.detail[k]!==next.p.detail[k])
        .map(k=>k+' '+p.detail[k]+' → '+next.p.detail[k])
@@ -889,6 +924,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     flow.move(row.kind==='approve'?'APPROVAL_PENDING':'SWAP_PENDING')
     waiting={hash:row.hash,token:row.tx.to,chain:row.chain,amm:row.amm,from:row.tx.from,calldata:row.tx.data,
      session:key,provider,required:p.approvalIntent?.required,
+     lease:row.kind==='approve'&&atomicQuote?.proof?{order:{deadline:atomicQuote.proof.order.deadline},expires:atomicQuote.proof.expires}:null,
      reset:row.kind==='approve'&&O.erc.decodeFunctionData('approve',row.tx.data)[1]===0n}
    }
    history();put(target,'Transaction pending · '+row.hash)
@@ -922,13 +958,16 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   }finally{
    if(job===inflight)inflight=null
    busy=false;lock(false)
-   if(v5&&continuation&&resumeReview())return
-   if(valid()){
-    if(renew)return execute(mode,true)
-    tick()
+   const advanced=v5&&continuation&&resumeReview()
+   if(!advanced){
+    const current=valid()
+    if(current&&renew)await execute(mode,true)
+    else{
+     if(current)tick()
+     // An edit invalidates the old ticket but must still release the quote controls.
+     paint()
+    }
    }
-   // Editing the amount invalidates the old ticket, but must release the quote controls.
-   paint()
   }
  }
  $('lpSubmit').onclick=()=>{

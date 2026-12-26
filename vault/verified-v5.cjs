@@ -28,7 +28,7 @@ function abiFor(art){
 async function open(registry,c,signal,m){
  const {plan:p,art,hashes}=m
  check(p.chain===c.chain&&c.key===p.network&&c.wrapped===p.tokens[0]&&c.usdc===p.tokens[1],'Wrong V5 network.')
- const raw=registry.rpc(c,signal,undefined,'verify'),b=await registry.block(c,raw)
+ const raw=registry.rpc(c,signal,undefined,registry.trader?'swap':'verify'),b=await registry.block(c,raw)
  const {A,H}=abiFor(art)
  const trader=registry.trader
  const call=grouped(raw,A,H,{...p,base:c.wrapped,usd:c.usdc},trader?{trader,fields:new Interface([])}:null)
@@ -37,6 +37,18 @@ async function open(registry,c,signal,m){
  const a=contract(p.amm,A),h=contract(p.mandate,H),T=require('../automation/v5/tokens23.cjs').resolve(c.chain)
  const s={c,plan:p,deploymentEvents:m.events,contracts:{BalancaAMM:a,HedgeMandate:h},a,h,b,raw,call}
  const checks=[]
+ // The two trader getters are pinned to this block, never added to the
+ // 64-getter aggregate. The latest pre-send simulation remains mandatory.
+ if(trader&&registry.inputSide){
+  const side=registry.inputSide
+  const token=side==='base'?c.wrapped:c.usdc
+  const erc=registry.tokenInterface
+  const read=(name,args)=>raw('eth_call',[{to:token,data:erc.encodeFunctionData(name,args)},b.tag])
+   .then(v=>erc.decodeFunctionResult(name,v)[0])
+  checks.push(Promise.all([read('balanceOf',[trader]),read('allowance',[trader,p.amm])]).then(([balance,allowance])=>{
+   s.pinnedFunds={from:trader,side,hash:b.hash,tag:b.tag,token,balance,allowance}
+  }))
+ }
  // The connected market already fills all 64 grouped slots. Keep the
  // trader nonce concurrent, but read it directly at the same block tag.
  if(trader){

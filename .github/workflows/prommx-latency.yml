@@ -13,7 +13,7 @@ concurrency:
 jobs:
   public:
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 23
     env:
       CAPTURE_SWAP: '1'
       CHROME: /usr/bin/google-chrome

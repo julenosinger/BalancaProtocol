@@ -101,6 +101,10 @@ async function open(registry,c,signal,manifest,progress=()=>{}){
 async function wallet(s,side,owner,allowanceNeeded=true){
  const from=getAddress(owner),v=s[side]
  ensure(from!==ZeroAddress&&['base','quote'].includes(side),'Choose an asset and connect your wallet.')
+ const cached=s.pinnedFunds
+ if(cached&&allowanceNeeded&&cached.from===from&&cached.side===side&&cached.token===v.token&&
+   cached.hash===s.b.hash&&cached.tag===s.b.tag&&s.b.tag!=='latest')
+  return {balance:cached.balance,allowance:cached.allowance,from}
  const read=async(k,args)=>erc.decodeFunctionResult(k,await s.call('eth_call',[{to:v.token,data:erc.encodeFunctionData(k,args)},s.b.tag]))[0]
  const [balance,allowance]=await Promise.all([read('balanceOf',[from]),allowanceNeeded?read('allowance',[from,s.a.address]):null])
  return {balance,allowance,from}

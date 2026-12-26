@@ -11,12 +11,17 @@ async function run(browser,i,buy,delay){
  sample:try{
   page.setDefaultTimeout(47000)
   page.on('pageerror',e=>errors.push(e.message.slice(0,120)))
-  await page.addInitScript(({rpc,owner,i})=>{
+  await page.addInitScript(({rpc,owner,i,hold})=>{
    const t=()=>Math.round(performance.now())
-   const m=window.bench={proof:[],transport:[],rpc:0}
+   const m=window.bench={proof:[],transport:[],rpc:0,envelopes:0,methods:0,walletReads:0}
    const f=window.fetch
    window.fetch=async(...args)=>{
     const path=String(args[0]),start=t()
+    try{
+     const body=JSON.parse(args[1]?.body)
+     const count=[body].flat().filter(c=>c?.jsonrpc==='2.0'&&typeof c?.method==='string').length
+     if(count){m.envelopes++;m.methods+=count}
+    }catch{}
     const resp=await f(...args)
     if(path.endsWith('/api/v5/quote')){
      const b=await resp.clone().json().catch(()=>({}))
@@ -30,7 +35,7 @@ async function run(browser,i,buy,delay){
     const id=e.target.closest('button')?.id
     if(id==='swapConnect')m.connect=t()
     if(id==='deskReview')m.review=t()
-    if(id==='txConfirm')m.confirm=t()
+    if(id==='txConfirm'){m.confirm=t();m.button=e.target.innerText;m.atClick=m.methods}
    },true)
    document.addEventListener('input',e=>{if(e.target.id==='deskAmount')m.input=t()},true)
    const watch=()=>{
@@ -44,13 +49,21 @@ async function run(browser,i,buy,delay){
     if(method==='eth_chainId')return '0x1863d'
     if(method==='eth_requestAccounts'||method==='eth_accounts')return [owner]
     if(method==='eth_sendTransaction'){
-     m.transport.push({ms:t()-m.confirm,selector:params[0].data.slice(0,10),to:params[0].to})
+     const tx=params[0],started=t()
+     m.transport.push({ms:started-m.confirm,methods:m.methods-m.atClick,accountOK:tx.from.toLowerCase()===owner.toLowerCase(),
+      chain:Number(tx.chainId),gas:Number(tx.gas),value:Number(tx.value),nonce:Number(tx.nonce),selector:params[0].data.slice(0,10),to:params[0].to})
+     m.rpcAtHandoff=m.rpc
+     m.methodsAtHandoff=m.methods
+     await new Promise(resolve=>setTimeout(resolve,hold))
+     m.walletHeld=t()-started
+     m.notice=$('txReview').innerText.slice(-180)
      throw Object.assign(Error('Metric adapter rejected locally'),{code:4001})
     }
     if(!['eth_getBalance','eth_getTransactionCount'].includes(method))throw Error(method)
+    m.walletReads++
     return (await (await f(rpc,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),headers:{'Content-Type':'application/json'}})).json()).result
    }}
-  },{owner:market.roles.treasury,rpc:market.rpc,i})
+  },{owner:market.roles.treasury,rpc:market.rpc,i,hold:buy?0:delay})
   await page.goto(origin+'/?v5=99901#mainnet/overview',{waitUntil:'domcontentloaded'})
   await page.click('#swapConnect')
   await page.waitForFunction(()=>window.bench.balance&&document.querySelector('#deskCosts').innerText.includes('0.1%')&&document.getElementById('deskDepth').innerText.includes('HYPE'))
@@ -74,6 +87,7 @@ async function run(browser,i,buy,delay){
    await page.click('#txConfirm')
    await page.waitForFunction(()=>window.bench.transport.length||['txConfirm','txCancel'].some(id=>document.getElementById(id).offsetWidth>0))
   }
+  await page.waitForFunction(()=>!window.bench.transport.length||window.bench.walletHeld!=null,null,{timeout:71000})
  }catch(e){tag.problem=e.message.slice(0,135)}
  finally{
   const m=await page.evaluate(()=>({...window.bench,status:document.querySelector('#txReview [role=status]')?.textContent?.slice(0,155),details:window.bench.transport.length?undefined:document.getElementById('txReview')?.innerText.slice(0,440),diag:window.prommxSwapDiagnostics?.()})).catch(()=>({}))
@@ -83,13 +97,22 @@ async function run(browser,i,buy,delay){
   await page.close()
   assert.equal(errors.length,0)
   assert(!m.transport||m.transport.length<=1)
-  if(m.transport?.length)assert(['0x095ea7b3','0xa6b3ad6a'].includes(m.transport[0].selector))
+  if(m.transport?.length){
+   const tx=m.transport[0]
+   assert(tx.accountOK&&tx.chain===market.chain&&tx.gas>0&&tx.value===0&&Number.isSafeInteger(tx.nonce))
+   assert(['0x095ea7b3','0xa6b3ad6a'].includes(tx.selector))
+   if(tx.selector==='0xa6b3ad6a'){
+    assert.equal(tx.to.toLowerCase(),market.amm.toLowerCase())
+    assert(m.diag.events.some(e=>e.stage==='inclusionAtWallet'&&e.ms>5000))
+    assert(m.diag.events.some(e=>e.stage==='evidenceAtWallet'&&e.ms>0))
+   }else assert.equal(tx.to.toLowerCase(),market.tokens[buy?1:0].toLowerCase())
+  }
  }
 }
 ;(async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME})
  try{
-  for(const [i,ms] of [250,350,4500,250,8200,250,2500,250,6000,350].entries()){
+  for(const [i,ms] of [0,0,5000,5000,15000,15000,30000,30000,60000,60000].entries()){
    const t=Date.now()
    await run(b,i,i%2===1,ms)
    fs.writeFileSync('latency.json',JSON.stringify(samples,null,2))

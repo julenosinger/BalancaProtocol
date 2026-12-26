@@ -106,9 +106,31 @@ async function confirmApproval({p,who,payment,valid,load,view,progress,clock=Dat
 function remaining(p,now=Date.now()){
  return Math.min(p.until,p.proof.expires,p.block.time+15000)-now
 }
+// The review budget is user time only. It is never an authorization clock.
+const reviewMs=180000
+function windowFor(p,now=Date.now()){
+ const evidence=remaining(p,now),inclusion=R.inclusionHeadroom(p,now)
+ const direct=Math.min(evidence-2800,inclusion-8000)
+ return {evidence,inclusion,direct,ready:p.kind==='swap'&&R.current(p,now)&&direct>0}
+}
 function ready(p,now=Date.now()){
- return p?.kind==='swap'&&!!p.proof&&R.current(p,now)&&
-  remaining(p,now)>2800&&R.inclusionHeadroom(p,now)>8000
+ return !!p?.proof&&windowFor(p,now).ready
+}
+// A short response can still be a useful economic review. Only a live
+// proof may leave the foreground. At most one extra round for a slow RPC.
+async function renew({prior,valid,prepare,measure,progress,clock=Date.now}){
+ let previous=prior
+ for(let round=0;round<2;round++){
+  ensure(valid(),'Selection or review changed. No wallet request.')
+  const next=await measure('renewal',()=>prepare(previous))
+  ensure(valid()&&next.p?.kind==='swap'&&next.p.proof,'Swap review changed. No wallet request.')
+  if(ready(next.p,clock()))return next
+  previous=next.p
+  if(!round)progress('Short proof window. Waiting for one final round without sending.')
+ }
+ const x=windowFor(previous,clock())
+ throw Error('No wallet request. RPC and signing left '+Math.max(0,Math.floor(x.inclusion/1000))+'s to inclusion and '+
+  Math.max(0,Math.floor(x.evidence/1000))+'s of evidence. Check the connection and review again.')
 }
 function reusable(ticket,key,now=Date.now()){
  return !!ticket&&ticket.key===key&&ticket.until>now+5000&&ticket.proof.expires>now+5000&&
@@ -172,4 +194,4 @@ function summary(s,q,simulation){
   detail:{...q.detail,'Balance after swap':q.w.balance>=q.required?fmt(q.w.balance-q.required,q.v.dp)+' '+q.v.symbol:'Insufficient balance',
    'Network fee':simulation?fmt(simulation.fees?BigInt(simulation.fees.expectedWei):BigInt(simulation.price)*BigInt(simulation.gas))+' HYPE':'Requires balance and approval'}}
 }
-module.exports={remaining,confirmApproval,simulateApproval,checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}
+module.exports={windowFor,reviewMs,renew,remaining,confirmApproval,simulateApproval,checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}

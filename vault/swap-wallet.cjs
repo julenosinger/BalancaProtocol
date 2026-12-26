@@ -106,7 +106,10 @@ function mount(get){
  const scope=()=>{
   const x=get()
   if(!x.enabled||!['homeTab','tradeTab'].includes(x.tab))return null
-  const home=x.tab==='homeTab',input=$(home?'deskAmount':'forgeSize'),buy=$('forgeDirection').value==='buy'
+  const home=x.tab==='homeTab',input=$(home?'deskAmount':'forgeSize')
+  // On first connection the hidden Trading select can still hold its HTML
+  // default. The visible input card is authoritative for the balance buttons.
+  const buy=home?$('quoteBox').contains(input):$('forgeDirection').value==='buy'
   return {...x,home,input,text:input.value,buy,key:[x.c.chain,x.owner,x.tab].join('/')}
  }
  const put=(el,v)=>{if(el.textContent!==v)el.textContent=v}
@@ -162,7 +165,7 @@ function mount(get){
   if(!x){for(const line of lines)line.remove();receive.remove();return}
   if(x.home){
    receive.remove()
-   const last=$($('forgeDirection').value==='buy'?'baseBox':'quoteBox')
+   const last=$(x.buy?'baseBox':'quoteBox')
    if(last.nextElementSibling!==root)last.after(root)
   }else if(root.parentElement!==$('swapPreview'))$('swapPreview').append(root)
   if(x.owner&&!reading&&Date.now()>=due&&!document.hidden){

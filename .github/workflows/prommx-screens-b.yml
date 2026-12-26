@@ -1,7 +1,7 @@
 name: PROMMX dashboard and Activity
 on:
   push:
-    branches: [feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness]
+    branches: [feature/prommx-2.3.7b-hackathon-readiness]
     paths:
       - '.github/workflows/prommx-screens-b.yml'
       - 'automation/test/ui-b.browser.cjs'
@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 16
     env:
-      BEFORE: '1'
       SCREEN_LOG: '1'
       LANG_UI: ${{ matrix.lang }}
       CHROME: /usr/bin/google-chrome

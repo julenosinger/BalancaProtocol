@@ -14,8 +14,16 @@ function terms(p){
   buy:order.buy,size:order.size,maxInput:order.maxIn,minReceived:order.minOut,fee:a.fee,
   input:a.input,output:a.output,mandate:a.mandate,tokens:a.tokens}
 }
-function compare(prior,next){
+// This exception is limited to a reviewed V5 swap whose explicit min/max
+// and fee bounds are visible. All non-price fields and fee caps still bind.
+function compare(prior,next,limits=false){
  const a=terms(prior),b=terms(next)
+ if(limits&&prior.kind==='swap'&&next.kind==='swap'&&prior.proof&&next.proof&&
+    a.method==='swapAtomic'&&b.method==='swapAtomic'&&
+    BigInt(b.maxInput)<=BigInt(a.maxInput)&&BigInt(b.input)<=BigInt(a.input)&&
+    BigInt(b.minReceived)>=BigInt(a.minReceived)&&BigInt(b.output)>=BigInt(a.output)&&BigInt(b.fee)<=BigInt(a.fee)){
+  for(const k of ['input','output','maxInput','minReceived','fee'])b[k]=a[k]
+ }
  const fields=Object.keys({...a,...b}).filter(k=>stringify(a[k])!==stringify(b[k]))
  if(prior.fees&&next.fees){
   try{within(prior.fees,next.fees)}catch{fields.push('gas limit or price cap')}
@@ -129,4 +137,4 @@ function inclusionHeadroom(p,now=Date.now()){
  if(m)deadlines.push(Number(m.time)+30,Number(m.feed.time)+30)
  return Math.min(...deadlines)*1000-now
 }
-module.exports={inclusionHeadroom,duration,terms,compare,current,explain,nextRound,requestProof}
+module.exports={delay,inclusionHeadroom,duration,terms,compare,current,explain,nextRound,requestProof}

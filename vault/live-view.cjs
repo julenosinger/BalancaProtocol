@@ -121,11 +121,18 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
  if(!['tradeTab','riskTab','eventsTab'].includes(tab))return
  if(tab==='eventsTab'&&a?.cursors?.length)element('small',notes,'D1 · indexed through '+a.cursors.map(r=>'#'+r.height).join(' / ')+'.')
  const box=$('protocolHistory')
+ const activity=tab==='eventsTab',pt=document.documentElement.lang==='pt-BR'
+ if(activity)element('h3',box,pt?'Eventos públicos da rede':'Public network events')
  const table=element('table',box),header=table.createTHead().insertRow(),body=table.createTBody()
- for(const name of ['Block','Event','Transaction','Details'])element('th',header,name)
+ const columns=activity?(pt?['Bloco','Evento','Transação','Data e detalhes','Estado','Valores','Taxa de rede']:['Block','Event','Transaction','Time and details','Status','Amounts','Network fee']):['Block','Event','Transaction','Details']
+ for(const name of columns)element('th',header,name)
  for(const e of a?.events||[]){
   if(tab==='tradeTab'&&e.kind!=='Swap')continue
   if(!/^0x[a-f\d]{64}$/i.test(e.tx))continue
+  let fields
+  try{fields=JSON.parse(e.body)}catch{continue}
+  const record=require('./activity237b.cjs').event(c,e.kind,fields,s?.finalized?.height,e.height,pt)
+  if(!record)continue
   const tr=body.insertRow(),rotation=e.tx.toLowerCase()==='0x0295987e535f876fe420ae9babcbdecc314c627bf761d018a575ad4460b61356'
   tr.insertCell().textContent=e.height
   tr.insertCell().textContent=rotation&&e.kind==='Mandate'?'Witness rotation · Operator revoked':labels[e.kind]||e.kind
@@ -134,7 +141,7 @@ function show(x,c,tab,{put,$,element,metrics,dashboard,renderSeries}){
   link.title=e.tx
   const details=element('details',tr.insertCell())
   details.dataset.log=e.tx+'/'+e.idx
-  const fields=JSON.parse(e.body)
+  if(activity)for(const val of [record.status,record.value,record.fee])tr.insertCell().textContent=val||dash
   element('summary',details,fields.utc||'View')
   element('pre',details,JSON.stringify({transaction:e.tx,blockHash:e.hash,log:e.idx,fields:fields.fields||fields},null,2))
  }

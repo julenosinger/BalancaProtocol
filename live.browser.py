@@ -19,7 +19,11 @@ with sync_playwright() as p:
  assert page.is_visible('#strategy') and not page.locator('#protocolData').count() and page.is_hidden('#deskStrategy') and page.is_hidden('#protocolSettings')
  page.click('#monitorBtn')
  for key in ('testnet','mainnet','hyperevm-testnet','hyperevm-mainnet','arc-testnet','arc-mainnet'):
+  from_activity = page.get_attribute('#eventsTab','aria-pressed')=='true'
   page.select_option('#netSelect',key)
+  if from_activity:
+   assert page.is_visible('#activityFeed') and page.is_hidden('#deskSwapPreview')
+   page.click('#homeTab')
   assert page.is_hidden('#strategy') and page.is_hidden('#modelEvents')
   assert page.is_visible('#deskStrategy') and not page.inner_text('#protocolMetrics')
   assert page.locator('#protocolData').count()==0
@@ -50,7 +54,10 @@ with sync_playwright() as p:
    page.click('#'+tab+'Tab')
    assert title in page.text_content('#protocolTitle')
    assert page.is_hidden('#settingsDialog') and page.is_visible('#protocolSettings')
-   assert page.is_visible('#marketSummary')==(tab!='balance')
+   assert page.is_visible('#marketSummary')==(tab not in ('balance','events'))
+   if tab=='events':
+    assert page.is_hidden('#deskStrategy') and page.is_hidden('#deskSwapPreview')
+    assert page.is_hidden('#deskOperations') and page.is_visible('#activityFeed')
    assert page.is_visible('#livePricing')==(tab=='read')
    assert page.is_visible('#positionPanel')==(tab=='risk')
    assert page.is_visible('#liveHedge')==(tab=='trade')

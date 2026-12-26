@@ -1,7 +1,7 @@
 // One browser pool per provider. Worker I/O must stay within its invocation.
 const RpcReads=(()=>{
  const allowed=new Set('eth_chainId eth_blockNumber eth_getBlockByNumber eth_getTransactionByHash eth_getTransactionReceipt eth_call eth_getCode eth_getBalance eth_getLogs eth_estimateGas eth_gasPrice eth_getTransactionCount eth_getStorageAt'.split(' '))
- const priority={position:-1,verify:0,interactive:1,index:2}
+ const priority={position:-1,swap:0,verify:0,interactive:1,index:2}
  const transient=e=>[408,429,502,503,504,-32005,-32002,-32016,-32017].includes(e.status)||/rate limit|too many requests|timed? ?out|network or cors/i.test(e.message)
  const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
  function create(send,{now=Date.now,sleep=wait,random=Math.random,timeout=14000,capacity=2,spacing=650}={}){
@@ -46,7 +46,7 @@ const RpcReads=(()=>{
       if(remaining>0){await sleep(remaining);attempt--;continue}
       try{
        const batch=jobs.length>1
-       if(batch&&jobs.some(j=>j.body.method==='eth_call'))lane.until=now()+(lane.slowUntil>now()?Math.max(1100,spacing):spacing)
+       if(batch&&jobs.some(j=>j.body.method==='eth_call'))lane.until=now()+(lane.slowUntil>now()?Math.max(1100,spacing):category==='swap'?Math.min(350,spacing):spacing)
        const response=await send(c.rpcURL,batch?jobs.map(j=>j.body):jobs[0].body,controller.signal,timeout)
        if(batch&&[-32600,-32601].includes(response?.error?.code))throw Object.assign(Error('Unsupported batch'),{status:400})
        const rows=batch?response:[response]

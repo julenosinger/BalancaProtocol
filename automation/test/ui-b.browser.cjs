@@ -90,9 +90,19 @@ async function inspect(browser,network,pt){
     assert.notEqual(dims.focus,'none')
     assert.equal(dims.plot,start[0])
     assert(dims.body<=width+1)
-    assert(dims.balances.every(b=>b.font<=13&&b.height<=b.line+2))
+    assert.equal(dims.balances.length,2)
+    assert(dims.balances.every(b=>!b.overflow&&b.font<=13&&b.height<=b.line+2))
     assert(dims.card<720)
     if(width>900)assert(dims.gap<100)
+   }
+   if(!old){
+    for(const [id,symbol] of [['quoteBox','USDC'],['baseBox','WHYPE']]){
+     await page.click('#deskDownArrow')
+     await page.waitForSelector('#'+id+' #deskAmount',{timeout:4000})
+     assert.equal(await page.locator('#'+id+' .swapParts button').count(),3)
+     assert.equal(await page.locator('#'+id+' #swapWallet'+symbol).count(),1)
+    }
+    await page.focus('#deskAmount')
    }
    await page.keyboard.press('Control+a')
    await page.keyboard.press('Backspace')
