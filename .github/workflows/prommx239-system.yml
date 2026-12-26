@@ -32,7 +32,7 @@ jobs:
             chain=99801
             if [ "$network" = mainnet ]; then chain=99901; fi
             anvil --help | grep -i -A1 -E "timestamp|slots-in-an-epoch" || true
-            anvil --block-time 1 --silent --port 18691 --chain-id "$chain" &
+            anvil --allow-equal-timestamps --silent --port 18691 --chain-id "$chain" &
             anvil_pid=$!
             trap 'kill "$anvil_pid" || true' EXIT
             sleep 1

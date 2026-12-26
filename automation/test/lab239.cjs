@@ -63,7 +63,7 @@ async function lab(network){
  await fund(signer.address)
  const clients=await lanes(x,primary),timing=[],events=[]
  const db=fs.mkdtempSync(require('node:os').tmpdir()+'/prommx-')+'/jobs.sqlite'
- const open=()=>create({file:db,config,primary,audit,signer,proof:clients.proof,abi:a.abi,price:async()=>true,log:event=>events.push(event)})
+ const open=()=>create({file:db,config,primary,audit,signer,proof:async q=>{await call('evm_mine');const b=await clients.proof(q);await call('evm_mine');return b},abi:a.abi,price:async()=>true,log:event=>events.push(event)})
  const wallet=async()=>{
   const w=E.Wallet.createRandom().connect(primary)
   await fund(w.address)
