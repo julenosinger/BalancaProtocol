@@ -15,6 +15,11 @@ async function inspect(browser,network,pt){
  const page=await browser.newPage({viewport:{width:1440,height:1024},locale:pt?'en-US':'pt-BR',colorScheme:'dark',reducedMotion:'reduce'})
  page.setDefaultTimeout(70000)
  const errors=[],proofs=[]
+ // Chromium enables file chooser interception asynchronously when the
+ // first listener attaches. Install before navigation, not on the same
+ // turn as Enter. Require one native event from the focused manifest.
+ const choosers=[]
+ page.on('filechooser',chooser=>choosers.push(chooser))
  page.on('pageerror',e=>errors.push(e.message.slice(0,200)))
  page.on('response',async r=>{
   if(r.url().endsWith('/api/v5/quote')){
@@ -165,7 +170,10 @@ async function inspect(browser,network,pt){
   assert.equal(await manifest.evaluate(input=>getComputedStyle(input).opacity),'0')
   await manifest.focus()
   assert.equal(await page.evaluate(()=>document.activeElement.id),'forgeManifest')
+  assert.equal(choosers.length,0)
   const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.keyboard.press('Enter')])
+  assert.deepEqual(choosers,[chooser])
+  assert.equal(await chooser.element().evaluate(input=>input.id),'forgeManifest')
   assert.equal(chooser.isMultiple(),false)
   assert.equal(await manifest.evaluate(input=>input.files.length),0)
   await page.focus('#closeSettings')

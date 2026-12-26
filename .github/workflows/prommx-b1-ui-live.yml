@@ -2,7 +2,7 @@ name: PROMMX B.1 language, keyboard and wallet states live
 on:
   push:
     branches: [feature/prommx-2.3.7b-hackathon-readiness, feature/prommx-2.3.8-autonomous-swap-execution]
-    paths: ['.github/workflows/prommx-b1-ui-live.yml']
+    paths: ['.github/workflows/prommx-b1-ui-live.yml', 'automation/test/b1-validation.cjs']
 permissions:
   contents: read
 jobs:
