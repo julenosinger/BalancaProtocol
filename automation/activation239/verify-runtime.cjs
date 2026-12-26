@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict')
 const E=require('../../vault/node_modules/ethers')
 const p=require('./plan-99901.json')
-const a=require('../../evidence/prommx239/creation-99901.json')
+const a=require('./creation-99901.json')
 const {mainnet:v}=require('../v5/runtime234.cjs').plans()
 const {AtomicAMM,AtomicMandate}=require('../v5/compiler232.json')
 const urls=['https://rpc.elysium.kinetiq.xyz','https://elysium-rpc.publicnode.com']
@@ -69,6 +69,8 @@ async function inspect(rpc,height){
  return state
 }
 async function main(){
+ assert.equal(p.implementationHash,traderRuntime)
+ assert.deepEqual(a,require('../settlement239/deployment.cjs').release(v),'artifact is not the compiled release')
  assert.equal(p.chain,99901)
  assert.equal(a.chain,99901)
  assert.equal(v.chain,99901)

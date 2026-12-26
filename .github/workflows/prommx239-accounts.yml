@@ -1,0 +1,35 @@
+name: PROMMX 239 smart accounts on local 99901
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-accounts.yml', 'automation/activation239/smart.cjs', 'automation/v5/test/ContractWallet239.t.sol']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+          cd automation/v5
+          forge build --use 0.8.30 src/IntentSettlement239.sol test/Atomic.t.sol test/Arb239.sol test/ContractWallet239.t.sol > "$RUNNER_TEMP/build.log"
+      - run: |
+          set -euo pipefail
+          anvil --silent --host 127.0.0.1 --allow-equal-timestamps --port 18691 --chain-id 99901 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          sleep 1
+          timeout 150 node automation/activation239/smart.cjs

@@ -2,7 +2,7 @@ name: PROMMX 239 immutable runtime checks
 on:
   push:
     branches: [feature/prommx-2.3.9-structural-swap-settlement]
-    paths: ['.github/workflows/prommx-final-runtime.yml', 'automation/activation239/verify-runtime.cjs', 'automation/activation239/plan-*.json']
+    paths: ['.github/workflows/prommx-final-runtime.yml', 'automation/activation239/verify-runtime.cjs', 'automation/activation239/plan-99901.json', 'automation/activation239/creation-99901.json']
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
       - run: |
           npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          (cd automation/v5 && forge build --use 0.8.30 src/IntentSettlement239.sol)
           node automation/activation239/verify-runtime.cjs

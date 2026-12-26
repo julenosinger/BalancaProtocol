@@ -1,0 +1,38 @@
+name: PROMMX 239 private executor identity build
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-identity-build.yml', 'automation/activation239/identity.mjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+          node <<'JS'
+          const {buildSync}=require('./vault/node_modules/esbuild')
+          const {createHash}=require('node:crypto')
+          const {computeAddress}=require('./vault/node_modules/ethers')
+          for(const key of ['id','worker']){
+           const spec=key==='id'?{stdin:{contents:"export {computeAddress} from 'ethers'",resolveDir:process.cwd()+'/vault'},format:'iife',globalName:'GasPublic'}:
+             {entryPoints:['automation/activation239/identity.mjs'],format:'esm',external:['cloudflare:workers']}
+           const code=buildSync({...spec,bundle:true,write:false,platform:'browser',target:'es2022',legalComments:'inline',minify:true}).outputFiles[0].text
+           if(key==='id'){
+            const sample='0x'+'12'.repeat(32)
+            const check=new Function(code+';return GasPublic.computeAddress')()
+            if(check(sample)!==computeAddress(sample))throw Error('public address derivation')
+           }
+           const data=Buffer.from(code).toString('base64')
+           console.log('PUBLIC_MODULE',key,createHash('sha256').update(code).digest('hex'),data.length)
+           for(let i=0;i<data.length;i+=3400)console.log('MODULE239',key,i,data.slice(i,i+3400))
+          }
+          JS
