@@ -1,0 +1,21 @@
+name: PROMMX 239 PROMMX 239 depth comparison
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['automation/test/tape239.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+- run: |
+    npm ci --prefix vault --no-audit --no-fund
+    node automation/test/tape239.cjs
