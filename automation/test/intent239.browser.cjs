@@ -102,6 +102,11 @@ async function run(){
     const opened=Date.now()-started
     if(approval){await confirm.click();await page.waitForFunction(()=>document.querySelector('#txHeading')?.textContent.includes('swap'))}
     await ready()
+    if(delay===120){
+     const img=await page.screenshot({type:'jpeg',quality:77,fullPage:true})
+     const value=img.toString('base64')
+     for(let k=0;k<value.length;k+=3500)console.log('SHOT239',network+'-'+brand,k,value.slice(k,k+3500))
+    }
     clicked=Date.now()
     await confirm.click()
     const row=await page.evaluate(()=>window.result)

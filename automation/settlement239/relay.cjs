@@ -102,7 +102,8 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    check(balance>=ceiling&&await price(i,ceiling,head),'UNFUNDED')
    const t=clock()
    const b=await proof({chain:c.chain,planHash:c.planHash,trader:i.trader,buy:i.buy,size:i.size})
-   log({id:x.id,stage:'PROOFS',ms:clock()-t})
+   const measured=clock()
+   log({id:x.id,at:measured,stage:'PROOFS',ms:measured-t})
    if(b.error)throw Error(TRANSIENT.has(b.error)?b.error:'PROOF_REFUSED')
    check(b.chain===c.chain&&b.planHash===c.planHash&&b.publicGrant&&b.method==='swapAtomic'&&
     b.signatures?.length===4&&new Set(b.signatures).size===4&&b.order.trader===i.trader&&
@@ -133,7 +134,6 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    update(x.id,'PENDING',{nonce,ms:clock()-start})
   }catch(e){
    if(row(x.id).hash)return
-   if(file.startsWith('/tmp/prommx-')&&process.env.CI)console.log('CHECK',e.shortMessage||e.message.slice(0,120),e.reason||'')
    const code=/^[A-Z_]{2,36}$/.test(e.message)?e.message:(e.code||'PREPARATION')
    if(x.tries<3&&TRANSIENT.has(code)&&clock()+45000<Number(i.expires)*1000)update(x.id,'QUEUED',{reason:code},21000)
    else update(x.id,'REFUSED',{reason:code})
