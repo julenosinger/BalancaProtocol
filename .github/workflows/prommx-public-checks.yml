@@ -22,6 +22,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify the connected Preview reader against this checkout
+        run: |
+          curl --fail --show-error --silent --retry 2 --max-time 25 https://prommx-237-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live-reader.js"
+          cmp vault/forge-reader.js "$RUNNER_TEMP/live-reader.js"
+          sha256sum "$RUNNER_TEMP/live-reader.js"
       - uses: actions/setup-node@v4
         with:
           node-version: 24

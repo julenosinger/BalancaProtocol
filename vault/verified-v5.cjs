@@ -37,7 +37,15 @@ async function open(registry,c,signal,m){
  const a=contract(p.amm,A),h=contract(p.mandate,H),T=require('../automation/v5/tokens23.cjs').resolve(c.chain)
  const s={c,plan:p,deploymentEvents:m.events,contracts:{BalancaAMM:a,HedgeMandate:h},a,h,b,raw,call}
  const checks=[]
- if(trader)checks.push(a.read('nonces',[trader]).then(([nonce])=>{s.pinnedNonce={trader,nonce,hash:b.hash}}))
+ // The connected market already fills all 64 grouped slots. Keep the
+ // trader nonce concurrent, but read it directly at the same block tag.
+ if(trader){
+  const data=A.encodeFunctionData('nonces',[trader])
+  checks.push(raw('eth_call',[{to:p.amm,data},b.tag]).then(out=>{
+   const [nonce]=A.decodeFunctionResult('nonces',out)
+   s.pinnedNonce={trader,nonce,hash:b.hash}
+  }))
+ }
  checks.push(raw('eth_call',[{to:p.proofs,data:id('vault()').slice(0,10)},b.tag]).then(v=>check(
   v.toLowerCase()==='0x'+p.amm.slice(2).toLowerCase().padStart(64,'0'),'V5 proof verifier detached.')))
  if(m.readBalances)checks.push(m.readBalances(s,p.roles).then(v=>{s.balances=v}))
