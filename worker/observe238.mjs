@@ -52,15 +52,19 @@ export async function observe(event,env,pack){
     return {ok:r.ready===true,policy:r.marketPolicy?.enabled===true}
    }))
   }
-  if(n%15===3){
+  if(n%15===(key==='mainnet'?3:8)){
    for(const role of ['WITNESS','RECONCILER','REPORTER','VERIFIER']){
     const binding=(key==='mainnet'?prefix:'V5')+'_'+role
     tasks.push(watch(key,role,async()=>{
      // Existing unsigned read method. No begin, seal or quote.
-     const x=await env[binding].sample235()
-     const fresh=x.c?.key===key&&x.c.count===6&&minute(x.c.end)===minute(Date.now())
-     return {ok:!!(fresh&&x.t?.key===key&&!x.t.stale),candles:fresh,
-      remaining:x.t?.started?x.t.started+15000-Date.now():null}
+     const x=await env[binding].sample()
+     const p=pack.plans[key]
+     const verified=x.role===role.toLowerCase()&&x.chain===p.chain&&x.planHash===p.planHash&&
+      x.maySign===false&&x.writes===0&&!x.error&&x.identity==='MATCH'
+     const elapsed=x.observedAt-x.started
+     const candles=Array.isArray(x.issues)&&!x.issues.includes('STALE_CANDLES')&&!!x.prices
+     return {ok:verified&&candles&&x.authorizedOnChain===true,candles,verified,
+      observationMs:Number.isSafeInteger(elapsed)&&elapsed>=0?elapsed:null}
     }))
    }
   }

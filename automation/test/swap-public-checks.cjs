@@ -160,10 +160,12 @@ async function read(){
   run('quorum',async()=>{const x=await http(root+'/api/v5/quorum?network=mainnet');print('quorum',{chain:x.chain,mode:x.mode,ready:x.ready,enabled:x.marketPolicy?.enabled,members:x.members})})
  ])
 }
-async function independent(){
+async function independent(index=0){
  // Address for a read-only ordinary trader quote. No signer or funds are supplied.
- const trader=E.getAddress(E.id('PROMMX public quote check 2.3.7A').slice(-40))
+ const trader=E.getAddress(E.id('PROMMX public quote check 2.3.7A'+(index?' / '+index:'')).slice(-40))
  assert(!Object.values(p.roles).includes(trader))
+ const pause=require('../../vault/review235.cjs').candleWait()
+ if(pause)await sleep(pause)
  const proof=await http(root+'/api/v5/quote',{chain:p.chain,planHash:p.planHash,trader,buy:false,size:'1000000000000000'})
  assert(proof.order.trader===trader&&proof.publicGrant&&!proof.grant&&proof.signatures.length===4&&proof.expires>Date.now())
  const raw=rpc(providers[1]),state={marketId:p.genesis.marketId}
@@ -184,4 +186,4 @@ async function browser(){
  const [side,surface]=process.argv.slice(3)
  await check(side,p.roles.treasury,side==='buy'?'0.074':'0.001',surface).then(x=>print('adapter',x))
 }
-;(process.argv[2]==='browser'?browser():process.argv[2]==='ordinary'?independent():read()).catch(e=>{console.error(clean(e),e.stack.split('\n').slice(1,4));process.exitCode=1})
+;(process.argv[2]==='browser'?browser():process.argv[2]==='ordinary'?independent():process.argv[2]==='concurrent'?Promise.all([independent(1),independent(2)]):read()).catch(e=>{console.error(clean(e),e.stack.split('\n').slice(1,4));process.exitCode=1})

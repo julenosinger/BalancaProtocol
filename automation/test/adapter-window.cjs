@@ -67,7 +67,7 @@ async function trial(browser,side,kind,seconds){
  const b=await chromium.launch({executablePath:process.env.CHROME})
  try{
   const tasks=[]
-  for(const seconds of [60,30,15,5,0])for(const side of ['sell','buy'])for(const kind of ['swap','approve'])tasks.push(trial(b,side,kind,seconds))
+  for(const seconds of [120,60,30,15,5,0])for(const side of ['sell','buy'])for(const kind of ['swap','approve'])tasks.push(trial(b,side,kind,seconds))
   const results=await Promise.allSettled(tasks)
   for(const r of results)if(r.status==='rejected')console.error(r.reason)
   assert(results.every(r=>r.status==='fulfilled'))

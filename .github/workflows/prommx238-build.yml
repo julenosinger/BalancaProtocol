@@ -2,7 +2,7 @@ name: PROMMX 238 Preview build and interface checks
 on:
   push:
     branches: [feature/prommx-2.3.8-autonomous-swap-execution]
-    paths: ['.github/workflows/prommx238-build.yml', 'automation/test/reliability238.test.cjs']
+    paths: ['.github/workflows/prommx238-build.yml', 'automation/test/reliability238.test.cjs', 'worker/observe238.mjs', 'worker/v5quote232.mjs', 'vault/ticket237a.cjs']
 permissions:
   contents: read
 jobs:
