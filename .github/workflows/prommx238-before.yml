@@ -1,0 +1,49 @@
+name: PROMMX 238 pre-change reproduction
+on:
+  push:
+    branches: [feature/prommx-2.3.8-autonomous-swap-execution]
+    paths: ['.github/workflows/prommx238-before.yml']
+permissions:
+  contents: read
+concurrency:
+  group: prommx-238-reproduction
+  cancel-in-progress: false
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - run: node automation/test/repro238.cjs
+      - run: node automation/test/boundary238.cjs
+      - if: always()
+        run: node automation/test/swap-public-checks.cjs
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 23
+    env:
+      CAPTURE_SWAP: '1'
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+      - run: node automation/test/swap-latency.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: before-238
+          path: latency.json
