@@ -22,7 +22,9 @@ jobs:
         with:
           persist-credentials: false
           path: checks
-          sparse-checkout: automation/test/compare-activity.py
+          sparse-checkout: |
+            automation/test/compare-activity.py
+            automation/test/activity-control.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
@@ -33,7 +35,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
           python3 -m pip install playwright==1.57.0 pillow
           node vault/bundle-reader.cjs
-          cp checks/automation/test/compare-activity.py automation/test/compare-activity.py
+          cp checks/automation/test/*.py automation/test/
       - uses: actions/checkout@v4
         with:
           ref: 41bc9c5f689b762ea7753ab20651925eba644c85
@@ -46,6 +48,11 @@ jobs:
       - run: node automation/test/v4-history233b.cjs
       - name: Compare against the pre-hotfix application on the same browser
         run: |
-          (cd previous && python3 automation/test/visual.py "$RUNNER_TEMP/before")
+          (cd previous && python3 automation/test/visual.py "$RUNNER_TEMP/before") &
+          refpid=$!
+          (cd previous && python3 ../automation/test/activity-control.py "$RUNNER_TEMP/control") &
+          controlpid=$!
           python3 automation/test/visual.py "$RUNNER_TEMP/after"
-          python3 automation/test/compare-activity.py "$RUNNER_TEMP/before" "$RUNNER_TEMP/after"
+          wait "$refpid"
+          wait "$controlpid"
+          python3 automation/test/compare-activity.py "$RUNNER_TEMP/before" "$RUNNER_TEMP/after" "$RUNNER_TEMP/control"

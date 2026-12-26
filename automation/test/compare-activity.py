@@ -4,8 +4,10 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageChops
 
-old, new = map(Path, sys.argv[1:])
+old, new, control = map(Path, sys.argv[1:])
 before, after = [json.loads((d / 'geometry.json').read_text()) for d in (old, new)]
+projection = json.loads((control/'geometry.json').read_text())
+assert projection.keys() == before.keys()
 assert before.keys() == after.keys() and len(before) == 128
 allowed = {f'{viewport}-{theme}-{scene}'
            for viewport in ['1920x1080','1440x900','768x1024','390x844']
@@ -37,6 +39,14 @@ for scene, baseline in before.items():
     check(current['width'] == baseline['width'] == a.width == b.width, 'width')
     for key in ('deskNav','eventsTab','homeTab','accountMenu','protocolSettings'):
         check(item(baseline,key) == item(current,key), 'navigation '+key)
+    # Do not compare the colors of a translucent backdrop over two different pages.
+    # Check every candidate pixel against an independently projected Activity route.
+    a = Image.open(control / (scene+'.png')).convert('RGB')
+    if not compare(a,b):
+        delta = ImageChops.difference(a,b).getbbox() if a.size==b.size else (a.size,b.size)
+        print('delta',scene,delta, [x[0] for x in current['components'] if x not in projection[scene]['components']][:20])
+    check(compare(a,b), 'projected Activity pixels')
+    check(current == projection[scene], 'projected Activity geometry')
     nav = item(current,'deskNav')
     check(nav is not None, 'navigation missing')
     if nav:
