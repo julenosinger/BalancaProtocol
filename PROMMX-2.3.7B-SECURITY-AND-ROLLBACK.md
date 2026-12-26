@@ -9,8 +9,12 @@ A autorização de publicação abrange somente o Worker de Preview `prommx-237-
 | Origem da branch | `37cdc2a6acb925fa34087f56c48c99f391b3f8c8` |
 | Versão 14 anterior | `2b8c18ba-8e84-44ab-bbaf-a15afc8bc579` |
 | SHA-256 anterior do Worker | `9e57fa0ef3bb0822b2c779afae231d9f9d0bb5d459516da2d1a84018ef723dd6` |
+| Deployment do Preview | `a99d0f1e-edab-4dd6-954e-2a158f1c3867` com 100% de tráfego |
+| Versão 17 ativa | `82da334f-2fb0-4368-9bf4-81e41ea6b854` |
 | SHA-256 da versão 17 montada | `b836cac611ce8ece774d3c1987928a7bab4307c7ded7bcba92350819bc19f9a2` |
 | SHA-256 do leitor | `ac9a96f16ce7c7367a84f694789531c192bc310e6e4f6e7ecf566e6c501e8b46` |
+
+A API retornou o código do Worker ativo com o mesmo SHA-256 do build. A comparação com a versão anterior preservou a configuração das ligações de serviço e o escopo público. As 11 dependências distintas consultadas mantiveram seus deployments. O inventário está em [preview.json](automation/evidence/phase237b/preview.json). O pacote guarda os hashes das 13 rotas conferidas no Preview.
 
 ## Proteções e resposta a falhas
 

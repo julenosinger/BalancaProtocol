@@ -74,3 +74,7 @@ Aos 15 s e 60 s, o mínimo a receber diminuiu de 0,069448 para 0,069440 USDC e d
 - A versão anterior contava requisições concluídas com elysium na URL. A nova tira a amostra na entrega e também conta métodos individuais em lotes JSON-RPC iniciados pelo navegador e leituras RPC do provedor. Não são contagens de chamadas internas dos servidores. O carregamento periódico de preço e histórico continua durante a leitura. As pausas anteriores foram de 250 a 8.200 ms. As novas chegam a 60 s, portanto a contagem bruta maior requer essa ressalva.
 
 Dados por tentativa em `depois/latencia.json`, agregados em `depois/estatisticas.json` e código em [swap-latency.browser.cjs](automation/test/swap-latency.browser.cjs). O fechamento dos objetivos de rapidez da aprovação, do p95 da venda e da janela humana na extensão continua pendente.
+
+## Controle fora da amostra
+
+O ensaio complementar de carteiras não entra nos percentis acima. Na [primeira passagem](https://github.com/julenosinger/BalancaProtocol/actions/runs/51952918332/job/160632370737) houve dois pedidos em três cenários. Faltaram candles no terceiro. Na [repetição integral](https://github.com/julenosinger/BalancaProtocol/actions/runs/51952918332/job/160634918915) os três chegaram ao adaptador. O total descritivo dessas duas passagens é 5/6. Não se extrapola a disponibilidade com esse número. Não houve transmissão em nenhum caso.

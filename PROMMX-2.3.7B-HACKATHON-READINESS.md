@@ -25,7 +25,7 @@
 | Reservas | 0,01 WHYPE e 0,70 USDC | Ambas zeradas |
 | Mercado e margem | Aberto, 11,8 USDC livres, mínimo 10 | Pausado, conta não registrada e margem 0, mínimo 10 |
 
-Dados pontuais de [Actions 51952918371](https://github.com/julenosinger/BalancaProtocol/actions/runs/51952918371). Testnet requer registro e verificação do endereço dedicado nessa rede, cobertura de margem com ativos de teste, fontes consistentes, quorum testnet e avaliação dos limites. O administrador precisaria revisar a abertura autorizada e a capitalização das duas reservas na ordem permitida pelo contrato. Depois, validar novamente uma cotação em cada sentido. Nenhuma ação de ativação, financiamento ou mudança de limite foi executada.
+Dados pontuais de [Actions 51952918371](https://github.com/julenosinger/BalancaProtocol/actions/runs/51952918371). Testnet requer registro e verificação do endereço dedicado nessa rede, cobertura de margem com ativos de teste, fontes consistentes, quorum testnet e avaliação dos limites. O administrador precisaria revisar a abertura autorizada e a capitalização das duas reservas na ordem permitida pelo contrato. O aplicativo também detectou em Testnet divergência mark/oracle superior a 1% na tentativa de venda. Aguardar convergência das fontes sem aumentar a tolerância e validar novamente uma cotação em cada sentido. Nenhuma ação de ativação, financiamento ou mudança de limite foi executada.
 
 ## Integrações e limites
 
@@ -40,5 +40,6 @@ Dados pontuais de [Actions 51952918371](https://github.com/julenosinger/BalancaP
 - [ ] Compra confirmada no provedor real, recibo finalizado e estado posterior verificado.
 - [ ] Evidência da experiência de assinatura e de inclusão na janela curta em condições humanas reais.
 - [ ] Confirmação de ponta a ponta com carteira comum financiada sem vínculo com a Treasury.
+- [ ] Confirmação dos tempos de preparação sob carga, inclusive disponibilidade das seis velas por signatário.
 
 As verificações técnicas, métricas e limitações estão nos relatórios de [execução](PROMMX-2.3.7B-SWAP-EXECUTION.md), [desempenho](PROMMX-2.3.7B-PERFORMANCE.md) e [regressão](PROMMX-2.3.7B-REGRESSION-REPORT.md).

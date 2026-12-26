@@ -1,0 +1,53 @@
+name: PROMMX release archive integrity
+on:
+  push:
+    branches: [feature/prommx-2.3.7b-hackathon-readiness]
+    paths:
+      - 'PROMMX-2.3.7B-Evidencias.zip'
+      - '.github/workflows/prommx-archive-integrity.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify evidence, release ancestry and application integrity
+        run: |
+          git merge-base --is-ancestor 6262473a6743242042e53387761629d0606ca8b3 HEAD
+          git diff --exit-code 6262473a6743242042e53387761629d0606ca8b3 HEAD -- vault worker multi automation/v5 automation/activation21 index.html dashboard.css strategy.css review.js monitor.js
+          git diff --check 37cdc2a6acb925fa34087f56c48c99f391b3f8c8 HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          from zipfile import ZipFile
+          import json
+          archive = Path('PROMMX-2.3.7B-Evidencias.zip')
+          h = sha256(archive.read_bytes()).hexdigest()
+          assert h == Path(str(archive)+'.sha256').read_text().split()[0]
+          with ZipFile(archive) as z:
+              assert z.testzip() is None
+              keys = set(z.namelist())
+              assert len(keys) == len(z.namelist())
+              assert all('..' not in k and not k.startswith('/') for k in keys)
+              lines = z.read('SHA256SUMS').decode().splitlines()
+              assert {line.split('  ',1)[1] for line in lines} == keys - {'SHA256SUMS'}
+              for line in lines:
+                  digest, path = line.split('  ',1)
+                  assert sha256(z.read(path)).hexdigest() == digest, path
+              docs = list(Path('.').glob('PROMMX-2.3.7B-*.md'))
+              assert len(docs)==7
+              for doc in docs:
+                  assert z.read(doc.name) == doc.read_bytes()
+              shots = [p for p in keys if p.endswith('.jpg')]
+              assert all(z.read(p)[:2] == b'\xff\xd8' and z.read(p)[-2:]==b'\xff\xd9' for p in shots)
+              assert len(shots)>=18
+              print('Archive',h,'entries',len(keys),'reports',len(docs),'JPEGs',len(shots))
+          reader=Path('vault/forge-reader.js').read_bytes()
+          assert sha256(reader).hexdigest()=='ac9a96f16ce7c7367a84f694789531c192bc310e6e4f6e7ecf566e6c501e8b46'
+          print('Release reader',sha256(reader).hexdigest())
+          PY

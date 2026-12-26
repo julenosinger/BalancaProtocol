@@ -18,6 +18,12 @@ A prioridade foi levar o pedido validado até o provedor da carteira sem estende
 5. `dashboard.css` limita os estilos ao painel V5 e `vault/swap-wallet.cjs` coloca os atalhos no card com o campo visível. A inicialização anterior podia usar o valor inicial do seletor oculto de Trading. As medidas e as imagens estão na [auditoria de interface](PROMMX-2.3.7B-UI-AUDIT.md).
 6. `automation/test/swap237b.test.cjs`, `automation/v5/test/HumanWindow.t.sol`, `automation/test/ui-b.browser.cjs`, `live.browser.py` e `automation/test/swap-latency.browser.cjs` cobrem as novas condições. O experimento de conta com intenção assinada permanece exclusivamente nos testes. Os contratos implantados, os limites de risco, a observação de 72 horas e as referências visuais V4 foram preservados.
 
+## Evidência e reprodutibilidade
+
+O [pacote de evidências](PROMMX-2.3.7B-Evidencias.zip) contém as sete notas técnicas, capturas e registros de teste. Verifique primeiro [o hash do arquivo](PROMMX-2.3.7B-Evidencias.zip.sha256) com `sha256sum -c PROMMX-2.3.7B-Evidencias.zip.sha256`. Dentro da pasta extraída use `sha256sum -c SHA256SUMS`. O workflow de integridade confere o pacote, o leitor e a ausência de alterações do código da aplicação desde a publicação.
+
+Os testes adicionais em [996d19b5](https://github.com/julenosinger/BalancaProtocol/commit/996d19b5f3c88a4abc3a81ace6d093db11bd43af) e [738c43da](https://github.com/julenosinger/BalancaProtocol/commit/738c43da1afba05d7749825e8462cfbde86f256b) tratam da espera na carteira e da recusa por fonte de candles. O primeiro teste usa dados locais. O segundo reproduz separadamente erros observados e consulta a fonte pública. Nenhum dos dois envia fundos.
+
 ## Continuidade
 
 A restrição crítica é a confirmação na extensão antes da expiração. Ver [prontidão](PROMMX-2.3.7B-HACKATHON-READINESS.md), [desempenho](PROMMX-2.3.7B-PERFORMANCE.md), [regressões](PROMMX-2.3.7B-REGRESSION-REPORT.md) e [segurança](PROMMX-2.3.7B-SECURITY-AND-ROLLBACK.md). Uma aprovação de token, uma simulação e uma solicitação ao provedor são evidências diferentes da liquidação.

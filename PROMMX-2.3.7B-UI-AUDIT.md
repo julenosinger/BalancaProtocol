@@ -26,6 +26,10 @@ No desktop, a coluna de Strategy Performance e Hedge Decision ficou com 655,69 p
 - Na versão 14, a aba Activity expunha componentes de Overview. Na 17 o teste exige que somente a seção de atividades e o histórico permaneçam visíveis entre os componentes inspecionados. A navegação direta, recarregamento, voltar, avançar, seleção das seis abas e troca de rede foram exercitados no Preview. O teste também exige que nenhuma prova ou transação seja solicitada durante a navegação.
 - [Activity desktop](automation/evidence/phase237b/after-mainnet-activity-en.jpg) e [Activity mobile](automation/evidence/phase237b/after-mainnet-activity-pt.jpg) mostram os eventos públicos. O histórico local é filtrado pela carteira e pela rede. As colunas adicionais usam rolagem horizontal no celular. Siglas e alguns nomes de eventos e controles legados permanecem em inglês. Um traço indica dado ausente. O aplicativo não inventa taxa nem trata um log sem finalidade como finalizado.
 
+## Estados com carteira
+
+Na [verificação pública repetida](https://github.com/julenosinger/BalancaProtocol/actions/runs/51952918332/job/160634918915), o Swap ocupou 565,42 px na entrada e 580,94 px com indicação no desktop. A recusa deixou o painel com 650,64 px, ainda abaixo dos 655,69 px da coluna esquerda. A altura do gráfico ficou em 273,59 px. Na compra em tela de 390 px o painel passou de 563,97 para 702,56 px ao detalhar a recusa de aprovação, mantendo o gráfico em 215 px e a página com 390 px de largura. A recusa ocupa mais espaço em celular. O estado final de um swap realmente liquidado não foi fotografado. As capturas de aprovação são da interface com provedor interceptado.
+
 ## Comparação histórica
 
 Foram mantidos o commit histórico `41bc9c5f689b762ea7753ab20651925eba644c85`, o gerador `automation/test/visual.py`, os dados e os arquivos de referência. Na comparação direta, 112 de 128 imagens foram idênticas. As 16 diferenças ocorreram nas quatro larguras históricas, em claro e escuro, na página de Activity e no modal aberto sobre ela. O fundo da página também muda quando sua altura muda.
