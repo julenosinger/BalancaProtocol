@@ -1,0 +1,67 @@
+name: Build PROMMX isolated candidate
+on:
+  push:
+    branches: [feature/prommx-2.3.7a-swap-reliability]
+    paths: ['.github/workflows/prommx-preview-candidate.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 2b281f7f85f2eb9daad500f0da142258cb87798d
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - name: Reproduce the current release and compile the candidate
+        run: |
+          cp vault/forge-reader.js before-reader.js
+          git show ae1b70267cfd363838e439ed481d7041641de6bd:dashboard.css > dashboard.css
+          node worker/build.cjs > before-preview.js
+          git restore -- dashboard.css
+          node vault/bundle-reader.cjs
+          cp vault/forge-reader.js after-reader.js
+          node worker/build.cjs > after-preview.js
+          node --check after-reader.js
+          node --check --input-type=module < after-preview.js
+          node <<'BUILD'
+          'use strict'
+          // Export a bounded patch of two reproducible public preview assets.
+          // Read only the generated files, never configuration or environment values.
+          const fs=require('node:fs'),{createHash}=require('node:crypto'),z=require('node:zlib')
+          const digest=s=>createHash('sha256').update(s).digest('hex')
+          function diff(old,s){
+           const dict=new Map(),parts=[]
+           let last=0
+           for(let i=0;i<old.length-16;i+=6)dict.set(old.slice(i,i+16),i)
+           for(let i=0;i<s.length-16;i++){
+            let j=dict.get(s.slice(i,i+16))
+            if(j==null)continue
+            let end=i+16
+            while(end<s.length&&old[j+end-i]===s[end])end++
+            while(i>last&&j>0&&old[j-1]===s[i-1]){i--;j--}
+            if(i>last)parts.push(s.slice(last,i))
+            parts.push([j,end-i])
+            last=end;i=end-1
+           }
+           if(last<s.length)parts.push(s.slice(last))
+           if(parts.map(p=>typeof p==='string'?p:old.slice(p[0],p[0]+p[1])).join('')!==s)throw Error('delta round trip failed')
+           return Buffer.from(JSON.stringify(parts))
+          }
+          for(const name of ['reader','preview']){
+           const [a,b]=['before','after'].map(f=>fs.readFileSync(f+'-'+name+'.js','utf8'))
+           if(name==='preview'&&digest(a)!=='98ead267f0adfe46a9b594bc46771be0001d9a558eaf8a34f736e02f9e44e3a3')throw Error('old build mismatch '+digest(a))
+           const bytes=diff(a,b)
+           const data=(name==='preview'?z.gzipSync(bytes,{level:9}):bytes).toString('base64')
+           console.log('ASSET',name,digest(a),digest(b),data.length,b.length)
+           for(let i=0;i<data.length;i+=3800)console.log('PART',name,i,data.slice(i,i+3800))
+          }
+          BUILD
+      - name: Swap regression tests
+        run: node --test automation/test/swap237a*.test.cjs automation/test/readiness236.test.cjs automation/test/public235.test.cjs automation/test/continuous235a.test.cjs
