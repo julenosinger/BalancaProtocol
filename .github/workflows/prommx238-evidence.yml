@@ -1,0 +1,74 @@
+name: PROMMX 238 release integrity
+on:
+  push:
+    branches: [feature/prommx-2.3.8-autonomous-swap-execution]
+    paths: ['.github/workflows/prommx238-evidence.yml', 'PROMMX-2.3.8-Evidencias.zip', 'PROMMX-2.3.8-*.md']
+permissions:
+  contents: read
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate the application and the isolated deployment
+        env:
+          BASE: c6800039b81050b5b460da0651568b42c7994917
+          RELEASE: 37b6217af3bcc623762cda80c9d7e8065783c7e8
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$BASE" HEAD
+          git merge-base --is-ancestor "$RELEASE" HEAD
+          git diff --check "$BASE" HEAD
+          git diff --exit-code "$RELEASE" HEAD -- vault worker market multi automation/v5 automation/live.cjs
+          git diff --exit-code "$BASE" HEAD -- '*.css' 'vault/*.sol' automation/v5/src 'automation/v5/compiler232.json' automation/activation21
+          npm ci --prefix vault --no-audit --no-fund
+          node vault/bundle-reader.cjs
+          git diff --exit-code -- vault/forge-reader.js
+          node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
+          node --check "$RUNNER_TEMP/preview.mjs"
+          echo "826cb5dcc3ad0037adeb27def9ccc4b6015432659bb45585bb008d2d4c89b231  $RUNNER_TEMP/preview.mjs" | sha256sum --check
+          curl --max-time 30 --retry 2 -fsS https://prommx-237-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/deployed.js"
+          echo "9231993f56fabeb8c0607a02d298e2b6be481403be20b509a8a40e22dc701f30  $RUNNER_TEMP/deployed.js" | sha256sum --check
+          cmp "$RUNNER_TEMP/deployed.js" vault/forge-reader.js
+      - name: Syntax and lint for every edited JavaScript source
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git diff --name-only --diff-filter=ACM c6800039b81050b5b460da0651568b42c7994917 HEAD -- '*.js' '*.cjs' '*.mjs' ':!vault/forge-reader.js')
+          for f in "${files[@]}"; do node --check "$f"; done
+          printf 'Checked %d sources\n' "${#files[@]}"
+          npm install --prefix "$RUNNER_TEMP/tools" --no-fund --no-audit eslint@9.39.1
+          "$RUNNER_TEMP/tools/node_modules/.bin/eslint" --no-config-lookup --max-warnings=0 \
+            --rule 'no-dupe-keys:error' --rule 'no-unreachable:error' --rule 'no-duplicate-case:error' \
+            --rule 'no-dupe-args:error' --rule 'no-unsafe-finally:error' --rule 'no-invalid-regexp:error' \
+            --rule 'no-self-assign:error' --rule 'no-func-assign:error' --rule 'no-const-assign:error' "${files[@]}"
+      - name: Validate manifest, screenshots and all nine reports
+        if: hashFiles('PROMMX-2.3.8-Evidencias.zip') != ''
+        run: |
+          sha256sum PROMMX-2.3.8-Evidencias.zip
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          with zipfile.ZipFile("PROMMX-2.3.8-Evidencias.zip") as z:
+              assert z.testzip() is None
+              files=z.namelist()
+              assert "INDEX.md" in files and len(files)==len(set(files))
+              assert all(not p.startswith("/") and ".." not in p.split("/") for p in files)
+              manifest=dict(line.split("  ",1)[::-1] for line in z.read("SHA256SUMS").decode().splitlines())
+              assert set(files)==set(manifest)|{"SHA256SUMS"}
+              for p,h in manifest.items():
+                  b=z.read(p)
+                  assert hashlib.sha256(b).hexdigest()==h,p
+                  if p.endswith(".jpg"):
+                      assert b.startswith(b"\xff\xd8") and b.endswith(b"\xff\xd9"),p
+              reports=["PROMMX-2.3.8-IMPLEMENTATION-REPORT.md","PROMMX-2.3.8-SWAP-EXECUTION-REPORT.md","PROMMX-2.3.8-PROOF-LIFECYCLE.md","PROMMX-2.3.8-MARKET-DATA-RELIABILITY.md","PROMMX-2.3.8-PERFORMANCE-REPORT.md","PROMMX-2.3.8-WALLET-BALANCE-REPORT.md","PROMMX-2.3.8-SECURITY-AUDIT.md","PROMMX-2.3.8-REGRESSION-REPORT.md","PROMMX-2.3.8-HACKATHON-READINESS.md"]
+              assert len(reports)==9
+              for p in reports:
+                  assert pathlib.Path(p).read_bytes()==z.read(p),p
+              print("Archive verified",len(files),"entries",len(reports),"reports",len([p for p in files if p.endswith(".jpg")]),"screenshots")
+          PY
