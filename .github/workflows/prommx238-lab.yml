@@ -1,0 +1,26 @@
+name: Isolated late execution 238
+on:
+  push:
+    branches: [feature/prommx-2.3.8-autonomous-swap-execution]
+    paths: ['automation/v5/test/*238*','.github/workflows/prommx238-lab.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          cd automation/v5
+          forge test --use 0.8.30 --match-path 'test/*238*' -vv
