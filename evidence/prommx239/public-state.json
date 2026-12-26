@@ -1,0 +1,241 @@
+{
+  "action": 51998180061,
+  "baseline": [
+    {
+      "url": "https://elysium-rpc.publicnode.com",
+      "owner": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+      "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "tokens": [
+        {
+          "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+          "dp": "18",
+          "balance": "90000000000000000",
+          "allowance": "3000000000000000",
+          "reserve": "10000000000000000"
+        },
+        {
+          "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "dp": "6",
+          "balance": "1357064",
+          "allowance": "0",
+          "reserve": "700000"
+        }
+      ],
+      "block": 32013251,
+      "hash": "0x0378652e2a275862d31158e7b95b61d99af411753579d879469e51ec33c53190",
+      "native": "93338079071401793",
+      "paused": false,
+      "maxSize": "5000000000000000",
+      "revision": "8",
+      "sequence": "1",
+      "operator": "0x0000000000000000000000000000000000000000",
+      "position": "0",
+      "minMargin": "10000000",
+      "margin": "0",
+      "pending": "0",
+      "maxOrder": "0",
+      "maxPosition": "100000000000000000",
+      "maxResidual": "50000000000000000"
+    },
+    {
+      "url": "https://rpc.elysium.kinetiq.xyz",
+      "owner": "0x228DD6CfE98D736B2EF5e21e3E9e520528549822",
+      "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "tokens": [
+        {
+          "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+          "dp": "18",
+          "balance": "90000000000000000",
+          "allowance": "3000000000000000",
+          "reserve": "10000000000000000"
+        },
+        {
+          "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "dp": "6",
+          "balance": "1357064",
+          "allowance": "0",
+          "reserve": "700000"
+        }
+      ],
+      "block": 32013251,
+      "hash": "0x0378652e2a275862d31158e7b95b61d99af411753579d879469e51ec33c53190",
+      "native": "93338079071401793",
+      "paused": false,
+      "maxSize": "5000000000000000",
+      "revision": "8",
+      "sequence": "1",
+      "operator": "0x0000000000000000000000000000000000000000",
+      "position": "0",
+      "minMargin": "10000000",
+      "margin": "0",
+      "pending": "0",
+      "maxOrder": "0",
+      "maxPosition": "100000000000000000",
+      "maxResidual": "50000000000000000"
+    }
+  ],
+  "testnet": [
+    {
+      "chain": 99801,
+      "amm": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "owner": "0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d",
+      "block": 38435263,
+      "hash": "0x887d28a52ef90b39eabe753b64dc34eb94262ee65d40cfeff817139a1066d089",
+      "paused": true,
+      "tokens": [
+        {
+          "token": "0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234",
+          "dp": "18",
+          "reserve": "0",
+          "balance": "1000000000000000",
+          "allowance": "0"
+        },
+        {
+          "token": "0x7D29d8047B905000459c0E80c34a26CeedcB47b2",
+          "dp": "6",
+          "reserve": "0",
+          "balance": "15000000",
+          "allowance": "0"
+        }
+      ],
+      "minMargin": "10000000",
+      "operator": "0x0000000000000000000000000000000000000000",
+      "native": "16956400194040000"
+    }
+  ],
+  "margin": [
+    {
+      "account": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+      "plan": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+      "chain": 99901,
+      "hyper": 999,
+      "stamp": 1798313842296,
+      "at": 1798313842190,
+      "mode": "disabled",
+      "registered": true,
+      "isolatedOnly": false,
+      "maxLeverage": 10,
+      "spotFree": "0",
+      "free": "11800000",
+      "equity": "11800000",
+      "used": "0",
+      "maintenance": "0",
+      "perp": "0",
+      "unrealized18": "0",
+      "funding24h18": "0",
+      "infoRole": true,
+      "userExists": true,
+      "operatorAgent": false,
+      "source": "Hyperliquid Info + HyperEVM L1Read",
+      "verified": true,
+      "l1At": 1798313842000,
+      "anchor": "0xa8d5558e631cce423b820ccbf03050436bb83ce962cc966dbefbdd1e597304cf",
+      "mark": "69816000000000000000",
+      "oracle": "69815000000000000000",
+      "issue": null
+    },
+    {
+      "account": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+      "plan": "0x527f651ab9b72e21f45ed5f63289d0ab0e85d60a15fa74aa11bcad9ebad32ad9",
+      "chain": 99801,
+      "hyper": 998,
+      "stamp": 1798313842280,
+      "at": 1798313842483,
+      "mode": "default",
+      "registered": false,
+      "isolatedOnly": true,
+      "maxLeverage": 10,
+      "spotFree": "0",
+      "free": "0",
+      "equity": "0",
+      "used": "0",
+      "maintenance": "0",
+      "perp": "0",
+      "unrealized18": "0",
+      "funding24h18": "0",
+      "infoRole": false,
+      "userExists": false,
+      "operatorAgent": false,
+      "source": "Hyperliquid Info + HyperEVM L1Read",
+      "verified": true,
+      "l1At": 1798313842000,
+      "anchor": "0x031f199dc636b11473b4031e33752125a77fac363bdf4603d0e05996b0a138cc",
+      "mark": "80000000000000000000",
+      "oracle": "110500000000000000000",
+      "issue": "ACCOUNT_NOT_REGISTERED"
+    }
+  ],
+  "info": [
+    {
+      "user": "0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF",
+      "mode": "disabled",
+      "time": 1798313842394,
+      "margin": {
+        "accountValue": "11.8",
+        "totalNtlPos": "0.0",
+        "totalRawUsd": "11.8",
+        "totalMarginUsed": "0.0"
+      },
+      "positions": [],
+      "openOrders": 0
+    }
+  ],
+  "identities": [
+    "IDENTITIES 99901 true [",
+    "  [ 'witness', true, true ],",
+    "  [ 'reconciler', true, true ],",
+    "  [ 'reporter', true, true ],",
+    "  [ 'verifier', true, true ]",
+    "] true",
+    "IDENTITIES 99801 true [",
+    "  [ 'witness', true, true ],",
+    "  [ 'reconciler', true, true ],",
+    "  [ 'reporter', true, true ],",
+    "  [ 'verifier', true, true ]",
+    "] true"
+  ],
+  "liveQuotes": [
+    {
+      "trader": "0xDAE695fA7bEaC88013F68b782f36b7e0d87d1A83",
+      "checkpoint": 32015236,
+      "buy": false,
+      "size": "500000000000000",
+      "ms": 5653,
+      "until": 9411,
+      "block": 32015251,
+      "signers": [
+        "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+        "0x4527c601cf8972dD984021962596c7C181Cf4657",
+        "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+        "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e"
+      ],
+      "proofScope": "0xd774d36bc16199c6256b06bf6519ca71529b9f6a354fd2f62657057886385953",
+      "inputBalance": 0,
+      "allowance": 0,
+      "broadcasts": 0
+    },
+    {
+      "trader": "0xe4187493A664129006b24a4C44d9EAF06137C9aB",
+      "checkpoint": 32015278,
+      "buy": true,
+      "size": "500000000000000",
+      "ms": 5633,
+      "until": 9978,
+      "block": 32015293,
+      "signers": [
+        "0xB3aBA356DeB5a73f922D30acCe4935a7667A0cb4",
+        "0x4527c601cf8972dD984021962596c7C181Cf4657",
+        "0x78B494BB088aEAF70CD1E6D29991E204C17f70a5",
+        "0x3d0b424aa6F0F0770Bc3549984E6900B5C3c625e"
+      ],
+      "proofScope": "0x2cc5d6e4e53f0916bb50868e2e77d3ab2bd7f74df098121258450522773e3119",
+      "inputBalance": 0,
+      "allowance": 0,
+      "broadcasts": 0
+    }
+  ],
+  "forks": [
+    "FORK239 99801 38438430 0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+    "FORK239 99901 32022511 0x033afaa6ac67e33d651b58e56bdc8853c4c4ab6fe2bde36b6ae3cbc6f215e875"
+  ]
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "script": "balanca-witness-mainnet",
+    "date": "2026-12-24T23:42:25.731445Z",
+    "versions": [
+      {
+        "version_id": "84e841de-24be-4cb9-8361-f49739114fd7",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "2b52ac1ba1f8a60273fe0b97dcbcf516e6df5f36d5e879bf91ad8a9fe06e9f84",
+    "candidateSha256": "57272975344ea55efdf9499633a60af0bdea3f185377c2e9cecc60a11f84fc09"
+  },
+  {
+    "script": "balanca-reconciler-testnet",
+    "date": "2026-12-24T23:42:16.422907Z",
+    "versions": [
+      {
+        "version_id": "d2051c46-ad73-4e9c-bd28-b1442af9ecf9",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "2a4b60b588684f4d30aeedf397f26e821a9a8abcfac7e2c5c49b92512b784d87",
+    "candidateSha256": "e9accf643aa764086c585222fb43cc58a1de1116065f230d5218e5a82b935c5a"
+  },
+  {
+    "script": "balanca-automation-mainnet",
+    "date": "2026-12-25T00:57:33.493503Z",
+    "versions": [
+      {
+        "version_id": "a2e59957-24da-4fa9-930a-240249175190",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "208be0ccb2e817098c8fdd591ef51de4df3d5301ca1fd05f0e9fe103586179ce",
+    "candidateSha256": "752a7d97cdd2d1f7dc3b3d6070375d64ccc84944221cdafd907ecca3f9fbf180"
+  },
+  {
+    "script": "balanca-reporter-testnet",
+    "date": "2026-12-24T23:42:07.732345Z",
+    "versions": [
+      {
+        "version_id": "5b55813a-9137-4835-bdde-2537580419d6",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "944d56ae35f8c63ae75f47f3afd9fd4956bd9959f607f2935a2d371968a0154f",
+    "candidateSha256": "15c826b8f5b1a94bb032181585e0f013b15843fdff9e66684541170f3154df8b"
+  },
+  {
+    "script": "balanca-reconciler-mainnet",
+    "date": "2026-12-24T23:41:59.693891Z",
+    "versions": [
+      {
+        "version_id": "35ee51d7-542a-472f-b74f-734b3b215e7a",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "b9b6059eaccef8311ccecc1f8fdf889fbc862f3cf8653b52860a5cb03cb47012",
+    "candidateSha256": "bf57f112f06a8cac97f14744837434042eea4442877da8e2d859cd4ede7ec27f"
+  },
+  {
+    "script": "balanca-witness-testnet",
+    "date": "2026-12-24T23:42:22.997266Z",
+    "versions": [
+      {
+        "version_id": "91ff6dd1-972e-48ac-872b-d3c588979e0b",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "99997570059f874d35e1082935df418ddd4e209469993d5ddfad479d72eb06b5",
+    "candidateSha256": "127f8f01bb64db130844ab25b4f96766d61f388609163318bc263ba9537ceb18"
+  },
+  {
+    "script": "balanca-verifier-mainnet",
+    "date": "2026-12-24T23:42:07.685641Z",
+    "versions": [
+      {
+        "version_id": "f65baeac-a3ca-4630-b1c7-e0cd6137a94c",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "b09e19d0775f1f9e25d212bcc12866272f81b2446b01c72d8749b36f10540b94",
+    "candidateSha256": "b890a19c2d552aa00e7c84d0f2032d8000af05cd4a53a3442dc4e4346328b086"
+  },
+  {
+    "script": "balanca-oracle-testnet",
+    "date": "2026-12-25T00:57:25.921282Z",
+    "versions": [
+      {
+        "version_id": "a42b91a0-d754-43b0-a6fb-b741ea4c58a4",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "dcc449ee29e6253dc5fba37b83f4357e3d30668b5cdbaa6b195bf47c9507b121",
+    "candidateSha256": "cea12efdad9bb6c517e469409f124858d756e263ffc2a917b8fd6728392944af"
+  },
+  {
+    "script": "balanca-verifier-testnet",
+    "date": "2026-12-24T23:42:18.124483Z",
+    "versions": [
+      {
+        "version_id": "b6396340-e95c-4742-9c5a-219a936d4db2",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "11a71e7b8541426a7b176b46b526ddd9131b42403721c9671a57e9a204432b57",
+    "candidateSha256": "f1f29bb6004392f8512494bcb07937c5851c2aad01887aa63029d0608b6d1926"
+  },
+  {
+    "script": "balanca-reporter-mainnet",
+    "date": "2026-12-24T23:42:25.488903Z",
+    "versions": [
+      {
+        "version_id": "c715f180-9706-4127-b96c-4b1a460b165d",
+        "percentage": 100
+      }
+    ],
+    "activeModuleSha256": "033747fe6cd772e4b6aa6eb4ac1e0ef2131071b1ffdb814cabc908dac67b5827",
+    "candidateSha256": "bff0c2e817ecc8b56ae004ae01c5c9db6bd9f4e693c4c7d6978d57d66b491933"
+  }
+]
