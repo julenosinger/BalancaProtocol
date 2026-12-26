@@ -14,7 +14,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: c7b898e689d177196e116426c4a7a858890c58a6
+          ref: 7f53c9f232b7331d74272399f371c5d98c41d7b6
       - uses: actions/checkout@v4
         with:
           path: audit
@@ -80,7 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: c7b898e689d177196e116426c4a7a858890c58a6
+          ref: 7f53c9f232b7331d74272399f371c5d98c41d7b6
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
