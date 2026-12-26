@@ -1,0 +1,26 @@
+name: PROMMX 239 Mainnet display benchmark (reads only)
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-latency.yml','automation/activation239/performance.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/activation239/status.mjs
+          node --test automation/test/settlement239.test.cjs automation/activation239/latency.test.cjs
+      - if: always()
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/activation239/performance.cjs
