@@ -29,6 +29,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
       - run: |
           curl -fsS --retry 2 https://prommx-237-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live"
+          echo "32561b3aaab8d8a42cd568ebd89f841f5164709ace5281c2e2a3992f5b71f863  $RUNNER_TEMP/live" | sha256sum --check
           cmp vault/forge-reader.js "$RUNNER_TEMP/live"
           sha256sum "$RUNNER_TEMP/live"
           node automation/test/b1-validation.cjs

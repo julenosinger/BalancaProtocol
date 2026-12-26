@@ -1,6 +1,10 @@
 'use strict'
 // Exact public interface copy. Product names, account identifiers and amounts are not translated.
 const labels={
+  "Manifest restored": "Manifesto restaurado",
+  "verification pending": "verificação pendente",
+  "Manifest selected": "Manifesto selecionado",
+  "Checking chain, receipts, token identities and deployed code…": "Verificando a rede, os recibos, as identidades dos tokens e o código implantado…",
   "Protocol Settings": "Configurações do protocolo",
   "Close Protocol Settings": "Fechar configurações do protocolo",
   "Language": "Idioma",
@@ -910,6 +914,7 @@ const labels={
 
 // Preserve values verbatim. Rules match whole UI fragments, never free-form payloads.
 const patterns=[
+ [/^RPC rejected (eth_getBalance|eth_call|eth_chainId|eth_blockNumber)$/,'O RPC recusou $1'],
  [/^Anvil block ([\d,.]+) · Mock tokens · Historical run only\. Initial base reserve ([\d,.]+) after swap ([\d,.]+) Target ([\d,.]+) Requested exposure ([\d,.]+) The local paper executor filled a short of ([\d,.]+) No live HyperCore order\.$/,'Bloco Anvil $1 · Tokens simulados · Execução histórica. Reserva de base inicial $2 após a troca $3 Alvo $4 Exposição solicitada $5 O simulador local executou uma posição vendida de $6 Nenhuma ordem real na HyperCore.'],
  [/^Anvil block (\d+)$/,'Bloco Anvil $1'],
  [/^([\d,.]+ USDC) above floor$/,'$1 acima do mínimo'],

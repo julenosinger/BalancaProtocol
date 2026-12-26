@@ -83,6 +83,25 @@ function start(){
  const box=document.getElementById('languageSettings')
  if(!box||!/^https?:$/.test(location.protocol))return
  box.hidden=false
+ // File inputs draw their own localized strings using the browser's locale.
+ // Keep the native, focusable input and mirror only its visible caption.
+ const input=document.getElementById('forgeManifest')
+ const caption=document.getElementById('manifestCaption')
+ if(input&&caption){
+  const update=()=>{
+   const name=input.files[0]?.name
+   const label=language==='pt'?'Escolher arquivo':'Choose file'
+   const empty=language==='pt'?'Nenhum arquivo selecionado':'No file selected'
+   const line=label+' · '+(name||empty)
+   if(caption.textContent!==line)caption.textContent=line
+  }
+  input.addEventListener('change',update)
+  window.addEventListener('balanca-network',()=>queueMicrotask(update))
+  const status=document.getElementById('forgeStatus')
+  if(status)new MutationObserver(update).observe(status,{subtree:true,childList:true,characterData:true})
+  update()
+  caption.hidden=false
+ }
  for(const button of box.querySelectorAll('[data-language]')){
   const code=button.dataset.language
   button.setAttribute('aria-pressed',String(code===language))

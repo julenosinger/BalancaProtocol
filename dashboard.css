@@ -5,6 +5,15 @@
 #settingsDialog::backdrop{background:#03070bb0}
 #settingsDialog h2{font-size:21px}
 #settingsDialog label{flex:1 1 210px}
+#manifestPicker{display:block;position:relative}
+#settingsDialog #manifestPicker:has(>#manifestCaption:not([hidden])) input{
+ position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer
+}
+#manifestCaption:not([hidden]){
+ display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+ padding:11px 12px;margin-top:5px;border:1px solid var(--line);border-radius:8px;color:var(--ink)
+}
+#forgeManifest:focus-visible+#manifestCaption{outline:2px solid var(--ink);outline-offset:2px}
 #settingsDialog ol{line-height:1.6;padding-left:22px}
 #settingsDialog #forgeVerify{margin-top:8px}
 #settingsNetwork{color:var(--lilac)}

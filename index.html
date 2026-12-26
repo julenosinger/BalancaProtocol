@@ -167,7 +167,7 @@ body[data-env="testnet"]{--accent:var(--blue)}
  <details id="forgePanel" open>
   <summary>ContractForge · Verify deployed reserves</summary>
   <p>Verify a local manifest or open a public deployment from this network. Publishing stores the verified manifest and indexes its public history in D1.</p>
-  <div class="row"><label>Deployment manifest <input type="file" accept=".json" id="forgeManifest"></label>
+  <div class="row"><label>Deployment manifest <span id="manifestPicker"><input type="file" accept=".json" id="forgeManifest"><span id="manifestCaption" aria-hidden="true" translate="no" hidden></span></span></label>
   <button id="publishMarket">Register public market</button><button id="listMarkets">Discover deployments</button></div>
   <div class="row"><label>Pool address <input list="poolList" id="openAddress" autocomplete="off" placeholder="0x…"></label>
   <datalist id="poolList"></datalist><button id="openMarket">Recover &amp; verify</button>
