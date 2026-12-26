@@ -11,6 +11,7 @@ interface ForkVm239 {
  function envAddress(string calldata) external returns (address);
  function envBytes32(string calldata) external returns (bytes32);
  function envUint(string calldata) external returns (uint256);
+ function allowCheatcodes(address) external;
  function setBlockhash(uint256,bytes32) external;
  function deal(address,uint256) external;
  function etch(address,bytes calldata) external;
@@ -41,6 +42,10 @@ contract Fork239 {
   // Reproduce the ArbSys surface from the fork's real parent, chain and height.
   vm.etch(address(100),type(LocalArb239).runtimeCode);
   vm.etch(maker,type(LocalCreate239).runtimeCode);
+  // The disposable test factory is injected, so Forge did not register it
+  // as test code at creation. The public AMM and tokens never get this flag.
+  require(maker.codehash==keccak256(type(LocalCreate239).runtimeCode));
+  vm.allowCheatcodes(maker);
   IntentSettlement239 router=LocalCreate239(maker).make(pool);
   require(address(router)==vm.envAddress("ROUTER"),"router address");
   address trader=router.traderFor(owner);
