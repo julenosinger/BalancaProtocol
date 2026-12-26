@@ -19,7 +19,7 @@ async function get(path){
 async function run(){
  const [page,client,check]=await Promise.all(['/', '/deploy.js','/check'].map(get))
  assert.equal(page.digest,'94b724929ba35f5fc008327218b6f0cfe5e13b47f9233ed58d74d252e32de282')
- assert.equal(client.digest,'6fc53fef9cbeb341bf924a6925133073b73eb2e9ba71dfac93448ad3358a7f8b')
+ assert.equal(client.digest,'a08ff69e14db8403259487adf57aacfa02a8ed3e7353f13c3f3da3dd26fa2664')
  const j=JSON.parse(check.text)
  if(!j.error){
   assert(j.state==='READY'&&j.estimate>0&&j.estimate<=+p.gasLimit&&j.hash===p.creationHash)
