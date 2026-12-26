@@ -2,6 +2,17 @@
 // Opt-in Portuguese public labels. Keep transaction payloads, numbers,
 // identities, token symbols and wallet-provided strings verbatim.
 const pt={
+ 'Review with fresh proofs':'Revisar com novas provas',
+ 'Review requested · completing the current V5 quote…':'Revisão solicitada · concluindo a cotação V5…',
+ 'Collecting four independent V5 proofs and checking the current reserves…':'Coletando quatro provas V5 e verificando as reservas…',
+ 'Checking the V5 release, network, reserves and risk limits…':'Verificando a V5, a rede, as reservas e os limites de risco…',
+ 'Verifying signatures, balance and exact token allowance…':'Verificando assinaturas, saldo e autorização do token…',
+ 'Simulating swapAtomic and checking current gas…':'Simulando swapAtomic e verificando o gas atual…',
+ 'Proof expired · review to obtain fresh evidence':'Prova expirada · revise para renovar os dados',
+ 'No transaction sent. Live estimates are indicative.':'Nenhuma transação enviada. Os valores ao vivo são estimativas.',
+ 'Connect a wallet for a trader-bound V5 quote. No token approval or signature requested.':'Conecte a carteira para uma cotação V5 vinculada à sua conta. Nenhuma autorização ou assinatura solicitada.',
+ 'Order book expired · refreshing':'Livro de ofertas expirado · atualizando',
+ 'Price snapshot expired · refreshing':'Preço expirado · atualizando',
  'Hedge Margin Management':'Gestão de margem de hedge','Add Hedge Margin':'Adicionar margem de hedge',
  'Refresh Margin':'Atualizar margem','View Hedge Account':'Ver conta de hedge','View Funding History':'Ver histórico da margem',
  'Available Margin':'Margem disponível','Total Equity':'Patrimônio total','Used Margin':'Margem usada','Hedge Position':'Posição de hedge',

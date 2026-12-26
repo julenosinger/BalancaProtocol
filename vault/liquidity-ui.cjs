@@ -20,7 +20,7 @@ function pairs(id,rows){
   dt.textContent=key;dd.textContent=value;row.append(dt,dd);box.append(row)
  }
 }
-function mount({context,manifest,after,lock,update}){
+function mount({context,manifest,after,lock,update,refreshDepth}){
  const Swap=require('./swap20.cjs'),panel=Swap.mount(execute)
  let tab,network,from,selection,selected,s,w,action,controller=new AbortController(),run=0
  let checking=false,busy=false,updating=false,following=false,edited=false,lastPoll=0,backoff=0,notice='',dirty=false
@@ -30,20 +30,21 @@ function mount({context,manifest,after,lock,update}){
   return {c,account,provider,signal,plan:s?.plan,paint,valid:()=>c&&id===run&&c===network&&from===account&&
    provider===window.ethereum&&selection==='V5'&&!signal.aborted&&!busy&&tab==='readTab'}
  },read,execute)
- let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote,sized
+ const Ticket=require('./ticket237a.cjs'),Depth=require('./depth237a.cjs')
+ let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote,sized,inflight
  const pay=require('./payment236.cjs')
  function input(){
   if(selection!=='V5')return panel.input()
   const view=context().view,buy=$('forgeDirection').value==='buy',text=$('forgeSize').value
   const key=[network?.chain,from,buy,text,view?.market?.address].join('/')
-  if(sized?.key===key)return sized.order
-  ensure(view?.chain===network?.chain,'Waiting for the selected V5 network.')
+  if(sized?.key===key&&(busy||!buy||sized.stamp===view?.stamp))return sized.order
+  ensure(!buy||view?.chain===network?.chain,'Waiting for the selected V5 network.')
   const order=pay.input(text,buy,view)
-  sized={key,order}
+  sized={key,order,stamp:view.stamp}
   return order
  }
  function cancelQuote(){
-  clearTimeout(quoteTimer);quoteEpoch++;atomicQuote=sized=null;panel.clear()
+  clearTimeout(quoteTimer);quoteEpoch++;atomicQuote=sized=inflight=null;panel.clear()
  }
  function schedule(delay=650){
   clearTimeout(quoteTimer)
@@ -54,7 +55,15 @@ function mount({context,manifest,after,lock,update}){
     quoteTimer=setTimeout(refresh,1200);return
    }
    try{
-    if(from&&log().pending())return
+    if(from&&log().pending()){panel.reveal(tab==='homeTab');put('v4Message','Prior submission pending. Check Activity before signing.');return}
+    if(selection==='V5'){
+     if(!$('forgeSize').value.trim())return
+     if(Depth.stale(context().view))refreshDepth()
+     if(!from&&!$('forgeTrader').value.trim()){
+      if(tab==='tradeTab'){panel.reveal(false);put('v4Message','Connect a wallet for a trader-bound V5 quote.')}
+      return
+     }
+    }
     input()
    }catch(e){
     if(selection==='V5'&&$('forgeSize').value.trim()){
@@ -64,7 +73,7 @@ function mount({context,manifest,after,lock,update}){
     return
    }
    // Only the existing read path can run without a user gesture. Preserve legacy handling.
-   if(!context().verified||context().verified.pin===require('./forge-build.json'))execute('forgeQuote')
+   if(!context().verified||context().verified.pin===require('./forge-build.json'))execute('forgeQuote',false,true)
   }
   quoteTimer=setTimeout(refresh,delay)
  }
@@ -187,8 +196,9 @@ function mount({context,manifest,after,lock,update}){
   pairs('lpEstimate',rows)
  }
  function paint(){
+  const join=inflight?.valid()&&!inflight.review
   for(const id of ['forgeQuote','approveSwap','sendSwap','deskReview']){
-   $(id).disabled=busy||updating
+   $(id).disabled=(busy&&!join)||updating
   }
   if(!active())return
   const {view,verified}=context(),x=view?.key===network.key?view:null
@@ -426,42 +436,18 @@ function mount({context,manifest,after,lock,update}){
   }finally{following=false}
  }
  async function swapPlan(fresh,mode,who,signal,prior){
-  const payment=input(),{buy,size}=payment
-  let q
-  if(fresh.plan){
-   const blockers=require('../automation/v5/readiness233.cjs').constraints(fresh,buy,size,context().view)
-   ensure(!blockers.length,'V5 · '+blockers.join(' · ')+'.')
-   const A=require('./atomic232.cjs')
-   const key=[fresh.c.chain,fresh.plan.planHash,who,buy,size,fresh.revision].join('/')
-   if(!atomicQuote||atomicQuote.key!==key||atomicQuote.proof.expires<=Date.now()+4500){
-    const proof=await A.fetchProof(fresh,who,buy,size,signal)
-    ensure(!signal.aborted,'Selection changed.')
-    atomicQuote={key,proof}
-   }
-   q=await A.trade(fresh,who,buy,size,atomicQuote.proof)
-   const unspent=pay.bound(payment,q)
-   if(buy)Object.assign(q.detail,{'Maximum budget':fmt(payment.budget,6)+' USDC','Not spent':fmt(unspent,6)+' USDC'})
-  }else q=await O.trade(fresh,who,buy,size,prior)
+  const {buy,size}=panel.input()
+  const q=await O.trade(fresh,who,buy,size,prior)
   ensure(Date.now()<q.until,'Quote expired. Request a fresh quote.')
   if(mode==='forgeQuote'){
    const enough=q.w.balance>=q.required&&q.w.allowance>=q.required
    const [gas,price]=enough?await Promise.all([fresh.raw('eth_estimateGas',[q.tx]),fresh.raw('eth_gasPrice')]).catch(()=>[]):[]
-   if(fresh.plan&&enough){
-    const simulation=await fresh.raw('eth_call',[q.tx,'latest'])
-    ensure(/^0x[0-9a-f]{64}$/i.test(simulation)&&BigInt(simulation)>0n,'V5 simulation failed.')
-   }
    q.detail['Network fee']=gas&&price?fmt(BigInt(gas)*BigInt(price))+' HYPE':enough?'Unavailable':'Rechecked after approval'
    return {unsigned:true,atomic:!!fresh.plan,expires:q.until,
     next:q.w.balance<q.required?null:enough?'sendSwap':'approveSwap',detail:q.detail,gas:gas?String(BigInt(gas)):null,request:q.tx,block:fresh.b.height,
     status:q.w.balance<q.required?'Insufficient balance':!enough?'Approval required':!gas?'Contract quote · simulation pending':'Contract quote · rechecked at review'}
   }
   ensure(q.w.balance>=q.required,'Insufficient token balance.')
-  if(fresh.plan){
-   // An exact allowance is a separate transaction, never an extension of the proof.
-   if(mode==='approveSwap')return O.approval(fresh,who,q.v,q.w.allowance,q.required)
-   ensure(q.w.allowance>=q.required,'Approval required.')
-   return q
-  }
   const view=context().view
   let evidence
   if(view?.market?.address===fresh.a.address&&view.market.account===fresh.h.values.account&&view.freshInfo&&
@@ -479,20 +465,32 @@ function mount({context,manifest,after,lock,update}){
   if(mode==='sendSwap')ensure(q.w.allowance>=q.required,'Approval required.')
   return {...plan,evidenceTime:evidence.observedAt,until:q.until}
  }
- async function execute(mode,again=false){
+ async function execute(mode,again=false,auto=false){
   const c=network,id=run,account=from,provider=window.ethereum
-  const swap=['forgeQuote','approveSwap','sendSwap'].includes(mode),quote=mode==='forgeQuote'
+  const swap=['forgeQuote','approveSwap','sendSwap'].includes(mode),v5=swap&&selection==='V5'
+  let quote=mode==='forgeQuote'
   const prices=['loadPrices','sendReference','sendObservation'].includes(mode)
   const home=tab==='homeTab',target=prices?'priceStatus':swap?'v4Message':'lpNotice'
-  if(busy||updating)return
+  if(busy||updating){
+   if(v5&&!auto&&inflight?.valid()){
+    if(account&&(home||!quote)){
+     inflight.review=mode
+     put(target,'Review requested · completing the current V5 quote…')
+     paint()
+    }else put(target,'Checking this order already · waiting for the same V5 quote…')
+   }
+   return
+  }
   if(swap){clearTimeout(quoteTimer);quoteEpoch++}
   if(quote)lastQuote=Date.now()
-  const ticket=swap?panel.reveal(home):null
-  const signal=quote?AbortSignal.any([controller.signal,panel.signal()]):controller.signal
+  const ticket=swap?panel.reveal(home,v5&&!!atomicQuote):null
+  const signal=quote||v5?AbortSignal.any([controller.signal,panel.signal()]):controller.signal
   const retry=(delay=12000)=>{if(panel.current(ticket))schedule(Math.max(delay,3000-Date.now()+lastQuote))}
   const valid=()=>(!swap||panel.current(ticket))&&id===run&&account===from&&network===c&&provider===window.ethereum&&!signal.aborted
   if(!lock(true)){notice='Verification in progress. Please wait.';put(target,notice);if(quote)retry(2000);return}
   let started=false,renew=false,proposal,pinned
+  const job=v5?{valid,review:!auto&&account&&(home||!quote)?mode:null}:null
+  if(job)inflight=job
   busy=true;paint()
   try{
    ensure(c&&c.family==='Elysium','Choose the deployed market.')
@@ -536,25 +534,104 @@ function mount({context,manifest,after,lock,update}){
      }
     }
    }
-   if(quote&&selection==='V5'&&!who){
-    const payment=input(),{buy,size}=payment
-    const current=s&&s.b.time>Date.now()-15000?s:await read(c,signal)
-    const reasons=require('../automation/v5/readiness233.cjs').constraints(current,buy,size,context().view)
-    if(valid())put(target,'V5 · '+(reasons.length?reasons.join(' · '):'Connect a wallet for a trader-bound quote.'))
-    retry(20000);return
+   if(v5){
+    if(!atomicQuote||atomicQuote.until<=Date.now())sized=null
+    // Refresh the advisory tape immediately. It cannot supply a financial proof.
+    const live=refreshDepth()
+    if(!who){
+     put(target,'Connect a wallet for a trader-bound V5 quote. No token approval or signature requested.')
+     return
+    }
+    if(Depth.stale(context().view)&&$('forgeDirection').value==='buy'){
+     put(target,'Refreshing HYPE prices for the USDC budget…')
+     await live
+    }
+    ensure(valid(),'Selection changed.')
+    input()
    }
    ensure(who,'Connect the required wallet.')
    if(swap&&!quote)ensure(!$('forgeTrader').value.trim()||getAddress($('forgeTrader').value.trim())===account,'Use the connected trader address.')
-   if(!quote){
+   async function startReview(){
+    ensure(account===who,'Connect the quoted wallet before review.')
     ensure(provider?.request&&navigator.locks,'Connect a wallet in a secure browser.')
     TxReview.start('Review transaction',again);started=true
     ensure(!log().pending(),'Submission pending. Recover it in Activity before making another transaction.')
     const [accounts,chain]=await Promise.all(['eth_accounts','eth_chainId'].map(method=>provider.request({method})))
     ensure(valid()&&getAddress(accounts[0])===account&&BigInt(chain)===BigInt(c.chain),'Switch to the selected wallet and network.')
    }
+   if(!quote)await startReview()
    const progress=text=>{if(valid()){put(target,text);if(started)TxReview.stage(text)}}
+   async function atomic(prior,attempt=0){
+    const payment=input()
+    const state=atomicQuote?.state
+    const previous=atomicQuote
+    const usable=state&&Ticket.reusable(previous,Ticket.scope(state,who,payment))&&
+     state.b.time>Date.now()-8000&&!state.signal?.aborted
+    const rotating=previous&&!usable&&!prior?.approvalIntent
+    if(rotating)atomicQuote=null
+    progress('Checking the V5 release, network, reserves and risk limits…')
+    const load=async(readSignal=signal)=>{
+     const start=Date.now()
+     const row=await read(c,readSignal,progress)
+     ensure(valid()&&row.plan&&row.c.chain===c.chain,'Selected V5 market changed.')
+     return {...row,signal:readSignal,readMs:Date.now()-start}
+    }
+    // A prior lease only delays signing. Overlap it with read-only
+    // verification and recheck the full state during the new round.
+    let [fresh]=await Promise.all([usable&&!prior?.approvalIntent?state:load(),
+     rotating?R.nextRound(previous.proof,0,signal,progress,valid):null])
+    ensure(valid(),'Selection changed.')
+    if(rotating&&fresh.b.time<=Date.now()-15000)fresh=await load()
+    pinned=fresh.b.height
+    if(prior?.approvalIntent){
+     // Renew the reviewed ERC-20 intent only. No trade is authorized by
+     // this transaction, and a new price cannot increase its exact amount.
+     Ticket.checkMarket(fresh,payment,context().view)
+     const plan=await Ticket.renewApproval(fresh,who,payment,prior.approvalIntent)
+     return {p:await O.simulate(fresh,plan),fresh}
+    }
+    let q,next,p
+    try{
+     const result=await Ticket.collect({s:fresh,who,payment,previous:usable?previous:null,
+      read:load,valid,signal,progress,view:()=>context().view,save:x=>{atomicQuote=x}})
+     fresh=result.s;q=result.q;next=result.next
+     pinned=fresh.b.height
+     if(next==='sendSwap'){
+      progress('Simulating swapAtomic and checking current gas…')
+      p=await O.simulate(fresh,q)
+      ensure(R.current(p),'Quote expired during simulation. Review a fresh quote.')
+     }
+    }catch(e){
+     if(!attempt&&valid()&&/expired|^EXPIRED$|STALE_BLOCK|stale block/i.test(e.message)){
+      progress('Evidence expired before review · refreshing without a wallet request…')
+      return atomic(prior,1)
+     }
+     throw e
+    }
+    ensure(valid(),'Selection changed.')
+    if(!job.review||!next){
+     const result=Ticket.summary(fresh,q,p)
+     if(started)throw Error(result.status+'. Check your wallet and review again.')
+     panel.present(result,home,()=>retry(300))
+     return {}
+    }
+    if(job.review==='approveSwap')ensure(next==='approveSwap','Allowance already sufficient. Review the swap instead.')
+    if(prior&&prior.kind==='swap')ensure(next==='sendSwap','Allowance changed. Review a separate approval first.')
+    if(quote){
+     quote=false
+     paint()
+     await startReview()
+    }
+    if(next==='approveSwap'){
+     progress('Simulating the exact ERC-20 approval · swap confirmation is separate…')
+     const plan=Ticket.approval(fresh,who,payment,q.required,q.w,q.detail)
+     p=await O.simulate(fresh,plan)
+    }
+    return {p,fresh}
+   }
    async function prepare(prior){
-   const held=prior?.proof||(swap&&selection==='V5'?atomicQuote?.proof:null)
+   if(v5)return atomic(prior)
+   const held=prior?.proof
    if(held)await R.nextRound(held,prior?.until,signal,progress,valid)
    let fresh=await read(c,signal,progress)
    ensure(valid(),'Wallet or market changed.')
@@ -611,7 +688,8 @@ function mount({context,manifest,after,lock,update}){
    return {p,fresh:snapshot}
    }
    let {p,fresh}=await prepare()
-   if(quote)return
+   if(quote||v5&&!p)return
+   ensure(valid(),'Selection changed. Review again.')
    const j=log()
    let row,changes
    while(!row){
@@ -626,28 +704,36 @@ function mount({context,manifest,after,lock,update}){
       'Balances, fees, nonce and simulation will be checked again before the wallet request.',
      data:{...p.tx,...p.fees?.fields,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:true})
     if(approved===TxReview.refresh){renew=true;return}
-    if(!approved)return
+    if(!approved){if(v5&&valid())put(target,'Review cancelled. No transaction sent.');return}
     row=await navigator.locks.request(j.key,async()=>{
      ensure(valid()&&Date.now()<expires,'Review expired. Start a new review.')
      ensure(!j.pending(),'Submission pending. Recover it in Activity before making another transaction.')
-     let next=await prepare(p)
+     const reviewed=p
+     let next=v5&&Ticket.ready(p)?{p,fresh}:await prepare(p)
      if(next.p.proof&&(!R.current(next.p)||R.inclusionHeadroom(next.p)<8000)){
       progress('Renewing short-lived proofs before opening your wallet')
-      await R.nextRound(next.p.proof,0,signal,progress,valid)
-      atomicQuote=null
-      next=await prepare()
+      if(v5)next=await prepare(next.p)
+      else{
+       await R.nextRound(next.p.proof,0,signal,progress,valid)
+       atomicQuote=null
+       next=await prepare()
+      }
      }
-     const original=await next.fresh.raw('eth_getBlockByNumber',[p.block.tag,false])
-     ensure(original?.hash===p.block.hash&&next.fresh.b.height>=p.block.height,'Review block changed. Check canonical history.')
+     const canonical=async()=>{
+      const original=await next.fresh.raw('eth_getBlockByNumber',[reviewed.block.tag,false])
+      ensure(original?.hash===reviewed.block.hash&&next.fresh.b.height>=reviewed.block.height,'Review block changed. Check canonical history.')
+     }
      changes=R.compare(p,next.p)
      if(p.fees&&!changes)next.p.fees=p.fees
      p=next.p;fresh=next.fresh
-     if(changes)return null
-     if(p.proof)await require('./reconcile234a.cjs').active(fresh,p.proof,signal)
+     if(changes){await canonical();return null}
+     ensure(valid()&&Date.now()<expires,'Review expired. Start a new review.')
+     const checkpoint=()=>Promise.all([canonical(),Ticket.checkAllowance(fresh,p),
+      p.proof?require('./reconcile234a.cjs').active(fresh,p.proof,signal):null])
      if(p.proof)ensure(R.inclusionHeadroom(p)>5000,'Insufficient inclusion time. No transaction sent. Review a fresh proof.')
-     const safe=()=>valid()&&R.current(p)&&(p.evidenceTime==null||Position.fresh(p.evidenceTime))
+     const safe=()=>valid()&&Date.now()<expires&&R.current(p)&&(!p.proof||R.inclusionHeadroom(p)>5000)&&(p.evidenceTime==null||Position.fresh(p.evidenceTime))
      ensure(safe(),'Evidence expired before wallet request. No transaction sent.')
-     return L.dispatch({s:fresh,p,provider,log:j,valid:safe,handoff:TxReview.handoff})
+     return L.dispatch({s:fresh,p,provider,log:j,valid:safe,handoff:TxReview.handoff,checkpoint})
     })
    }
    if(!valid()){TxReview.finish('Submitted · check Activity on the original network.');return}
@@ -668,12 +754,13 @@ function mount({context,manifest,after,lock,update}){
   }catch(e){
    if(started)TxReview.failure(swap&&e.revertData?Error(Swap.readable(e)):e)
    if(valid()){
-    const msg=(Number(e.code)===4001?'Transaction rejected · ':quote?'':'Transaction failed or unconfirmed · ')+(quote?Swap.quoteError(e,pinned):swap?Swap.readable(e):e.message)
+    const msg=(Number(e.code)===4001?'Transaction rejected · ':quote?'':'Transaction failed or unconfirmed · ')+(quote?Swap.quoteError(e,pinned,v5):swap?Swap.readable(e):e.message)
     if(!swap&&!prices)notice=msg
     put(target,msg);history()
-    if(quote&&/expired|stale|unavailable|rejected|timeout|rate limit/i.test(msg))retry(15000)
+    if(quote&&!v5&&/expired|stale|unavailable|rejected|timeout|rate limit/i.test(msg))retry(15000)
    }
   }finally{
+   if(job===inflight)inflight=null
    busy=false;lock(false)
    if(valid()){
     if(renew)return execute(mode,true)

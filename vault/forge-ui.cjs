@@ -19,7 +19,7 @@ const historyAt=new Map()
 let publicView=null,reading='',direct=null,reserveRead=null
 const web=/^https?:$/.test(location.protocol)
 const stream=Live.connect({
- read:async(c,signal)=>{
+ read:async(c,signal,depthOnly)=>{
   const v5=Atomic.selected(c)
   if(v5){
    const V=require('./market234.cjs')
@@ -33,7 +33,8 @@ const stream=Live.connect({
      if(direct&&publicView?.chain===c.chain){publicView=Atomic.project(publicView,direct);render()}
     }).catch(()=>{if(historyAt.get(c.chain)===token)historyAt.set(c.chain,token-40000)})
    }
-   if(reserveRead?.chain===c.chain&&!reserveRead.signal.aborted){
+   if((depthOnly&&direct?.chain===c.chain&&direct.stamp>Date.now()-10000)||
+      (reserveRead?.chain===c.chain&&!reserveRead.signal.aborted)){
     return await V.tape(c,signal)||{chain:c.chain,network:c.key,maySign:false,writes:0,lastError:'OBSERVER_UNAVAILABLE'}
    }
    reserveRead={chain:c.chain,signal}
@@ -61,7 +62,8 @@ const stream=Live.connect({
   return r.json()
  },
  changed:x=>{
-  if(live||source||working||$('forgeManifest').files.length)return
+  // Foreground verification locks writes, never the V5 display feed.
+  if(live||source||working&&!choseV5()||$('forgeManifest').files.length)return
   if(!x){reading='Read delayed · retrying';put('forgeStatus',reading);render();return}
   if(x.key!==$('netSelect').value)return
   if(reading)put('forgeStatus',x.market?'Verified pool · #'+x.market.height+' · Manual actions recheck the manifest and roles.':
@@ -138,6 +140,7 @@ const hedgeMargin=require('./margin-ui237.cjs').mount(()=>({
  network:$('netSelect').value,enabled:choseV5()&&!source&&!live&&!$('forgeManifest').files.length,tab,direct,publicView
 }))
 const liquidity=require('./liquidity-ui.cjs').mount({
+ refreshDepth:()=>stream.refresh(true),
  context:()=>({view:publicView,verified:live,tab,selection:choseV5()?'V5':$('forgeManifest').files[0]||source}),
  async manifest(c,signal){
   if(Atomic.selected(c))return Atomic.release(c,signal)

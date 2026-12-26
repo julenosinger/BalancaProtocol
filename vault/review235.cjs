@@ -49,9 +49,10 @@ function delay(ms,signal){
 }
 // Retry the identical request for evidence only. Never wrap wallet calls,
 // failed policy checks, the simulator or a transaction transport in this loop.
-async function requestProof(position,body,signal,request=fetch,wait=delay){
+async function requestProof(position,body,signal,request=fetch,wait=delay,onAttempt){
  for(let i=0;;i++){
   signal.throwIfAborted()
+  onAttempt?.(i)
   let r
   try{r=await request(position?'/api/v5/reconcile':'/api/v5/quote',{method:'POST',headers:{'Content-Type':'application/json'},
    credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(40000)]),body})}

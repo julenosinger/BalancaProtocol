@@ -35,15 +35,16 @@ function mount(execute){
  clock.id='quoteClock';clock.setAttribute('role','timer')
  body.before(clock)
  let timer,next,stamp=0,request
- const clear=()=>{
-  stamp++;clearInterval(timer);request?.abort();clock.textContent='';panel.hidden=true;link.hidden=true;action.hidden=true;body.replaceChildren();message.textContent=''
+ const clear=(keep=false)=>{
+  stamp++;clearInterval(timer);if(keep!==true)request?.abort();clock.textContent='';panel.hidden=true;link.hidden=true;action.hidden=true;body.replaceChildren();message.textContent=''
  }
  for(const id of ['deskAmount','forgeSize','forgeDirection','deskDownArrow']){
   $(id).addEventListener(id==='deskDownArrow'?'click':'input',clear)
  }
- const reveal=home=>{
-  clear()
-  request=new AbortController()
+ const reveal=(home,reuse=false)=>{
+  const keep=reuse&&!request?.signal.aborted
+  clear(keep)
+  if(!keep||!request)request=new AbortController()
   if(home)$('liveQuoteStatus').after(panel)
   else $('swapPreview').append(panel)
   panel.hidden=false
@@ -54,7 +55,15 @@ function mount(execute){
   const tick=()=>{
    const seconds=Math.ceil((expires-Date.now())/1000)
    if(seconds>0){clock.textContent=atomic?'V5 · '+seconds+'s · fresh proof window':'Contract quote · '+seconds+'s left for inclusion';return}
-   clearInterval(timer);action.hidden=true;clock.textContent='Expired · refreshing contract quote…'
+   clearInterval(timer)
+   if(atomic){
+    clock.textContent='Proof expired · review to obtain fresh evidence'
+    body.replaceChildren()
+    if(next)message.textContent='No transaction sent. Live estimates are indicative.'
+    action.textContent='Review with fresh proofs'
+    return
+   }
+   action.hidden=true;clock.textContent='Expired · refreshing contract quote…'
    body.replaceChildren();message.textContent='Quote expired.'
    renew()
   }
@@ -85,9 +94,9 @@ function readable(e){
  if(e?.revertData||e?.data||e?.rpcCode!=null||e?.status===429)return explain(e).message
  return e.message
 }
-function quoteError(e,height){
+function quoteError(e,height,v5=false){
  const revert=Number.isSafeInteger(height)&&height>0&&explain(e).kind==='REVERT'
- return (revert?'V4 · block '+height+' · ':'Quote unavailable · ')+readable(e)
+ return (revert?(v5?'V5':'V4')+' · block '+height+' · ':'Quote unavailable · ')+readable(e)
 }
 function showFeed(v){
  const o=v.oracle,c=v.sources.context

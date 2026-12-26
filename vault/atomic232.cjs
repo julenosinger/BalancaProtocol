@@ -64,16 +64,27 @@ function project(view,row){
  return {...result,finalityLag,arb:row.arb,error:view.error,controls:view.controls,
   archive:{history,events:[...(prior?.events||[]).filter(e=>e.height<=row.height),...(view.activity||[]),...(row.deploymentEvents||[])],cursors:history.length?[{height:history[0].height}]:[]}}
 }
-async function fetchProof(s,trader,buy,size,signal){
+async function requestOrder(s,trader,buy,size,signal,onAttempt){
  check(s.arb&&BigInt(s.arb.id)===BigInt(s.c.chain)&&BigInt(s.arb.height)===BigInt(s.b.height),'V5 · ArbSys anchor not confirmed. Refresh the market.')
  check(!s.paused,'V5 · Market paused.')
  check(buy?s.base.available>=size:s.quote.available>0n,buy?'V5 · Insufficient WHYPE reserve.':'V5 · Insufficient USDC reserve.')
  const x=await require('./review235.cjs').requestProof(false,JSON.stringify({
-  chain:s.c.chain,planHash:s.plan.planHash,trader,buy,size:String(size)}),signal)
+  chain:s.c.chain,planHash:s.plan.planHash,trader,buy,size:String(size)}),signal,undefined,undefined,onAttempt)
  check(x.method==='swapAtomic'&&x.planHash===s.plan.planHash&&x.chain===s.c.chain&&Number.isSafeInteger(x.expires)&&
   x.expires>Date.now()+1500&&/^0x[0-9a-f]{1,16}$/.test(x.block?.number),'V5 proof expired or changed.')
+ return x
+}
+async function fetchProof(s,...args){
+ const x=await requestOrder(s,...args)
  await require('../automation/v5/anchor233.cjs').anchor(s.raw,s.c.chain,x.block)
  return x
+}
+// Neither result may reach the review until the signed proof block
+// passes the independent ArbSys, canonical header and trader checks.
+async function checkOrder(s,trader,buy,size,proof){
+ const [q]=await Promise.all([trade(s,trader,buy,size,proof),
+  require('../automation/v5/anchor233.cjs').anchor(s.raw,s.c.chain,proof.block)])
+ return q
 }
 async function trade(s,trader,buy,size,proof,clock=Date.now){
  const O=require('./operations.cjs'),p=s.plan,{order:o,pair,prices,signatures,block}=proof
@@ -105,4 +116,4 @@ async function trade(s,trader,buy,size,proof,clock=Date.now){
   Slippage:'0% · exact V5 bounds','Available reserve':fmt(out.available,out),Balance:fmt(w.balance,v),Allowance:fmt(w.allowance,v),
   'Evidence cutoff':new Date(until).toISOString(),'Inclusion deadline':new Date(limits.inclusionUntil).toISOString()}}
 }
-module.exports={cacheHistory,deploymentEvents,selected,release,open,project,fetchProof,trade}
+module.exports={checkOrder,requestOrder,cacheHistory,deploymentEvents,selected,release,open,project,fetchProof,trade}

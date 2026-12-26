@@ -292,7 +292,7 @@ function mount(checkQuote){
    q=MarketView.indicative(x,n,buy)??require('./valuation237.cjs').valuation(x,n,buy)
   }catch{invalid=true}
   put('deskReceive',q?buy&&x.atomic?formatUnits(n,18):display(q.value,6,6):dash)
-  const b=x.book,ref=q?.markOnly?q.price:buy?b?.ask:b?.bid
+  const b=MarketView.valid(x.book?.time,Date.now())?x.book:null,ref=q?.markOnly?q.price:buy?b?.ask:b?.bid
   const fee=s?.fee!=null?display(s.fee,2,2)+'%':dash
   const available=s?display(buy?s.base.available:s.quote.available,buy?18:6):dash
   const cost=$('deskCosts')
@@ -320,7 +320,7 @@ function mount(checkQuote){
   }
   put('deskRiskText',warning)
   const source=q?.markOnly?'Indicative mark only · insufficient depth · '+x.quality:!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
-  put('liveQuoteStatus',invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?'No fresh depth for this amount.':
+  put('liveQuoteStatus',invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?require('./depth237a.cjs').issue(x,n,buy):
    source+' · '+warning+' · No gas estimate')
   $('deskReceive').title=q?.markOnly?'Mark valuation only. Depth unavailable. Not executable.':q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
  }
@@ -375,7 +375,10 @@ function mount(checkQuote){
   flip();preview()
  })
  $('deskReview').onclick=()=>{
-  if(!current&&!projection&&!$('forgeManifest').files.length){settings();return}
+  if(!current&&!projection&&!$('forgeManifest').files.length){
+   const key=$('netSelect').value
+   if(!['testnet','mainnet'].includes(key)||!require('./atomic232.cjs').selected(ChainRegistry.get(key))){settings();return}
+  }
   $('forgeDirection').value=buy?'buy':'sell'
   $('forgeSize').value=$('deskAmount').value
   if($('forgeSize').value.trim()&&ChainRegistry.get($('netSelect').value).family==='Elysium'){
@@ -388,7 +391,7 @@ function mount(checkQuote){
  }
  function project(x,c){
   waiting='';current=null;projection=x;archive=x.archive;coin='WHYPE'
-  const s=x.market,r=x.risk,b=x.book,ratio=r?.coverageInventoryBps
+  const s=x.market,r=x.risk,b=MarketView.valid(x.book?.time,Date.now())?x.book:null,ratio=r?.coverageInventoryBps
   put('pairHeading','WHYPE / USDC');put('baseName','WHYPE')
   for(const id of ['baseGlyph','swapGlyph'])put(id,'W')
   put('settingsNetwork',c.family+' '+c.name+' · Chain '+c.chain)

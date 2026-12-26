@@ -1,4 +1,5 @@
 'use strict'
+const Depth=require('./depth237a.cjs')
 const {model,valid}=require('./live-model.cjs')
 const {display,dollars}=require('./dashboard.cjs')
 const dash='—',qty=(x,dp=18,dec=5)=>x==null?dash:display(BigInt(x),dp,dec)
@@ -174,28 +175,31 @@ function connect({read,changed,clock=Date.now,delay=setTimeout,cancel=clearTimeo
   if(value.market&&!value.market.historical)next.push(value.market.stamp+30000-clock())
   if(next.length)expiry=delay(paint,Math.min(...next)+1)
  }
- function refresh(){
+ function refresh(priority=false){
   if(!c||pending)return pending
   cancel(timer)
   const id=generation,sel=c
   controller=new AbortController()
   const signal=controller.signal
-  pending=Promise.resolve().then(()=>signal.aborted?null:read(sel,signal)).then(data=>{
+  pending=Promise.resolve().then(()=>signal.aborted?null:read(sel,signal,priority===true)).then(data=>{
    if(generation!==id)return
    model(data,sel,clock())
+   data=Depth.retain(latest,data,clock())
    if(latest?.observed&&data.observed&&BigInt(data.observed.block.number)<BigInt(latest.observed.block.number))throw Error('Older block')
    if(latest?.tape?.context&&data.tape?.errors?.context&&!data.tape.context){
     // Keep the earlier mark with its actual observation time. The source error prevents execution credit.
     data={...data,tape:{...data.tape,context:latest.tape.context}}
    }
-   latest=data;failures=data.lastError==='OBSERVER_UNAVAILABLE'?failures+1:0;paint()
+   latest=data
+   failures=data.lastError==='OBSERVER_UNAVAILABLE'||data.tape?.errors?.book||data.tape?.errors?.context?failures+1:0
+   paint()
   }).catch(()=>{
    if(generation!==id)return
    failures++
    if(latest){latest.lastError='SOURCE_UNAVAILABLE';paint()}else changed(null)
   }).finally(()=>{
    if(generation!==id)return
-   pending=null;timer=delay(refresh,Math.min(60000,8000*2**failures))
+   pending=null;timer=delay(refresh,Depth.cadence(latest,clock(),failures))
   })
   return pending
  }

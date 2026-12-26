@@ -1,0 +1,129 @@
+'use strict'
+// One execution lane for V5 Overview and Trading. The caller owns the UI
+// generation and wallet lock. Only the foreground can promote a read to review.
+const O=require('./operations.cjs'),R=require('./review235.cjs')
+const pay=require('./payment236.cjs'),A=require('./atomic232.cjs')
+const {constraints}=require('../automation/v5/readiness233.cjs')
+const {ensure,fmt}=O
+
+function route(q){
+ if(q.w.balance<q.required)return null
+ return q.w.allowance<q.required?'approveSwap':'sendSwap'
+}
+function checkMarket(s,payment,x){
+ const fresh=require('./live-model.cjs').valid,now=Date.now()
+ // Cached flags are insufficient once their source times have elapsed.
+ const projection=x&&{...x,freshInfo:x.freshInfo&&fresh(x.started,now)&&fresh(x.stamp,now),
+  matched:x.matched&&fresh(x.started,now)&&fresh(x.accountTime,now)&&fresh(x.external?.time,now)}
+ const reasons=constraints(s,payment.buy,payment.size,projection)
+ ensure(!reasons.length,'V5 · '+reasons.join(' · ')+'.')
+}
+function scope(s,who,payment){
+ return [s.c.chain,s.plan.planHash,s.a.address,who,payment.buy,payment.size,payment.budget,s.revision,s.sequence].join('/')
+}
+function approval(s,who,payment,required,w,detail){
+ const token=payment.buy?s.quote:s.base
+ ensure(w.from===who&&w.balance>=required,'Insufficient '+token.symbol+' balance for this approval.')
+ ensure(required>0n&&required<=payment.budget&&(payment.buy||payment.size===required),'Input exceeds the reviewed amount.')
+ const p=O.approval(s,who,token,w.allowance,required)
+ p.approvalIntent={scope:scope(s,who,payment),required}
+ p.detail['Current allowance']=fmt(w.allowance,token.dp)+' '+token.symbol
+ if(detail){
+  p.detail.Direction=detail.Direction
+  p.detail['Quoted receive · subject to renewal']=detail['Estimated receive']
+ }
+ p.detail['Trade']='No swap in this transaction. New proofs and a separate confirmation follow approval.'
+ return p
+}
+async function checkAllowance(s,p){
+ if(!p.approvalIntent)return
+ const v=p.tx.to===s.base.token?'base':'quote'
+ ensure(s[v].token===p.tx.to,'Wrong approval token.')
+ const w=await O.wallet({...s,call:s.raw,b:{tag:'latest'}},v,p.tx.from)
+ const checked=O.approval(s,w.from,s[v],w.allowance,p.approvalIntent.required)
+ ensure(w.balance>=p.approvalIntent.required&&p.tx.data===checked.tx.data,'Balance or allowance changed. Review again.')
+}
+async function renewApproval(s,who,payment,intent){
+ ensure(scope(s,who,payment)===intent.scope,'Market, sequence or order changed. Review the exact allowance again.')
+ const w=await O.wallet(s,payment.buy?'quote':'base',who)
+ return approval(s,who,payment,intent.required,w)
+}
+// Rechecking the exact, still fresh calldata avoids burning a whole round
+// for an immediate confirmation. Dispatch still performs latest eth_call,
+// nonce, fees, balance, canonical block, service and account checks.
+function ready(p,now=Date.now()){
+ return p?.kind==='swap'&&!!p.proof&&R.current(p,now)&&
+  Math.min(p.until,p.proof.expires,p.block.time+15000)>now+2800&&R.inclusionHeadroom(p,now)>8000
+}
+function reusable(ticket,key,now=Date.now()){
+ return !!ticket&&ticket.key===key&&ticket.until>now+5000&&ticket.proof.expires>now+5000&&
+  R.inclusionHeadroom(ticket,now)>9000
+}
+// The second full snapshot overlaps proof generation. Never combine two
+// revisions, use a stale balance or start a second signature round on top
+// of an unexpired reservation.
+async function collect({s,who,payment,previous,read,valid,signal,progress,view,save,
+ fetchProof=A.requestOrder,trade=A.checkOrder}){
+ checkMarket(s,payment,view())
+ const {buy,size}=payment,key=scope(s,who,payment)
+ let proof
+ if(reusable(previous,key)){
+  proof=previous.proof
+ }else{
+  progress('Collecting four independent V5 proofs and checking the current reserves…')
+  // After a retry the previous verification can be older than the new
+  // proof. Pair each attempt with a separate bounded, full RPC snapshot.
+  let check,timer,abort
+  const start=()=>{
+   clearTimeout(timer)
+   abort?.abort()
+   abort=new AbortController()
+   const current=signal?AbortSignal.any([signal,abort.signal]):abort.signal
+   check=null
+   const load=()=>{
+    clearTimeout(timer)
+    if(!check)check=Promise.resolve(read(current)).then(state=>({state}),error=>({error}))
+   }
+   // Overlap the observed verification duration with signer latency.
+   // This is scheduling only. Every existing validity cutoff still applies.
+   const lag=Math.max(0,Math.min(3000,9500-(s.readMs??9500)))
+   if(lag)timer=setTimeout(load,lag)
+   else load()
+   return load
+  }
+  let load=start(),signed,next
+  try{
+   signed=await fetchProof(s,who,buy,size,signal,index=>{
+    if(!index)return
+    progress('Retrying V5 evidence · renewing the matching RPC snapshot…')
+    load=start()
+   })
+   if(!check)load()
+   const result=await check
+   if(result.error)throw result.error
+   next=result.state
+  }catch(e){abort?.abort();throw e}
+  finally{clearTimeout(timer)}
+  ensure(valid(),'Wallet or market changed.')
+  ensure(key===scope(next,who,payment)&&next.b.height>=s.b.height,'Revision or sequence changed. Review the new quote.')
+  s=next
+  checkMarket(s,payment,view())
+  proof=signed
+ }
+ ensure(valid(),'Selection changed.')
+ progress('Verifying signatures, balance and exact token allowance…')
+ const q=await trade(s,who,buy,size,proof)
+ const unspent=pay.bound(payment,q)
+ ensure(valid()&&q.until>Date.now(),'Quote expired. Request a fresh quote.')
+ if(buy)Object.assign(q.detail,{'Maximum budget':fmt(payment.budget,6)+' USDC','Not spent':fmt(unspent,6)+' USDC'})
+ save({key,proof,until:q.until,state:s})
+ return {s,q,next:route(q)}
+}
+function summary(s,q,simulation){
+ const next=route(q)
+ return {unsigned:true,atomic:true,expires:q.until,next,block:s.b.height,
+  status:!next?'Insufficient '+q.v.symbol+' balance':next==='approveSwap'?'Approval required':'Contract quote · simulation passed',
+  gas:simulation?String(BigInt(simulation.gas)):null,
+  detail:{...q.detail,'Network fee':simulation?fmt(BigInt(simulation.price)*BigInt(simulation.gas))+' HYPE':'Requires balance and approval'}}
+}
+module.exports={checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}

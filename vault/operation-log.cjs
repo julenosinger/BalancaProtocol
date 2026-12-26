@@ -133,7 +133,7 @@ async function receipt(raw,row,hash=row.hash){
  ensure(same((await raw('eth_getBlockByNumber',[r.blockNumber,false]))?.hash,r.blockHash),'Block reorganized · recover the receipt.')
  return {...next,block:r.blockNumber,blockHash:r.blockHash,stamp:Number(b.timestamp)*1000,included:true,finalized,reverted}
 }
-async function dispatch({s,p,provider,log,valid,handoff}){
+async function dispatch({s,p,provider,log,valid,handoff,checkpoint}){
  const {tx}=p
  fresh(s)
  if(p.kind==='wrap'){
@@ -145,17 +145,22 @@ async function dispatch({s,p,provider,log,valid,handoff}){
    await verifyWrap(s,'latest')===p.implementation,'WHYPE changed. Review again.')
  }else ensure(BigInt(tx.value)===0n,'Unexpected native value.')
  const read=(method,params=[])=>provider.request({method,params})
- const [accounts,chain,nonce,current,head,rev,output]=await Promise.all([
+ // All independent checks finish before journal reservation. The only
+ // wallet write stays below the last freshness and economic guard.
+ const [accounts,chain,nonce,current,head,rev,output,feeRead]=await Promise.all([
   read('eth_accounts'),read('eth_chainId'),read('eth_getTransactionCount',[tx.from,'pending']),
   s.raw('eth_getTransactionCount',[tx.from,'pending']),s.raw('eth_getBlockByNumber',[s.b.tag,false]),
-  s.raw('eth_call',[{to:s.a.address,data:abi.encodeFunctionData('revision')},'latest']),s.raw('eth_call',[tx,'latest'])])
- ensure(valid()&&same(accounts?.[0],tx.from)&&BigInt(chain)===BigInt(s.c.chain),'Wallet or network changed.')
+  s.raw('eth_call',[{to:s.a.address,data:abi.encodeFunctionData('revision')},'latest']),s.raw('eth_call',[tx,'latest']),
+  p.fees?Promise.all([s.raw('eth_estimateGas',[tx]),s.raw('eth_gasPrice'),
+   s.raw('eth_getBlockByNumber',['latest',false]),s.raw('eth_getBalance',[tx.from,'latest'])]):null,
+  checkpoint?.()])
+ ensure(same(accounts?.[0],tx.from)&&BigInt(chain)===BigInt(s.c.chain),'Wallet or network changed.')
+ ensure(valid(),'Wallet changed or review evidence expired. No request sent.')
  ensure(BigInt(current)===BigInt(p.nonce)&&BigInt(nonce)===BigInt(p.nonce),'Pending nonce changed. Review again.')
  ensure(head?.hash===s.b.hash&&BigInt(rev)===s.revision&&output===p.simulation,'Contract changed. Review again.')
  fresh(s)
  if(p.fees){
-  const [gas,price,latest,balance]=await Promise.all([
-   s.raw('eth_estimateGas',[tx]),s.raw('eth_gasPrice'),s.raw('eth_getBlockByNumber',['latest',false]),s.raw('eth_getBalance',[tx.from,'latest'])])
+  const [gas,price,latest,balance]=feeRead
   const updated=Fees.estimate(gas,price,latest,balance,tx.value)
   Fees.within(p.fees,updated)
   ensure(BigInt(balance)>=BigInt(p.fees.worstWei)+BigInt(tx.value)&&valid(),'Balance or wallet changed. Review again.')
