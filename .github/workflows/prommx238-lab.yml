@@ -2,7 +2,7 @@ name: Isolated late execution 238
 on:
   push:
     branches: [feature/prommx-2.3.8-autonomous-swap-execution]
-    paths: ['automation/v5/test/*238*','.github/workflows/prommx238-lab.yml']
+    paths: ['automation/lab/intent238.cjs', 'automation/v5/test/*238*','.github/workflows/prommx238-lab.yml']
 permissions:
   contents: read
 jobs:
@@ -23,4 +23,6 @@ jobs:
           npm ci --prefix vault --no-audit --no-fund
           node automation/v5/derive.cjs
           cd automation/v5
-          forge test --use 0.8.30 --match-path 'test/*238*' -vv
+          set -o pipefail
+          forge test --use 0.8.30 --match-path 'test/*238*' -vv | tee "$RUNNER_TEMP/intent.log" | grep -v 'typed-.*: 0x'
+          node ../lab/intent238.cjs "$RUNNER_TEMP/intent.log"

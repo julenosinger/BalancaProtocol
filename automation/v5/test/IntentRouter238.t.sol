@@ -5,6 +5,7 @@ import {IntentRouter238 as Router} from "./IntentRouter238.sol";
 import {AtomicBase, Token} from "./Atomic.t.sol";
 
 contract LateExecution238Test is AtomicBase {
+    event log_named_bytes(string name, bytes value);
     Router r;
     Router.Intent terms;
     bytes consent;
@@ -146,5 +147,49 @@ contract LateExecution238Test is AtomicBase {
         input.approve(address(r), terms.maxIn + 1);
         vm.expectRevert(bytes("exact allowance"));
         relay();
+    }
+    function vector(bool buy) private {
+        review(91,buy,120);
+        bytes memory payload = abi.encode(block.chainid,address(r),terms,r.digest(terms),consent);
+        relay();
+        require(v.nonces(address(r)) == 1 && output.balanceOf(holder) >= terms.minOut);
+        emit log_named_bytes(buy ? "typed-buy" : "typed-sell",payload);
+        solvent();
+    }
+    function testTypedBuy() public { vector(true); }
+    function testTypedSell() public { vector(false); }
+    function testFavorableOrderAfterConsent() public {
+        review(91,true,60);
+        o.maxIn -= 100;
+        seal();
+        relay();
+        require(input.balanceOf(holder) >= 100 && output.balanceOf(holder) >= terms.minOut);
+        solvent();
+    }
+    function testAdversePriceRevertsAndRestoresAllowance() public {
+        review(91,true,120);
+        terms.maxIn = 30000;
+        o.maxIn = terms.maxIn;
+        consent = sign(91,r.digest(terms));
+        vm.prank(holder);
+        input.approve(address(r), terms.maxIn);
+        seal();
+        vm.expectRevert();
+        relay();
+        require(input.balanceOf(holder) == 40000 && input.allowance(holder,address(r)) == 30000 && r.next() == 0);
+        require(v.nonces(address(r)) == 0 && h.sequence() == 1);
+        solvent();
+    }
+    function testAnotherRouterCannotSpendConsent() public {
+        review(91,false,120);
+        Router other = new Router(holder,v);
+        vm.prank(holder);
+        input.approve(address(other),terms.maxIn);
+        o.trader = address(other);
+        seal();
+        vm.expectRevert(bytes("consent"));
+        other.execute(terms,consent,o,p,m,sig);
+        require(other.next() == 0);
+        unchanged();
     }
 }
