@@ -18,4 +18,6 @@ jobs:
           node-version: 24
       - run: |
           npm ci --prefix vault --no-audit --no-fund
-          node automation/test/tape239.cjs
+          node automation/test/tape239.cjs | tee "$RUNNER_TEMP/book.txt"
+          grep -q '239,.*mainnet.*"fresh":true' "$RUNNER_TEMP/book.txt"
+          grep -q '239,.*testnet.*"fresh":true' "$RUNNER_TEMP/book.txt"

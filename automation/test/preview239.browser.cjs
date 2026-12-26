@@ -43,7 +43,7 @@ async function check(browser,network){
   await page.waitForFunction(()=>/^\d/.test(document.getElementById('swapWalletWHYPE').textContent))
   const filled=Date.now(),balanceMs=filled-start
   await page.fill('#deskAmount',pt?'0,0005':'0.002')
-  const depth=await page.waitForFunction(()=>document.getElementById('deskReceive').title?.startsWith('Hyperliquid perpetual depth'),null,{timeout:12000}).then(()=>true,()=>false)
+  const depth=await page.waitForFunction(()=>document.getElementById('deskReceive').title?.includes('VWAP'),null,{timeout:12000}).then(()=>true,()=>false)
   const indicativeMs=depth?Date.now()-filled:null
   console.log('DEPTH239',network,depth,await page.locator('#deskReceive').getAttribute('title'))
   await snap('input','#quoteBox')
@@ -54,6 +54,10 @@ async function check(browser,network){
   const heading=await page.innerText('#txHeading')
   console.log('PUBLIC239',network,heading,(await page.innerText('#txReview')).slice(0,590))
   assert.match(heading,/review only|somente revisão/i)
+  const readout=await page.locator('#txReview dl dd').allTextContents()
+  assert.match(readout[2],/^[0-9][.,0-9]* USDC$/)
+  assert.match(readout[3],/^[0-9][.,0-9]* USDC$/)
+  assert.match(readout[5],/Not deployed|Sem implantação/)
   assert.equal(await page.isVisible('#txConfirm'),false)
   assert.deepEqual(await page.evaluate(()=>window.transports),[])
   assert.deepEqual(writes,[])
