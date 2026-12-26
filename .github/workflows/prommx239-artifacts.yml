@@ -1,0 +1,52 @@
+name: PROMMX 239 deployment artifacts
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-artifacts.yml', 'automation/settlement239/deployment.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          (cd automation/v5 && forge build --use 0.8.30 src/IntentSettlement239.sol)
+          node automation/settlement239/deployment.cjs
+          sha256sum creation-*.json
+      - name: Read pinned V5 bytecode from a temporary fork on loopback
+        run: |
+          set -euo pipefail
+          for net in testnet mainnet; do
+            read -r rpc amm expected chain < <(node -e 'let p=require("./automation/v5/runtime234.cjs").plans()[process.argv[1]];console.log(p.rpc,p.amm,p.expectedRuntime.amm,p.chain)' "$net")
+            height=$(cast block-number --rpc-url "$rpc")
+            anvil --silent --host 127.0.0.1 --port 18901 --fork-url "$rpc" --fork-block-number "$height" --chain-id "$chain" &
+            fork=$!
+            trap 'kill "$fork" || true' EXIT
+            for attempt in {1..20}; do
+              sleep 1
+              if cast block-number --rpc-url http://127.0.0.1:18901 >/dev/null 2>&1; then break; fi
+            done
+            if raw=$(timeout 25 cast code "$amm" --rpc-url http://127.0.0.1:18901); then
+              actual=$(cast keccak "$raw")
+              test "$expected" = "$actual"
+              echo "FORK239 $chain $height $actual"
+            else
+              echo "FORK_UNAVAILABLE $chain $height"
+              exit 1
+            fi
+            kill "$fork"
+            wait "$fork" || true
+            trap - EXIT
+          done
