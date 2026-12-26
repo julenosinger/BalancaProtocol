@@ -14,7 +14,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 7f53c9f232b7331d74272399f371c5d98c41d7b6
+          ref: 990386e01cc6cc75581746a140e719950c00e849
       - uses: actions/checkout@v4
         with:
           path: audit
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: prior
-          ref: 021361d8a14b51a65dbb98e26f29b9374ab03b25
+          ref: 314796717286149bc921a7324738d08b9ee54ad1
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -63,7 +63,7 @@ jobs:
           }
           for(const name of ['reader','preview']){
            const [a,b]=['before','after'].map(f=>fs.readFileSync(f+'-'+name+'.js','utf8'))
-           if(name==='preview'&&digest(a)!=='b836cac611ce8ece774d3c1987928a7bab4307c7ded7bcba92350819bc19f9a2')throw Error('old build mismatch '+digest(a))
+           if(name==='preview'&&digest(a)!=='26f45d4cad75fced032c4024c72720fa6d2879b7607c925f16502c76fcabd92e')throw Error('old build mismatch '+digest(a))
            const bytes=diff(a,b)
            const data=(name==='preview'?z.gzipSync(bytes,{level:9}):bytes).toString('base64')
            console.log('ASSET',name,digest(a),digest(b),data.length,b.length)
@@ -80,7 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7f53c9f232b7331d74272399f371c5d98c41d7b6
+          ref: 990386e01cc6cc75581746a140e719950c00e849
           persist-credentials: false
       - uses: actions/checkout@v4
         with:

@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 7f53c9f232b7331d74272399f371c5d98c41d7b6
+          ref: 990386e01cc6cc75581746a140e719950c00e849
       - uses: actions/checkout@v4
         with:
           path: tests
