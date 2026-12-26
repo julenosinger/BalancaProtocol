@@ -41,7 +41,7 @@ async function lanes(x,client){
     for(const key of ['sequence','revision','nonce','economicExposure'])s[key]=BigInt(s[key])
     return s
    }
-   P.anchors=async block=>(await lab({number:block.number})).hash===block.hash
+   P.anchors=async(io,plan,block)=>(await lab({number:block.number})).hash===block.hash
    S.collect=async()=>{
     const started=Date.now(),x=${JSON.stringify(copy(data))},t=x.t,n=Date.now()-1000
     t.started=t.account.time=t.external.time=t.context.received=t.book.time=t.orders.at=x.c.end=n
