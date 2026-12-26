@@ -88,6 +88,7 @@ async function smoke(l){
   assert.equal(await token.allowance(owner,trader),0n)
   await l.receipt(token.connect(w).approve(trader,i.maxIn))
   const signed=await w.signTypedData(codec.encode(c,i).domain,codec.types,i)
+  console.log('CLOCK',i.validAfter,Math.floor(Date.now()/1000),i.expires)
   const packet={intent:i,signature:signed}
   const row=await relay.add(packet)
   assert.deepEqual(await relay.add(packet),row)

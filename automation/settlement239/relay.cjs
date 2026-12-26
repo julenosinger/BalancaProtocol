@@ -128,6 +128,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    update(x.id,'PENDING',{nonce,ms:clock()-start})
   }catch(e){
    if(row(x.id).hash)return
+   if(file.startsWith('/tmp/prommx-')&&process.env.CI)console.log('CHECK',e.shortMessage||e.message.slice(0,120),e.reason||'')
    const code=/^[A-Z_]{2,36}$/.test(e.message)?e.message:(e.code||'PREPARATION')
    if(x.tries<3&&TRANSIENT.has(code)&&clock()+45000<Number(i.expires)*1000)update(x.id,'QUEUED',{reason:code},21000)
    else update(x.id,'REFUSED',{reason:code})
