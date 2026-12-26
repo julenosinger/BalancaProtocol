@@ -1,0 +1,153 @@
+'use strict'
+// Run one writer per chain, router and dedicated gas account. The transaction
+// signer is an injected capability separate from the four proof services.
+const {DatabaseSync}=require('node:sqlite')
+const E=require('../../vault/node_modules/ethers')
+const {verify,iface,erc,check}=require('../../vault/intent239.cjs')
+const V5=new E.Interface(require('../v5/compiler232.json').AtomicAMM.abi)
+const terminal=['FINALIZED','REVERTED','EXPIRED','REFUSED','CANCELLED']
+const TRANSIENT=new Set(['BUSY','CANDLE_ROLLOVER','STALE_CANDLES','HYPER_RPC_UNAVAILABLE','RPC_THROTTLED',
+ 'EXPIRED_PROOF','SIGNER_UNAVAILABLE','STALE_READING','SOURCE_UNAVAILABLE','NETWORK_ERROR','TIMEOUT','SERVER_ERROR','STATE_CHANGED'])
+const same=(a,b)=>typeof a==='string'&&a.toLowerCase()===b?.toLowerCase()
+function verifyEvents(c,i,id,receipt){
+ const events=(address,abi,name)=>receipt.logs.filter(l=>same(l.address,address)&&!l.removed).map(l=>{
+  try{return abi.parseLog(l)}catch{return null}
+ }).filter(l=>l?.name===name).map(l=>l.args)
+ const single=(address,abi,name)=>{
+  const rows=events(address,abi,name)
+  check(rows.length===1,'LOG_'+name)
+  return rows[0]
+ }
+ const e=single(c.router,iface,'Settled'),s=single(c.amm,V5,'Swap'),a=single(c.amm,V5,'AtomicTrade')
+ check(e.authorization===id&&e.id===a.id&&s[0]===a.id&&e.owner===i.owner&&e.nonce===BigInt(i.nonce)&&
+  e.trader===i.trader&&s[1]===i.trader&&s[2]===i.buy&&s[3]===BigInt(i.size)&&e.executor===receipt.from,'FILL')
+ check(e.spent<=BigInt(i.maxIn)&&e.received>=BigInt(i.minOut)&&e.poolFee<=BigInt(i.maxPoolFee)&&
+  e.executorFee===BigInt(i.executorFee)&&s[4].fee===e.poolFee&&s[4].input+e.executorFee===e.spent&&s[4].output===e.received,'AMOUNTS')
+ const net=token=>events(token,erc,'Transfer').reduce((n,l)=>n+(l.to===i.owner?l.value:0n)-(l.from===i.owner?l.value:0n),0n)
+ check(net(i.tokenIn)===-e.spent&&net(i.tokenOut)===e.received,'TRANSFER')
+ return {trade:e.id,paid:String(e.spent),received:String(e.received),poolFee:String(e.poolFee),executorFee:String(e.executorFee)}
+}
+function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.now,log=()=>{}}){
+ check(primary!==audit&&file&&typeof price==='function'&&signer.address&&BigInt(c.gasCap)>0n&&BigInt(c.gasPriceCap)>0n,'CONFIG')
+ const db=new DatabaseSync(file)
+ db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS queue(id TEXT PRIMARY KEY,network TEXT,owner TEXT,nonce TEXT,packet TEXT,stage TEXT,hash TEXT,tries INTEGER,due INTEGER,details TEXT, UNIQUE(network,owner,nonce));')
+ const network=[c.chain,c.router,signer.address].join('/')
+ const row=id=>db.prepare('SELECT * FROM queue WHERE network=? AND id=?').get(network,id)
+ const update=(id,stage,details={},delay=0,hash=null)=>{
+  db.prepare('UPDATE queue SET stage=?,details=?,hash=COALESCE(?,hash),due=? WHERE network=? AND id=?').run(stage,JSON.stringify(details),hash,clock()+delay,network,id)
+  log({stage,id,at:clock(),...details})
+ }
+ const status=id=>{
+  const x=row(id)
+  return x&&{id,chain:c.chain,router:c.router,stage:x.stage,hash:x.hash,tries:x.tries,...JSON.parse(x.details)}
+ }
+ const router=new E.Contract(c.router,abi,primary)
+ const ready=async(i,signature,id)=>{
+  const head=await primary.getBlock('latest')
+  check(head&&Math.abs(clock()-head.timestamp*1000)<15000,'STALE_BLOCK')
+  const blockTag=head.number
+  const [networkId,code,implementation,market,confirmed,impl]=await Promise.all([
+   primary.send('eth_chainId',[]),primary.getCode(c.router,blockTag),router.implementation({blockTag}),
+   router.pool({blockTag}),router.validate(i,signature,{blockTag}),primary.getCode(c.implementation,blockTag)])
+  check(Number(networkId)===c.chain&&market===c.amm&&implementation===c.implementation&&E.keccak256(code)===c.codeHash&&
+   E.keccak256(impl)===c.implementationHash&&confirmed===id,'RELEASE')
+  return head
+ }
+ let busy=false
+ const add=async packet=>{
+  const {intent:i,signature}=packet,id=verify(c,packet,Math.floor(clock()/1000))
+  if(row(id))return status(id)
+  check(typeof signature==='string'&&i.executorFee===String(c.executorFee),'FEE_POLICY')
+  check(db.prepare("SELECT count(*) n FROM queue WHERE network=? AND stage IN ('QUEUED','PREPARING','PENDING','UNCERTAIN')").get(network).n<64,'CAPACITY')
+  await ready(i,signature,id)
+  db.prepare('INSERT OR IGNORE INTO queue VALUES(?,?,?,?,?,?,NULL,0,?,?)').run(id,network,i.owner,i.nonce,
+   JSON.stringify({intent:i,signature}),'QUEUED',clock(),'{}')
+  check(row(id),'NONCE_CONFLICT')
+  return status(id)
+ }
+ async function reconcile(x){
+  const {intent:i}=JSON.parse(x.packet)
+  const receipts=await Promise.all([primary,audit].map(async p=>{
+   check(Number(await p.send('eth_chainId',[]))===c.chain,'NETWORK')
+   const r=await p.getTransactionReceipt(x.hash)
+   if(!r)return null
+   const [block,final,tx]=await Promise.all([p.getBlock(r.blockNumber),p.getBlock('finalized'),p.getTransaction(x.hash)])
+   check(block?.hash===r.blockHash&&block.transactions[r.index]===x.hash&&r.hash===x.hash&&
+    tx?.to===c.router&&tx.from===signer.address&&tx.chainId===BigInt(c.chain)&&r.from===signer.address,'RECEIPT')
+   if(!final||final.number<block.number)return null
+   return {block:block.number,blockHash:r.blockHash,done:r.status===1,gas:String(r.gasUsed),gasCost:String(r.fee),
+    ...(r.status===1?verifyEvents(c,i,x.id,r):{})}
+  }))
+  if(!receipts.every(Boolean))return status(x.id)
+  check(JSON.stringify(receipts[0])===JSON.stringify(receipts[1]),'FINALITY_DISAGREEMENT')
+  update(x.id,receipts[0].done?'FINALIZED':'REVERTED',receipts[0])
+  return status(x.id)
+ }
+ async function work(x){
+  if(x.hash)return reconcile(x)
+  const {intent:i,signature}=JSON.parse(x.packet),start=clock()
+  try{
+   if(start+20000>=Number(i.expires)*1000){update(x.id,'EXPIRED');return}
+   const head=await ready(i,signature,x.id)
+   const addr=signer.address
+   const [balance,nonce,pending,fees]=await Promise.all([primary.getBalance(addr),primary.getTransactionCount(addr,'latest'),
+    primary.getTransactionCount(addr,'pending'),primary.getFeeData()])
+   check(nonce===pending,'GAS_ACCOUNT_PENDING')
+   check(fees.maxFeePerGas>0n&&fees.maxFeePerGas<=BigInt(c.gasPriceCap)&&fees.maxPriorityFeePerGas!=null,'GAS_PRICE')
+   const ceiling=BigInt(c.gasCap)*fees.maxFeePerGas
+   check(balance>=ceiling&&await price(i,ceiling,head),'UNFUNDED')
+   const t=clock()
+   const b=await proof({chain:c.chain,planHash:c.planHash,trader:i.trader,buy:i.buy,size:i.size})
+   log({id:x.id,stage:'PROOFS',ms:clock()-t})
+   if(b.error)throw Error(TRANSIENT.has(b.error)?b.error:'PROOF_REFUSED')
+   check(b.chain===c.chain&&b.planHash===c.planHash&&b.publicGrant&&b.method==='swapAtomic'&&
+    b.signatures?.length===4&&new Set(b.signatures).size===4&&b.order.trader===i.trader&&
+    b.order.buy===i.buy&&String(b.order.size)===i.size&&String(b.order.nonce)===i.marketNonce,'EVIDENCE')
+   check(BigInt(b.order.minOut)>=BigInt(i.minOut)&&BigInt(b.order.maxIn)+BigInt(i.executorFee)<=BigInt(i.maxIn),'OUTSIDE_LIMITS')
+   const timeLeft=()=>Number.isSafeInteger(b.expires)&&clock()+1500<b.expires&&clock()+3000<Number(b.order.deadline)*1000
+   check(timeLeft(),'EXPIRED_PROOF')
+   const data=router.interface.encodeFunctionData('execute',[i,signature,b.order,b.pair,b.prices,b.signatures])
+   const call={from:addr,to:c.router,value:0n,data}
+   // Both calls execute all four independent V5 signature and accounting checks.
+   const [out,estimate]=await Promise.all([primary.call(call),primary.estimateGas(call)])
+   const gasLimit=(estimate*115n+99n)/100n
+   check(E.isHexString(out,32)&&gasLimit<=BigInt(c.gasCap),'SIMULATION')
+   const tx=E.Transaction.from({type:2,chainId:c.chain,nonce,gasLimit,maxFeePerGas:fees.maxFeePerGas,
+    maxPriorityFeePerGas:fees.maxPriorityFeePerGas,to:c.router,data,value:0n})
+   check(timeLeft(),'EXPIRED_PROOF')
+   const raw=await signer.signTransaction({type:2,chainId:c.chain,nonce,gasLimit,
+    maxFeePerGas:tx.maxFeePerGas,maxPriorityFeePerGas:tx.maxPriorityFeePerGas,to:c.router,data,value:0n})
+   const signed=E.Transaction.from(raw)
+   check(signed.unsignedHash===tx.unsignedHash&&signed.from===addr,'SIGNER')
+   check(timeLeft(),'EXPIRED_PROOF')
+   // Persist BEFORE handing bytes to the provider. Never re-submit a reserved
+   // transaction, even if the process dies before the RPC returns.
+   update(x.id,'UNCERTAIN',{nonce,proofMs:clock()-t,ms:clock()-start},0,signed.hash)
+   const hash=await primary.send('eth_sendRawTransaction',[raw])
+   check(hash===signed.hash,'HASH')
+   update(x.id,'PENDING',{nonce,ms:clock()-start})
+  }catch(e){
+   if(row(x.id).hash)return
+   const code=/^[A-Z_]{2,36}$/.test(e.message)?e.message:(e.code||'PREPARATION')
+   if(x.tries<3&&TRANSIENT.has(code)&&clock()+45000<Number(i.expires)*1000)update(x.id,'QUEUED',{reason:code},21000)
+   else update(x.id,'REFUSED',{reason:code})
+  }
+ }
+ async function tick(){
+  if(busy)return
+  busy=true
+  try{
+   // One fenced lane per gas account. A timed-out lease is recoverable only
+   // before a transaction hash exists. Do not share one account across hosts.
+   const open=db.prepare("SELECT * FROM queue WHERE network=? AND stage IN ('PENDING','UNCERTAIN','PREPARING') ORDER BY rowid LIMIT 1").get(network)
+   if(open?.hash)return await reconcile(open)
+   if(open&&open.due>clock())return
+   const x=db.prepare("UPDATE queue SET stage='PREPARING',tries=tries+1,due=? WHERE rowid=(SELECT rowid FROM queue WHERE network=? AND stage IN ('QUEUED','PREPARING') AND hash IS NULL AND due<=? ORDER BY rowid LIMIT 1) RETURNING *").get(clock()+90000,network,clock())
+   if(!x)return
+   await work(x)
+   return status(x.id)
+  }finally{busy=false}
+ }
+ return {add,status,tick,close:()=>db.close()}
+}
+module.exports={create,verifyEvents,terminal}

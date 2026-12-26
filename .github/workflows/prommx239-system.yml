@@ -1,0 +1,42 @@
+name: PROMMX 239 isolated system
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-system.yml', 'automation/test/*239.cjs', 'automation/settlement239/**', 'vault/intent239*.cjs', 'automation/v5/src/*239*', 'automation/v5/test/Arb239.sol']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+          cd automation/v5
+          forge build --use 0.8.30 src/IntentSettlement239.sol test/Atomic.t.sol test/Arb239.sol > "$RUNNER_TEMP/build.log"
+      - run: |
+          set -euo pipefail
+          for network in testnet mainnet; do
+            chain=99801
+            if [ "$network" = mainnet ]; then chain=99901; fi
+            anvil --silent --port 18691 --chain-id "$chain" &
+            anvil_pid=$!
+            trap 'kill "$anvil_pid" || true' EXIT
+            sleep 1
+            timeout 180 node automation/test/lab239.cjs "$network"
+            kill "$anvil_pid"
+            wait "$anvil_pid" || true
+            trap - EXIT
+          done

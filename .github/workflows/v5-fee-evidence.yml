@@ -201,7 +201,7 @@ jobs:
           python3 position.browser.py
       - name: Compare against the pre-hotfix application on the same browser
         run: |
-          if [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.7b-hackathon-readiness" ] || [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.8-autonomous-swap-execution" ]; then
+          if [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.7b-hackathon-readiness" ] || [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.8-autonomous-swap-execution" ] || [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.9-structural-swap-settlement" ]; then
             (cd previous && python3 automation/test/visual.py "$RUNNER_TEMP/before") &
             refpid=$!
             (cd previous && python3 ../automation/test/activity-control.py "$RUNNER_TEMP/control") &
