@@ -65,13 +65,23 @@ async function run(browser,i,buy,delay){
   await page.click('#txConfirm')
   await page.waitForFunction(()=>window.bench.transport.length||['txConfirm','txCancel'].some(id=>document.getElementById(id).offsetWidth>0))
   tag.after=await page.evaluate(()=>Math.round(performance.now())-window.bench.confirm)
+  const updated=await page.evaluate(()=>document.getElementById('txConfirm').offsetWidth>0&&
+   document.getElementById('txHeading').textContent==='Review updated transaction')
+  if(updated){
+   tag.reprice=true
+   tag.newTerms=await page.locator('#txReview dd').first().innerText()
+   // This is a NEW simulated consent on a fresh review. Report separately.
+   await page.click('#txConfirm')
+   await page.waitForFunction(()=>window.bench.transport.length||['txConfirm','txCancel'].some(id=>document.getElementById(id).offsetWidth>0))
+  }
  }catch(e){tag.problem=e.message.slice(0,135)}
  finally{
-  const m=await page.evaluate(()=>({...window.bench,details:window.bench.transport.length?undefined:document.getElementById('txReview')?.innerText.slice(0,440),diag:window.prommxSwapDiagnostics?.()})).catch(()=>({}))
+  const m=await page.evaluate(()=>({...window.bench,status:document.querySelector('#txReview [role=status]')?.textContent?.slice(0,155),details:window.bench.transport.length?undefined:document.getElementById('txReview')?.innerText.slice(0,440),diag:window.prommxSwapDiagnostics?.()})).catch(()=>({}))
   if(m.first)tag.prepare=m.first-m.review
   const result={...tag,...m,errors}
   console.log('metric',JSON.stringify(result));samples.push(result)
   await page.close()
+  assert.equal(errors.length,0)
   assert(!m.transport||m.transport.length<=1)
   if(m.transport?.length)assert(['0x095ea7b3','0xa6b3ad6a'].includes(m.transport[0].selector))
  }

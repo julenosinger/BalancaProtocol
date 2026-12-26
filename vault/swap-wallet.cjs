@@ -24,7 +24,18 @@ async function snapshot(registry,c,owner,signal,clock=Date.now){
   ensure(decimals===dp,'Wrong token decimals.')
   return {balance,allowance}
  }
- const [base,quote,native]=await Promise.all([token(c.wrapped,18n).catch(()=>null),token(c.usdc,6n).catch(()=>null),
+ const both=async()=>{
+  if(registry.groupWallet){
+   const entries=[c.wrapped,c.usdc].flatMap(to=>[[to,'0x313ce567'],[to,erc.encodeFunctionData('balanceOf',[who])],
+    [to,erc.encodeFunctionData('allowance',[who,market])]])
+   const data=await require('../worker/aggregate.mjs').aggregate(raw,b,entries)
+   const values=data.map(word)
+   ensure(values[0]===18n&&values[3]===6n,'Wrong token decimals.')
+   return [{balance:values[1],allowance:values[2]},{balance:values[4],allowance:values[5]}]
+  }
+  return Promise.all([token(c.wrapped,18n).catch(()=>null),token(c.usdc,6n).catch(()=>null)])
+ }
+ const [[base,quote],native]=await Promise.all([both(),
   raw('eth_getBalance',[who,b.tag]).then(x=>{
    ensure(typeof x==='string'&&/^0x[0-9a-f]{1,64}$/i.test(x),'Invalid native balance.')
    return BigInt(x)
@@ -156,7 +167,7 @@ function mount(get){
   if(x.owner&&!reading&&Date.now()>=due&&!document.hidden){
    controller=new AbortController()
    const {signal}=controller
-   reading=snapshot(require('./swap-flow.cjs').registry(ChainRegistry),x.c,x.owner,signal).then(data=>{
+   reading=snapshot({...ChainRegistry,groupWallet:true},x.c,x.owner,signal).then(data=>{
     if(signal.aborted)return
     wallet=data
     due=Date.now()+([data.native,data.base,data.quote].some(v=>v==null)?4000:9500)

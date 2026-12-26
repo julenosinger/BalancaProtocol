@@ -105,7 +105,9 @@ async function trade(s,trader,buy,size,proof,clock=Date.now){
  check(!s.paused&&proof.method==='swapAtomic'&&proof.chain===p.chain&&proof.planHash===p.planHash&&
   o.trader===trader&&o.buy===buy&&BigInt(o.size)===size&&signatures.length===4&&Number.isSafeInteger(proof.expires),'Different V5 trade.')
  const side=buy?'quote':'base',v=s[side],out=buy?s.base:s.quote
- const [[nonce],w,header]=await Promise.all([s.a.read('nonces',[trader]),O.wallet(s,side,trader),s.raw('eth_getBlockByNumber',[block.number,false])])
+ const cached=s.pinnedNonce
+ const readNonce=cached?.trader===trader&&cached.hash===s.b.hash?[cached.nonce]:s.a.read('nonces',[trader])
+ const [[nonce],w,header]=await Promise.all([readNonce,O.wallet(s,side,trader),s.raw('eth_getBlockByNumber',[block.number,false])])
  check(header?.hash===block.hash&&header.parentHash===o.anchor&&+header.number===Number(o.height)+1&&header.number===block.number,'V5 proof reorganized.')
  const state={...s,chain:p.chain,amm:s.a.address,mandate:s.h.address,trader,verified:true,planHash:p.planHash,block:header,anchor:header.parentHash,
   nonce,stop:false,breaker:false,pending:s.pending!==0n||BigInt(s.active)!==0n,authorizedFor:'SWAP_ATOMIC'}

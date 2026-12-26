@@ -297,7 +297,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   const m=await manifest(c,signal)
   ensure(!signal.aborted,'Selection changed.')
   const fallback=window.ethereum
-  try{return await O.open(m?.v5&&['homeTab','tradeTab'].includes(tab)?Flow.registry(ChainRegistry):ChainRegistry,c,signal,m,progress)}
+  try{return await O.open(m?.v5&&['homeTab','tradeTab'].includes(tab)?Flow.registry(ChainRegistry,from):ChainRegistry,c,signal,m,progress)}
   catch(e){
    if(!e.temporary||!from||signal.aborted||!fallback?.request)throw e
    progress?.('Public RPC delayed · rechecking through the connected wallet')
@@ -656,9 +656,10 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     // verification and recheck the full state during the new round.
     const initialRead=async()=>{
      if(usable)return state
+     if(rotating&&state?.plan&&!state.signal?.aborted&&state.b.time>Date.now()-10000)return state
      if(!prior&&!attempt&&!confirmed&&lastRead?.key===key){
       const data=await lastRead.task
-      if(data?.plan&&valid()&&!data.signal.aborted&&data.b.time>Date.now()-4500&&data.b.time<=Date.now()+2000)return data
+      if(data?.plan&&valid()&&!data.signal.aborted&&data.b.time>Date.now()-10500&&data.b.time<=Date.now()+2000)return data
      }
      return load()
     }
@@ -672,6 +673,12 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     // Sale input is fixed. Only the signed buy defines the exact debit.
     if(job.review&&!prior&&(!payment.buy||confirmed)){
      const w=await measure('allowance',()=>O.wallet(fresh,payment.buy?'quote':'base',who))
+     if(w.allowance<(confirmed?.required??payment.size)){
+      // The speed-up snapshot can predate an approval in another tab.
+      // An old, lower value cannot trigger a second approval.
+      const latest=await O.wallet({...fresh,b:{tag:'latest'},call:fresh.raw},payment.buy?'quote':'base',who)
+      ensure(latest.allowance===w.allowance,'Allowance changed. Refresh the order. No approval requested.')
+     }
      const required=confirmed?.required??payment.size
      ensure(valid()&&w.balance>=required,'Insufficient input balance. Check your wallet.')
      if(confirmed)ensure(w.allowance>=required&&fresh.b.height>=confirmed.height,
@@ -858,7 +865,12 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
       ensure(original?.hash===reviewed.block.hash&&next.fresh.b.height>=reviewed.block.height,'Review block changed. Check canonical history.')
      }
      changes=next.p===p?'':R.compare(p,next.p)
-     if(v5&&changes)changes=t('Updated quote. Review the changed terms · ','Cotação atualizada. Revise as mudanças · ')+changes
+     if(v5&&changes){
+      const delta=['Input','Min received','Pool fee'].filter(k=>p.detail[k]!==next.p.detail[k])
+       .map(k=>k+' '+p.detail[k]+' → '+next.p.detail[k])
+      const other=changes.split(' · ').filter(v=>!delta.length||!(/^(maxInput|minReceived|fee|input|output) /.test(v)))
+      changes=t('Updated quote. Review the changed terms · ','Cotação atualizada. Revise as mudanças · ')+[...delta,...other].join(' · ')
+     }
      if(p.fees&&!changes)next.p.fees=p.fees
      p=next.p;fresh=next.fresh
      if(changes){await canonical();return null}

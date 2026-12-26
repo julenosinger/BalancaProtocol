@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/prommx-public-checks.yml'
       - 'automation/test/swap-public-checks.cjs'
+      - 'automation/test/swap237a.browser.cjs'
 permissions:
   contents: read
 concurrency:
@@ -30,6 +31,16 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
       - name: Read two canonical providers, margin and ERC-20 receipts
         run: node automation/test/swap-public-checks.cjs
+      - name: Replay historical approval and trigger independent review
+        if: always()
+        run: |
+          node automation/test/approval-replay.browser.cjs
+          sleep 19
+      - name: Verify layout, proof expiry, account cancellation and Testnet
+        if: always()
+        run: |
+          node automation/test/swap-session.browser.cjs
+          sleep 19
       - name: Inspect the deployed preview with a rejecting EIP-1193 adapter
         if: always()
         run: |
@@ -56,5 +67,7 @@ jobs:
         if: always()
         with:
           name: prommx-swap-browser
-          path: shots/*.png
+          path: |
+            shots/*.png
+            session-shots/*.png
           if-no-files-found: warn

@@ -30,12 +30,14 @@ async function open(registry,c,signal,m){
  check(p.chain===c.chain&&c.key===p.network&&c.wrapped===p.tokens[0]&&c.usdc===p.tokens[1],'Wrong V5 network.')
  const raw=registry.rpc(c,signal,undefined,'verify'),b=await registry.block(c,raw)
  const {A,H}=abiFor(art)
- const call=grouped(raw,A,H,{...p,base:c.wrapped,usd:c.usdc})
+ const trader=registry.trader
+ const call=grouped(raw,A,H,{...p,base:c.wrapped,usd:c.usdc},trader?{trader,fields:new Interface([])}:null)
  const read=(addr,i)=>(name,args=[])=>call('eth_call',[{to:addr,data:i.encodeFunctionData(name,args)},b.tag]).then(x=>i.decodeFunctionResult(name,x))
  const contract=(address,iface)=>({address,iface,read:read(address,iface),values:{}})
  const a=contract(p.amm,A),h=contract(p.mandate,H),T=require('../automation/v5/tokens23.cjs').resolve(c.chain)
  const s={c,plan:p,deploymentEvents:m.events,contracts:{BalancaAMM:a,HedgeMandate:h},a,h,b,raw,call}
  const checks=[]
+ if(trader)checks.push(a.read('nonces',[trader]).then(([nonce])=>{s.pinnedNonce={trader,nonce,hash:b.hash}}))
  checks.push(raw('eth_call',[{to:p.proofs,data:id('vault()').slice(0,10)},b.tag]).then(v=>check(
   v.toLowerCase()==='0x'+p.amm.slice(2).toLowerCase().padStart(64,'0'),'V5 proof verifier detached.')))
  if(m.readBalances)checks.push(m.readBalances(s,p.roles).then(v=>{s.balances=v}))

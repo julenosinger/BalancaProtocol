@@ -86,6 +86,10 @@ async function inspect(browser,network,pt){
    if(!i&&!pt)await capture('desktop',false)
    assert.equal(stats.direction,i?'buy':'sell')
    assert.equal(stats.fits,true)
+   assert(await page.evaluate(()=>{
+    const b=document.getElementById('swapWalletWHYPE'),gas=document.getElementById('swapWalletHYPE')
+    return [b,gas].every(el=>getComputedStyle(el).display==='inline'&&parseFloat(getComputedStyle(el).fontSize)<=14)
+   }))
    assert(stats.body<=width+1)
    assert.match(stats.pay,pt?/Saldo/:/Balance/)
    assert.match(stats.receive,pt?/Saldo/:/Balance/)

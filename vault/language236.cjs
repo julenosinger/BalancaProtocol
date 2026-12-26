@@ -2,6 +2,8 @@
 // Opt-in Portuguese public labels. Keep transaction payloads, numbers,
 // identities, token symbols and wallet-provided strings verbatim.
 const pt={
+ 'Quote breakdown':'Detalhes da cotação','Slip / impact':'Deslizamento / impacto','Check V5 quote':'Conferir cotação V5',
+ 'Indicative · L2 + fee · Check V5 quote':'Indicativa · Livro + taxa · Conferir cotação V5',
  'Review with fresh proofs':'Revisar com novas provas',
  'Review requested · completing the current V5 quote…':'Revisão solicitada · concluindo a cotação V5…',
  'Collecting four independent V5 proofs and checking the current reserves…':'Coletando quatro provas V5 e verificando as reservas…',

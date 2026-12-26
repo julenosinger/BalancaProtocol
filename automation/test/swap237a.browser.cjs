@@ -67,7 +67,8 @@ async function check(direction,trader,amount,surface){
   await page.click('#swapMax')
   assert(Number(await page.inputValue(desk?'#deskAmount':'#forgeSize'))>0)
   await page.fill(desk?'#deskAmount':'#forgeSize',amount)
-  await page.waitForTimeout(1450) // deliberately click during the debounced read
+  await page.waitForTimeout(1450) // click during or just after prefetch
+  assert.equal(orders.length,0,'Typing must never reserve order proofs')
   await trace('before-review')
   await shot('input')
   await page.click(desk?'#deskReview':'#sendSwap')
@@ -90,12 +91,15 @@ async function check(direction,trader,amount,surface){
     if(!buy)assert.match(review,/\nSwap\n/)
     await trace('updated-economic-review')
    }
-   await page.click('#txConfirm')
+   await page.evaluate(()=>{const button=document.getElementById('txConfirm');button.click();button.click()})
    await page.waitForFunction(()=>window.calls.length||['txConfirm','txCancel'].some(id=>document.getElementById(id).offsetWidth>0))
    if(await page.evaluate(()=>window.calls.length))break
   }
   const requests=await page.evaluate(()=>window.calls)
   assert.equal(requests.length,1,'Expected one request. Inspect for a new economic review or an expired source.')
+  const diag=await page.evaluate(()=>window.prommxSwapDiagnostics())
+  assert.equal(diag.events.filter(e=>e.stage==='WALLET_CONFIRMATION').length,1)
+  console.log('stages',JSON.stringify(diag))
   const [tx]=requests
   assert.equal(tx.account.toLowerCase(),trader.toLowerCase())
   assert.equal(Number(tx.chain),market.chain)
@@ -115,10 +119,13 @@ async function check(direction,trader,amount,surface){
   await page.waitForFunction(()=>document.getElementById('txReview').textContent.includes('nothing sent'))
   await shot('rejected')
   await page.click('#txCancel')
+  await page.waitForTimeout(200)
+  assert.equal((await page.evaluate(()=>window.calls)).length,1)
   if(desk){
    const expanded=await geometry()
    console.log('chart',JSON.stringify({heights,expanded}))
    assert.deepEqual(heights.slice(0,2),expanded.slice(0,2))
+   assert.equal(await page.locator((buy?'#quoteBox':'#baseBox')+' #deskAmount').count(),1)
    const width=await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,document.querySelector('#deskWallet').getBoundingClientRect().right])
    console.log('layout',width)
    assert(width[2]<=width[0]+1)

@@ -111,7 +111,11 @@
  #deskWorkspace[data-atomic] #deskStrategyPlot{flex:none}
 }
 #deskWallet{min-width:0;margin:10px 0 2px;color:var(--dim);line-height:1.5;font-size:12px;overflow-wrap:anywhere}
-#deskWallet b,.swapInline b{color:var(--text);font-weight:500;font-variant-numeric:tabular-nums}
+#deskSwapPreview #deskWallet b,#deskSwapPreview .swapInline b,#swapPreview .swapInline b,#swapPreview #deskWallet b{
+ display:inline;margin:0;padding:0;font:inherit;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+#deskSwapPreview #swapGasLine{line-height:1.6}
+#deskWorkspace[data-atomic] #baseBox #deskReceive{font-size:clamp(15px,1.35vw,23px);font-variant-numeric:tabular-nums}
+@media(max-width:370px){#deskWorkspace[data-atomic] #baseBox #deskReceive{font-size:13px}}
 #deskWallet .plain{color:var(--accent);padding:4px 0}
 #deskWallet[hidden],#deskWallet [hidden],#approveSwap[hidden],.swapInline[hidden],#tradeReceive[hidden]{display:none!important}
 .amountBox>.swapInline,.swapInline{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-top:8px;min-width:0;color:var(--dim);font-size:12px;line-height:1.5;overflow-wrap:anywhere}

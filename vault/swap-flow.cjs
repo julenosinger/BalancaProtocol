@@ -45,14 +45,9 @@ function resume(intent,receipt,session){
 function scope(c,owner,tab,direction,amount,generation){
  return JSON.stringify([c?.chain,owner,tab,direction,amount,generation])
 }
-// A new, isolated read lane for V5. Requests retain the allowlist, response
-// validation, deduplication, throttling and small batches of RpcReads.
-let pool
-function registry(parent){
- pool??=require('../multi/reads.js').create(BalanceData.post,{capacity:2,spacing:180,timeout:3800})
- return {get:parent.get,block:parent.block,rpc:(c,signal)=>{
-  if(parent.get(c.key)!==c||![99801,99901].includes(c.chain))throw Error('Wrong V5 RPC')
-  return pool(c,signal,'index')
- }}
+// Use the existing browser pool. Independent pools were competing for
+// the same provider quota. Only pinned V5 reads may group trader getters.
+function registry(parent,trader){
+ return {get:parent.get,block:parent.block,rpc:parent.rpc,trader}
 }
 module.exports={create,resume,scope,registry}
