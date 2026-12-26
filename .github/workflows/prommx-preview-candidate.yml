@@ -15,6 +15,11 @@ jobs:
           persist-credentials: false
           ref: faa9f969743fa649963d1476c3054531369e558b
           fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: ee30003dfacf106834e651a9423331a62d150f1d
+          path: previous-preview
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -22,7 +27,8 @@ jobs:
       - name: Reproduce the current release and compile the candidate
         run: |
           cp vault/forge-reader.js before-reader.js
-          git restore --source=ee30003dfacf106834e651a9423331a62d150f1d -- dashboard.css vault
+          cp previous-preview/dashboard.css dashboard.css
+          cp -R previous-preview/vault/. vault/
           node vault/bundle-reader.cjs
           node worker/build.cjs > before-preview.js
           git restore -- dashboard.css vault
