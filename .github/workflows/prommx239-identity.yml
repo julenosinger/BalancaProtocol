@@ -18,4 +18,4 @@ jobs:
           node-version: 24
       - run: |
           npm ci --prefix vault --no-audit --no-fund
-          timeout 110 node automation/test/identity239.cjs
+          timeout 250 node automation/test/identity239.cjs

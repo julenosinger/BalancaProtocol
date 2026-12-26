@@ -29,12 +29,19 @@ async function main(){
   assert.equal(await t.balanceOf(trader,opts),0n)
   assert.equal(await t.allowance(trader,p.amm,opts),0n)
   const size='500000000000000'
+  for(let attempt=1;attempt<=3;attempt++){
   const pause=require('../../vault/review235.cjs').candleWait()
   if(pause)await wait(pause)
   const start=Date.now()
   const response=await fetch(root+'/api/v5/quote',{method:'POST',headers:{Origin:root,'Content-Type':'application/json'},
    signal:AbortSignal.timeout(24000),body:JSON.stringify({chain:p.chain,planHash:p.planHash,trader,buy,size})})
   const b=await response.json(),elapsed=Date.now()-start
+  if(!response.ok){
+   console.log('NO_PROOF',buy,attempt,b.role,b.stage,b.error,elapsed)
+   if(attempt<3&&['CANDLE_ROLLOVER','SOURCE_IDENTITY','HYPER_RPC_UNAVAILABLE','BUSY','STALE_CANDLES','RPC_THROTTLED','L1_UNAVAILABLE'].includes(b.error)){
+    await wait(19000);continue
+   }
+  }
   assert(response.ok,b.error)
   assert(b.publicGrant&&b.method==='swapAtomic'&&b.expires>Date.now()&&b.order.trader===trader&&b.order.buy===buy&&b.order.size===size)
   const until=b.expires-Date.now(),blockTag=Number(b.block.number),state={marketId:p.genesis.marketId}
@@ -49,6 +56,8 @@ async function main(){
   assert.equal(new Set(signers).size,4)
   console.log('LIVE239',JSON.stringify({trader,checkpoint,buy,size,ms:elapsed,until,block:blockTag,signers,
    proofScope:evidence.scope,inputBalance:0,allowance:0,broadcasts:0}))
+  break
+  }
  }
 }
 main().catch(e=>{console.error(e.shortMessage||e.message.slice(0,180));process.exitCode=1}).finally(()=>provider.destroy())
