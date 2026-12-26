@@ -38,3 +38,11 @@ O contrato V5 confere msg.sender contra order.trader. Uma EOA que assina a trans
 [Actions 51977358040](https://github.com/julenosinger/BalancaProtocol/actions/runs/51977358040) exercitou 19 cenários da primeira versão, inclusive compras e vendas com 5, 15, 30, 60 e 120 s de decisão antes das novas assinaturas. O avanço de tempo no EVM foi controlado. [Actions 51979153297](https://github.com/julenosinger/BalancaProtocol/actions/runs/51979153297) mediu separadamente a passagem de tempo real no adaptador sem transporte financeiro. Os dois experimentos são distintos.
 
 Não há adaptador, executor ou nova autorização ativados nas redes públicas. Uma aprovação anterior ao AMM não confere nenhuma permissão ao protótipo.
+
+## Evidência final de tempo humano
+
+[Actions 51979153297](https://github.com/julenosinger/BalancaProtocol/actions/runs/51979153297) executou 24 combinações de compra e venda, aprovação e troca, leitura de 0, 5, 15, 30, 60 e 120 segundos no navegador com espera adicional correspondente no adaptador de laboratório. Cada caso registrou uma solicitação, bloqueio de duplicidade e rejeição local. Doze casos exibiram aviso de expiração durante a espera na carteira. Esse exercício de interface com parâmetros locais não avalia inclusão de blockchain.
+
+O ensaio mais recente do adaptador de autorização econômica em [Actions 51979776319](https://github.com/julenosinger/BalancaProtocol/actions/runs/51979776319) abrangeu 24 casos contratuais. O titular fixa rede, verificador, titular, AMM, par e direção, máximo de entrada, mínimo de saída, teto de taxa, destinatário, nonce e prazo. O gasto limitado, cancelamento, devolução de sobra e proteção de repetição foram testados em EVM local. A cadeia real precisaria de uma implantação aprovada, endereços de adaptadores, integração da carteira e uma política segura de execução posterior.
+
+Na versão 21, [Actions 51983378237](https://github.com/julenosinger/BalancaProtocol/actions/runs/51983378237) registrou duas entregas diretas em menos de um segundo, com aproximadamente 11 s de inclusão remanescente. Uma pessoa que leva 15 s para conferir uma transação já aberta na extensão pode ultrapassar o prazo. Essa incompatibilidade com a meta de 60 s impede a classificação de prontidão. Não há garantia de que uma transação entregue seja incluída.

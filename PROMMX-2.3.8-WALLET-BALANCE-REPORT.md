@@ -11,7 +11,7 @@ O painel descartava o snapshot após falha ou vencimento. A leitura de exibiçã
 - 25%, 50% e MAX são calculados com inteiros. O limite de venda considera também o caixa disponível em USDC usando o teto conservador de preço. Compras respeitam saldo, orçamento, disponibilidade de WHYPE e tamanho máximo. A cotação e a simulação ainda podem recusar por mercado, exposição, margem ou gas.
 - Saldo apresentado e autorização financeira têm fontes de validação separadas. A execução usa as leituras fixadas no checkpoint V5, confirma saldo e allowance e repete as verificações de envio. Uma aprovação insuficiente pode exigir zerar a allowance antes da aprovação exata. Nenhuma permissão ilimitada foi adicionada.
 
-## Evidência publicada
+## Evidência publicada na versão 20
 
 [Actions 51979153359](https://github.com/julenosinger/BalancaProtocol/actions/runs/51979153359) abriu as duas redes com adaptadores EIP-1193 de leitura usando RPC real. Após a primeira leitura, o navegador descartou deliberadamente as respostas dos provedores. O teste conferiu o aviso, bloqueio do MAX e recuperação automática. Nenhum saldo foi injetado e o teste não solicitou provas nem transações.
 
@@ -25,3 +25,15 @@ As imagens stale-mainnet, stale-testnet, recovered-mainnet e recovered-testnet d
 ## Mensagens nos dois idiomas
 
 O teste adicional [Actions 51982055277](https://github.com/julenosinger/BalancaProtocol/actions/runs/51982055277) revelou que a última frase do diagnóstico de desvio de oráculo terminava em ponto e o dicionário só tinha a versão sem ponto. A oferta de compra sem profundidade também manteve dois fragmentos em inglês. A versão 21 cobre esses textos, com verificações específicas de tradução e de geometria no navegador.
+
+## Repetição na versão final
+
+[Actions 51984021243](https://github.com/julenosinger/BalancaProtocol/actions/runs/51984021243) repetiu os 72 cenários de interface e as duas interrupções no leitor final. Em uma sessão limpa com locale pt-BR, o aplicativo abriu em inglês. A alternância explícita persistiu. Os dois parâmetros temporários e a troca de rede foram testados sem sobrescrever a escolha. A largura, a ordem dos ativos e a geometria dos cards nas 72 combinações ficaram iguais às da versão 20. A captura do seletor de arquivo passou a ser registrada antes da navegação. O teste continua exigindo foco de teclado, exatamente um evento nativo de Enter e o input de manifesto correto.
+
+| Largura em px | Entrada conectada em px | Saída conectada em px | Entrada desconectada em px | Saída desconectada em px |
+| --- | --- | --- | --- | --- |
+| 1440 | 105.00 | 92.19 | 76.00 | 73.00 |
+| 820 | 102.00 | 92.19 | 73.00 | 73.00 |
+| 390 | 108.00 | 91.52 | 73.00 | 73.00 |
+
+Os valores se referem ao cenário em inglês, tema escuro, Mainnet. A comparação foi por condição equivalente, não entre conectado e desconectado. O foco preservou a borda externa original. O teste interrompeu 9 respostas na Mainnet e 6 na Testnet na versão final. O último saldo foi sinalizado e atualizado automaticamente depois. [Actions 51983153732](https://github.com/julenosinger/BalancaProtocol/actions/runs/51983153732) também confirmou a tradução do texto de profundidade insuficiente em [Testnet · overview](https://prommx-237-preview.julenosinger.workers.dev/?v5=99801&lang=en#testnet/overview).
