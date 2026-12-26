@@ -35,3 +35,11 @@ O código de [automation/live.cjs](https://github.com/julenosinger/BalancaProtoc
 A ativação do cron foi conferida pelo plano de controle. A versão 21, ativada às 17:32:33 UTC, preservou esse agendamento e as dependências privadas. A checagem deve distinguir os dois intervalos de versão. A consulta ao histórico detalhado de logs solicitou reautenticação para leitura. Na entrega, verificar os dados de observação incluídos no pacote. Nenhuma janela incompleta foi contada como 24 horas. A reavaliação foi programada para 27/12/2026 às 15h05 de Brasília.
 
 A SQL original de 72 h produziu um corte parcial de 481 dos 864 intervalos por rede, até 26/12 às 17:05 UTC. A Mainnet teve 466 leituras completas, 15 degradadas e 15 recuperações. A Testnet teve 71 completas e 410 degradadas. Os 383 slots restantes incluem tempo ainda futuro. A observação anterior permanece independente e sem alteração.
+
+## Corte parcial após a publicação
+
+O SELECT das métricas de prova desde 16:59:43 UTC até 17:53:57 UTC de 26/12 registrou 80 produções em 81 solicitações na Mainnet. As recusas foram SOURCE_IDENTITY × 1. Houve 0 recusa(s) STALE_CANDLES no corte. Na versão 21 houve 32 produções em 32 pedidos. A Testnet registrou 0 pedidos no mesmo período. Ausência de pedidos não mede disponibilidade. As rodadas incluem testes desta entrega e não constituem uma amostra aleatória de traders.
+
+Para os registros PRODUCED, a duração interna foi de 5224 ms na mediana, 6657 ms no p95, 7777 ms no p99 e 7777 ms no máximo. O registro SOURCE_IDENTITY é uma recusa válida de identidade. O código pode sinalizá-la por divergências de plano, rede, ativo ou dados observados. A linha do D1 não identifica qual teste específico falhou. Nenhuma assinatura desse conjunto foi aceita como válida.
+
+O monitor anterior registrou 11 amostras Mainnet e 11 Testnet após a publicação inicial. O campo writes dessas amostras somou 0. A informação vem das tabelas operacionais anteriores. As linhas não substituem os eventos de log watch238. A consulta do Cloudflare para esses eventos retornou UNAUTHORIZED por escopo de leitura. O histórico detalhado por signatário, os intervalos sem coleta e os percentis por fonte permanecem sem certificação.
