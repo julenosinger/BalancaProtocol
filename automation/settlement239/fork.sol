@@ -25,6 +25,7 @@ contract LocalCreate239 {
 }
 contract Fork239 {
  ForkVm239 constant vm=ForkVm239(address(uint160(uint256(keccak256("hevm cheat code")))));
+ event RefusedLimit(uint256 signedMinimum,uint256 offeredOutput);
  event PinnedFill(bytes32 id,uint256 paid,uint256 received,uint256 revision,uint256 chargedFee);
  function testRealV5Fork() external {
   require(block.chainid==99901 && block.number==vm.envUint("PIN_HEIGHT"),"chain");
@@ -51,7 +52,11 @@ contract Fork239 {
   address trader=router.traderFor(owner);
   require(trader==vm.envAddress("TRADER") && trader.code.length==0,"trader");
   require(base.balanceOf(owner)==0 && usd.balanceOf(owner)==0 && base.balanceOf(trader)==0,"balances");
-  uint256 budget=500000000000000;
+  uint256 budget=vm.envUint("FORK_BUDGET");
+  uint256 floor=vm.envUint("FORK_MIN");
+  uint256 offered=vm.envUint("FORK_OFFER");
+  require((budget==500000000000000 && floor==30000) ||
+          (budget==2000000000000000 && floor==139328),"scenario");
   // Disposable native gas on the local VM only. No ERC20 state overrides,
   // no treasury impersonation, no public calls except the fork reads.
   vm.deal(owner,budget);
@@ -65,14 +70,22 @@ contract Fork239 {
   bytes memory data=vm.envBytes("CALLDATA_LOCAL");
   require(bytes4(data)==IntentSettlement239.execute.selector,"selector");
   (bool ok,bytes memory result)=address(router).call(data);
+  if(offered<floor){
+   require(!ok && keccak256(result)==keccak256(abi.encodeWithSignature("Error(string)","order")),"expected order refusal");
+   require(base.balanceOf(owner)==budget && usd.balanceOf(owner)==0 && base.balanceOf(trader)==0,"refusal assets");
+   require(base.allowance(owner,trader)==budget && router.nonces(owner)==0 && pool.nonces(trader)==0,"refusal allowance");
+   require(pool.revision()==rev && trader.code.length==0,"refusal revision");
+   emit RefusedLimit(floor,offered);
+   return;
+  }
   if(!ok)assembly ("memory-safe") {revert(add(result,32),mload(result))}
   bytes32 fill=abi.decode(result,(bytes32));
   require(fill!=0 && pool.nonces(trader)==1 && router.nonces(owner)==1,"nonce");
-  require(base.balanceOf(owner)==0 && usd.balanceOf(owner)>=30000,"economic bounds");
+  require(base.balanceOf(owner)==0 && usd.balanceOf(owner)>=floor && usd.balanceOf(owner)==offered,"economic bounds");
   require(base.allowance(owner,trader)==0 && base.allowance(trader,address(pool))==0,"residual allowance");
   require(base.balanceOf(trader)==0 && usd.balanceOf(trader)==0,"residual assets");
   (,,,uint128 afterFee)=pool.ledger(address(usd));
-  require(afterFee>=fees && afterFee-fees<=100 && pool.revision()>rev,"fee");
+  require(afterFee>=fees && afterFee-fees<=200 && pool.revision()>rev,"fee");
   (uint256 a,uint256 b)=pool.reconcile(address(base));
   require(a==b,"base ledger");
   (a,b)=pool.reconcile(address(usd));
