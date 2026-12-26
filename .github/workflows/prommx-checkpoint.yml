@@ -1,0 +1,28 @@
+name: PROMMX post-session finance checkpoint
+on:
+  push:
+    branches: [feature/prommx-2.3.7a-swap-reliability]
+    paths:
+      - '.github/workflows/prommx-checkpoint.yml'
+permissions:
+  contents: read
+concurrency:
+  group: prommx-237a-state
+  cancel-in-progress: false
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      CAPTURE_SWAP: '1'
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+      - run: node automation/test/swap-public-checks.cjs
