@@ -17,7 +17,21 @@ async function run(){
    const page=await br.newPage({viewport:{width:name==='Rabby'?390:1366,height:900}})
    page.setDefaultTimeout(110000)
    let blocked=0,id=0
-   const failures=[],seen=new Set()
+   const failures=[],seen=new Set(),evidence=[]
+   // Preserve the external status of each public historical check. A
+   // divergent wallet projection is deliberate in this suite. A receipt
+   // with a different effective price is not.
+   if(deployed)page.on('response',r=>{
+    const u=new URL(r.url())
+    if(u.origin!==origin||u.pathname!=='/api/v5/fee-receipt')return
+    const i=archive.hashes.indexOf(u.searchParams.get('hash'))
+    evidence.push((async()=>{
+     const row=await r.json().catch(()=>null)
+     const price=row?.effectiveGasPrice
+     return {step:i+1,http:r.status(),feeMatches:typeof price==='string'&&/^0x[0-9a-f]+$/i.test(price)&&
+      i>=0&&BigInt(price)===BigInt(archive.history[i].bill.effectiveWei)}
+    })())
+   })
    page.on('pageerror',e=>failures.push(e.name))
    await page.route('**/*',async route=>{
     const request=route.request(),u=new URL(request.url())
@@ -65,6 +79,15 @@ async function run(){
     await page.click('#review')
     await page.waitForFunction(()=>!document.querySelector('#review').disabled)
     const status=await page.innerText('#status')
+    if(deployed){
+     const rows=await Promise.all(evidence.splice(0))
+     console.log('explorer evidence',name,attempt,JSON.stringify(rows))
+     if(!/All eight transactions finalized/.test(status)){
+      const reason=await page.textContent('#feeRead')
+      console.error('Independent fee verification stopped',reason.split('\\n').filter(s=>/blocked|missing|unavailable/i.test(s)).map(s=>s.slice(-156)).slice(-1))
+     }
+     for(const r of rows)if(r.http===200)assert(r.feeMatches,'Historical explorer fee mismatch at step '+r.step)
+    }
     assert.match(status,/All eight transactions finalized/)
     assert(await page.isDisabled('#confirm'))
     const diag=await page.textContent('#feeRead')
