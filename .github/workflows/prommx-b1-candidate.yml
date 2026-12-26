@@ -120,4 +120,3 @@ jobs:
           wait "$refpid"
           wait "$controlpid"
           python3 automation/test/compare-activity.py "$RUNNER_TEMP/before" "$RUNNER_TEMP/after" "$RUNNER_TEMP/control"
-

@@ -66,6 +66,9 @@ jobs:
           node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
           node --check "$RUNNER_TEMP/preview.mjs"
           sha256sum "$RUNNER_TEMP/preview.mjs"
+          if [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.7b-hackathon-readiness" ]; then
+            echo "26f45d4cad75fced032c4024c72720fa6d2879b7607c925f16502c76fcabd92e  $RUNNER_TEMP/preview.mjs" | sha256sum --check
+          fi
           git diff --check 41bc9c5f689b762ea7753ab20651925eba644c85 HEAD
       - name: Exercise the real Worker fetch runtime
         run: |
