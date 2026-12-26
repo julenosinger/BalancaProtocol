@@ -17,7 +17,8 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --prefix vault --no-audit --no-fund
-      - run: node automation/test/swap-public-checks.cjs
+      - name: Public balances, V5 reserves, margins, permissions and network separation
+        run: node automation/test/swap-public-checks.cjs
       - if: always()
         run: |
           node automation/v5/derive.cjs
