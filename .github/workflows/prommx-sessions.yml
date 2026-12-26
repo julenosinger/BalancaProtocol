@@ -28,7 +28,10 @@ jobs:
           npm ci --prefix vault --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+      - name: Exercise scoped continuation and double-click prevention with the past approval
+        run: node automation/test/approval-replay.browser.cjs
       - name: Verify expiry, account change, chart height and Testnet pause
+        if: always()
         run: node automation/test/swap-session.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()

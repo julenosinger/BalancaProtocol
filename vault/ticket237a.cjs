@@ -35,7 +35,7 @@ function approval(s,who,payment,required,w,detail){
  p.detail['Required for this swap']=fmt(required,token.dp)+' '+token.symbol
  p.detail['Trade']=w.allowance>0n?
   'Reset allowance to zero only. This amount is above your current allowance. Use a smaller amount to keep the current approval, or review a new exact approval after the reset.':
-  'Approval only. Keep the amount unchanged and review the swap separately.'
+  'Approval only. After confirmation the swap is prepared for a separate review.'
  return p
 }
 async function checkAllowance(s,p){
@@ -103,9 +103,12 @@ async function confirmApproval({p,who,payment,valid,load,view,progress,clock=Dat
 // Rechecking the exact, still fresh calldata avoids burning a whole round
 // for an immediate confirmation. Dispatch still performs latest eth_call,
 // nonce, fees, balance, canonical block, service and account checks.
+function remaining(p,now=Date.now()){
+ return Math.min(p.until,p.proof.expires,p.block.time+15000)-now
+}
 function ready(p,now=Date.now()){
  return p?.kind==='swap'&&!!p.proof&&R.current(p,now)&&
-  Math.min(p.until,p.proof.expires,p.block.time+15000)>now+2800&&R.inclusionHeadroom(p,now)>8000
+  remaining(p,now)>2800&&R.inclusionHeadroom(p,now)>8000
 }
 function reusable(ticket,key,now=Date.now()){
  return !!ticket&&ticket.key===key&&ticket.until>now+5000&&ticket.proof.expires>now+5000&&
@@ -115,7 +118,7 @@ function reusable(ticket,key,now=Date.now()){
 // revisions, use a stale balance or start a second signature round on top
 // of an unexpired reservation.
 async function collect({s,who,payment,previous,read,valid,signal,progress,view,save,
- fetchProof=A.requestOrder,trade=A.checkOrder}){
+ fetchProof=A.requestOrder,trade=A.checkOrder,measure=(_stage,f)=>f()}){
  checkMarket(s,payment,view())
  const {buy,size}=payment,key=scope(s,who,payment)
  let proof
@@ -137,11 +140,11 @@ async function collect({s,who,payment,previous,read,valid,signal,progress,view,s
   let signed,next
   start()
   try{
-   signed=await fetchProof(s,who,buy,size,signal,index=>{
+   signed=await measure('proofs',()=>fetchProof(s,who,buy,size,signal,index=>{
     if(!index)return
     progress('Retrying V5 evidence · renewing the matching RPC snapshot…')
     start()
-   })
+   }))
    const result=await check
    if(result.error)throw result.error
    next=result.state
@@ -154,7 +157,7 @@ async function collect({s,who,payment,previous,read,valid,signal,progress,view,s
  }
  ensure(valid(),'Selection changed.')
  progress('Verifying signatures, balance and exact token allowance…')
- const q=await trade(s,who,buy,size,proof)
+ const q=await measure('verifyProofs',()=>trade(s,who,buy,size,proof))
  const unspent=pay.bound(payment,q)
  ensure(valid()&&q.until>Date.now(),'Quote expired. Request a fresh quote.')
  if(buy)Object.assign(q.detail,{'Maximum budget':fmt(payment.budget,6)+' USDC','Not spent':fmt(unspent,6)+' USDC'})
@@ -169,4 +172,4 @@ function summary(s,q,simulation){
   detail:{...q.detail,'Balance after swap':q.w.balance>=q.required?fmt(q.w.balance-q.required,q.v.dp)+' '+q.v.symbol:'Insufficient balance',
    'Network fee':simulation?fmt(simulation.fees?BigInt(simulation.fees.expectedWei):BigInt(simulation.price)*BigInt(simulation.gas))+' HYPE':'Requires balance and approval'}}
 }
-module.exports={confirmApproval,simulateApproval,checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}
+module.exports={remaining,confirmApproval,simulateApproval,checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}

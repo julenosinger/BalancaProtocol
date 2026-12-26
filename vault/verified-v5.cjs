@@ -19,11 +19,17 @@ function deploymentEvents(p,hashes,records){
   body:JSON.stringify({utc:r.utc,fields:{chain:p.chain,nonce:p.actions[i].nonce,feeWei:r.bill.feeWei,
    gasPolicy:r.bill.compliance,exceptions:r.bill.deviations,events:r.events}})})).reverse()
 }
+// The compiler artifact is pinned. Only parsed ABIs are shared across reads.
+const interfaces=new WeakMap()
+function abiFor(art){
+ if(!interfaces.has(art))interfaces.set(art,{A:new Interface(art.AtomicAMM.abi),H:new Interface(art.AtomicMandate.abi)})
+ return interfaces.get(art)
+}
 async function open(registry,c,signal,m){
  const {plan:p,art,hashes}=m
  check(p.chain===c.chain&&c.key===p.network&&c.wrapped===p.tokens[0]&&c.usdc===p.tokens[1],'Wrong V5 network.')
  const raw=registry.rpc(c,signal,undefined,'verify'),b=await registry.block(c,raw)
- const A=new Interface(art.AtomicAMM.abi),H=new Interface(art.AtomicMandate.abi)
+ const {A,H}=abiFor(art)
  const call=grouped(raw,A,H,{...p,base:c.wrapped,usd:c.usdc})
  const read=(addr,i)=>(name,args=[])=>call('eth_call',[{to:addr,data:i.encodeFunctionData(name,args)},b.tag]).then(x=>i.decodeFunctionResult(name,x))
  const contract=(address,iface)=>({address,iface,read:read(address,iface),values:{}})

@@ -59,21 +59,38 @@ function amounts(wallet,buy,text,quote,now=Date.now()){
   signed:!!match,fee:match?quote.fee:null,base:buy?live?.base?.balance:balance,
   quote:buy?balance:live?.quote?.balance,native:live?.native}
 }
+function portion(buy,balance,view,percent,now=Date.now()){
+ ensure([25,50,100].includes(percent),'Invalid percentage.')
+ const cap=maximum(buy,balance,view,now)
+ if(!cap)return 0n
+ // Percentage of spendable wallet balance, capped at the executable size.
+ const n=min(balance*BigInt(percent)/100n,cap)
+ if(!n||buy&&n*10000n/(10000n+view.market.fee)<=1n)return 0n
+ return n
+}
 function mount(get){
  const $=id=>document.getElementById(id)
  const pt=new URLSearchParams(location.search).get('lang')==='pt'
  const t=(en,br)=>pt?br:en
  const root=document.createElement('div')
  root.id='deskWallet';root.hidden=true
- root.innerHTML='<div><strong></strong><button type="button" class="plain" id="swapConnect"></button><button type="button" class="plain" id="swapMax">MAX</button></div><dl></dl>'
- const button=root.querySelector('#swapMax'),connect=root.querySelector('#swapConnect')
- const label=root.querySelector('strong'),list=root.querySelector('dl')
- const fields={}
- for(const id of ['WHYPE','USDC','HYPE','allowance','remaining','fee']){
-  const dt=document.createElement('dt'),dd=document.createElement('dd')
-  dd.id='swapWallet'+id
-  list.append(dt,dd);fields[id]={dt,dd}
- }
+ root.innerHTML='<button type="button" class="plain" id="swapConnect"></button><div id="swapGasLine"><span></span> <b id="swapWalletHYPE"></b> · <span></span> <b id="swapWalletfee"></b></div><small id="swapAfter"></small>'
+ const connect=root.querySelector('#swapConnect'),gas=root.querySelector('#swapGasLine'),after=root.querySelector('#swapAfter')
+ const buttons=document.createElement('span')
+ buttons.className='swapParts'
+ buttons.innerHTML=[25,50,100].map(n=>'<button type="button" data-part="'+n+'" id="swap'+(n===100?'Max':n)+'">'+(n===100?'MAX':n+'%')+'</button>').join('')
+ const lines=['WHYPE','USDC'].map(symbol=>{
+  const node=document.createElement('div')
+  node.className='swapInline'
+  node.innerHTML='<span>'+t('Balance','Saldo')+' <b id="swapWallet'+symbol+'"></b> '+symbol+'</span>'
+  return node
+ })
+ const receive=document.createElement('div')
+ receive.id='tradeReceive'
+ receive.innerHTML='<small></small><output></output>'
+ const tradeInput=$('forgeSize').parentElement
+ const tradeOutput=receive.querySelector('output')
+ const place=(node,parent)=>{if(node.parentNode!==parent)parent.append(node)}
  let key,controller,reading,wallet,quote,due=0
  const scope=()=>{
   const x=get()
@@ -89,25 +106,36 @@ function mount(get){
   const v=amounts(wallet,buy,text,quote,now)
   const dp=buy?6:18,symbol=buy?'USDC':'WHYPE'
   const missing=reading?t('Checking…','Consultando…'):t('Unavailable','Indisponível')
-  const row=(name,title,value)=>{
-   put(fields[name].dt,title);put(fields[name].dd,value)
-  }
   const value=(n,d)=>n==null?missing:fmt(n,d)
-  list.hidden=!owner;button.hidden=!owner;connect.hidden=!!owner
+  const input=lines[buy?1:0],output=lines[buy?0:1]
+  if(x.home){
+   place(lines[0],$('baseBox'));place(lines[1],$('quoteBox'))
+  }else{
+   if(tradeInput.nextElementSibling!==input)tradeInput.after(input)
+   if(input.nextElementSibling!==receive)input.after(receive)
+   place(output,receive)
+   put(receive.querySelector('small'),t('You receive','Você recebe')+' · '+(buy?'WHYPE':'USDC'))
+   put(tradeOutput,$('deskReceive').textContent)
+  }
+  place(buttons,input)
+  for(const line of lines)line.hidden=!owner
+  connect.hidden=!!owner;gas.hidden=after.hidden=!owner
   put(connect,$('accountMenu').classList.contains('wrong')?t('Switch network','Trocar rede'):t('Connect wallet','Conectar carteira'))
-  put(label,t('Wallet','Carteira')+(owner?' · '+owner.slice(0,6)+'…'+owner.slice(-4):''))
-  label.title=owner||''
   if(!owner)return
-  row('WHYPE','WHYPE',value(v.base,18));row('USDC','USDC',value(v.quote,6))
-  row('HYPE',t('HYPE for gas','HYPE para gas'),value(v.native,18))
-  row('allowance',t('Approved','Autorizado')+' · '+symbol,value(v.allowance,dp))
-  row('remaining',(buy&&!v.signed?t('After budget','Após orçamento'):t('After swap','Após swap'))+' · '+symbol,
-   v.remaining!=null?fmt(v.remaining,dp):v.balance!=null&&v.cost>v.balance?t('Insufficient balance','Saldo insuficiente'):'—')
-  row('fee',t('Estimated gas','Gas estimado')+' · HYPE',v.fee!=null?fmt(v.fee,18):t('After simulation','Após simulação'))
-  let n=0n
-  try{if(view?.chain===x.c.chain)n=maximum(buy,v.balance,view,now)}catch{}
-  button.disabled=busy||!n
-  button.title=t('Use wallet balance up to the market size cap','Usar saldo até o limite de tamanho do mercado')
+  put($('swapWalletWHYPE'),value(v.base,18));put($('swapWalletUSDC'),value(v.quote,6))
+  put(gas.firstElementChild,t('Gas balance','Saldo para gas'))
+  put($('swapWalletHYPE'),value(v.native,18)+' HYPE')
+  put(gas.querySelectorAll('span')[1],t('Est. fee','Taxa est.'))
+  put($('swapWalletfee'),v.fee!=null?fmt(v.fee,18)+' HYPE':t('After simulation','Após simulação'))
+  after.hidden=!text
+  put(after,(buy&&!v.signed?t('After budget','Após orçamento'):t('After swap','Após swap'))+' · '+
+   (v.remaining!=null?fmt(v.remaining,dp)+' '+symbol:v.balance!=null&&v.cost>v.balance?t('Insufficient balance','Saldo insuficiente'):'—'))
+  for(const button of buttons.children){
+   let n=0n
+   try{if(view?.chain===x.c.chain)n=portion(buy,v.balance,view,+button.dataset.part,now)}catch{}
+   button.disabled=busy||!n
+   button.title=n?fmt(n,dp)+' '+symbol:t('Waiting for available balance and market','Aguardando saldo e mercado disponíveis')
+  }
  }
  function clear(){
   controller?.abort()
@@ -118,13 +146,17 @@ function mount(get){
   $('deskWorkspace').toggleAttribute('data-atomic',!!x?.home)
   root.hidden=!x
   if(key!==x?.key){clear();key=x?.key}
-  if(!x)return
-  if(x.home){if(root.parentElement!==$('deskSwapPreview'))$('deskSwapPreview').querySelector('.row').after(root)}
-  else if(root.parentElement!==$('swapPreview'))$('swapPreview').querySelector('h3').after(root)
-  if(x.owner&&!reading&&!x.busy&&Date.now()>=due&&!document.hidden){
+  receive.hidden=!x||x.home
+  if(!x){for(const line of lines)line.remove();receive.remove();return}
+  if(x.home){
+   receive.remove()
+   const last=$($('forgeDirection').value==='buy'?'baseBox':'quoteBox')
+   if(last.nextElementSibling!==root)last.after(root)
+  }else if(root.parentElement!==$('swapPreview'))$('swapPreview').append(root)
+  if(x.owner&&!reading&&Date.now()>=due&&!document.hidden){
    controller=new AbortController()
    const {signal}=controller
-   reading=snapshot(ChainRegistry,x.c,x.owner,signal).then(data=>{
+   reading=snapshot(require('./swap-flow.cjs').registry(ChainRegistry),x.c,x.owner,signal).then(data=>{
     if(signal.aborted)return
     wallet=data
     due=Date.now()+([data.native,data.base,data.quote].some(v=>v==null)?4000:9500)
@@ -136,12 +168,12 @@ function mount(get){
   paint()
  }
  connect.onclick=()=>$('lpConnect').click()
- button.onclick=()=>{
+ for(const button of buttons.children)button.onclick=()=>{
   const x=scope()
   if(!x?.owner||key!==x.key||x.busy)return
   try{
    const v=amounts(wallet,x.buy,x.text,quote)
-   const n=x.view?.chain===x.c.chain?maximum(x.buy,v.balance,x.view):0n
+   const n=x.view?.chain===x.c.chain?portion(x.buy,v.balance,x.view,+button.dataset.part):0n
    if(n>0n){
     x.input.value=fmt(n,x.buy?6:18)
     x.input.dispatchEvent(new Event('input',{bubbles:true}))
@@ -157,4 +189,4 @@ function mount(get){
  }
  return {sync,show,reset:()=>{clear();sync()},edited:()=>{quote=null;queueMicrotask(paint)}}
 }
-module.exports={mount,maximum,amounts,snapshot}
+module.exports={mount,portion,maximum,amounts,snapshot}

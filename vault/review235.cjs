@@ -49,16 +49,21 @@ function delay(ms,signal){
 }
 // Retry the identical request for evidence only. Never wrap wallet calls,
 // failed policy checks, the simulator or a transaction transport in this loop.
-async function requestProof(position,body,signal,request=fetch,wait=delay,onAttempt){
+async function requestProof(position,body,signal,request=fetch,wait=delay,onAttempt,interactive=false){
+ // The swap coordinator reserves a nonce. A timed-out request may still
+ // be running. Never start another one after an ambiguous timeout.
+ const swapDeadline=position?Infinity:Date.now()+20000
  for(let i=0;;i++){
   signal.throwIfAborted()
+  if(Date.now()>=swapDeadline)throw Error('Quote timed out. No wallet request. Review again.')
   onAttempt?.(i)
   let r
   try{r=await request(position?'/api/v5/reconcile':'/api/v5/quote',{method:'POST',headers:{'Content-Type':'application/json'},
-   credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(40000)]),body})}
+   credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(position?40000:Math.max(1,Math.min(14500,swapDeadline-Date.now())))]),body})}
   catch(e){
+   if(!position&&e.name==='TimeoutError')throw Error('V5 quote timed out. No wallet request. Check again after the current round.')
    if(i||signal.aborted||!['TypeError','TimeoutError'].includes(e.name))throw e
-   await wait(2500,signal)
+   await wait(position?2500:650,signal)
    continue
   }
   const x=await r.json()
@@ -66,9 +71,9 @@ async function requestProof(position,body,signal,request=fetch,wait=delay,onAtte
   const retryable=['STALE_READING','STALE_OBSERVATION','ROUND_EXPIRED','BUSY','EXPIRED','UNORDERED',
    'L1_PRICE_CHANGED','STALE_CANDLES','RPC_UNAVAILABLE','RPC_THROTTLED','HYPER_RPC_UNAVAILABLE','STALE_BLOCK','STALE_SOURCE'].includes(x.error)||
    /^RPC_(KINETIQ|PUBLICNODE)_(FINALITY|CHAIN|CODE|BLOCK|CALL)_(UNAVAILABLE|THROTTLED|TIMEOUT)$/.test(x.error)
-  if(i>=2||!(r.status===409&&retryable||r.status===429&&x.error==='BUSY'))
+  if(i>=(interactive?1:2)||!(r.status===409&&retryable||r.status===429&&x.error==='BUSY'))
    throw Error(position&&x.error==='OWNER_AUTHORIZATION_REQUIRED'?'V5 · A position permit for this wallet is required. Check its expiry.':explain(x))
-  await wait(i===0?2500:5000,signal)
+  await wait(!interactive?(i===0?2500:5000):x.error==='BUSY'?2500:800,signal)
  }
 }
 function explain(x){

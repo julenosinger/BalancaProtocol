@@ -257,8 +257,11 @@ function mount(checkQuote){
    $('forgeDirection').value=buy?'buy':'sell'
    $('forgeSize').parentNode.firstChild.textContent=buy?'USDC maximum ':'WHYPE amount '
   }else $('forgeSize').parentNode.firstChild.textContent='WHYPE amount '
-  put('baseSide',buy?'You receive':'You pay')
-  put('quoteSide',buy?'You pay':'You receive')
+  const pt=projection?.atomic&&new URLSearchParams(location.search).get('lang')==='pt'
+  const pay=pt?'Você paga':'You pay',receive=pt?'Você recebe':'You receive'
+  put('baseSide',buy?receive:pay)
+  put('quoteSide',buy?pay:receive)
+  put('deskReview',pt?'Revisar swap':'Review swap')
   const arrow=$('deskDownArrow')
   const first=$(buy?'quoteBox':'baseBox'),last=$(buy?'baseBox':'quoteBox')
   if(arrow.previousElementSibling!==first||arrow.nextElementSibling!==last){arrow.before(first);arrow.after(last)}

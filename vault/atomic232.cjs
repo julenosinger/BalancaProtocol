@@ -17,7 +17,21 @@ function selected(c){
  return mode===null&&c.chain===99901&&/^https?:$/.test(location.protocol)
 }
 const cache=new Map()
+const loading=new Map()
 async function release(c,signal){
+ signal?.throwIfAborted()
+ if(cache.has(c.chain))return cache.get(c.chain)
+ // One immutable compiler and pinned plan per chain. A cancelled consumer
+ // cannot poison the next one or cancel a concurrent reader.
+ if(!loading.has(c.chain)){
+  const task=loadRelease(c,AbortSignal.timeout(15000)).finally(()=>loading.delete(c.chain))
+  loading.set(c.chain,task)
+ }
+ const result=await loading.get(c.chain)
+ signal?.throwIfAborted()
+ return result
+}
+async function loadRelease(c,signal){
  if(cache.has(c.chain))return cache.get(c.chain)
  const {input,price,hashes,history,finalized}=record(c.chain)
  const url='/v5/compiler.json'
@@ -69,7 +83,7 @@ async function requestOrder(s,trader,buy,size,signal,onAttempt){
  check(!s.paused,'V5 · Market paused.')
  check(buy?s.base.available>=size:s.quote.available>0n,buy?'V5 · Insufficient WHYPE reserve.':'V5 · Insufficient USDC reserve.')
  const x=await require('./review235.cjs').requestProof(false,JSON.stringify({
-  chain:s.c.chain,planHash:s.plan.planHash,trader,buy,size:String(size)}),signal,undefined,undefined,onAttempt)
+  chain:s.c.chain,planHash:s.plan.planHash,trader,buy,size:String(size)}),signal,undefined,undefined,onAttempt,true)
  check(x.method==='swapAtomic'&&x.planHash===s.plan.planHash&&x.chain===s.c.chain&&Number.isSafeInteger(x.expires)&&
   x.expires>Date.now()+1500&&/^0x[0-9a-f]{1,16}$/.test(x.block?.number),'V5 proof expired or changed.')
  return x
