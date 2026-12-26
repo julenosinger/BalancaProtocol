@@ -92,14 +92,28 @@ async function smoke(l){
   const packet={intent:i,signature:signed}
   const row=await relay.add(packet)
   assert.deepEqual(await relay.add(packet),row)
+  // Drop the RPC reply AFTER Anvil accepted the bytes. Recovery must use
+  // the durable hash even if the service did not see a successful response.
+  const send=l.primary.send.bind(l.primary)
+  let submissions=0
+  l.primary.send=async(method,args)=>{
+   const result=await send(method,args)
+   if(method==='eth_sendRawTransaction'){
+    submissions++
+    if(buy)throw Object.assign(Error('TIMEOUT'),{code:'TIMEOUT'})
+   }
+   return result
+  }
   await Promise.all([relay.tick(),relay.tick()])
   const pending=relay.status(row.id)
   console.log('LOCAL_STATUS',JSON.stringify(pending))
-  assert.equal(pending.stage,'PENDING')
+  assert.equal(pending.stage,buy?'UNCERTAIN':'PENDING')
   await mine()
   const recovered=l.open()
   const done=await recovered.tick()
   recovered.close()
+  assert.equal(submissions,1)
+  l.primary.send=send
   console.log('LOCAL_RECEIPT',JSON.stringify(done))
   assert.equal(done.stage,'FINALIZED')
   assert.equal(await token.allowance(owner,trader),0n)

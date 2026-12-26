@@ -21,6 +21,18 @@ async function run(){
    try{return await api.perform(ctx,quote,TxReview,buy)}
    finally{providers.forEach(p=>p.destroy())}
   }`,resolveDir:require('node:path').resolve('vault')},bundle:true,write:false,platform:'browser'})
+ const server=require('node:http').createServer(require('../settlement239/service.cjs').handler(l.relay,'https://test.invalid'))
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+ const api='http://127.0.0.1:'+server.address().port
+ const request=async(path,packet)=>{
+  const r=await fetch(api+path,{headers:{Origin:'https://test.invalid','Content-Type':'application/json'},
+    ...(packet?{method:'POST',body:JSON.stringify(packet)}:{})})
+  const row=await r.json()
+  assert.equal(r.status,packet?202:200,JSON.stringify(row))
+  assert(!JSON.stringify(row).includes('signature'))
+  return row
+ }
+ assert.equal((await request('/health')).chain,c.chain)
  const seen=[],results=[]
  let running=false,failure
  const timer=setInterval(async()=>{
@@ -82,12 +94,13 @@ async function run(){
    })
    await page.exposeFunction('add239',async packet=>{
     assert(authorized&&packet.intent.owner===owner)
-    const row=await l.relay.add(packet)
+    const row=await request('/intent',packet)
+    assert.equal((await request('/intent',packet)).id,row.id)
     submitted=Date.now();seen.push(owner)
     assert.equal(row.id,encode(c,packet.intent).digest)
     return row
    })
-   await page.exposeFunction('status239',id=>l.relay.status(id))
+   await page.exposeFunction('status239',id=>request('/intent/'+id))
    await page.exposeFunction('refresh239',r=>{refresh.push(r.stage)})
    await page.addScriptTag({path:'review.js'})
    await page.addScriptTag({content:ui.outputFiles[0].text})
@@ -136,6 +149,6 @@ async function run(){
    assert.equal(actual,tracked)
   }
   console.log('PASS239',c.chain,results.length,'settled locally, both ledgers reconciled')
- }finally{clearInterval(timer);await browser.close();await l.close()}
+ }finally{clearInterval(timer);server.close();await browser.close();await l.close()}
 }
 run().catch(e=>{console.error(e.message.slice(0,520),e.stack.split('\n').slice(1,5).map(s=>s.slice(0,140)));process.exit(1)})

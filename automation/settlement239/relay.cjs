@@ -46,9 +46,11 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   const head=await primary.getBlock('latest')
   check(head&&Math.abs(clock()-head.timestamp*1000)<15000,'STALE_BLOCK')
   const blockTag=head.number
-  const [networkId,code,implementation,market,confirmed,impl]=await Promise.all([
+  const [networkId,code,implementation,market,confirmed,impl,otherId,canonical,verified]=await Promise.all([
    primary.send('eth_chainId',[]),primary.getCode(c.router,blockTag),router.implementation({blockTag}),
-   router.pool({blockTag}),router.validate(i,signature,{blockTag}),primary.getCode(c.implementation,blockTag)])
+   router.pool({blockTag}),router.validate(i,signature,{blockTag}),primary.getCode(c.implementation,blockTag),
+   audit.send('eth_chainId',[]),audit.getBlock(blockTag),router.connect(audit).validate(i,signature,{blockTag})])
+  check(Number(otherId)===c.chain&&canonical?.hash===head.hash&&verified===id,'STATE_CHANGED')
   check(Number(networkId)===c.chain&&market===c.amm&&implementation===c.implementation&&E.keccak256(code)===c.codeHash&&
    E.keccak256(impl)===c.implementationHash&&confirmed===id,'RELEASE')
   return head
@@ -68,6 +70,13 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   if(old&&old.id!==id&&Number(JSON.parse(old.packet).intent.expires)<(await primary.getBlock('finalized')).timestamp){
    db.prepare("UPDATE queue SET stage='EXPIRED',nonce=NULL WHERE id=? AND hash IS NULL AND stage!='PREPARING'").run(old.id)
   }
+  // A reverted attempt can still be filled by another submitter until expiry.
+  // Keep its receipt, but release the queue's uniqueness slot after final expiry.
+  const failed=db.prepare("SELECT id,packet FROM queue WHERE network=? AND owner=? AND nonce=? AND stage='REVERTED'").get(network,i.owner,i.nonce)
+  if(failed&&Number(JSON.parse(failed.packet).intent.expires)<(await primary.getBlock('finalized')).timestamp)
+   db.prepare("UPDATE queue SET nonce=NULL WHERE id=? AND stage='REVERTED'").run(failed.id)
+  if(row(id))return status(id)
+  check(health().queue.filter(x=>['QUEUED','PREPARING','PENDING','UNCERTAIN'].includes(x.stage)).reduce((s,x)=>s+x.n,0)<64,'CAPACITY')
   db.prepare('INSERT OR IGNORE INTO queue VALUES(?,?,?,?,?,?,NULL,0,?,?)').run(id,network,i.owner,i.nonce,
    JSON.stringify({intent:i,signature}),'QUEUED',clock(),'{}')
   check(row(id),'NONCE_CONFLICT')
@@ -95,7 +104,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   if(x.hash)return reconcile(x)
   const {intent:i,signature}=JSON.parse(x.packet),start=clock()
   try{
-   if(start+20000>=Number(i.expires)*1000){update(x.id,'EXPIRED');return}
+   if(start+20000>=Number(i.expires)*1000){update(x.id,'REFUSED',{reason:'SHORT_WINDOW'});return}
    // Source observations include publication lag. Do not request a signed
    // order while the latest closed observation predates authorization.
    const opening=(Number(i.validAfter)+2)*1000
@@ -123,7 +132,8 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    const data=router.interface.encodeFunctionData('execute',[i,signature,b.order,b.pair,b.prices,b.signatures])
    const call={from:addr,to:c.router,value:0n,data}
    // Both calls execute all four independent V5 signature and accounting checks.
-   const [out,estimate]=await Promise.all([primary.call(call),primary.estimateGas(call)])
+   const [out,estimate,second]=await Promise.all([primary.call(call),primary.estimateGas(call),audit.call(call)])
+   check(second===out,'STATE_CHANGED')
    const gasLimit=(estimate*115n+99n)/100n
    check(E.isHexString(out,32)&&gasLimit<=BigInt(c.gasCap),'SIMULATION')
    const tx=E.Transaction.from({type:2,chainId:c.chain,nonce,gasLimit,maxFeePerGas:fees.maxFeePerGas,
@@ -133,7 +143,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
     maxFeePerGas:tx.maxFeePerGas,maxPriorityFeePerGas:tx.maxPriorityFeePerGas,to:c.router,data,value:0n})
    const signed=E.Transaction.from(raw)
    check(signed.unsignedHash===tx.unsignedHash&&signed.from===addr,'SIGNER')
-   check(timeLeft(),'EXPIRED_PROOF')
+   check(timeLeft()&&clock()+3000<Number(i.expires)*1000,'EXPIRED_PROOF')
    // Persist BEFORE handing bytes to the provider. Never re-submit a reserved
    // transaction, even if the process dies before the RPC returns.
    update(x.id,'UNCERTAIN',{nonce,proofMs:clock()-t,ms:clock()-start},0,signed.hash)
