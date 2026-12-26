@@ -1,0 +1,22 @@
+name: PROMMX 239 Mainnet wallet handoff
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-handoff.yml', 'automation/activation239/gate.mjs', 'automation/activation239/client.mjs', 'automation/activation239/read.mjs', 'automation/activation239/envelope.mjs', 'automation/activation239/build-gate.cjs']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/activation239/build-gate.cjs
