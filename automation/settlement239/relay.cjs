@@ -54,12 +54,20 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   return head
  }
  let busy=false
+ const health=()=>({chain:c.chain,router:c.router,busy,queue:db.prepare(
+  'SELECT stage,count(*) n,min(due) oldest FROM queue WHERE network=? GROUP BY stage').all(network)})
  const add=async packet=>{
   const {intent:i,signature}=packet,id=verify(c,packet,Math.floor(clock()/1000))
   if(row(id))return status(id)
   check(typeof signature==='string'&&i.executorFee===String(c.executorFee),'FEE_POLICY')
   check(db.prepare("SELECT count(*) n FROM queue WHERE network=? AND stage IN ('QUEUED','PREPARING','PENDING','UNCERTAIN')").get(network).n<64,'CAPACITY')
   await ready(i,signature,id)
+  // Retire only a previous unbroadcast nonce after the chain has passed
+  // its signed expiry. Keep the history keyed by digest.
+  const old=db.prepare('SELECT id,packet FROM queue WHERE network=? AND owner=? AND nonce=? AND hash IS NULL').get(network,i.owner,i.nonce)
+  if(old&&old.id!==id&&Number(JSON.parse(old.packet).intent.expires)<(await primary.getBlock('finalized')).timestamp){
+   db.prepare("UPDATE queue SET stage='EXPIRED',nonce=NULL WHERE id=? AND hash IS NULL AND stage!='PREPARING'").run(old.id)
+  }
   db.prepare('INSERT OR IGNORE INTO queue VALUES(?,?,?,?,?,?,NULL,0,?,?)').run(id,network,i.owner,i.nonce,
    JSON.stringify({intent:i,signature}),'QUEUED',clock(),'{}')
   check(row(id),'NONCE_CONFLICT')
@@ -154,6 +162,6 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    return status(x.id)
   }finally{busy=false}
  }
- return {add,status,tick,close:()=>db.close()}
+ return {add,status,tick,health,close:()=>db.close()}
 }
 module.exports={create,verifyEvents,terminal}
