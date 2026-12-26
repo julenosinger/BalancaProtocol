@@ -75,10 +75,18 @@ async function check(direction,trader,amount,surface){
   await page.waitForFunction(()=>['txConfirm','txCancel'].some(id=>document.getElementById(id).offsetWidth>0))
   assert(await page.isVisible('#txConfirm'),'Wallet review did not open')
   await trace('review')
+  const captureModal=async state=>{
+   const image=await page.locator('#txReview').screenshot({type:'jpeg',quality:76,animations:'disabled'})
+   const file='after-'+surface+'-'+direction+'-'+state
+   const data=image.toString('base64')
+   for(let i=0;i<data.length;i+=3500)console.log('FRAME',file,i,data.slice(i,i+3500))
+  }
+  await captureModal('review')
   let review=await page.innerText('#txReview')
   assert(orders.length&&orders.every(o=>o.signatures===4&&o.buy===buy&&o.trader.toLowerCase()===trader.toLowerCase()))
   assert.match(review,/Review · (18[0]|17\d|60|59)s/)
   assert.match(review,/Passed · eth_call/)
+  if(!buy)assert.match(review,/Review · (180|17\d)s/)
   assert.deepEqual(await page.evaluate(()=>window.calls),[])
   if(!buy)assert.match(review,/\nSwap\n/,'An approved sale must go directly to the swap review')
   for(let revision=0;revision<3;revision++){
@@ -118,6 +126,7 @@ async function check(direction,trader,amount,surface){
   }
   await page.waitForFunction(()=>document.getElementById('txReview').textContent.includes('nothing sent'))
   await shot('rejected')
+  await captureModal('rejection')
   await page.click('#txCancel')
   await page.waitForTimeout(200)
   assert.equal((await page.evaluate(()=>window.calls)).length,1)

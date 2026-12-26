@@ -139,7 +139,22 @@ async function read(){
    assert.equal(+await raw('eth_chainId'),99801)
    const b=await raw('eth_getBlockByNumber','latest',false)
    const paused=a.decodeFunctionResult('paused',await raw('eth_call',{to:testnet.amm,data:a.encodeFunctionData('paused')},b.number))[0]
-   print('testnet',{amm:testnet.amm,block:+b.number,paused})
+   const tokens=[]
+   const read=async(iface,to,method,...params)=>iface.decodeFunctionResult(method,await raw('eth_call',{to,data:iface.encodeFunctionData(method,params)},b.number))[0]
+   for(const token of testnet.tokens){
+    const [dp,reserve,balance,allowance]=await Promise.all([
+     read(erc,token,'decimals'),read(a,testnet.amm,'ledger',token),
+     read(erc,token,'balanceOf',testnet.roles.treasury),
+     read(erc,token,'allowance',testnet.roles.treasury,testnet.amm)
+    ])
+    tokens.push({token,dp,reserve,balance,allowance})
+   }
+   assert.deepEqual(tokens.map(x=>Number(x.dp)),[18,6])
+   const minMargin=await read(m,testnet.mandate,'minMargin')
+   const operator=await read(m,testnet.mandate,'operator')
+   const native=BigInt(await raw('eth_getBalance',testnet.roles.treasury,b.number))
+   assert.equal((await raw('eth_getBlockByNumber',b.number,false)).hash,b.hash)
+   print('testnet',{chain:99801,amm:testnet.amm,owner:testnet.roles.treasury,block:+b.number,hash:b.hash,paused,tokens,minMargin,operator,native})
   }),
   run('funding',async()=>print('funding',await http(root+'/api/v5/funding?network=mainnet'))),
   run('quorum',async()=>{const x=await http(root+'/api/v5/quorum?network=mainnet');print('quorum',{chain:x.chain,mode:x.mode,ready:x.ready,enabled:x.marketPolicy?.enabled,members:x.members})})
