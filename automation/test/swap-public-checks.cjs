@@ -22,8 +22,15 @@ async function http(url,body){
 function rpc(url){
  let n=0
  return async(method,...params)=>{
-  assert(['eth_chainId','eth_getBalance','eth_getBlockByNumber','eth_getTransactionByHash','eth_getTransactionReceipt','eth_call','eth_getCode'].includes(method))
-  const id=++n,r=await http(url,{method,params,jsonrpc:'2.0',id})
+  assert(['eth_chainId','eth_getBalance','eth_getBlockByNumber','eth_getTransactionByHash','eth_getTransactionReceipt','eth_call','eth_getCode','eth_getLogs'].includes(method))
+  const id=++n
+  let r
+  for(let i=0;i<4;i++){
+   try{r=await http(url,{method,params,jsonrpc:'2.0',id})
+    if(![-32017,-32005].includes(r.error?.code)||i===3)break
+   }catch(e){if(!/HTTP (429|502|503|504)|fetch failed|timed out/.test(e.message)||i===3)throw e}
+   await sleep(1800*2**i)
+  }
   assert.equal(r.id,id)
   if(r.error)throw Error(method+' '+r.error.code+' '+r.error.message.slice(0,90))
   return r.result
@@ -60,12 +67,16 @@ async function state(url,owner,tag){
  const getter=(to,i,k,...args)=>raw('eth_call',{to,data:i.encodeFunctionData(k,args)},b.number).then(v=>i.decodeFunctionResult(k,v)[0])
  const tokens=[]
  for(const token of p.tokens){
+  await sleep(800)
   const [dp,balance,allowance,reserve]=await Promise.all([getter(token,erc,'decimals'),getter(token,erc,'balanceOf',owner),getter(token,erc,'allowance',owner,p.amm),getter(p.amm,a,'ledger',token)])
   tokens.push({token,dp,balance,allowance,reserve})
  }
  const chain={owner,amm:p.amm,tokens,block:+b.number,hash:b.hash,native:BigInt(await raw('eth_getBalance',owner,b.number))}
  for(const name of ['paused','maxSize','revision'])chain[name]=await getter(p.amm,a,name)
- for(const name of ['sequence','operator','position','minMargin','margin','pending','maxOrder'])chain[name]=await getter(p.mandate,m,name)
+ for(const name of ['sequence','operator','position','minMargin','margin','pending','maxOrder','maxPosition','maxResidual']){
+  await sleep(280)
+  chain[name]=await getter(p.mandate,m,name)
+ }
  assert.equal((await raw('eth_getBlockByNumber',b.number,false)).hash,b.hash)
  print('state',{url,...chain})
  return chain
@@ -80,6 +91,7 @@ async function read(){
     assert.deepEqual(...rows)
     owners.push(rows[0].from)
    }
+   await sleep(2000)
    const block=await rpc(providers[0])('eth_getBlockByNumber','latest',false)
    for(const owner of new Set(owners)){
     const states=await Promise.all(providers.map(url=>state(url,owner,block.number)))
@@ -87,8 +99,14 @@ async function read(){
    }
   }),
   run('deposit',async()=>{
-   const rows=await Promise.all(['https://arb1.arbitrum.io/rpc','https://arbitrum-one-rpc.publicnode.com'].map(url=>receipt(url,42161,hashes[0])))
-   assert.deepEqual(...rows)
+   const fromArb=url=>receipt(url,42161,hashes[0])
+   const first=await fromArb('https://arb1.arbitrum.io/rpc')
+   assert.equal(first.from,p.roles.account)
+   let second
+   for(const url of ['https://arb1.lava.build','https://arbitrum.drpc.org','https://arbitrum.gateway.tenderly.co','https://arb-mainnet-public.unifra.io']){
+    try{second=await fromArb(url);break}catch(e){console.log('Alternate endpoint unavailable',url,clean(e))}
+   }
+   assert.deepEqual(first,second)
   }),
   ...['mainnet','testnet'].map(network=>run('margin '+network,async()=>{
    const x=await http(root+'/api/v5/margin?network='+network)
@@ -101,12 +119,53 @@ async function read(){
    const [cs,open,mode]=await Promise.all(['clearinghouseState','openOrders','userAbstraction'].map(info))
    print('info',{user,mode,time:cs.time,margin:cs.marginSummary,positions:cs.assetPositions.map(x=>[x.position.coin,x.position.szi]),openOrders:open.length})
   }),
+  run('approvals',async()=>{
+   const call=rpc(providers[1]),topics=erc.encodeFilterTopics('Approval',[p.roles.treasury,p.amm])
+   const logs=[]
+   for(let i=31533246;i<=31536624;i+=900){
+    const ls=await call('eth_getLogs',{address:p.tokens[0],topics,fromBlock:E.toQuantity(i),toBlock:E.toQuantity(Math.min(i+899,31536624))})
+    for(const l of ls){
+     assert(!l.removed)
+     const b=await call('eth_getBlockByNumber',l.blockNumber,false)
+     assert(b.hash===l.blockHash&&b.transactions[+l.transactionIndex]===l.transactionHash)
+     logs.push({tx:l.transactionHash,height:+l.blockNumber,amount:erc.parseLog(l).args.value})
+    }
+   }
+   print('approvals',logs)
+   assert(logs.some(l=>l.tx===hashes[1])&&logs.some(l=>l.tx===hashes[2]))
+  }),
+  run('testnet',async()=>{
+   const raw=rpc(testnet.rpc)
+   assert.equal(+await raw('eth_chainId'),99801)
+   const b=await raw('eth_getBlockByNumber','latest',false)
+   const paused=a.decodeFunctionResult('paused',await raw('eth_call',{to:testnet.amm,data:a.encodeFunctionData('paused')},b.number))[0]
+   print('testnet',{amm:testnet.amm,block:+b.number,paused})
+  }),
   run('funding',async()=>print('funding',await http(root+'/api/v5/funding?network=mainnet'))),
   run('quorum',async()=>{const x=await http(root+'/api/v5/quorum?network=mainnet');print('quorum',{chain:x.chain,mode:x.mode,ready:x.ready,enabled:x.marketPolicy?.enabled,members:x.members})})
  ])
+}
+async function independent(){
+ // Address for a read-only ordinary trader quote. No signer or funds are supplied.
+ const trader=E.getAddress(E.id('PROMMX public quote check 2.3.7A').slice(-40))
+ assert(!Object.values(p.roles).includes(trader))
+ const proof=await http(root+'/api/v5/quote',{chain:p.chain,planHash:p.planHash,trader,buy:false,size:'1000000000000000'})
+ assert(proof.order.trader===trader&&proof.publicGrant&&!proof.grant&&proof.signatures.length===4&&proof.expires>Date.now())
+ const raw=rpc(providers[1]),state={marketId:p.genesis.marketId}
+ for(const k of ['roleEpoch','epoch','operator','expiry','maxOrder','lastObservation']){
+  const [iface,to]=k==='roleEpoch'?[a,p.amm]:[m,p.mandate]
+  state[k]=iface.decodeFunctionResult(k,await raw('eth_call',{to,data:iface.encodeFunctionData(k)},proof.block.number))[0]
+ }
+ assert.equal((await raw('eth_getBlockByNumber',proof.block.number,false)).hash,proof.block.hash)
+ const typed=require('../v5/typed.cjs').messages(p,proof.order,proof.pair,proof.prices,state)
+ const signers=['witness','reconciler','reporter','verifier'].map((k,i)=>{
+  const t=typed[k],who=E.verifyTypedData(t.domain,t.types,t.value,proof.signatures[i])
+  assert.equal(who,p.roles[k]);return who
+ })
+ print('ordinary',{trader,order:proof.order,signers,validWhenReceived:true,margin:[proof.pair.info.freeMargin,proof.pair.read.freeMargin],broadcasts:0})
 }
 async function browser(){
  const {check}=require('./swap237a.browser.cjs')
  await check('sell',p.roles.treasury,'0.001','overview').then(x=>print('adapter',x))
 }
-;(process.argv[2]==='browser'?browser():read()).catch(e=>{console.error(clean(e),e.stack.split('\n').slice(1,4));process.exitCode=1})
+;(process.argv[2]==='browser'?browser():process.argv[2]==='ordinary'?independent():read()).catch(e=>{console.error(clean(e),e.stack.split('\n').slice(1,4));process.exitCode=1})

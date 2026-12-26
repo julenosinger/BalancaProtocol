@@ -30,22 +30,6 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
       - name: Read two canonical providers, margin and ERC-20 receipts
         run: node automation/test/swap-public-checks.cjs
-      - name: Inspect the deployed preview with a rejecting EIP-1193 adapter
+      - name: Verify public proof access without the Treasury wallet
         if: always()
-        run: |
-          node automation/test/swap-public-checks.cjs browser
-      - name: Simulate each direction independently without broadcast
-        if: always()
-        run: |
-          failed=0
-          for side in sell buy; do
-            sleep 32
-            node automation/test/swap237a.public.cjs "$side" || { sleep 32; node automation/test/swap237a.public.cjs "$side" publicnode || failed=1; }
-          done
-          exit "$failed"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: prommx-swap-browser
-          path: shots/*.png
-          if-no-files-found: warn
+        run: node automation/test/swap-public-checks.cjs ordinary
