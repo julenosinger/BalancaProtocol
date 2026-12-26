@@ -1,7 +1,7 @@
 name: PROMMX B.1 language, keyboard and wallet states live
 on:
   push:
-    branches: [feature/prommx-2.3.7b-hackathon-readiness]
+    branches: [feature/prommx-2.3.7b-hackathon-readiness, feature/prommx-2.3.8-autonomous-swap-execution]
     paths: ['.github/workflows/prommx-b1-ui-live.yml']
 permissions:
   contents: read
@@ -29,10 +29,13 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
       - run: |
           curl -fsS --retry 2 https://prommx-237-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live"
-          echo "32561b3aaab8d8a42cd568ebd89f841f5164709ace5281c2e2a3992f5b71f863  $RUNNER_TEMP/live" | sha256sum --check
+          echo "56fc134f8568f0da8763abdc98cdac3d9250a3f28b5a8bdc6ee5c9c26b4193ba  $RUNNER_TEMP/live" | sha256sum --check
           cmp vault/forge-reader.js "$RUNNER_TEMP/live"
           sha256sum "$RUNNER_TEMP/live"
           node automation/test/b1-validation.cjs
+      - name: Recover actual balances after browser RPC loss
+        if: matrix.language == 'en'
+        run: node automation/test/balance238.browser.cjs
       - name: Confirm six-tab navigation and browser history on the published interface
         if: always()
         run: node automation/test/ui-b.browser.cjs

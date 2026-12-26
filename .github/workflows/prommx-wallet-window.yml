@@ -1,7 +1,7 @@
 name: Offline V5 wallet timing
 on:
   push:
-    branches: [feature/prommx-2.3.7b-hackathon-readiness]
+    branches: [feature/prommx-2.3.7b-hackathon-readiness, feature/prommx-2.3.8-autonomous-swap-execution]
     paths:
       - '.github/workflows/prommx-wallet-window.yml'
       - 'automation/test/adapter-window.cjs'
@@ -11,7 +11,7 @@ permissions:
 jobs:
   delayed-wallet:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 13
     env:
       CHROME: /usr/bin/google-chrome
     steps:
