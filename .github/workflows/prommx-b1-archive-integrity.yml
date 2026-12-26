@@ -1,0 +1,82 @@
+name: PROMMX B.1 evidence and source integrity
+on:
+  push:
+    branches: [feature/prommx-2.3.7b-hackathon-readiness]
+    paths:
+      - 'PROMMX-2.3.7B.1-Evidencias.zip'
+      - '.github/workflows/prommx-b1-archive-integrity.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify evidence, release ancestry and application integrity
+        run: |
+          git merge-base --is-ancestor b647770bf63fc1e560a77e08a3e7e01eb58fd94f HEAD
+          git diff --exit-code b647770bf63fc1e560a77e08a3e7e01eb58fd94f HEAD -- vault worker multi automation/v5 automation/activation21 index.html dashboard.css strategy.css review.js monitor.js
+          git diff --check 021361d8a14b51a65dbb98e26f29b9374ab03b25 HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          from hashlib import sha256
+          from zipfile import ZipFile
+          import json, subprocess
+          base = '021361d8a14b51a65dbb98e26f29b9374ab03b25'
+          def git(*args):
+              return subprocess.check_output(['git',*args]).decode()
+          files = set(git('diff','--name-only',base,'HEAD','--','vault','worker','multi','automation/v5','automation/activation21','automation/participation235','contracts','market','index.html','dashboard.css','strategy.css','review.js','monitor.js').splitlines())
+          replace = {'vault/dashboard.cjs':2,'vault/liquidity-ui.cjs':1,'vault/swap-wallet.cjs':1,'review.js':1}
+          expected = set(replace) | {'index.html','dashboard.css','vault/forge-reader.js','vault/forge-ui.cjs','vault/language236.cjs','vault/pt237b1.cjs'}
+          assert files == expected, files ^ expected
+          for file, count in replace.items():
+              old=git('show',base+':'+file)
+              check="new URLSearchParams(location.search).get('lang')==='pt'"
+              assert old.count(check)==count
+              assert old.replace(check,"document.documentElement.lang==='pt-BR'")==Path(file).read_text(),file
+          init = "require('./language236.cjs').start()\n"
+          assert Path('vault/forge-ui.cjs').read_text().replace(init,'')==git('show',base+':vault/forge-ui.cjs')
+          print('Application changes verified against',base,'including five language condition replacements')
+
+          archive = Path('PROMMX-2.3.7B.1-Evidencias.zip')
+          h = sha256(archive.read_bytes()).hexdigest()
+          assert h == Path(str(archive)+'.sha256').read_text().split()[0]
+          with ZipFile(archive) as z:
+              assert z.testzip() is None
+              keys = set(z.namelist())
+              assert len(keys) == len(z.namelist())
+              assert all('..' not in k and not k.startswith('/') for k in keys)
+              lines = z.read('SHA256SUMS').decode().splitlines()
+              assert {line.split('  ',1)[1] for line in lines} == keys - {'SHA256SUMS'}
+              for line in lines:
+                  digest, path = line.split('  ',1)
+                  assert sha256(z.read(path)).hexdigest() == digest, path
+              docs = list(Path('.').glob('PROMMX-2.3.7B.1-*.md'))
+              assert len(docs)==2
+              for doc in docs:
+                  assert z.read(doc.name) == doc.read_bytes()
+              shots = [p for p in keys if p.endswith('.jpg')]
+              assert all(z.read(p)[:2] == b'\xff\xd8' and z.read(p)[-2:]==b'\xff\xd9' for p in shots)
+              assert len(shots)==20
+              baseline=json.loads(z.read('dados/campo-anterior.json'))
+              assert len(baseline)==12 and all('inset' in x['shadow'] for x in baseline)
+              checks=json.loads(z.read('dados/campo-publicado.json'))
+              assert len(checks)==72 and len({(x['network'],x['pt'],x['theme'],x['width'],x['connected']) for x in checks})==72
+              for x in checks:
+                  assert (x['shadow'],x['outline'],x['border'],x['outer'],x['label'])==('none','none','0px','1px','700')
+              for old in baseline:
+                  same=[x for x in checks if all(x[k]==old[k] for k in ['network','pt','width','theme']) and x['connected']==(x['network']=='mainnet')]
+                  assert len(same)==1 and old['heights']==same[0]['heights']
+              prefs=json.loads(z.read('dados/idiomas-publicados.json'))
+              assert len(prefs)==4 and all(x['explicit'] and x['temporary'] and x['networkSwitch'] and not x['proofs'] and not x['errors'] for x in prefs)
+              for f in Path('automation/evidence/phase237b1').glob('*.jpg'):
+                  assert f.read_bytes()==z.read('capturas/'+f.name)
+              print('Archive',h,'entries',len(keys),'reports',len(docs),'JPEGs',len(shots))
+          reader=Path('vault/forge-reader.js').read_bytes()
+          assert sha256(reader).hexdigest()=='32561b3aaab8d8a42cd568ebd89f841f5164709ace5281c2e2a3992f5b71f863'
+          print('Release reader',sha256(reader).hexdigest())
+          PY
