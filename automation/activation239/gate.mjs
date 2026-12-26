@@ -27,7 +27,7 @@ select,input{flex:1;max-width:100%}button{cursor:pointer;font-weight:600}button:
 </article><footer>Somente criação · Sem aprovação de tokens, depósito ou swap. O executor permanece desativado.</footer></main></body></html>`
 function response(body,type,status=200){
  return new Response(body,{status,headers:{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',
- 'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+ 'Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://rpc.elysium.kinetiq.xyz https://elysium-rpc.publicnode.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
  'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, nofollow'}})
 }
 export default {

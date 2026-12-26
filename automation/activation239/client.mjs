@@ -1,3 +1,4 @@
+import {inspect} from './read.mjs'
 import {p,check,envelope,walletState,confirmWallet} from './envelope.mjs'
 const el=id=>document.getElementById(id)
 const note=(message,style='')=>{el('status').textContent=message;el('status').className=style}
@@ -29,8 +30,16 @@ window.dispatchEvent(new Event('eip6963:requestProvider'))
 for(const w of window.ethereum?.providers||[window.ethereum])add(w,w?.isRabby?'Rabby':w?.isMetaMask?'MetaMask':'Carteira do navegador')
 el('choice').onchange=()=>{reset();note('Confira a carteira selecionada.')}
 async function read(path){
- const r=await fetch(path,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(32000)})
- const j=await r.json()
+ let r,j
+ try{
+  r=await fetch(path,{credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(26000)})
+  j=await r.json()
+ }catch{throw Error('RPC')}
+ if(/^RPC_(KINETIQ|PUBLICNODE)_(429|502|503|504|403)$/.test(j.error||'')){
+  // Re-run the ENTIRE quorum against the original two RPCs from the browser.
+  // Never bypass a disagreement, a simulation failure, a nonce or a limit.
+  return inspect(path==='/check'?undefined:path.slice(9))
+ }
  check(r.ok&&!j.error,j.error||'RPC')
  return j
 }
