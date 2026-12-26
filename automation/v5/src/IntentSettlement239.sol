@@ -4,7 +4,8 @@ pragma solidity 0.8.30;
 import {AtomicAMM} from "./AtomicAMM.sol";
 import {AtomicProofs as P} from "./AtomicProofs.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
@@ -115,6 +116,25 @@ contract IntentSettlement239 is EIP712, ReentrancyGuard {
         emit Cancelled(msg.sender,nonce);
     }
 
+    // The V5 build targets Paris. Keep OZ ECDSA for EOAs and use the IERC1271
+    // interface directly for code-bearing accounts, with no EOA fallback.
+    function _authorized(address owner, bytes32 auth, bytes calldata signature) private view returns (bool) {
+        if (owner.code.length == 0) {
+            (address recovered, ECDSA.RecoverError err,) = ECDSA.tryRecover(auth, signature);
+            return err == ECDSA.RecoverError.NoError && recovered == owner;
+        }
+        bytes memory request = abi.encodeCall(IERC1271.isValidSignature, (auth, signature));
+        bool success;
+        bytes32 answer;
+        // Copy at most the first ABI word even if a wallet returns huge data.
+        assembly ("memory-safe") {
+            success := staticcall(gas(), owner, add(request, 32), mload(request), 0, 32)
+            success := and(success, iszero(lt(returndatasize(), 32)))
+            answer := mload(0)
+        }
+        return success && answer == bytes32(IERC1271.isValidSignature.selector);
+    }
+
     // Also usable as eth_call before soliciting the four signatures.
     function validate(SwapIntent calldata i, bytes calldata signature) public view returns (bytes32 auth) {
         require(i.owner != address(0) && i.receiver == i.owner && i.trader == traderFor(i.owner)
@@ -130,7 +150,7 @@ contract IntentSettlement239 is EIP712, ReentrancyGuard {
         auth = digest(i);
         // An ERC-1271 wallet can revoke consent after admission. Always check
         // the current policy from this router, including inside execute().
-        require(SignatureChecker.isValidSignatureNow(i.owner,auth,signature), "consent");
+        require(_authorized(i.owner,auth,signature), "consent");
         IERC20 token = IERC20(i.tokenIn);
         require(token.balanceOf(i.owner) >= i.maxIn && token.allowance(i.owner,i.trader) >= i.maxIn, "funding");
     }
