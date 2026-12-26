@@ -1,0 +1,47 @@
+name: PROMMX dashboard and Activity
+on:
+  push:
+    branches: [feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness]
+    paths:
+      - '.github/workflows/prommx-screens-b.yml'
+      - 'automation/test/ui-b.browser.cjs'
+permissions:
+  contents: read
+concurrency:
+  group: prommx-237b-ui
+  cancel-in-progress: false
+jobs:
+  public:
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, pt]
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    env:
+      BEFORE: '1'
+      SCREEN_LOG: '1'
+      LANG_UI: ${{ matrix.lang }}
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the connected Preview reader against this checkout
+        run: |
+          curl --fail --show-error --silent --retry 2 --max-time 25 https://prommx-237-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live-reader.js"
+          cmp vault/forge-reader.js "$RUNNER_TEMP/live-reader.js"
+          sha256sum "$RUNNER_TEMP/live-reader.js"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+      - run: node automation/test/ui-b.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swap-activity-${{ matrix.lang }}
+          path: session-shots/*.jpg
