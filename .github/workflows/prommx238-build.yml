@@ -18,6 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 813f62577470d95980ab3615f9394f92f6e90695
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/checkout@v4
@@ -28,13 +29,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: prior
-          ref: c6800039b81050b5b460da0651568b42c7994917
+          ref: 6e5686e194aaeb07f44d30ee13c4a1bd42d64b86
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci --prefix vault --no-audit --no-fund
-      - name: Compare V19 and the candidate using the same build toolchain
+      - name: Compare V20 and the candidate using the same build toolchain
         run: |
           cp prior/vault/forge-reader.js before-reader.js
           ln -s "$PWD/vault/node_modules" prior/vault/node_modules
@@ -68,7 +69,7 @@ jobs:
           }
           for(const name of [process.env.ASSET]){
            const [a,b]=['before','after'].map(f=>fs.readFileSync(f+'-'+name+'.js','utf8'))
-           if(name==='preview'&&digest(a)!=='e2692c4ffcff342789e521587e0ea4e82061bdd62e35960815b8eac6f12b7cd8')throw Error('old build mismatch '+digest(a))
+           if(name==='preview'&&digest(a)!=='074c93352cfd475c46ec5c8f82232292f5f1e1b6cc88591d427bfb3ebe663866')throw Error('old build mismatch '+digest(a))
            const bytes=diff(a,b)
            const data=(name==='preview'?z.gzipSync(bytes,{level:9}):bytes).toString('base64')
            console.log('ASSET',name,digest(a),digest(b),data.length,b.length)
@@ -86,9 +87,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 813f62577470d95980ab3615f9394f92f6e90695
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
+          ref: 813f62577470d95980ab3615f9394f92f6e90695
           persist-credentials: false
           path: checks
           sparse-checkout: |
