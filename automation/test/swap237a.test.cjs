@@ -252,3 +252,64 @@ t('237a · no retry on insufficient gas, wallet changes or a failed financial ch
  a.equal(loads,0)
  await a.rejects(T.simulateApproval({...opts,valid:()=>false}),/changed/)
 })
+function confirmationCase(){
+ const f=approvalCase(),calls=[]
+ const raw=async(method,params)=>{
+  calls.push(method)
+  if(method==='eth_call')return f.s.call(method,params)
+  a.equal(method,'eth_getBlockByNumber')
+  return {number:'0x5',hash:'prior'}
+ }
+ const state={...f.s,raw,b:{height:6,time:now,tag:'0x6',hash:'fresh'},arb:{height:6,id:99901}}
+ const p={...f.initial,chain:99901,amm:s.a.address,fees:{fields:{}},block:{tag:'0x5',height:5,time:now-100000,hash:'prior'}}
+ return {...f,p,who:trader,state,load:async()=>state,calls}
+}
+t('237a · late confirmation preserves the original approval and rechecks current funds on a new canonical snapshot',async()=>{
+ const f=confirmationCase()
+ const verified=await T.confirmApproval(f)
+ a.equal(verified.s.b.height,6)
+ a.equal(f.p.block.time,now-100000)
+ a.equal(f.p.tx.data,T.approval(s,trader,pay,amount,w).tx.data)
+ await verified.checkpoint()
+ a.equal(f.calls.filter(x=>x==='eth_call').length,2)
+ a.equal(f.calls.filter(x=>x==='eth_getBlockByNumber').length,1)
+})
+t('237a · a reorg, expired new snapshot or a changed order cannot reach the wallet',async()=>{
+ const f=confirmationCase()
+ for(const state of [{...f.state,revision:9n},{...f.state,sequence:2n},{...f.state,c:{chain:99801}},
+  {...f.state,b:{...f.state.b,time:now-15000}}])
+  await a.rejects(T.confirmApproval({...f,load:async()=>state}),/changed|expired/)
+ const dropped=await T.confirmApproval({...f,p:{...f.p,block:{...f.p.block,hash:'reorganized'}}})
+ await a.rejects(dropped.checkpoint(),/checkpoint/)
+ await a.rejects(T.confirmApproval({...f,who:s.a.address}),/scope/)
+ await a.rejects(T.confirmApproval({...f,valid:()=>false}),/changed/)
+})
+t('237a · explicit approval preflight keeps a single latest simulation and fee estimate, then stops at user rejection',async()=>{
+ const f=confirmationCase(),hits={}
+ const sim=O.erc.encodeFunctionResult('approve',[true])
+ const raw=f.state.raw
+ f.state.raw=async(method,params=[])=>{
+  const [x]=params
+  if(method==='eth_getTransactionCount')return '0x2'
+  if(method==='eth_getBalance')return '0x100000000'
+  if(method==='eth_gasPrice')return '0x1'
+  if(method==='eth_getBlockByNumber'&&x!=='0x5')return {hash:'fresh'}
+  if(method==='eth_call'&&x.data.startsWith('0x70a08231')||method==='eth_call'&&x.data.startsWith('0xdd62ed3e'))return raw(method,params)
+  if(method==='eth_call'&&x.to===s.a.address)return '0x8'
+  if(method==='eth_call'||method==='eth_estimateGas'){
+   a.equal(x.data,f.initial.tx.data)
+   hits[method]=(hits[method]||0)+1
+   return method==='eth_call'?sim:'0x10000'
+  }
+  return raw(method,params)
+ }
+ f.state.b.time=Date.now()
+ f.clock=Date.now
+ const checked=await T.confirmApproval(f)
+ const p={...f.p,simulation:sim,nonce:'0x2',revision:'8',fees:require('../../vault/fees234.cjs').estimate('0x10000','0x1',{},'0x100000000','0x0')}
+ const provider={request:async({method})=>method==='eth_accounts'?[trader]:method==='eth_chainId'?'0x1863d':'0x2'}
+ const log={reserve:()=>{hits.journal=1},reject:()=>{hits.rejected=1}}
+ const handoff=async(_,o)=>{a.equal(o.params[0].data,p.tx.data);throw Object.assign(Error('cancelled'),{code:4001})}
+ await a.rejects(require('../../vault/operation-log.cjs').dispatch({...checked,p,provider,log,handoff,valid:()=>true}),/cancelled/)
+ a.deepEqual(hits,{eth_call:1,eth_estimateGas:1,journal:1,rejected:1})
+})

@@ -567,7 +567,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     const previous=atomicQuote
     const usable=state&&Ticket.reusable(previous,Ticket.scope(state,who,payment))&&
      state.b.time>Date.now()-8000&&!state.signal?.aborted
-    const rotating=previous&&!usable&&!prior?.approvalIntent
+    const rotating=previous&&!usable
     if(rotating)atomicQuote=null
     progress('Checking the V5 release, network, reserves and risk limits…')
     const load=async(readSignal=signal)=>{
@@ -578,14 +578,11 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     }
     // A prior lease only delays signing. Overlap it with read-only
     // verification and recheck the full state during the new round.
-    let [fresh]=await Promise.all([usable&&!prior?.approvalIntent?state:load(),
+    let [fresh]=await Promise.all([usable?state:load(),
      rotating?R.nextRound(previous.proof,0,signal,progress,valid):null])
     ensure(valid(),'Selection changed.')
     if(rotating&&fresh.b.time<=Date.now()-15000)fresh=await load()
     pinned=fresh.b.height
-    const reviewApproval=initial=>Ticket.simulateApproval({s:fresh,who,payment,initial,
-     intent:prior?.approvalIntent,load,valid,view:()=>context().view,progress})
-    if(prior?.approvalIntent)return reviewApproval()
     let q,next,p
     try{
      const result=await Ticket.collect({s:fresh,who,payment,previous:usable?previous:null,
@@ -620,7 +617,8 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     }
     if(next==='approveSwap'){
      progress('Simulating the exact ERC-20 approval · swap confirmation is separate…')
-     return reviewApproval(Ticket.approval(fresh,who,payment,q.required,q.w,q.detail))
+     const initial=Ticket.approval(fresh,who,payment,q.required,q.w,q.detail)
+     return Ticket.simulateApproval({s:fresh,who,payment,initial,load,valid,view:()=>context().view,progress})
     }
     return {p,fresh}
    }
@@ -703,6 +701,12 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     row=await navigator.locks.request(j.key,async()=>{
      ensure(valid()&&Date.now()<expires,'Review expired. Start a new review.')
      ensure(!j.pending(),'Submission pending. Recover it in Activity before making another transaction.')
+     if(v5&&p.approvalIntent){
+      const active=()=>valid()&&Date.now()<expires
+      const checked=await Ticket.confirmApproval({p,who,payment:input(),valid:active,view:()=>context().view,
+       progress,load:()=>read(c,signal,progress)})
+      return L.dispatch({...checked,p,provider,log:j,valid:active,handoff:TxReview.handoff})
+     }
      const reviewed=p
      let next=v5&&Ticket.ready(p)?{p,fresh}:await prepare(p)
      if(next.p.proof&&(!R.current(next.p)||R.inclusionHeadroom(next.p)<8000)){
@@ -723,7 +727,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      p=next.p;fresh=next.fresh
      if(changes){await canonical();return null}
      ensure(valid()&&Date.now()<expires,'Review expired. Start a new review.')
-     const checkpoint=()=>Promise.all([canonical(),Ticket.checkAllowance(fresh,p),
+     const checkpoint=()=>Promise.all([canonical(),
       p.proof?require('./reconcile234a.cjs').active(fresh,p.proof,signal):null])
      if(p.proof)ensure(R.inclusionHeadroom(p)>5000,'Insufficient inclusion time. No transaction sent. Review a fresh proof.')
      const safe=()=>valid()&&Date.now()<expires&&R.current(p)&&(!p.proof||R.inclusionHeadroom(p)>5000)&&(p.evidenceTime==null||Position.fresh(p.evidenceTime))

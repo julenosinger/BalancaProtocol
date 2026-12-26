@@ -52,8 +52,8 @@ async function renewApproval(s,who,payment,intent){
 // A long signing round can leave too little RPC lifetime even for approve.
 // A new snapshot must revalidate the SAME order and allowance. Nothing here
 // can prompt a wallet, reserve a transaction nonce or broadcast.
-async function simulateApproval({s,who,payment,initial,intent,load,valid,view,progress,simulate=O.simulate,clock=Date.now}){
- const bound=initial?.approvalIntent||intent
+async function simulateApproval({s,who,payment,initial,load,valid,view,progress,simulate=O.simulate,clock=Date.now}){
+ const bound=initial.approvalIntent
  const height=s.b.height
  for(let attempt=0;attempt<=1;attempt++){
   ensure(valid(),'Wallet or market changed.')
@@ -64,8 +64,8 @@ async function simulateApproval({s,who,payment,initial,intent,load,valid,view,pr
   }
   checkMarket(s,payment,view())
   ensure(scope(s,who,payment)===bound.scope,'Market, sequence or order changed. Review the exact allowance again.')
-  if(!attempt&&initial&&s.b.time+15000-clock()<5000)continue
-  const plan=!attempt&&initial?initial:await renewApproval(s,who,payment,bound)
+  if(!attempt&&s.b.time+15000-clock()<5000)continue
+  const plan=!attempt?initial:await renewApproval(s,who,payment,bound)
   ensure(valid(),'Wallet or market changed.')
   let p
   try{p=await simulate(s,plan)}
@@ -78,6 +78,24 @@ async function simulateApproval({s,who,payment,initial,intent,load,valid,view,pr
   ensure(R.current(p,clock()),'Approval checkpoint expired. Retry when the RPC is current. No transaction sent.')
   return {p,fresh:s}
  }
+}
+// Confirm an immutable approval envelope. Validate a new release snapshot
+// and BOTH canonical blocks, then let operation-log perform the latest
+// eth_call, cost, pending nonce and wallet checks exactly once. The review
+// block remains historical and is never used as a fresh authorization.
+async function confirmApproval({p,who,payment,valid,load,view,progress,clock=Date.now}){
+ ensure(p.kind==='approve'&&p.approvalIntent&&p.tx.from===who&&p.fees&&!p.proof,'Invalid approval scope.')
+ const state=await load()
+ ensure(valid()&&state.plan&&state.c.chain===p.chain&&state.a.address===p.amm&&
+  state.b.height>=p.block.height&&scope(state,who,payment)===p.approvalIntent.scope,'Approval market or sequence changed. Review again.')
+ checkMarket(state,payment,view())
+ ensure(state.b.time<=clock()+2000&&clock()<state.b.time+15000,'Approval checkpoint expired.')
+ progress('Verifying current approval, gas, nonce and wallet…')
+ const checkpoint=async()=>{
+  const [b]=await Promise.all([state.raw('eth_getBlockByNumber',[p.block.tag,false]),checkAllowance(state,p)])
+  ensure(valid()&&b?.hash===p.block.hash&&b.number===p.block.tag,'Review checkpoint or wallet changed. No request sent.')
+ }
+ return {s:state,checkpoint}
 }
 // Rechecking the exact, still fresh calldata avoids burning a whole round
 // for an immediate confirmation. Dispatch still performs latest eth_call,
@@ -157,4 +175,4 @@ function summary(s,q,simulation){
   gas:simulation?String(BigInt(simulation.gas)):null,
   detail:{...q.detail,'Network fee':simulation?fmt(BigInt(simulation.price)*BigInt(simulation.gas))+' HYPE':'Requires balance and approval'}}
 }
-module.exports={simulateApproval,checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}
+module.exports={confirmApproval,simulateApproval,checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}
