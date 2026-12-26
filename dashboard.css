@@ -102,3 +102,21 @@
 #txReview .primary{background:var(--accent)}
 #txReview [hidden]{display:none}
 @media(max-width:530px){#txReview>div{padding:12px}#txReview button{padding:9px}#txReview .row{gap:6px}}
+
+/* V5 alone: the quote may grow independently of both left-hand cards. */
+@media(min-width:901px){
+ #deskWorkspace[data-atomic]{grid-template-rows:max-content max-content minmax(0,1fr);row-gap:0;align-items:start}
+ #deskWorkspace[data-atomic] #deskSwapPreview{grid-row:1/4;min-width:0}
+ #deskWorkspace[data-atomic] #deskDecision{margin-top:clamp(12px,1.3vw,22px)}
+ #deskWorkspace[data-atomic] #deskStrategyPlot{flex:none}
+}
+#deskWallet{min-width:0;margin:0 0 15px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+#deskWallet>div{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#deskWallet strong{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+#deskWallet .plain{padding:4px 2px;font-size:14px;color:var(--accent)}
+#deskWallet .plain:disabled{opacity:.5;cursor:not-allowed}
+#deskWallet dl:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:5px 10px;font-size:13px;line-height:1.45;margin:7px 0 0}
+#deskWallet dt{color:var(--dim)}
+#deskWallet dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#deskWallet[hidden],#deskWallet [hidden],#approveSwap[hidden]{display:none}
+#swapPreview #deskWallet{margin-top:12px;max-width:480px}

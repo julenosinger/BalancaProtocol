@@ -1,7 +1,7 @@
 'use strict'
 // Read-only Elysium simulation. Uses no signer, no transaction RPC method,
-// no state overrides and no fabricated price or token allowance. The allowance
-// exists exclusively in the simulated block, before its second call.
+// no state overrides and no fabricated price or token allowance. An insufficient
+// allowance is prepared only inside eth_simulateV1. An approved sale skips it.
 const assert=require('node:assert/strict')
 const E=require('../../vault/node_modules/ethers')
 const {plans}=require('../v5/runtime234.cjs')
@@ -45,7 +45,9 @@ async function simulate(direction,provider='kinetiq'){
  const balances=()=>p.tokens.map(t=>call(t,erc,'balanceOf',[from]))
  const fields=['roleEpoch','epoch','operator','expiry','maxOrder','lastObservation','sequence','revision','nonces']
  const data=fields.map(k=>['roleEpoch','revision','nonces'].includes(k)?[p.amm,a,k,k==='nonces'?[from]:[]]:[p.mandate,m,k,[]])
- const calls=[call(token,erc,'approve',[p.amm,input]),call(p.amm,a,'swapAtomic',[o,pair,prices,signatures]),
+ const needApproval=BigInt(before)<input
+ const prep=needApproval?[...(BigInt(before)?[call(token,erc,'approve',[p.amm,0n])]:[]),call(token,erc,'approve',[p.amm,input])]:[]
+ const calls=[...prep,call(p.amm,a,'swapAtomic',[o,pair,prices,signatures]),
   ...ledger(),...balances(),call(p.mandate,m,'sequence'),call(p.amm,a,'revision'),call(p.amm,a,'nonces',[from]),
   {from,...allowance}]
  // Use a recorded Elysium block interval. The RPC default advances 12s,
@@ -77,10 +79,10 @@ async function simulate(direction,provider='kinetiq'){
  const snapshot=()=>({reserves:p.tokens.map(()=>a.decodeFunctionResult('ledger',rows.shift().returnData)[0]),
   wallet:p.tokens.map(()=>BigInt(rows.shift().returnData))})
  const initial=snapshot()
- const [approval,swap]=rows.splice(0,2),after=snapshot()
+ const approvals=rows.splice(0,prep.length),swap=rows.shift(),after=snapshot()
  const [seq,revision,nonce,remaining]=rows.map(x=>BigInt(x.returnData))
  assert.equal(seq,state.sequence+1n);assert.equal(nonce,state.nonces+1n);assert.equal(revision,state.revision+6n)
- assert.equal(remaining,0n)
+ assert.equal(remaining,needApproval?0n:BigInt(before)-input)
  const logs=swap.logs.filter(l=>E.getAddress(l.address)===p.amm).map(l=>a.parseLog(l)).filter(Boolean)
  const names=logs.map(l=>l.name)
  for(const event of ['Checkpoint','AtomicTrade','Swap'])assert.equal(names.filter(n=>n===event).length,1)
@@ -93,7 +95,7 @@ async function simulate(direction,provider='kinetiq'){
  assert.equal(await read('eth_call',allowance,'latest'),before)
  return {type:'eth_simulateV1, no transaction',provider,chain:p.chain,trader:from,approvalToken:token,
   priorAllowance:BigInt(before),proofBlock:block.number,proofHash:block.hash,simulationBase:tag,baseHash:prior.hash,nextTimestamp:+head.timestamp,deadline:o.deadline,proofMs:elapsed,freeMargin:[pair.info.freeMargin,pair.read.freeMargin],
-  roles,direction,size,input,output,fee,approvalGas:BigInt(approval.gasUsed),swapGas:BigInt(swap.gasUsed),initial,simulated:after,
+  roles,direction,size,input,output,fee,approvalSteps:prep.length,approvalGas:approvals.reduce((g,x)=>g+BigInt(x.gasUsed),0n),swapGas:BigInt(swap.gasUsed),initial,simulated:after,
   simulatedSequence:seq,simulatedRevision:revision,simulatedEvents:names,broadcasts:0}
 }
 if(require.main===module)simulate(...process.argv.slice(2)).then(x=>console.log(JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v,2)))

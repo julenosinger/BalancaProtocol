@@ -103,7 +103,7 @@ async function read(){
    const first=await fromArb('https://arb1.arbitrum.io/rpc')
    assert.equal(first.from,p.roles.account)
    let second
-   for(const url of ['https://arb1.lava.build','https://arbitrum.drpc.org','https://arbitrum.gateway.tenderly.co','https://arb-mainnet-public.unifra.io']){
+   for(const url of ['https://arbitrum.drpc.org','https://arbitrum.gateway.tenderly.co','https://arb-mainnet-public.unifra.io']){
     try{second=await fromArb(url);break}catch(e){console.log('Alternate endpoint unavailable',url,clean(e))}
    }
    assert.deepEqual(first,second)
@@ -166,6 +166,7 @@ async function independent(){
 }
 async function browser(){
  const {check}=require('./swap237a.browser.cjs')
- await check('sell',p.roles.treasury,'0.001','overview').then(x=>print('adapter',x))
+ const [side,surface]=process.argv.slice(3)
+ await check(side,p.roles.treasury,side==='buy'?'0.074':'0.001',surface).then(x=>print('adapter',x))
 }
 ;(process.argv[2]==='browser'?browser():process.argv[2]==='ordinary'?independent():read()).catch(e=>{console.error(clean(e),e.stack.split('\n').slice(1,4));process.exitCode=1})

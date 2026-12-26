@@ -32,7 +32,10 @@ function approval(s,who,payment,required,w,detail){
   p.detail.Direction=detail.Direction
   p.detail['Quoted receive · subject to renewal']=detail['Estimated receive']
  }
- p.detail['Trade']='No swap in this transaction. New proofs and a separate confirmation follow approval.'
+ p.detail['Required for this swap']=fmt(required,token.dp)+' '+token.symbol
+ p.detail['Trade']=w.allowance>0n?
+  'Reset allowance to zero only. This amount is above your current allowance. Use a smaller amount to keep the current approval, or review a new exact approval after the reset.':
+  'Approval only. Keep the amount unchanged and review the swap separately.'
  return p
 }
 async function checkAllowance(s,p){
@@ -122,37 +125,27 @@ async function collect({s,who,payment,previous,read,valid,signal,progress,view,s
   progress('Collecting four independent V5 proofs and checking the current reserves…')
   // After a retry the previous verification can be older than the new
   // proof. Pair each attempt with a separate bounded, full RPC snapshot.
-  let check,timer,abort
+  let check,abort
   const start=()=>{
-   clearTimeout(timer)
    abort?.abort()
    abort=new AbortController()
    const current=signal?AbortSignal.any([signal,abort.signal]):abort.signal
-   check=null
-   const load=()=>{
-    clearTimeout(timer)
-    if(!check)check=Promise.resolve(read(current)).then(state=>({state}),error=>({error}))
-   }
-   // Overlap the observed verification duration with signer latency.
-   // This is scheduling only. Every existing validity cutoff still applies.
-   const lag=Math.max(0,Math.min(3000,9500-(s.readMs??9500)))
-   if(lag)timer=setTimeout(load,lag)
-   else load()
-   return load
+   // Start verification at the same time as the four signers.
+   // Deferring this read previously consumed up to 3s of a 15s window.
+   check=Promise.resolve(read(current)).then(state=>({state}),error=>({error}))
   }
-  let load=start(),signed,next
+  let signed,next
+  start()
   try{
    signed=await fetchProof(s,who,buy,size,signal,index=>{
     if(!index)return
     progress('Retrying V5 evidence · renewing the matching RPC snapshot…')
-    load=start()
+    start()
    })
-   if(!check)load()
    const result=await check
    if(result.error)throw result.error
    next=result.state
   }catch(e){abort?.abort();throw e}
-  finally{clearTimeout(timer)}
   ensure(valid(),'Wallet or market changed.')
   ensure(key===scope(next,who,payment)&&next.b.height>=s.b.height,'Revision or sequence changed. Review the new quote.')
   s=next
@@ -173,6 +166,7 @@ function summary(s,q,simulation){
  return {unsigned:true,atomic:true,expires:q.until,next,block:s.b.height,
   status:!next?'Insufficient '+q.v.symbol+' balance':next==='approveSwap'?'Approval required':'Contract quote · simulation passed',
   gas:simulation?String(BigInt(simulation.gas)):null,
-  detail:{...q.detail,'Network fee':simulation?fmt(BigInt(simulation.price)*BigInt(simulation.gas))+' HYPE':'Requires balance and approval'}}
+  detail:{...q.detail,'Balance after swap':q.w.balance>=q.required?fmt(q.w.balance-q.required,q.v.dp)+' '+q.v.symbol:'Insufficient balance',
+   'Network fee':simulation?fmt(simulation.fees?BigInt(simulation.fees.expectedWei):BigInt(simulation.price)*BigInt(simulation.gas))+' HYPE':'Requires balance and approval'}}
 }
 module.exports={confirmApproval,simulateApproval,checkAllowance,ready,scope,route,approval,renewApproval,reusable,collect,summary,checkMarket}

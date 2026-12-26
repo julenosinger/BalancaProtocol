@@ -33,6 +33,9 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
  const Ticket=require('./ticket237a.cjs'),Depth=require('./depth237a.cjs')
  let quoteTimer,quoteEpoch=0,lastQuote=0,atomicQuote,sized,inflight
  const pay=require('./payment236.cjs')
+ const funds=require('./swap-wallet.cjs').mount(()=>({
+  c:network,owner:from,tab,enabled:!!network&&selection==='V5',view:context().view,busy:busy||updating
+ }))
  function input(){
   if(selection!=='V5')return panel.input()
   const view=context().view,buy=$('forgeDirection').value==='buy',text=$('forgeSize').value
@@ -40,11 +43,11 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   if(sized?.key===key&&(busy||!buy||sized.stamp===view?.stamp))return sized.order
   ensure(!buy||view?.chain===network?.chain,'Waiting for the selected V5 network.')
   const order=pay.input(text,buy,view)
-  sized={key,order,stamp:view.stamp}
+  sized={key,order,stamp:view?.stamp}
   return order
  }
  function cancelQuote(){
-  clearTimeout(quoteTimer);quoteEpoch++;atomicQuote=sized=inflight=null;panel.clear()
+  clearTimeout(quoteTimer);quoteEpoch++;atomicQuote=sized=inflight=null;panel.clear();funds.edited()
  }
  function schedule(delay=650){
   clearTimeout(quoteTimer)
@@ -196,6 +199,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   pairs('lpEstimate',rows)
  }
  function paint(){
+  funds.sync()
   const join=inflight?.valid()&&!inflight.review
   for(const id of ['forgeQuote','approveSwap','sendSwap','deskReview']){
    $(id).disabled=(busy&&!join)||updating
@@ -334,6 +338,8 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   $('liquidityManager').hidden=!active()
   if(different&&!active()&&!busy&&!updating){controller.abort();controller=new AbortController();run++;checking=false}
   history();paint()
+  $('approveSwap').hidden=selection==='V5'
+  funds.sync()
   if(active())poll()
  }
  function showForm(next){
@@ -382,6 +388,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    if(!current.included&&check.included){
     if(!check.reverted){
      if(check.kind==='swap'||check.kind==='approve')cancelQuote()
+     if(check.version===5)funds.reset()
      if(check.kind==='approve'&&['homeTab','tradeTab'].includes(tab))schedule(1200)
      if(check.kind==='setLimits')edited=false
      if(['wrap','unwrap'].includes(check.kind)){$('lpWrapPanel').open=false;$('lpWrapAmount').value=$('lpUnwrapAmount').value=''}
@@ -414,6 +421,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
  let nextCheck=0
  async function tick(){
   if(document.hidden||!network||busy||updating||following)return
+  funds.sync()
   if(!from||!navigator.locks){poll();return}
   if(dirty){
    dirty=false
@@ -472,6 +480,10 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   const prices=['loadPrices','sendReference','sendObservation'].includes(mode)
   const home=tab==='homeTab',target=prices?'priceStatus':swap?'v4Message':'lpNotice'
   if(busy||updating){
+   if(v5&&!auto&&!inflight?.valid()){
+    put('liveQuoteStatus','Verification in progress. Retry when it finishes.')
+    put(target,'Verification in progress. Retry when it finishes.')
+   }
    if(v5&&!auto&&inflight?.valid()){
     if(account&&(home||!quote)){
      inflight.review=mode
@@ -567,6 +579,15 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     const previous=atomicQuote
     const usable=state&&Ticket.reusable(previous,Ticket.scope(state,who,payment))&&
      state.b.time>Date.now()-8000&&!state.signal?.aborted
+    // A second click during the short proof window can reuse only the
+    // same simulated swap. Dispatch still repeats the current eth_call,
+    // nonce, fee, permission and canonical checks before the wallet.
+    if(!prior&&job.review&&job.review!=='approveSwap'&&previous?.simulation&&state&&!state.signal?.aborted&&
+       previous.key===Ticket.scope(state,who,payment)&&Ticket.ready(previous.simulation)){
+     Ticket.checkMarket(state,payment,context().view)
+     if(quote){quote=false;paint();await startReview()}
+     return {p:previous.simulation,fresh:state}
+    }
     const rotating=previous&&!usable
     if(rotating)atomicQuote=null
     progress('Checking the V5 release, network, reserves and risk limits…')
@@ -593,6 +614,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
       progress('Simulating swapAtomic and checking current gas…')
       p=await O.simulate(fresh,q)
       ensure(R.current(p),'Quote expired during simulation. Review a fresh quote.')
+      if(valid()&&atomicQuote?.proof===p.proof)atomicQuote.simulation=p
      }
     }catch(e){
      if(!attempt&&valid()&&/expired|^EXPIRED$|STALE_BLOCK|stale block/i.test(e.message)){
@@ -602,6 +624,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      throw e
     }
     ensure(valid(),'Selection changed.')
+    funds.show(q,fresh,p)
     if(!job.review||!next){
      const result=Ticket.summary(fresh,q,p)
      if(started)throw Error(result.status+'. Check your wallet and review again.')
@@ -744,7 +767,11 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     try{result=await reconcile(row,row.hash,id)}catch(e){notice='Receipt check delayed · '+e.message;break}
     if(result?.included)break
    }
-   const text=L.status(result||row)+' · '+row.hash
+   const follow=v5&&result?.included&&!result.reverted&&row.kind==='approve'?
+    (O.erc.decodeFunctionData('approve',row.tx.data)[1]===0n?
+     ' · Allowance reset. Close and review the exact approval for the same amount.':
+     ' · Approval only. Close and select Review swap again without changing the amount.'):''
+   const text=L.status(result||row)+follow+' · '+row.hash
    if(valid()||swap&&result?.included&&id===run){
     put(target,text);notice=text
     if(swap)panel.receipt(home,c,row.hash)
@@ -756,6 +783,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     const msg=(Number(e.code)===4001?'Transaction rejected · ':quote?'':'Transaction failed or unconfirmed · ')+(quote?Swap.quoteError(e,pinned,v5):swap?Swap.readable(e):e.message)
     if(!swap&&!prices)notice=msg
     put(target,msg);history()
+    if(quote&&v5&&auto&&!job?.review&&/expired|unavailable|timeout|429|cooldown|throttled|busy/i.test(msg))retry(18000)
     if(quote&&!v5&&/expired|stale|unavailable|rejected|timeout|rate limit/i.test(msg))retry(15000)
    }
   }finally{

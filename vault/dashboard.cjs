@@ -321,7 +321,7 @@ function mount(checkQuote){
   put('deskRiskText',warning)
   const source=q?.markOnly?'Indicative mark only · insufficient depth · '+x.quality:!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
   put('liveQuoteStatus',invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?require('./depth237a.cjs').issue(x,n,buy):
-   source+' · '+warning+' · No gas estimate')
+   source+' · '+warning+(x.atomic?'':' · No gas estimate'))
   $('deskReceive').title=q?.markOnly?'Mark valuation only. Depth unavailable. Not executable.':q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
  }
  function preview(){

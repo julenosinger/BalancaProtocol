@@ -52,27 +52,48 @@ async function check(direction,trader,amount,surface){
    }}
   },{trader,rpc:market.rpc,chain:market.chain,desk})
   await page.goto(origin+'/?v5=99901#mainnet/overview',{waitUntil:'domcontentloaded'})
-  await page.click('#readTab');await page.click('#lpConnect')
+  await page.click('#swapConnect')
   await page.waitForFunction(()=>document.getElementById('address').textContent.startsWith('0x'))
-  await page.click('#homeTab')
   await page.waitForFunction(()=>document.getElementById('deskDepth').textContent.includes('HYPE')&&document.getElementById('deskCosts').textContent.includes('0.1%'))
+  await page.waitForFunction(()=>/^\d/.test(document.querySelector('#swapWalletWHYPE').textContent))
+  const geometry=()=>page.evaluate(()=>['deskPerformance','deskStrategyPlot','deskSwapPreview'].map(id=>document.getElementById(id).getBoundingClientRect().height))
+  const small=buy
+  if(small)await page.setViewportSize({width:390,height:844})
   if(!desk){await page.click('#tradeTab');await page.selectOption('#forgeDirection',direction)}
   else if(buy)await page.click('#deskDownArrow')
+  await page.waitForTimeout(300)
+  const heights=await geometry()
+  await page.waitForFunction(()=>!document.querySelector('#swapMax').disabled)
+  await page.click('#swapMax')
+  assert(Number(await page.inputValue(desk?'#deskAmount':'#forgeSize'))>0)
   await page.fill(desk?'#deskAmount':'#forgeSize',amount)
   await page.waitForTimeout(1450) // deliberately click during the debounced read
   await trace('before-review')
   await shot('input')
   await page.click(desk?'#deskReview':'#sendSwap')
-  await page.waitForSelector('#txConfirm',{state:'visible'})
+  await page.waitForFunction(()=>['txConfirm','txCancel'].some(id=>document.getElementById(id).offsetWidth>0))
+  assert(await page.isVisible('#txConfirm'),'Wallet review did not open')
   await trace('review')
-  await shot('review')
-  const review=await page.innerText('#txReview')
+  let review=await page.innerText('#txReview')
   assert(orders.length&&orders.every(o=>o.signatures===4&&o.buy===buy&&o.trader.toLowerCase()===trader.toLowerCase()))
   assert.match(review,/Review · (18[0]|17\d|60|59)s/)
   assert.match(review,/Passed · eth_call/)
   assert.deepEqual(await page.evaluate(()=>window.calls),[])
-  await page.click('#txConfirm')
-  await page.waitForFunction(()=>window.calls.length||!document.getElementById('txConfirm').hidden)
+  if(!buy)assert.match(review,/\nSwap\n/,'An approved sale must go directly to the swap review')
+  for(let revision=0;revision<3;revision++){
+   // Only this rejecting test provider exists. Each changed review requires
+   // its own simulated click. No wallet request is ever retried.
+   if(revision){
+    review=await page.innerText('#txReview')
+    assert.match(review,/Review updated transaction/)
+    assert.match(review,/Changes/);assert.match(review,/Passed · eth_call/)
+    if(!buy)assert.match(review,/\nSwap\n/)
+    await trace('updated-economic-review')
+   }
+   await page.click('#txConfirm')
+   await page.waitForFunction(()=>window.calls.length||['txConfirm','txCancel'].some(id=>document.getElementById(id).offsetWidth>0))
+   if(await page.evaluate(()=>window.calls.length))break
+  }
   const requests=await page.evaluate(()=>window.calls)
   assert.equal(requests.length,1,'Expected one request. Inspect for a new economic review or an expired source.')
   const [tx]=requests
@@ -92,6 +113,17 @@ async function check(direction,trader,amount,surface){
    assert.match(review,/Swap/)
   }
   await page.waitForFunction(()=>document.getElementById('txReview').textContent.includes('nothing sent'))
+  await shot('rejected')
+  await page.click('#txCancel')
+  if(desk){
+   const expanded=await geometry()
+   console.log('chart',JSON.stringify({heights,expanded}))
+   assert.deepEqual(heights.slice(0,2),expanded.slice(0,2))
+   const width=await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,document.querySelector('#deskWallet').getBoundingClientRect().right])
+   console.log('layout',width)
+   assert(width[2]<=width[0]+1)
+  }
+  await shot('wallet')
   assert.deepEqual(errors,[])
   return {surface,direction,orders,requests,adapter:desk?'Rabby':'MetaMask',rejected:4001,transmitted:0}
   }catch(e){await trace('failure');await shot('error');throw e}
