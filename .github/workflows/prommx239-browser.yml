@@ -2,7 +2,7 @@ name: PROMMX 239 browser to settlement
 on:
   push:
     branches: [feature/prommx-2.3.9-structural-swap-settlement]
-    paths: ['.github/workflows/prommx239-browser.yml','automation/test/intent239.browser.cjs']
+    paths: ['.github/workflows/prommx239-browser.yml','automation/test/intent239.browser.cjs','automation/test/lanes239.cjs','automation/test/lab239.cjs','vault/intent*.cjs','automation/settlement239/relay.cjs','automation/settlement239/service.cjs','automation/v5/src/*239*']
 permissions:
   contents: read
 jobs:

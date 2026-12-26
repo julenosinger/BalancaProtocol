@@ -33,7 +33,7 @@ async function lanes(x,client){
    const M=require('./manual234a.cjs'),S=require('./state23.cjs'),P=require('./private23.cjs')
    const O=require('./operations232.cjs'),make=O.roleService
    O.roleService=args=>{
-    const target=make(args)
+    const target={...make(args)}
     for(const name of ['observe','seal']){
      const invoke=target[name].bind(target)
      target[name]=async value=>{
@@ -42,7 +42,7 @@ async function lanes(x,client){
       finally{console.log('ROLE239',ROLE23,name,Date.now()-start)}
      }
     }
-    return target
+    return Object.freeze(target)
    }
    const lab=async params=>{
     const r=await env.LAB.fetch('https://lab.invalid/',{method:'POST',body:JSON.stringify(params)})
