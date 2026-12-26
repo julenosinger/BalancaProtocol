@@ -31,6 +31,15 @@ async function run(rpc){
  const ref=await rpc.getBlock(height)
  assert(ref.hash===b.block.hash&&b.order.anchor===ref.parentHash&&height-1===Number(b.order.height))
  assert(ref.timestamp>=now&&ref.timestamp<=Number(b.order.deadline))
+ const independent=new E.JsonRpcProvider('https://elysium-rpc.publicnode.com',p.chain,{batchMaxCount:1})
+ try{
+  assert.notEqual(new URL(p.rpc).hostname,'elysium-rpc.publicnode.com')
+  const [again,parent]=await Promise.all([independent.getBlock(height),independent.getBlock(height-1)])
+  assert.equal(again.hash,ref.hash)
+  assert.equal(again.parentHash,ref.parentHash)
+  assert.equal(parent.hash,ref.parentHash)
+  console.log('FORK_PARENT_VERIFIED',height-1,parent.hash)
+ }finally{independent.destroy()}
  const market=new E.Contract(p.amm,abis.AtomicAMM.abi,rpc),mandate=new E.Contract(p.mandate,abis.AtomicMandate.abi,rpc)
  const state={marketId:p.genesis.marketId}
  await Promise.all(['roleEpoch','epoch','operator','expiry','maxOrder','lastObservation'].map(async k=>{

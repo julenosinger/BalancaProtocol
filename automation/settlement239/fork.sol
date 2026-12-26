@@ -11,6 +11,7 @@ interface ForkVm239 {
  function envAddress(string calldata) external returns (address);
  function envBytes32(string calldata) external returns (bytes32);
  function envUint(string calldata) external returns (uint256);
+ function setBlockhash(uint256,bytes32) external;
  function deal(address,uint256) external;
  function etch(address,bytes calldata) external;
  function startPrank(address) external;
@@ -26,6 +27,9 @@ contract Fork239 {
  event PinnedFill(bytes32 id,uint256 paid,uint256 received,uint256 revision,uint256 chargedFee);
  function testRealV5Fork() external {
   require(block.chainid==99901 && block.number==vm.envUint("PIN_HEIGHT"),"chain");
+  // The generic EVM fork does not import the ArbSys hash ring. Supply
+  // only the exact Elysium parent independently confirmed by two providers.
+  vm.setBlockhash(block.number-1,vm.envBytes32("PIN_PARENT"));
   require(blockhash(block.number-1)==vm.envBytes32("PIN_PARENT"),"anchor");
   AtomicAMM pool=AtomicAMM(vm.envAddress("MARKET"));
   require(address(pool).codehash==vm.envBytes32("MARKET_CODE"),"code");
