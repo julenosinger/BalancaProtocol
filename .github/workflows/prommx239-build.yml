@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: 24
       - run: |
+          node --check worker/preview239.mjs
+          sha256sum worker/preview239.mjs
           npm ci --prefix vault --no-audit --no-fund
           node worker/build.cjs > before-preview.js
           node vault/bundle-reader.cjs

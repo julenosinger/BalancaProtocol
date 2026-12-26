@@ -1,4 +1,5 @@
-// Intentionally no bindings, storage, secrets, executor or scheduled handler.
+// One service binding to the existing PUBLIC Preview, no access to private
+// signers, storage, secrets, executor or scheduled handlers.
 // Immutable candidate assets plus read-only access to the observed V5 Preview.
 import app from './candidate.mjs'
 const base='https://prommx-237-preview.julenosinger.workers.dev'
@@ -17,10 +18,16 @@ export default {
    const target=new URL(u.pathname,base)
    target.search=u.search
    try{
-    const result=await fetch(target.href,{redirect:'error',method:'GET',credentials:'omit',signal:AbortSignal.timeout(19000)})
+    // Same-zone workers.dev subrequests can be rejected. The binding
+    // sees only a new GET with a fixed origin and a public path. Do not
+    // forward any inbound identity, cookie, authorization or custom header.
+    const result=await env.PUBLIC_READ.fetch(new Request(target.href,{
+     method:'GET',redirect:'manual',signal:AbortSignal.timeout(19000)}))
     if(result.headers.get('content-type')?.includes('application/json'))
      return new Response(req.method==='HEAD'?null:result.body,{headers,status:result.status})
    }catch{}
+   if(['/api/v5/pool','/api/v5/live','/api/v5/margin','/api/v5/native'].includes(u.pathname))
+    return app.fetch(req,{PROMMX_SCOPE:'PUBLIC_PROOFS_ONLY'},ctx)
    return Response.json({error:'SOURCE_UNAVAILABLE'},{status:503,headers})
   }
   return app.fetch(req,{PROMMX_SCOPE:'PUBLIC_PROOFS_ONLY'},ctx)
