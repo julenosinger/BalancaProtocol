@@ -3,7 +3,7 @@
 // signer is an injected capability separate from the four proof services.
 const {DatabaseSync}=require('node:sqlite')
 const E=require('../../vault/node_modules/ethers')
-const {verifyNow,iface,erc,check,feeFor}=require('../../vault/intent239.cjs')
+const {encode,verify,iface,erc,check,feeFor}=require('../../vault/intent239.cjs')
 const V5=new E.Interface(require('../v5/compiler232.json').AtomicAMM.abi)
 const terminal=['FINALIZED','REVERTED','EXPIRED','REFUSED','CANCELLED']
 const TRANSIENT=new Set(['BUSY','CANDLE_ROLLOVER','STALE_CANDLES','HYPER_RPC_UNAVAILABLE','RPC_THROTTLED',
@@ -39,17 +39,35 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
  }
  const status=id=>{
   const x=row(id)
-  return x&&{id,chain:c.chain,router:c.router,stage:x.stage,hash:x.hash,tries:x.tries,...JSON.parse(x.details)}
+  return x&&{id,chain:c.chain,router:c.router,stage:x.stage,hash:x.hash,tries:x.tries,...JSON.parse(x.details),timings:latency(id)}
+ }
+ // Persist milestones for restart-safe latency measurement. No wallet data in metrics.
+ db.exec('CREATE TABLE IF NOT EXISTS timings239(id TEXT PRIMARY KEY,received INTEGER,started INTEGER,proofStart INTEGER,proofEnd INTEGER,sent INTEGER,ack INTEGER,included INTEGER,final INTEGER,blockHash TEXT)')
+ const mark=(id,phase)=>{
+  check(['started','proofStart','proofEnd','sent','ack','final'].includes(phase),'TIMING')
+  db.prepare('UPDATE timings239 SET '+phase+'=? WHERE id=?').run(clock(),id)
+ }
+ const latency=(id)=>{
+  const t=db.prepare('SELECT * FROM timings239 WHERE id=?').get(id)
+  const ms=(b,a)=>b!=null&&a!=null&&b>=a?b-a:null
+  return t?{queue:ms(t.started,t.received),proofs:ms(t.proofEnd,t.proofStart),
+   admissionToProofs:ms(t.proofEnd,t.received),dispatch:ms(t.sent,t.proofEnd),
+   rpcAcceptance:ms(t.ack,t.sent),inclusion:ms(t.included,t.sent),finality:ms(t.final,t.included),
+   admissionToFinality:ms(t.final,t.received)}:{}
  }
  const router=new E.Contract(c.router,abi,primary)
  const ready=async(i,signature,id)=>{
   const head=await primary.getBlock('latest')
   check(head&&Math.abs(clock()-head.timestamp*1000)<15000,'STALE_BLOCK')
   const blockTag=head.number
-  const [networkId,code,implementation,market,confirmed,impl,otherId,canonical,verified]=await Promise.all([
+  const [networkId,code,implementation,market,confirmed,impl,otherId,canonical,verified,mirror,mirrorImpl,source,ownerCode,otherCode]=await Promise.all([
    primary.send('eth_chainId',[]),primary.getCode(c.router,blockTag),router.implementation({blockTag}),
    router.pool({blockTag}),router.validate(i,signature,{blockTag}),primary.getCode(c.implementation,blockTag),
-   audit.send('eth_chainId',[]),audit.getBlock(blockTag),router.connect(audit).validate(i,signature,{blockTag})])
+   audit.send('eth_chainId',[]),audit.getBlock(blockTag),router.connect(audit).validate(i,signature,{blockTag}),
+   audit.getCode(c.router,blockTag),audit.getCode(c.implementation,blockTag),primary.getBlock(blockTag),
+   primary.getCode(i.owner,blockTag),audit.getCode(i.owner,blockTag)])
+  check(mirror===code&&mirrorImpl===impl&&source?.hash===head.hash&&ownerCode===otherCode,'STATE_CHANGED')
+  if(ownerCode==='0x')check(verify(c,{intent:i,signature},Math.floor(clock()/1000))===id,'SIGNATURE')
   check(Number(otherId)===c.chain&&canonical?.hash===head.hash&&verified===id,'STATE_CHANGED')
   check(Number(networkId)===c.chain&&market===c.amm&&implementation===c.implementation&&E.keccak256(code)===c.codeHash&&
    E.keccak256(impl)===c.implementationHash&&confirmed===id,'RELEASE')
@@ -59,10 +77,15 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
  const health=()=>({chain:c.chain,router:c.router,busy,queue:db.prepare(
   'SELECT stage,count(*) n,min(due) oldest FROM queue WHERE network=? GROUP BY stage').all(network)})
  const add=async packet=>{
-  const {intent:i,signature}=packet,id=await verifyNow(c,packet,[primary,audit],Math.floor(clock()/1000))
+  const received=clock(),{intent:i,signature}=packet,id=encode(c,i).digest
+  // Both providers execute validate() at the same canonical block below.
+  // Do not repeat the complete credential check before admission.
+  check(typeof signature==='string'&&E.isHexString(signature,true)&&signature.length<=8194,'SIGNATURE')
   if(row(id))return status(id)
+  const now=Math.floor(received/1000)
+  check(Number(i.validAfter)<=now&&now<Number(i.expires),'EXPIRED')
   check(typeof signature==='string'&&i.executorFee===String(feeFor(c,i.buy)),'FEE_POLICY')
-  check(db.prepare("SELECT count(*) n FROM queue WHERE network=? AND stage IN ('QUEUED','PREPARING','PENDING','UNCERTAIN')").get(network).n<64,'CAPACITY')
+  check(db.prepare("SELECT count(*) n FROM queue WHERE network=? AND stage IN ('QUEUED','PREPARING','PENDING','UNCERTAIN','INCLUDED')").get(network).n<64,'CAPACITY')
   await ready(i,signature,id)
   // Retire only a previous unbroadcast nonce after the chain has passed
   // its signed expiry. Keep the history keyed by digest.
@@ -76,28 +99,44 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   if(failed&&Number(JSON.parse(failed.packet).intent.expires)<(await primary.getBlock('finalized')).timestamp)
    db.prepare("UPDATE queue SET nonce=NULL WHERE id=? AND stage='REVERTED'").run(failed.id)
   if(row(id))return status(id)
-  check(health().queue.filter(x=>['QUEUED','PREPARING','PENDING','UNCERTAIN'].includes(x.stage)).reduce((s,x)=>s+x.n,0)<64,'CAPACITY')
+  check(health().queue.filter(x=>['QUEUED','PREPARING','PENDING','UNCERTAIN','INCLUDED'].includes(x.stage)).reduce((s,x)=>s+x.n,0)<64,'CAPACITY')
   db.prepare('INSERT OR IGNORE INTO queue VALUES(?,?,?,?,?,?,NULL,0,?,?)').run(id,network,i.owner,i.nonce,
    JSON.stringify({intent:i,signature}),'QUEUED',clock(),'{}')
   check(row(id),'NONCE_CONFLICT')
+  db.prepare('INSERT OR IGNORE INTO timings239(id,received) VALUES(?,?)').run(id,received)
   return status(id)
  }
  async function reconcile(x){
   const {intent:i}=JSON.parse(x.packet)
   const receipts=await Promise.all([primary,audit].map(async p=>{
-   check(Number(await p.send('eth_chainId',[]))===c.chain,'NETWORK')
-   const r=await p.getTransactionReceipt(x.hash)
+   const [networkId,r]=await Promise.all([p.send('eth_chainId',[]),p.getTransactionReceipt(x.hash)])
+   check(Number(networkId)===c.chain,'NETWORK')
    if(!r)return null
    const [block,final,tx]=await Promise.all([p.getBlock(r.blockNumber),p.getBlock('finalized'),p.getTransaction(x.hash)])
    check(block?.hash===r.blockHash&&block.transactions[r.index]===x.hash&&r.hash===x.hash&&
     tx?.to===c.router&&tx.from===signer.address&&tx.chainId===BigInt(c.chain)&&r.from===signer.address,'RECEIPT')
-   if(!final||final.number<block.number)return null
-   return {block:block.number,blockHash:r.blockHash,done:r.status===1,gas:String(r.gasUsed),gasCost:String(r.fee),
+   return {finalized:!!final&&final.number>=block.number,block:block.number,blockHash:r.blockHash,done:r.status===1,gas:String(r.gasUsed),gasCost:String(r.fee),
     ...(r.status===1?verifyEvents(c,i,x.id,r):{})}
   }))
-  if(!receipts.every(Boolean))return status(x.id)
-  check(JSON.stringify(receipts[0])===JSON.stringify(receipts[1]),'FINALITY_DISAGREEMENT')
-  update(x.id,receipts[0].done?'FINALIZED':'REVERTED',receipts[0])
+  if(!receipts.every(Boolean)){
+   if(x.stage==='INCLUDED'){
+    db.prepare('UPDATE timings239 SET included=NULL,blockHash=NULL WHERE id=?').run(x.id)
+    update(x.id,'UNCERTAIN',{reason:'RECEIPT_MISSING'})
+   }
+   return status(x.id)
+  }
+  const [{finalized:left,...a},{finalized:right,...b}]=receipts
+  check(JSON.stringify(a)===JSON.stringify(b),'FINALITY_DISAGREEMENT')
+  db.prepare('UPDATE timings239 SET included=?,blockHash=? WHERE id=? AND (included IS NULL OR blockHash<>?)')
+   .run(clock(),a.blockHash,x.id,a.blockHash)
+  if(!left||!right){
+   // Keep the receipt non-final. Only a canonical inclusion on BOTH sources
+   // releases the sending lane. Keep polling finality without a second send.
+   update(x.id,'INCLUDED',{block:a.block,blockHash:a.blockHash},3500)
+   return status(x.id)
+  }
+  mark(x.id,'final')
+  update(x.id,a.done?'FINALIZED':'REVERTED',a)
   return status(x.id)
  }
  async function work(x){
@@ -107,16 +146,20 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    if(start+20000>=Number(i.expires)*1000){update(x.id,'REFUSED',{reason:'SHORT_WINDOW'});return}
    // Source observations include publication lag. Do not request a signed
    // order while the latest closed observation predates authorization.
+   mark(x.id,'started')
    const opening=(Number(i.validAfter)+2)*1000
-   if(opening>clock())await new Promise(resolve=>setTimeout(resolve,Math.min(2000,opening-clock())))
-   const head=await ready(i,signature,x.id)
    const addr=signer.address
-   const [balance,nonce,pending,fees]=await Promise.all([primary.getBalance(addr),primary.getTransactionCount(addr,'latest'),
-    primary.getTransactionCount(addr,'pending'),primary.getFeeData()])
+   const [head,balance,nonce,pending,fees,altNonce,altPending]=await Promise.all([
+    ready(i,signature,x.id),primary.getBalance(addr),primary.getTransactionCount(addr,'latest'),
+    primary.getTransactionCount(addr,'pending'),primary.getFeeData(),
+    audit.getTransactionCount(addr,'latest'),audit.getTransactionCount(addr,'pending')])
+   check(nonce===altNonce&&pending===altPending,'STATE_CHANGED')
    check(nonce===pending,'GAS_ACCOUNT_PENDING')
    check(fees.maxFeePerGas>0n&&fees.maxFeePerGas<=BigInt(c.gasPriceCap)&&fees.maxPriorityFeePerGas!=null,'GAS_PRICE')
    const ceiling=BigInt(c.gasCap)*fees.maxFeePerGas
    check(balance>=ceiling&&await price(i,ceiling,head),'UNFUNDED')
+   if(opening>clock())await new Promise(resolve=>setTimeout(resolve,Math.min(2000,opening-clock())))
+   mark(x.id,'proofStart')
    const t=clock()
    const b=await proof({chain:c.chain,planHash:c.planHash,trader:i.trader,buy:i.buy,size:i.size})
    const measured=clock()
@@ -129,6 +172,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    check(BigInt(b.pair.info.observedAt)>=BigInt(i.validAfter),'EXPIRED_PROOF')
    const timeLeft=()=>Number.isSafeInteger(b.expires)&&clock()+1500<b.expires&&clock()+3000<Number(b.order.deadline)*1000
    check(timeLeft(),'EXPIRED_PROOF')
+   mark(x.id,'proofEnd')
    const data=router.interface.encodeFunctionData('execute',[i,signature,b.order,b.pair,b.prices,b.signatures])
    const call={from:addr,to:c.router,value:0n,data}
    // Both calls execute all four independent V5 signature and accounting checks.
@@ -147,7 +191,9 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    // Persist BEFORE handing bytes to the provider. Never re-submit a reserved
    // transaction, even if the process dies before the RPC returns.
    update(x.id,'UNCERTAIN',{nonce,proofMs:clock()-t,ms:clock()-start},0,signed.hash)
+   mark(x.id,'sent')
    const hash=await primary.send('eth_sendRawTransaction',[raw])
+   mark(x.id,'ack')
    check(hash===signed.hash,'HASH')
    update(x.id,'PENDING',{nonce,ms:clock()-start})
   }catch(e){
@@ -166,8 +212,17 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    const open=db.prepare("SELECT * FROM queue WHERE network=? AND stage IN ('PENDING','UNCERTAIN','PREPARING') ORDER BY rowid LIMIT 1").get(network)
    if(open?.hash)return await reconcile(open)
    if(open&&open.due>clock())return
+   // Reconcile included hashes on their own cadence. Losing a canonical
+   // receipt never permits a repeat of its signed transaction.
+   let checked
+   const seen=db.prepare("SELECT * FROM queue WHERE network=? AND stage='INCLUDED' AND due<=? ORDER BY due LIMIT 1").get(network,clock())
+   if(seen){
+    checked=await reconcile(seen)
+    if(checked.stage==='UNCERTAIN')return checked
+    if(checked.stage==='INCLUDED'&&row(seen.id).due<=clock())throw Error('CANONICAL_RECEIPT_MISSING')
+   }
    const x=db.prepare("UPDATE queue SET stage='PREPARING',tries=tries+1,due=? WHERE rowid=(SELECT rowid FROM queue WHERE network=? AND stage IN ('QUEUED','PREPARING') AND hash IS NULL AND due<=? ORDER BY rowid LIMIT 1) RETURNING *").get(clock()+90000,network,clock())
-   if(!x)return
+   if(!x)return checked
    await work(x)
    return status(x.id)
   }finally{busy=false}

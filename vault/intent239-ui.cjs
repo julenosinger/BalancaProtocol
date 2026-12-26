@@ -33,13 +33,29 @@ async function statusAt(rpc,c,owner,buy){
   t.allowance(owner,trader,opts),t.decimals(opts),rpc.getBalance(owner,b.number)])
  check(Number(chain)===c.chain&&E.keccak256(code)===c.codeHash&&E.keccak256(impl)===c.implementationHash&&
   market===c.amm&&trader===address&&Number(dp)===(buy?6:18)&&!paused&&(await rpc.getBlock(b.number)).hash===b.hash,'RELEASE')
- return {nonce,marketNonce,paused,balance,allowance,gas,timestamp:b.timestamp,block:b.number,trader}
+ return {nonce,marketNonce,paused,balance,allowance,gas,timestamp:b.timestamp,block:b.number,anchor:b.hash,trader}
+}
+// Reuse only for opening a review, on the same release, owner, side,
+// provider, chain, latest block number and canonical hash. Never consume
+// a warm snapshot after confirmation or to validate an actual signature.
+async function openingState(ctx,buy){
+ const {c,owner,providers}=ctx,rpc=providers[0],warm=ctx.warm
+ ctx.warm=null
+ if(warm&&warm.c===c&&warm.owner===owner&&warm.buy===buy&&warm.provider===ctx.provider){
+  const cached=await warm.read
+  if(cached&&Number.isFinite(cached.timestamp)&&Math.abs(Date.now()-cached.timestamp*1000)<10000){
+   const [head,n]=await Promise.all([rpc.getBlock('latest'),rpc.send('eth_chainId',[])])
+   check(Number(n)===c.chain,'CHAIN')
+   if(cached.anchor&&head?.number===cached.block&&head.hash===cached.anchor&&head.timestamp===cached.timestamp)return cached
+  }
+ }
+ return statusAt(rpc,c,owner,buy)
 }
 async function finalReceipt(c,providers,txHash){
  check(providers.length===2&&providers[0]!==providers[1]&&hash(txHash),'RPC')
  const rows=await Promise.all(providers.map(async p=>{
-  check(Number(await p.send('eth_chainId',[]))===c.chain,'CHAIN')
-  const r=await p.getTransactionReceipt(txHash)
+  const [chain,r]=await Promise.all([p.send('eth_chainId',[]),p.getTransactionReceipt(txHash)])
+  check(Number(chain)===c.chain,'CHAIN')
   if(!r)return null
   const [b,f,t]=await Promise.all([p.getBlock(r.blockNumber),p.getBlock('finalized'),p.getTransaction(txHash)])
   check(r.hash===txHash&&b?.hash===r.blockHash&&b.transactions[r.index]===txHash&&t?.blockHash===b.hash&&t.chainId===BigInt(c.chain),'REORG')
@@ -169,18 +185,31 @@ function session({c,provider,owner,providers,remote,store,valid,refresh}){
 const pending=r=>r&&!['FINALIZED','REVERTED','APPROVED','REJECTED','CANCELLED','EXPIRED'].includes(r.stage)
 async function perform(ctx,quote,ui,pt=false){
  const {c,provider,owner,providers,valid,k,save,remote}=ctx
+ const started=performance.now()
+ let reviewed=false
+ const elapsed=(key,from)=>ctx.metrics?.record({[key]:performance.now()-from})
+ function review(args){
+  const answer=ui.ask(args)
+  if(!reviewed){reviewed=true;elapsed('review',started)}
+  return answer
+ }
  const t=(en,br)=>pt?br:en
  const account=async()=>{
   const [chain,accounts]=await Promise.all(['eth_chainId','eth_accounts'].map(method=>provider.request({method})))
   check(valid()&&Number(chain)===c.chain&&accounts.length&&E.getAddress(accounts[0])===owner,'ACCOUNT')
  }
- const snapshot=async()=>{await account();return statusAt(providers[0],c,owner,quote.buy)}
+ const snapshot=async(initial=false)=>{
+  if(!providers?.length){await account();throw Error('RPC')}
+  const [s]=await Promise.all([initial?openingState(ctx,quote.buy):statusAt(providers[0],c,owner,quote.buy),account()])
+  check(valid(),'ACCOUNT')
+  return s
+ }
  const follow=async row=>{
-  for(let n=0;n<90&&valid();n++){
+  for(let n=0;valid()&&n<240;n++){
    await track(ctx,row)
    if(!pending(row)||row.reason)return row
    ui.stage(row.stage+' · '+(row.hash||row.id||''))
-   await wait(1700)
+   await wait(n<6?650:n<15?1400:row.hash?6500:3500)
   }
   return row
  }
@@ -188,7 +217,7 @@ async function perform(ctx,quote,ui,pt=false){
  try{
   const prior=ctx.records().find(pending)
   if(prior)return await track(ctx,prior)
-  let s=await snapshot()
+  let s=await snapshot(true)
   check(s.balance>=quote.budget,'BALANCE')
   for(let step=0;step<2&&s.allowance<quote.budget;step++){
    const i=terms(c,owner,quote,s),amount=s.allowance===0n?i.maxIn:'0'
@@ -199,17 +228,19 @@ async function perform(ctx,quote,ui,pt=false){
    check(s.gas>=cost&&gas<=BigInt(c.approvalGasCap)&&fees.maxFeePerGas<=BigInt(c.approvalPriceCap),'GAS')
    Object.assign(tx,{gas:E.toQuantity(gas),maxFeePerGas:E.toQuantity(fees.maxFeePerGas),
     maxPriorityFeePerGas:E.toQuantity(fees.maxPriorityFeePerGas),chainId:E.toQuantity(c.chain)})
-   const ask=await ui.ask({title:t('Review token approval','Revisar autorização'),valid,visual:true,expires:Date.now()+180000,
+   const ask=await review({title:t('Review token approval','Revisar autorização'),valid,visual:true,expires:Date.now()+180000,
     rows:{[t('Network','Rede')]:c.chain,Token:i.tokenIn,[t('Spender · personal adapter','Destino · adaptador pessoal')]:i.trader,
      [t('Approval','Autorização')]:label(amount,i.buy),[t('Current allowance','Autorização atual')]:label(s.allowance,i.buy),
      [t('Maximum gas cost','Custo máximo de gas')]:E.formatEther(cost)+' HYPE'},data:tx,
     notice:t('This adapter is separate from the AMM. An approval is not a swap.','Este adaptador é separado do AMM. A aprovação não liquida o swap.')})
    if(!ask)return
+   const approvalAction=performance.now()
    const next=await snapshot()
    if(next.allowance>=quote.budget){ui.close();s=next;break}
    check(next.allowance===s.allowance&&valid(),'ALLOWANCE_CHANGED')
    const row={uid:crypto.randomUUID(),startBlock:next.block,intent:i,amount,stage:'APPROVAL_REQUESTED',at:Date.now()}
    save(row)
+   elapsed('approvalRequest',approvalAction)
    try{row.hash=await ui.handoff(provider,{method:'eth_sendTransaction',params:[tx]})}
    catch(e){if(+e.code===4001){row.stage='REJECTED';save(row)}throw e}
    row.stage='APPROVAL_PENDING';save(row)
@@ -222,7 +253,7 @@ async function perform(ctx,quote,ui,pt=false){
   const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)
   const intentNotice=t('Your signature permits settlement until expiry or on-chain cancellation. Proofs follow consent.',
     'Sua assinatura permite a liquidação até expirar ou ser cancelada na rede. As provas vêm depois do consentimento.')
-  const ok=await ui.ask({actionState:()=>({mode:'direct',label:t('Sign intent','Assinar intenção'),
+  const ok=await review({actionState:()=>({mode:'direct',label:t('Sign intent','Assinar intenção'),
    clock:t('Economic review','Revisão econômica'),notice:intentNotice}),title:t('Review swap intent','Revisar intenção de swap'),visual:true,valid,
    expires:Math.min(Date.now()+180000,Number(i.expires)*1000-30000),
    rows:{[t('Network','Rede')]:c.chain,[t('You pay at most','Pagamento máximo')]:label(i.maxIn,i.buy),
@@ -235,12 +266,15 @@ async function perform(ctx,quote,ui,pt=false){
    notice:intentNotice,
    data:payload,label:t('Sign intent','Assinar intenção')})
   if(!ok)return
+  const intentAction=performance.now()
   await account()
   check(Date.now()+25000<Number(i.expires)*1000,'EXPIRED')
+  elapsed('intentRequest',intentAction)
   const signature=await ui.handoff(provider,{method:'eth_signTypedData_v4',params:[owner,JSON.stringify(payload)]})
-  await account()
+  const consent=performance.now()
   const packet={intent:i,signature}
-  check(await verifyNow(c,packet,providers)===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
+  const [verified]=await Promise.all([verifyNow(c,packet,providers),account()])
+  check(verified===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
   const row={uid:crypto.randomUUID(),startBlock:s.block,intent:i,stage:'AUTHORIZED',at:Date.now(),id:digest}
   save(row)
   try{await remote.add(packet)}
@@ -249,7 +283,12 @@ async function perform(ctx,quote,ui,pt=false){
    save(row)
    return await track(ctx,row)
   }
-  return await follow(row)
+  const result=await follow(row)
+  if(result?.stage==='FINALIZED'){
+   elapsed('consentToFinality',consent)
+   elapsed('total',started)
+  }
+  return result
  }finally{busy.delete(k)}
 }
 async function cancel(ctx,row,ui,pt=false){
@@ -282,4 +321,4 @@ async function cancel(ctx,row,ui,pt=false){
  ui.finish(t('Cancellation submitted. Check Activity for finality.','Cancelamento enviado. Confira a finalidade em Atividade.'))
  return row
 }
-module.exports={key,estimate,statusAt,session,perform,track,finalReceipt,pending,cancel,discover}
+module.exports={key,estimate,statusAt,openingState,session,perform,track,finalReceipt,pending,cancel,discover}

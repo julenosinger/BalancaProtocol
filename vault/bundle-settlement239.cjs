@@ -8,6 +8,16 @@ function insert(source,marker,code){
  return source.replace(marker,code+marker)
 }
 function integrate(source){
+ source=insert(source," window.prommxSwapDiagnostics=flow.diagnostics",` const measurements=require('./intent-route239.cjs').history
+ window.prommxSwapLatency=measurements.read
+`)
+ source=source.replace("note:flow.note","note:(name,ms)=>{flow.note(name,ms);if(name==='walletSnapshot')measurements.record({balances:ms})}")
+ source=insert(source,"    if(from)warm()",`    const live=require('./intent-route239.cjs')
+    if(from&&live.available(network.chain)){
+     live.prepare(network.chain,from,input().buy,window.ethereum)
+     return
+    }
+`)
  source=insert(source,"  if(tab==='eventsTab'&&box.childElementCount){",`  if(selection==='V5'&&tab==='eventsTab')
    require('./intent-route239.cjs').activity(box,network,from,pt,TxReview,
     ()=>selection==='V5'&&tab==='eventsTab'&&!busy&&!updating,async()=>{lastPoll=0;await after();history()})

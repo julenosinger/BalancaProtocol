@@ -6,7 +6,7 @@ const E=require('../../vault/node_modules/ethers')
 const {check}=require('../../vault/intent239.cjs')
 const {create}=require('./relay.cjs')
 const preview='https://prommx-237-preview.julenosinger.workers.dev'
-function handler(relay,origin){
+function handler(relay,origin,wake=()=>{}){
  let active=0,window=0,accepted=0
  return async(req,res)=>{
   const respond=(status,x)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store',
@@ -25,15 +25,23 @@ function handler(relay,origin){
   if(active>=4||++accepted>60)return respond(429,{error:'RATE_LIMIT'})
   active++
   try{
-   if(!(Number(req.headers['content-length'])>0&&Number(req.headers['content-length'])<=4096))return respond(413,{error:'LENGTH'})
+   if(!(Number(req.headers['content-length'])>0&&Number(req.headers['content-length'])<=12288))return respond(413,{error:'LENGTH'})
    let text=''
    for await(const chunk of req){
     text+=chunk.toString('utf8')
-    check(text.length<=4096,'LENGTH')
+    check(text.length<=12288,'LENGTH')
+   }
+   // The extended budget is reserved for ERC-1271 byte strings only.
+   if(Buffer.byteLength(text)>4096){
+    let extra
+    try{extra=JSON.parse(text).signature}catch{}
+    if(typeof extra!=='string'||!E.isHexString(extra,true)||extra.length>8194||Buffer.byteLength(text)-extra.length>4096)
+     return respond(413,{error:'LENGTH'})
    }
    const packet=JSON.parse(text)
    check(Object.keys(packet).sort().join(',')==='intent,signature','PACKET')
    const row=await relay.add(packet)
+   if(row.stage==='QUEUED')wake()
    return respond(202,row)
   }catch(e){
    const error=['EXPIRED','NONCE_CONFLICT','CAPACITY','FEE_POLICY','SIGNATURE'].includes(e.message)?e.message:'INVALID_OR_UNVERIFIED'
@@ -74,14 +82,25 @@ function serve({file,signer,config:c,abi,gasQuote,port=8090,log}){
  const [primary,audit]=c.rpc.map(url=>{
   const req=new E.FetchRequest(url)
   req.timeout=8500
-  return new E.JsonRpcProvider(req,c.chain,{cacheTimeout:-1,batchMaxCount:16})
+  return new E.JsonRpcProvider(req,c.chain,{cacheTimeout:-1,batchMaxCount:new URL(url).hostname==='rpc.elysium.kinetiq.xyz'?1:16})
  })
  const relay=create({file,signer,config:c,primary,audit,proof:requestProof,abi,price:costPolicy(gasQuote),log})
- const server=createServer({requestTimeout:6000,headersTimeout:5000},handler(relay,c.origin))
- let timer,stopping=false
+ const server=createServer({requestTimeout:6000,headersTimeout:5000},handler(relay,c.origin,wake))
+ let timer,stopping=false,running=false,requested=false
+ function wake(){
+  if(stopping)return
+  if(running){requested=true;return}
+  clearTimeout(timer)
+  timer=setTimeout(supervise,0)
+ }
  async function supervise(){
-  try{await relay.tick()}catch{log({stage:'RECONCILIATION_UNAVAILABLE'})}
-  if(!stopping)timer=setTimeout(supervise,1250)
+  if(running)return
+  running=true;requested=false
+  let next
+  try{next=await relay.tick()}catch{log({stage:'RECONCILIATION_UNAVAILABLE'})}
+  running=false
+  const quick=next?.stage==='INCLUDED'||next?.stage==='FINALIZED'
+  if(!stopping)timer=setTimeout(supervise,requested||quick?0:next?.stage==='PENDING'?550:1250)
   else{relay.close();primary.destroy();audit.destroy()}
  }
  server.listen(port,'127.0.0.1',supervise)

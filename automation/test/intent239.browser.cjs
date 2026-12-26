@@ -51,7 +51,12 @@ async function run(){
   try{
    await l.call('evm_mine')
    const r=await l.relay.tick()
-   if(r?.stage==='PENDING')await l.mine()
+   if(r?.stage==='PENDING'){
+    // Explicitly observe the receipt before advancing simulated finality.
+    const included=await l.relay.tick()
+    assert.equal(included.stage,'INCLUDED')
+    await l.mine()
+   }
    if(r&&['REFUSED','REVERTED','UNCERTAIN'].includes(r.stage))throw Error(JSON.stringify(r))
   }catch(e){failure=e}finally{running=false}
  },500)
@@ -69,7 +74,7 @@ async function run(){
    await page.goto('https://test.invalid/')
    const brand=buy?'isMetaMask':'isRabby'
    const methods=[],refresh=[]
-   let clicked,requested,submitted,authorized
+   let clicked,requested,submitted,authorized,apClick,apRequest
    await page.exposeFunction('read239',async(index,{method,params=[]})=>{
     assert(/^eth_(call|get[A-Z]|chainId|estimateGas|gasPrice|maxPriorityFeePerGas|blockNumber)/.test(method))
     return [l.primary,l.audit][index].send(method,params)
@@ -79,6 +84,7 @@ async function run(){
     if(method==='eth_chainId')return E.toQuantity(c.chain)
     methods.push(method)
     if(method==='eth_sendTransaction'){
+     apRequest=Date.now()
      const [tx]=params
      assert(approval&&tx.from===owner&&tx.to===token.target&&BigInt(tx.value)===0n)
      assert.equal(tx.data,erc.encodeFunctionData('approve',[trader,quote.budget]))
@@ -109,8 +115,9 @@ async function run(){
     }
     await sleep(Math.max(0,delay*1000-(Date.now()-start)))
     assert(!seen.includes(owner))
+    const signed=await w.signTypedData(payload.domain,types,payload.message)
     authorized=Date.now()
-    return w.signTypedData(payload.domain,types,payload.message)
+    return signed
    })
    await page.exposeFunction('add239',async packet=>{
     assert(authorized&&packet.intent.owner===owner)
@@ -133,7 +140,7 @@ async function run(){
     }
     await ready()
     const opened=Date.now()-started
-    if(approval){await confirm.click();await page.waitForFunction(()=>document.querySelector('#txHeading')?.textContent.includes('swap'))}
+    if(approval){apClick=Date.now();await confirm.click();await page.waitForFunction(()=>document.querySelector('#txHeading')?.textContent.includes('swap'))}
     await ready()
     if(delay===120){
      const img=await page.screenshot({type:'jpeg',quality:77,fullPage:true})
@@ -143,6 +150,7 @@ async function run(){
     clicked=Date.now()
     await confirm.click()
     const row=await page.evaluate(()=>window.result)
+    const doneAt=Date.now()
     if(failure)throw failure
     if(row.error)throw Error(JSON.stringify(row))
     assert.equal(row.stage,'FINALIZED')
@@ -155,7 +163,14 @@ async function run(){
     const proof=l.events.find(x=>x.id===row.id&&x.stage==='PROOFS')
     const relay=l.events.find(x=>x.id===row.id&&x.stage==='PENDING')
     assert(proof&&proof.at-proof.ms>=authorized&&relay)
+    for(let trial=0;trial<35&&l.relay.status(row.id).stage!=='FINALIZED';trial++)await sleep(250)
+    const state=l.relay.status(row.id)
+    assert.equal(state.stage,'FINALIZED')
+    const timing=state.timings
+    for(const key of ['proofs','dispatch','inclusion','finality','rpcAcceptance','queue'])assert(Number.isFinite(timing[key])&&timing[key]>=0,key)
     const metrics={chain:c.chain,buy,brand,delay,approval,opened,click:requested-clicked,
+     ...timing,review:opened,intentRequest:requested-clicked,approvalRequest:approval?apRequest-apClick:null,
+     consentToProofs:proof.at-authorized,consentToFinality:doneAt-authorized,total:doneAt-started,
      wallet:authorized-requested,proof:proof.ms,queueToHash:relay.at-submitted,hashToVerified:Date.now()-relay.at,
      hash:row.hash,block:row.block,paid:row.paid,received:row.received,gas:row.gas,trade:row.trade}
     console.log('BROWSER239',JSON.stringify(metrics))
@@ -168,6 +183,7 @@ async function run(){
    const [actual,tracked]=await l.pool.reconcile(t.target)
    assert.equal(actual,tracked)
   }
+  console.log('PERCENTILES239_LOCAL',c.chain,JSON.stringify(require('../../vault/latency239.cjs').summary(results)))
   console.log('PASS239',c.chain,results.length,'settled locally, both ledgers reconciled')
  }finally{clearInterval(timer);server.close();await browser.close();await l.close()}
 }

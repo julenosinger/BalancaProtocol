@@ -55,8 +55,9 @@ async function verifyNow(c,packet,providers,now=Math.floor(Date.now()/1000)){
  check(typeof signature==='string'&&E.isHexString(signature,true)&&signature.length<=8194,'SIGNATURE')
  check(providers.length===2&&providers[0]!==providers[1],'RPC')
  const heights=await Promise.all(providers.map(async rpc=>{
-  check(Number(await rpc.send('eth_chainId',[]))===c.chain,'CHAIN')
-  return rpc.getBlockNumber()
+  const [chain,height]=await Promise.all([rpc.send('eth_chainId',[]),rpc.getBlockNumber()])
+  check(Number(chain)===c.chain,'CHAIN')
+  return height
  }))
  const blockTag=Math.min(...heights)
  const rows=await Promise.all(providers.map(async rpc=>{

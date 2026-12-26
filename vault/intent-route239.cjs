@@ -45,9 +45,24 @@ async function transport(c,url,body){
  if(!result.ok)throw Error('RELAY_'+result.status)
  return result.json()
 }
+const history=require('./latency239.cjs').history()
+let warm
+function reader(url,c){
+ const req=new E.FetchRequest(url)
+ req.timeout=5500
+ return new E.JsonRpcProvider(req,c.chain,{cacheTimeout:-1,batchMaxCount:new URL(url).hostname==='rpc.elysium.kinetiq.xyz'?1:16})
+}
+function prepare(chain,owner,buy,provider){
+ const c=available(chain)
+ if(!c||!owner||!provider||typeof buy!=='boolean')return
+ if(warm&&warm.c===c&&warm.owner===owner&&warm.buy===buy&&warm.provider===provider&&performance.now()-warm.start<1300)return
+ const rpc=reader(c.rpc[0],c)
+ const read=require('./intent239-ui.cjs').statusAt(rpc,c,owner,buy).catch(()=>null).finally(()=>rpc.destroy())
+ warm={c,owner,buy,provider,start:performance.now(),read}
+}
 function connect(opts,c){
  const {session}=require('./intent239-ui.cjs')
- const providers=c.rpc.map(url=>new E.JsonRpcProvider(url,c.chain,{cacheTimeout:-1}))
+ const providers=c.rpc.map(url=>reader(url,c))
  return session({...opts,c,providers,store:localStorage,remote:{
   add:packet=>transport(c,'/intent',packet),status:id=>transport(c,'/intent/'+id)}})
 }
@@ -57,6 +72,8 @@ async function route(opts){
  if(!opts.owner||!opts.valid())throw Error('ACCOUNT')
  const client=require('./intent239-ui.cjs')
  const ctx=connect(opts,c)
+ ctx.warm=warm;warm=null
+ ctx.metrics=history
  try{
   const run=()=>client.perform(ctx,client.estimate(c,opts.order,opts.view),opts.ui,opts.pt)
   const result=await navigator.locks.request(ctx.k,{ifAvailable:true},l=>{
@@ -112,4 +129,4 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
   box.append(line)
  }
 }
-module.exports={available,diagnostic,route,activity}
+module.exports={available,diagnostic,route,activity,prepare,history}

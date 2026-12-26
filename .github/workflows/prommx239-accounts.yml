@@ -2,7 +2,7 @@ name: PROMMX 239 smart accounts on local 99901
 on:
   push:
     branches: [feature/prommx-2.3.9-structural-swap-settlement]
-    paths: ['.github/workflows/prommx239-accounts.yml', 'automation/activation239/smart.cjs', 'automation/v5/test/ContractWallet239.t.sol']
+    paths: ['.github/workflows/prommx239-accounts.yml', 'automation/activation239/smart.cjs', 'automation/settlement239/relay.cjs', 'vault/intent239*.cjs', 'automation/v5/test/ContractWallet239.t.sol']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,7 @@ jobs:
           node-version: 24
       - uses: foundry-rs/foundry-toolchain@v1
         with:
-          version: v1.11.0
+          version: stable
       - run: |
           npm ci --prefix vault --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 --no-audit --no-fund
