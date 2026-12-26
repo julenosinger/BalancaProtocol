@@ -14,10 +14,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: b97c75e8c348c92934a08b07e1410df0c54b2940
+          ref: 51295ff8a9ef0dbba68391b649a01b1d7aca7aaa
       - uses: actions/checkout@v4
         with:
-          ref: b82f4db3e0e925e66a1942db30ebfe17b8e30911
+          ref: eacd34bb426452b75c77f24923f43212a1a49e30
           path: prior
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -26,7 +26,7 @@ jobs:
       - run: npm ci --prefix vault --no-audit --no-fund
       - name: Compile the baseline and current preview
         run: |
-          cp prior/vault/liquidity-ui.cjs vault/liquidity-ui.cjs
+          cp prior/vault/swap-wallet.cjs vault/swap-wallet.cjs
           node vault/bundle-reader.cjs
           cp vault/forge-reader.js before-reader.js
           node worker/build.cjs > before-preview.js
@@ -60,7 +60,7 @@ jobs:
           }
           for(const name of ['reader','preview']){
            const [a,b]=['before','after'].map(f=>fs.readFileSync(f+'-'+name+'.js','utf8'))
-           if(name==='preview'&&digest(a)!=='2a90aa78ec503831e34dfc4d22b621f954acad917871bd3aedc4cf6380d65b4c')throw Error('old build mismatch '+digest(a))
+           if(name==='preview'&&digest(a)!=='19256acfd498e46b4d87309a92a9e0455c498f92336939d69d23eb0fbb931cee')throw Error('old build mismatch '+digest(a))
            const bytes=diff(a,b)
            const data=(name==='preview'?z.gzipSync(bytes,{level:9}):bytes).toString('base64')
            console.log('ASSET',name,digest(a),digest(b),data.length,b.length)
