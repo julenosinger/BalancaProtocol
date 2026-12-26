@@ -13,6 +13,8 @@ const read=async(method,params)=>{
  return (await result.json()).result
 }
 async function run(){
+ const language=process.argv[2]??'pt'
+ assert(['en','pt'].includes(language))
  const tx=await read('eth_getTransactionByHash',[hash])
  assert.equal(tx.hash,hash)
  assert.equal(tx.from.toLowerCase(),p.roles.treasury.toLowerCase())
@@ -60,7 +62,7 @@ async function run(){
     return (await (await f(rpc,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})})).json()).result
    }}
   },{tx,rpc:p.rpc})
-  await page.goto(root+'/?v5=99901&lang=pt#mainnet/overview',{waitUntil:'domcontentloaded'})
+  await page.goto(root+'/?v5=99901&lang='+language+'#mainnet/overview',{waitUntil:'domcontentloaded'})
   await page.click('#swapConnect')
   await page.waitForFunction(()=>/^\d/.test(document.getElementById('swapWalletWHYPE')?.textContent)&&document.getElementById('deskCosts').textContent.includes('0.1%'))
   await page.fill('#deskAmount','0,001')
@@ -68,7 +70,9 @@ async function run(){
   const start=Date.now()
   await page.click('#deskReview')
   await page.waitForSelector('#txConfirm')
-  assert.equal(await page.innerText('#txBadge'),'Approval')
+  assert.equal(await page.evaluate(()=>document.documentElement.lang.startsWith('pt')),language==='pt')
+  if(language==='en')assert.equal(await page.innerText('#txBadge'),'Approval')
+  else assert.equal(await page.innerText('#txBadge'),'Aprovação')
   console.log('approval preparation ms (replay)',Date.now()-start)
   assert.equal(await page.evaluate(()=>window.replay.quotes),0)
   await page.click('#txConfirm')

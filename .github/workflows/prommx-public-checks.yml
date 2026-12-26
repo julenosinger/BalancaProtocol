@@ -6,6 +6,7 @@ on:
       - '.github/workflows/prommx-public-checks.yml'
       - 'automation/test/swap-public-checks.cjs'
       - 'automation/test/swap237a.browser.cjs'
+      - 'automation/test/approval-replay.browser.cjs'
 permissions:
   contents: read
 concurrency:
@@ -39,7 +40,9 @@ jobs:
       - name: Replay historical approval and trigger independent review
         if: always()
         run: |
-          node automation/test/approval-replay.browser.cjs
+          node automation/test/approval-replay.browser.cjs pt
+          sleep 19
+          node automation/test/approval-replay.browser.cjs en
           sleep 19
       - name: Verify layout, proof expiry, account cancellation and Testnet
         if: always()
