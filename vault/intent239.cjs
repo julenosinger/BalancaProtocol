@@ -45,6 +45,35 @@ function verify(c,{intent,signature},now=Math.floor(Date.now()/1000)){
  check(/^0x[0-9a-fA-F]{130}$/.test(signature)&&E.verifyTypedData(domain,types,intent,signature)===intent.owner,'SIGNATURE')
  return digest
 }
+// Smart accounts return opaque bytes. Use the actual router so that
+// isValidSignature sees the same caller and digest as it will in execute.
+// A signature approved by a contract may later be revoked.
+async function verifyNow(c,packet,providers,now=Math.floor(Date.now()/1000)){
+ const {intent:i,signature}=packet
+ const {digest}=encode(c,i)
+ check(Number.isSafeInteger(now)&&BigInt(now)>=BigInt(i.validAfter)&&BigInt(now)<BigInt(i.expires),'EXPIRED')
+ check(typeof signature==='string'&&E.isHexString(signature,true)&&signature.length<=8194,'SIGNATURE')
+ check(providers.length===2&&providers[0]!==providers[1],'RPC')
+ const heights=await Promise.all(providers.map(async rpc=>{
+  check(Number(await rpc.send('eth_chainId',[]))===c.chain,'CHAIN')
+  return rpc.getBlockNumber()
+ }))
+ const blockTag=Math.min(...heights)
+ const rows=await Promise.all(providers.map(async rpc=>{
+  const [b,code]=await Promise.all([rpc.getBlock(blockTag),rpc.getCode(i.owner,blockTag)])
+  check(b?.hash&&Math.abs(now-b.timestamp)<15,'STALE_BLOCK')
+  return {hash:b.hash,code}
+ }))
+ check(rows[0].hash===rows[1].hash&&rows[0].code===rows[1].code,'STATE_CHANGED')
+ if(rows[0].code==='0x')return verify(c,packet,now)
+ await Promise.all(providers.map(async rpc=>{
+  const router=new E.Contract(c.router,iface,rpc)
+  check(E.keccak256(await rpc.getCode(c.router,blockTag))===c.codeHash,'RELEASE')
+  check(await router.validate(i,signature,{blockTag})===digest,'SIGNATURE')
+  check((await rpc.getBlock(blockTag))?.hash===rows[0].hash,'STATE_CHANGED')
+ }))
+ return digest
+}
 // Fee schedules are fixed by the release, denominated in the input asset.
 // A single raw amount is never interpreted in two different decimal systems.
 function feeFor(c,buy){
@@ -63,4 +92,4 @@ function terms(c,owner,quote,state){
  encode(c,i)
  return Object.freeze(i)
 }
-module.exports={feeFor,terms,encode,verify,check,types,erc,iface,predict}
+module.exports={feeFor,terms,encode,verify,verifyNow,check,types,erc,iface,predict}

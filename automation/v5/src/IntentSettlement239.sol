@@ -4,7 +4,7 @@ pragma solidity 0.8.30;
 import {AtomicAMM} from "./AtomicAMM.sol";
 import {AtomicProofs as P} from "./AtomicProofs.sol";
 import {SafeERC20, IERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 import {EIP712} from "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
@@ -128,7 +128,9 @@ contract IntentSettlement239 is EIP712, ReentrancyGuard {
         require(i.nonce == nonces[i.owner] && i.marketNonce == pool.nonces(i.trader), "nonce");
         require(!pool.paused(), "paused");
         auth = digest(i);
-        require(ECDSA.recover(auth,signature) == i.owner, "consent");
+        // An ERC-1271 wallet can revoke consent after admission. Always check
+        // the current policy from this router, including inside execute().
+        require(SignatureChecker.isValidSignatureNow(i.owner,auth,signature), "consent");
         IERC20 token = IERC20(i.tokenIn);
         require(token.balanceOf(i.owner) >= i.maxIn && token.allowance(i.owner,i.trader) >= i.maxIn, "funding");
     }

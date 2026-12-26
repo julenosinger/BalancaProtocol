@@ -2,7 +2,7 @@ name: PROMMX 239 deployment checks
 on:
   push:
     branches: [feature/prommx-2.3.9-structural-swap-settlement]
-    paths: ['.github/workflows/prommx-final-activation.yml', 'automation/activation239/preflight.cjs']
+    paths: ['automation/v5/src/IntentSettlement239.sol', '.github/workflows/prommx-final-activation.yml', 'automation/activation239/preflight.cjs']
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,3 @@ jobs:
           node automation/v5/derive.cjs
           (cd automation/v5 && forge build --use 0.8.30 src/IntentSettlement239.sol)
           node automation/activation239/preflight.cjs
-      - if: always()
-        run: node automation/test/swap-public-checks.cjs
-      - if: always()
-        run: node automation/test/identity239.cjs

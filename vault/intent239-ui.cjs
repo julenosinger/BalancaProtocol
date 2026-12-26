@@ -1,6 +1,6 @@
 'use strict'
 const E=require('ethers')
-const {check,verify,feeFor,terms,encode,erc,iface,predict}=require('./intent239.cjs')
+const {check,verifyNow,feeFor,terms,encode,erc,iface,predict}=require('./intent239.cjs')
 const abi=new E.Interface(['function paused() view returns(bool)','function nonces(address) view returns(uint256)'])
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const busy=new Set()
@@ -52,6 +52,14 @@ async function finalReceipt(c,providers,txHash){
   JSON.stringify(a.r.logs)===JSON.stringify(b.r.logs),'DISAGREEMENT')
  return a
 }
+// A contract wallet may bundle an approval or a cancellation. Trust only
+// the canonical event emitted by the pinned token/router for that owner.
+// For conventional accounts still require the exact direct transaction.
+async function contractAt(providers,owner,height){
+ const [a,b]=await Promise.all(providers.map(p=>p.getCode(owner,height)))
+ check(a===b&&E.isHexString(a,true),'ACCOUNT_CODE')
+ return a!=='0x'
+}
 // Treat the relay as a hint, never as a source of finality. Look for an
 // independent fill, cancellation or lost approval even after a reload.
 async function discover(ctx,row){
@@ -82,8 +90,14 @@ async function discover(ctx,row){
  check(valid()&&a&&b&&JSON.stringify(a)===JSON.stringify(b),'DISAGREEMENT')
  if(a.rows[1]?.length){
   const hash=a.rows[1][0],done=await finalReceipt(c,providers,hash)
-  check(done?.r.status===1&&done.t.from===owner&&done.t.to===c.router&&
-   done.t.data===iface.encodeFunctionData('cancel',[i.nonce]),'CANCEL_EVENT')
+  check(done?.r.status===1&&done.r.logs.some(l=>{
+   if(l.address!==c.router||l.removed)return false
+   const ev=iface.parseLog(l)
+   return ev?.name==='Cancelled'&&ev.args.owner===owner&&ev.args.nonce===BigInt(i.nonce)
+  }),'CANCEL_EVENT')
+  const direct=done.t.from===owner&&done.t.to===c.router&&done.t.value===0n&&
+   done.t.data===iface.encodeFunctionData('cancel',[i.nonce])
+  check(direct||await contractAt(providers,owner,done.r.blockNumber),'CANCEL_TRANSACTION')
   Object.assign(row,{stage:'CANCELLED',cancelHash:hash,cancelGas:String(done.r.fee),block:done.r.blockNumber})
  }else if(a.rows[0].length){
   check(a.rows[0].length===1,'AMBIGUOUS')
@@ -118,9 +132,11 @@ async function track(ctx,row){
  if(!done||!valid())return row
  const {r,t}=done,i=row.intent
  if(!row.id){
-  check(t.from===i.owner&&t.to===i.tokenIn&&t.value===0n&&t.data===erc.encodeFunctionData('approve',[i.trader,row.amount]),'APPROVAL')
+  check(i.owner===ctx.owner&&i.trader===predict(c.router,c.implementation,i.owner)&&i.tokenIn===c.tokens[+i.buy],'APPROVAL_OWNER')
+  const direct=t.from===i.owner&&t.to===i.tokenIn&&t.value===0n&&t.data===erc.encodeFunctionData('approve',[i.trader,row.amount])
+  check(direct||await contractAt(providers,i.owner,r.blockNumber),'APPROVAL')
   if(r.status===1)check(r.logs.some(l=>{
-   if(l.address!==i.tokenIn)return false
+   if(l.address!==i.tokenIn||l.removed)return false
    const a=erc.parseLog(l)
    return a?.name==='Approval'&&a.args.owner===i.owner&&a.args.spender===i.trader&&a.args.value===BigInt(row.amount)
   }),'APPROVAL_EVENT')
@@ -224,7 +240,7 @@ async function perform(ctx,quote,ui,pt=false){
   const signature=await ui.handoff(provider,{method:'eth_signTypedData_v4',params:[owner,JSON.stringify(payload)]})
   await account()
   const packet={intent:i,signature}
-  check(verify(c,packet)===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
+  check(await verifyNow(c,packet,providers)===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
   const row={uid:crypto.randomUUID(),startBlock:s.block,intent:i,stage:'AUTHORIZED',at:Date.now(),id:digest}
   save(row)
   try{await remote.add(packet)}
