@@ -1,0 +1,1708 @@
+{
+  "environment": "Read-only Cloudflare Preview",
+  "primaryURL": "https://prommx-239-preview.julenosinger.workers.dev",
+  "build": "1c6225fa8c25a775d7adc5e144eb864308e91f09",
+  "configuration": {
+    "info": {
+      "enabled": true,
+      "previews_enabled": false
+    },
+    "active": [
+      {
+        "version_id": "e971e7e4-b521-4d02-bf98-71ea100f958d",
+        "percentage": 100
+      }
+    ],
+    "dep": "741a9633-87b2-4fc6-83d1-45152bcc159c",
+    "created": "2026-12-26T20:22:17.478693Z",
+    "prior": [
+      {
+        "version_id": "7e9b4e8e-1484-4de9-b394-86c6a1ac13a0",
+        "percentage": 100
+      }
+    ],
+    "bindings": [
+      {
+        "name": "PUBLIC_READ",
+        "service": "prommx-237-preview",
+        "type": "service"
+      }
+    ],
+    "triggers": 0
+  },
+  "hashes": [
+    {
+      "name": "candidate.mjs",
+      "sha": "a89e1d7d94144f9d4bac697c2a98db976cc24f1a601fe3c0b5ccc3e886474927"
+    },
+    {
+      "name": "preview.mjs",
+      "sha": "c1642fa0b157c9c2aa22d6ccafaef37fd035b5e790d83cd93f10382c370151eb"
+    }
+  ],
+  "readerSHA256": "dc6eb0e088c8a777c0f0b52fc9d996ce808059c10e8480f5400c1ae5bbff6630",
+  "baselineWorkerSHA256": "826cb5dcc3ad0037adeb27def9ccc4b6015432659bb45585bb008d2d4c89b231",
+  "before": {
+    "run": 52003036839,
+    "reads": [
+      {
+        "root": 239,
+        "key": "mainnet",
+        "status": 503,
+        "ms": 217,
+        "error": "SOURCE_UNAVAILABLE",
+        "reason": "Unexpected V5 data source."
+      },
+      {
+        "root": 239,
+        "key": "testnet",
+        "status": 503,
+        "ms": 448,
+        "error": "SOURCE_UNAVAILABLE",
+        "reason": "Unexpected V5 data source."
+      },
+      {
+        "root": 237,
+        "key": "mainnet",
+        "status": 200,
+        "ms": 1985,
+        "age": 1725,
+        "context": 1251,
+        "book": 2315,
+        "errors": {},
+        "levels": 20,
+        "fresh": true
+      },
+      {
+        "root": 237,
+        "key": "testnet",
+        "status": 200,
+        "ms": 3621,
+        "age": 3444,
+        "context": 2977,
+        "book": 3925,
+        "errors": {},
+        "levels": 4,
+        "fresh": true
+      },
+      {
+        "root": 239,
+        "key": "mainnet",
+        "status": 503,
+        "ms": 150,
+        "error": "SOURCE_UNAVAILABLE",
+        "reason": "Unexpected V5 data source."
+      },
+      {
+        "root": 239,
+        "key": "testnet",
+        "status": 503,
+        "ms": 239,
+        "error": "SOURCE_UNAVAILABLE",
+        "reason": "Unexpected V5 data source."
+      },
+      {
+        "root": 237,
+        "key": "mainnet",
+        "status": 200,
+        "ms": 1762,
+        "age": 1669,
+        "context": 1201,
+        "book": 1787,
+        "errors": {},
+        "levels": 20,
+        "fresh": true
+      },
+      {
+        "root": 237,
+        "key": "testnet",
+        "status": 200,
+        "ms": 2403,
+        "age": 2303,
+        "context": 1790,
+        "book": 2422,
+        "errors": {
+          "external": "RPC_THROTTLED"
+        },
+        "levels": 4,
+        "fresh": true
+      }
+    ],
+    "open": [
+      {
+        "network": "mainnet",
+        "balanceMs": 941,
+        "indicativeMs": null,
+        "openedMs": 62,
+        "depth": false
+      },
+      {
+        "network": "testnet",
+        "balanceMs": 948,
+        "indicativeMs": null,
+        "openedMs": 63,
+        "depth": false
+      }
+    ]
+  },
+  "after": {
+    "run": 52003632758,
+    "reads": [
+      {
+        "root": 239,
+        "key": "mainnet",
+        "status": 200,
+        "ms": 1841,
+        "age": 1649,
+        "context": 1334,
+        "book": 2209,
+        "errors": {},
+        "levels": 20,
+        "fresh": true
+      },
+      {
+        "root": 237,
+        "key": "mainnet",
+        "status": 200,
+        "ms": 1918,
+        "age": 1644,
+        "context": 1473,
+        "book": 2257,
+        "errors": {},
+        "levels": 20,
+        "fresh": true
+      },
+      {
+        "root": 239,
+        "key": "testnet",
+        "status": 200,
+        "ms": 2568,
+        "age": 2161,
+        "context": 1974,
+        "book": 2400,
+        "errors": {
+          "external": "RPC_THROTTLED"
+        },
+        "levels": 4,
+        "fresh": true
+      },
+      {
+        "root": 237,
+        "key": "testnet",
+        "status": 200,
+        "ms": 2647,
+        "age": 2463,
+        "context": 2019,
+        "book": 2992,
+        "errors": {
+          "external": "RPC_THROTTLED"
+        },
+        "levels": 4,
+        "fresh": true
+      },
+      {
+        "root": 239,
+        "key": "mainnet",
+        "status": 200,
+        "ms": 246,
+        "age": 192,
+        "context": 22,
+        "book": 688,
+        "errors": {
+          "external": "RPC_REJECTED"
+        },
+        "levels": 20,
+        "fresh": true
+      },
+      {
+        "root": 237,
+        "key": "mainnet",
+        "status": 200,
+        "ms": 270,
+        "age": 214,
+        "context": 44,
+        "book": 710,
+        "errors": {
+          "external": "RPC_REJECTED"
+        },
+        "levels": 20,
+        "fresh": true
+      },
+      {
+        "root": 239,
+        "key": "testnet",
+        "status": 200,
+        "ms": 2033,
+        "age": 1699,
+        "context": 1489,
+        "book": 2200,
+        "errors": {},
+        "levels": 4,
+        "fresh": true
+      },
+      {
+        "root": 237,
+        "key": "testnet",
+        "status": 200,
+        "ms": 2700,
+        "age": 2510,
+        "context": 2311,
+        "book": 2866,
+        "errors": {
+          "external": "RPC_THROTTLED"
+        },
+        "levels": 4,
+        "fresh": true
+      }
+    ]
+  },
+  "browser": {
+    "run": 52003632742,
+    "metrics": [
+      {
+        "network": "mainnet",
+        "balanceMs": 1648,
+        "indicativeMs": 15,
+        "openedMs": 61,
+        "depth": true
+      },
+      {
+        "network": "testnet",
+        "balanceMs": 1730,
+        "indicativeMs": 14,
+        "openedMs": 61,
+        "depth": true
+      }
+    ],
+    "samples": [
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 1440,
+        "theme": "Dark",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 1440,
+        "theme": "Light",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 1440,
+        "theme": "System",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 820,
+        "theme": "Dark",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 820,
+        "theme": "Light",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 820,
+        "theme": "System",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 390,
+        "theme": "Dark",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 390,
+        "theme": "Light",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": false,
+        "width": 390,
+        "theme": "System",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 1440,
+        "theme": "Dark",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 1440,
+        "theme": "Light",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 1440,
+        "theme": "System",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 820,
+        "theme": "Dark",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 820,
+        "theme": "Light",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 820,
+        "theme": "System",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 390,
+        "theme": "Dark",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 390,
+        "theme": "Light",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": false,
+        "connected": true,
+        "width": 390,
+        "theme": "System",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 1440,
+        "theme": "Dark",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 1440,
+        "theme": "Light",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 1440,
+        "theme": "System",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 820,
+        "theme": "Dark",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 820,
+        "theme": "Light",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 820,
+        "theme": "System",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 390,
+        "theme": "Dark",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 390,
+        "theme": "Light",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": false,
+        "width": 390,
+        "theme": "System",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 1440,
+        "theme": "Dark",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 1440,
+        "theme": "Light",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 1440,
+        "theme": "System",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 820,
+        "theme": "Dark",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 820,
+        "theme": "Light",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 820,
+        "theme": "System",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 390,
+        "theme": "Dark",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 390,
+        "theme": "Light",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "connected": true,
+        "width": 390,
+        "theme": "System",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 1440,
+        "theme": "Dark",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 1440,
+        "theme": "Light",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 1440,
+        "theme": "System",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 820,
+        "theme": "Dark",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 820,
+        "theme": "Light",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 820,
+        "theme": "System",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 390,
+        "theme": "Dark",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 390,
+        "theme": "Light",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": false,
+        "width": 390,
+        "theme": "System",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 1440,
+        "theme": "Dark",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 1440,
+        "theme": "Light",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 1440,
+        "theme": "System",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 820,
+        "theme": "Dark",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 820,
+        "theme": "Light",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 820,
+        "theme": "System",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 390,
+        "theme": "Dark",
+        "heights": [
+          108,
+          91.515625,
+          595,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 390,
+        "theme": "Light",
+        "heights": [
+          108,
+          91.515625,
+          595,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "connected": true,
+        "width": 390,
+        "theme": "System",
+        "heights": [
+          108,
+          91.515625,
+          595,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 1440,
+        "theme": "Dark",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 1440,
+        "theme": "Light",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 1440,
+        "theme": "System",
+        "heights": [
+          76,
+          73,
+          527.71875,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 820,
+        "theme": "Dark",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 820,
+        "theme": "Light",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 820,
+        "theme": "System",
+        "heights": [
+          73,
+          73,
+          518.9375,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 390,
+        "theme": "Dark",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 390,
+        "theme": "Light",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": false,
+        "width": 390,
+        "theme": "System",
+        "heights": [
+          73,
+          73,
+          522.4375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 1440,
+        "theme": "Dark",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 1440,
+        "theme": "Light",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 1440,
+        "theme": "System",
+        "heights": [
+          105,
+          92.1875,
+          580.9375,
+          273.59375
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 820,
+        "theme": "Dark",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 820,
+        "theme": "Light",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 820,
+        "theme": "System",
+        "heights": [
+          102,
+          92.1875,
+          572.15625,
+          240
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 390,
+        "theme": "Dark",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(239, 245, 252)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 390,
+        "theme": "Light",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "connected": true,
+        "width": 390,
+        "theme": "System",
+        "heights": [
+          108,
+          91.515625,
+          579.484375,
+          215
+        ],
+        "shadow": "none",
+        "outline": "none",
+        "border": "0px",
+        "outer": "1px",
+        "label": "700",
+        "caret": "rgb(18, 34, 56)"
+      }
+    ],
+    "locale": [
+      {
+        "network": "mainnet",
+        "pt": false,
+        "first": "pt",
+        "other": "en",
+        "explicit": true,
+        "temporary": true,
+        "networkSwitch": true,
+        "defaultLocale": "pt-BR",
+        "proofs": [],
+        "errors": []
+      },
+      {
+        "network": "testnet",
+        "pt": false,
+        "first": "pt",
+        "other": "en",
+        "explicit": true,
+        "temporary": true,
+        "networkSwitch": true,
+        "defaultLocale": "pt-BR",
+        "proofs": [],
+        "errors": []
+      },
+      {
+        "network": "mainnet",
+        "pt": true,
+        "first": "en",
+        "other": "pt",
+        "explicit": true,
+        "temporary": true,
+        "networkSwitch": true,
+        "defaultLocale": "en-US",
+        "proofs": [],
+        "errors": []
+      },
+      {
+        "network": "testnet",
+        "pt": true,
+        "first": "en",
+        "other": "pt",
+        "explicit": true,
+        "temporary": true,
+        "networkSwitch": true,
+        "defaultLocale": "en-US",
+        "proofs": [],
+        "errors": []
+      }
+    ],
+    "results": [
+      "DEPTH239 mainnet true Hyperliquid perpetual depth, separate from AMM reserves. VWAP 69.648 USD. Not executable.",
+      "PUBLIC_PASS mainnet 6 tabs, no wallet write, no POST",
+      "DEPTH239 testnet true Hyperliquid perpetual depth, separate from AMM reserves. VWAP 77.3 USD. Not executable.",
+      "PUBLIC_PASS testnet 6 tabs, no wallet write, no POST"
+    ],
+    "dialogs": [
+      "mainnet Swap intent · review only Swap intent · review only\nNetwork\n99901\nYou pay up to\n0.002 WHYPE\nIndicative output\n0.139156 USDC\nIndicative pool fee\n0.00014 USDC\nMinimum received\nNo authorized limit\nExecutor and fee\nNot deployed\nGas\nNo transaction\nRecipient\n0x228DD6CfE98D736B2EF5e21e3E9e520528549822\nAMM\n0xC80648b76312C2F0D8867811e0a4488F6CA001F6\nPersonal adapter\nNot deployed\nMarket\nRead only\n\nPreview only. Settlement is disabled. No approval, signature or transaction will be requested.\n\nClose",
+      "testnet Intenção de swap · somente revisão Intenção de swap · somente revisão\nRede\n99801\nPagamento máximo\n0.0005 WHYPE\nSaída indicativa\n0.038611 USDC\nTaxa indicativa da pool\n0.000039 USDC\nRecebimento mínimo\nSem limite autorizado\nExecutor e taxa\nSem implantação\nGas\nSem transação\nDestinatário\n0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d\nAMM\n0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC\nAdaptador pessoal\nSem implantação\nMercado\nPausado\n\nSomente prévia. Liquidação desativada. Nenhuma aprovação, assinatura ou transação será solicitada.\n\nFechar"
+    ]
+  }
+}

@@ -1,0 +1,166 @@
+{
+  "run": 52002198292,
+  "commit": "21ac9478be42609b2f55c21bf61b26e28dca1563",
+  "jobs": [
+    [
+      "contracts",
+      160784831922,
+      "success"
+    ],
+    [
+      "local-wallet (99901, alternate)",
+      160784832095,
+      "success"
+    ],
+    [
+      "browser",
+      160784832132,
+      "success"
+    ],
+    [
+      "local-wallet (99801, legacy)",
+      160784832156,
+      "success"
+    ],
+    [
+      "receipt",
+      160784832165,
+      "success"
+    ],
+    [
+      "published",
+      160784832209,
+      "success"
+    ],
+    [
+      "local-wallet (99901, typed)",
+      160784832259,
+      "success"
+    ],
+    [
+      "local-wallet (99901, legacy)",
+      160784832282,
+      "success"
+    ],
+    [
+      "local-wallet (99801, typed)",
+      160784832306,
+      "success"
+    ],
+    [
+      "local-wallet (99801, alternate)",
+      160784832478,
+      "success"
+    ]
+  ],
+  "selected": [
+    {
+      "job": 160784832165,
+      "results": [
+        "✔ 239 explicit signatures bind both nonces and the complete EIP-712 domain (58.011316ms)",
+        "✔ 239 deny unsigned mutation of owner (12.597394ms)",
+        "✔ 239 deny unsigned mutation of receiver (9.309932ms)",
+        "✔ 239 deny unsigned mutation of trader (11.73309ms)",
+        "✔ 239 deny unsigned mutation of market (11.752035ms)",
+        "✔ 239 deny unsigned mutation of tokenIn (12.066763ms)",
+        "✔ 239 deny unsigned mutation of tokenOut (11.562852ms)",
+        "✔ 239 deny unsigned mutation of buy (0.656016ms)",
+        "✔ 239 deny unsigned mutation of size (0.739591ms)",
+        "✔ 239 deny unsigned mutation of maxIn (0.719083ms)",
+        "✔ 239 deny unsigned mutation of minOut (7.977985ms)",
+        "✔ 239 deny unsigned mutation of maxPoolFee (8.968195ms)",
+        "✔ 239 deny unsigned mutation of executorFee (0.579012ms)",
+        "✔ 239 deny unsigned mutation of nonce (8.256224ms)",
+        "✔ 239 deny unsigned mutation of marketNonce (8.1146ms)",
+        "✔ 239 deny unsigned mutation of validAfter (7.921579ms)",
+        "✔ 239 deny unsigned mutation of expires (8.287473ms)",
+        "✔ 239 integer exactness, addresses, chain, fields, age and fee floor (4.931032ms)",
+        "✔ 239 indicative data becomes a bounded sell without proofs (8.733586ms)",
+        "✔ 239 indicative data becomes a bounded buy without proofs (140.186716ms)",
+        "✔ 239 preview has no active financial release or URL override (0.212016ms)",
+        "✔ 239 refusing execution is not a cancellation or an expired signature (0.212387ms)",
+        "✔ 239 changing account, disconnecting or switching networks blocks handoff (1.364849ms)",
+        "✔ 239 repeated foreground requests cannot enter the same wallet (0.308747ms)",
+        "✔ 239 relay rejects extra calldata, oversized and foreign requests before admission (138.384055ms)",
+        "✔ 239 gas coverage rounds up, refuses stale prices and cannot debit a higher fee (38.283811ms)",
+        "ℹ tests 968",
+        "ℹ pass 968",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 17833.295488",
+        "PASS six private services, isolated bindings, idempotent alarms, 429, stop and no broadcast"
+      ]
+    },
+    {
+      "job": 160784831922,
+      "results": [
+        "[PASS] testFuzzIsolatedSurplusNeverCreditsReserve(uint96) (runs: 256, μ: 1556752, ~: 1556737)",
+        "[PASS] testAdverseMovement() (gas: 3159201)",
+        "[PASS] testBadQuorum() (gas: 2306641)",
+        "[PASS] testCancelFirst() (gas: 1618638)",
+        "[PASS] testCancellationCannotBeReplacedByExpiredOrder() (gas: 1596103)",
+        "[PASS] testCannotCallCloneDirectly() (gas: 2970675)",
+        "[PASS] testDifferentOwner() (gas: 1690402)",
+        "[PASS] testDustPreservedAndNoSecondApproval() (gas: 2568154)",
+        "[PASS] testExecuteFirst() (gas: 2834169)",
+        "[PASS] testFeeLimitRevertsPoolAndMandate() (gas: 2723341)",
+        "[PASS] testForgery() (gas: 1923963)",
+        "[PASS] testFuzzAuthorization(uint64,bool,uint32) (runs: 256, μ: 2799145, ~: 2802347)",
+        "[PASS] testMinOut() (gas: 1860785)",
+        "[PASS] testPriorAmmApprovalIsDistinct() (gas: 1609660)",
+        "[PASS] testProofTimeoutAndRecovery() (gas: 3080726)",
+        "[PASS] testTransferRevert() (gas: 2622269)",
+        "[PASS] testWait120() (gas: 4686097)",
+        "[PASS] testWait15() (gas: 4668342)",
+        "[PASS] testWait30() (gas: 4685855)",
+        "[PASS] testWait5() (gas: 4685866)",
+        "[PASS] testWait60() (gas: 4668261)",
+        "[PASS] testWrongContractAndNetwork() (gas: 4940926)",
+        "[PASS] testCannotCallLegacyPaths() (gas: 92518)",
+        "[PASS] testFuzzAccounting(uint64,bool) (runs: 256, μ: 1542041, ~: 1543224)",
+        "[PASS] testFuzzDivergence(uint64) (runs: 256, μ: 1583750, ~: 1583745)",
+        "[PASS] testFuzzFinalityDelay(uint16) (runs: 256, μ: 1969602, ~: 1969602)",
+        "[PASS] invariantAtomicLedger() (runs: 64, calls: 2048, reverts: 0)",
+        "[PASS] invariant_conservationAndIsolation() (runs: 64, calls: 2048, reverts: 0)",
+        "Ran 8 test suites in 1.95s (4.96s CPU time): 122 tests passed, 0 failed, 0 skipped (122 total tests)",
+        "[PASS] testFuzzSegregateUnsolicitedTokens(uint64) (runs: 256, μ: 351424, ~: 351613)",
+        "[PASS] testFuzzNoRoundingProfit(uint64) (runs: 256, μ: 511971, ~: 512009)",
+        "[PASS] testFuzzConservation(uint32) (runs: 256, μ: 834962, ~: 834727)",
+        "Ran 3 test suites in 47.57ms (125.97ms CPU time): 12 tests passed, 0 failed, 0 skipped (12 total tests)"
+      ]
+    },
+    {
+      "job": 160784832132,
+      "results": [
+        "PASS 390 15",
+        "PASS 768 30",
+        "PASS 1440 45",
+        "PASS 1920 60",
+        "PASS six networks × six tabs, no simulated balances, malformed manifests, mobile, simulation restore",
+        "ℹ tests 254",
+        "ℹ pass 254",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 2068.822727",
+        "PASS synthetic 429, repeat clicks, reload, wallet cancellation and isolated network restore",
+        "PASS simulated switch, expiry, rejection, interrupted submission, delayed receipt, no automatic resend and preserved history",
+        "Images 128 differences 16 ['1440x900-Dark-events', '1440x900-Dark-review-dialog', '1440x900-Light-events', '1440x900-Light-review-dialog', '1920x1080-Dark-events', '1920x1080-Dark-review-dialog', '1920x1080-Light-events', '1920x1080-Light-review-dialog', '390x844-Dark-events', '390x844-Dark-review-dialog', '390x844-Light-events', '390x844-Light-review-dialog', '768x1024-Dark-events', '768x1024-Dark-review-dialog', '768x1024-Light-events', '768x1024-Light-review-dialog']",
+        "Unapproved changes []"
+      ]
+    },
+    {
+      "job": 160784832209,
+      "results": [
+        "PASS published checkpoint and independent historical debit 53427568530000",
+        "PASS candidate Rabby adapter, 8 projected prices, 2 reviews, 0 sends",
+        "PASS candidate MetaMask adapter, 8 projected prices, 2 reviews, 0 sends",
+        "PASS published Rabby adapter, 8 projected prices, 2 reviews, 0 sends",
+        "PASS published MetaMask adapter, 8 projected prices, 2 reviews, 0 sends"
+      ]
+    }
+  ]
+}
