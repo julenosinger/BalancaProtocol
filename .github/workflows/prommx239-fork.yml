@@ -1,0 +1,27 @@
+name: PROMMX 239 pinned public V5 replay
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-fork.yml', 'automation/settlement239/fork.*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          cp automation/settlement239/fork.sol automation/v5/test/Fork239.t.sol
+          (cd automation/v5 && forge build --use 0.8.30 test/Fork239.t.sol)
+          node automation/settlement239/fork.cjs
