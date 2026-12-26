@@ -1,48 +1,70 @@
-// Discover the single authorized deployment without requiring wallet access.
-// Read-only. Never infer completion from the presence of code at an address.
-import {JsonRpcProvider,keccak256,toQuantity} from '../../vault/node_modules/ethers/lib.esm/index.js'
-import {inspect} from './read.mjs'
-import {check,p,same,verifyTx} from './envelope.mjs'
-const clients=['https://elysium-rpc.publicnode.com','https://rpc.elysium.kinetiq.xyz']
- .map(url=>new JsonRpcProvider(url,p.chain,{batchMaxCount:1,cacheTimeout:-1}))
-try{
- const heads=await Promise.all(clients.map(async rpc=>{
-  check(Number(await rpc.send('eth_chainId',[]))===p.chain,'CHAIN')
-  return rpc.getBlockNumber()
- }))
- const height=Math.min(...heads)
- const reads=await Promise.all(clients.map(async rpc=>{
-  const block=await rpc.getBlock(height)
-  const router=await rpc.getCode(p.address,height)
-  const impl=await rpc.getCode(p.implementation,height)
-  const nonce=await rpc.getTransactionCount(p.from,height)
-  const pending=await rpc.getTransactionCount(p.from,'pending')
-  const pool=keccak256(await rpc.getCode(p.pool,height))
-  check(block?.hash&&pool===p.expected.amm&&block.hash===(await rpc.getBlock(height)).hash,'STATE')
-  return {height,hash:block.hash,nonce,pending,pool,router:router==='0x'?null:keccak256(router),implementation:impl==='0x'?null:keccak256(impl)}
- }))
- console.log('READ_ONLY239',JSON.stringify(reads))
- const [a,b]=reads
- check(JSON.stringify(a)===JSON.stringify(b),'DISAGREEMENT')
- if(a.router===null){
-  check(a.implementation===null&&a.nonce===20,'UNEXPECTED_NONCE')
-  console.log(a.pending===20?'NOT_INCLUDED239':'PENDING_NONCE239')
- }else{
-  check(a.router===p.runtime&&a.implementation===p.implementationHash&&a.nonce>p.nonce,'CODE')
-  const rpc=clients[0]
-  let lo=p.at,hi=height
-  while(lo<hi){
-   const mid=Math.floor((lo+hi)/2)
-   const n=await rpc.getTransactionCount(p.from,mid)
-   if(n>p.nonce)hi=mid
-   else lo=mid+1
-  }
-  const block=await rpc.send('eth_getBlockByNumber',[toQuantity(lo),true])
-  const tx=block.transactions.find(t=>same(t.from,p.from)&&Number(t.nonce)===p.nonce)
-  check(tx,'NOT_FOUND')
-  verifyTx(tx,tx.hash)
-  const receipt=await inspect(tx.hash)
-  check(receipt.height===lo&&receipt.block===block.hash,'RECEIPT')
-  console.log('CREATION_RECEIPT239',tx.hash,JSON.stringify(receipt))
+// Immutable transaction observed through both public endpoints, no signing.
+import {JsonRpcProvider,keccak256,Contract,toQuantity} from '../../vault/node_modules/ethers/lib.esm/index.js'
+import {check,p,a,same,verifyTx,envelope} from './envelope.mjs'
+const hash='0x1261fa46326b1e589a8f63c2a988e38ca8662b5af3b8dff69776d2397e7cc397'
+const urls=['https://elysium-rpc.publicnode.com','https://rpc.elysium.kinetiq.xyz']
+const clients=urls.map(url=>new JsonRpcProvider(url,p.chain,{batchMaxCount:1,cacheTimeout:-1}))
+const raw=(rpc,m,...args)=>rpc.send(m,args)
+const row=v=>JSON.stringify(v,(_,n)=>typeof n==='bigint'?n.toString():n)
+const pause=ms=>new Promise(r=>setTimeout(r,ms))
+async function inspect(rpc,index){
+ const kind=new URL(urls[index]).host
+ const tx=await raw(rpc,'eth_getTransactionByHash',hash)
+ check(tx?.hash===hash,'MISSING')
+ const receipt=await raw(rpc,'eth_getTransactionReceipt',hash)
+ check(receipt?.transactionHash===hash,'RECEIPT')
+ const tag=receipt.blockNumber,block=await raw(rpc,'eth_getBlockByNumber',tag,false)
+ const final=await raw(rpc,'eth_getBlockByNumber','finalized',false)
+ const envelopeFields=envelope()
+ const changed=Object.keys(envelopeFields).filter(k=>k==='data'?tx.input!==envelopeFields[k]:k==='from'?!same(tx.from,p.from):tx[k]==null||BigInt(tx[k])!==BigInt(envelopeFields[k]))
+ const report={chain:Number(tx.chainId),block:Number(tag),blockHash:block.hash,stamp:Number(block.timestamp),status:receipt.status,from:tx.from,
+  to:tx.to,address:receipt.contractAddress,nonce:Number(tx.nonce),value:BigInt(tx.value),type:Number(tx.type),gas:Number(tx.gas),
+  maxFee:Number(tx.maxFeePerGas),priority:Number(tx.maxPriorityFeePerGas),used:Number(receipt.gasUsed),effective:Number(receipt.effectiveGasPrice),
+  cost:BigInt(receipt.gasUsed)*BigInt(receipt.effectiveGasPrice),creation:keccak256(tx.input),logs:receipt.logs.length,changed}
+ console.log('TX239',kind,row(report),'finalized height',Number(final.number))
+ check(Number(await raw(rpc,'eth_chainId'))===99901&&block.hash===receipt.blockHash&&block.hash===tx.blockHash&&tx.blockNumber===tag&&
+  block.transactions[Number(receipt.transactionIndex)]===hash,'CANONICAL')
+ check(same(receipt.from,p.from)&&receipt.to===null&&receipt.status==='0x1'&&same(receipt.contractAddress,p.address)&&report.logs===0,'RECEIPT')
+ check(tx.to===null&&report.creation===p.creationHash&&report.nonce===20&&report.value===0n&&same(tx.from,p.from)&&report.chain===99901,'CREATION')
+ const snapshot=async tag=>{
+  const opts={blockTag:tag}
+  const pool=new Contract(p.pool,['function ledger(address) view returns(uint128,uint128,uint128,uint128)','function paused() view returns(bool)','function revision() view returns(uint256)'],rpc)
+  const mandate=new Contract(a.mandate,['function lastObservation() view returns(uint256)','function sequence() view returns(uint256)','function minMargin() view returns(uint128)'],rpc)
+  const ledger=[]
+  for(const token of a.tokens)ledger.push(Array.from(await pool.ledger(token,opts)))
+  return {ledger,revision:await pool.revision(opts),paused:await pool.paused(opts),lastObservation:await mandate.lastObservation(opts),
+   sequence:await mandate.sequence(opts),minMargin:await mandate.minMargin(opts)}
  }
+ const head=await rpc.getBlock('latest'),opts={blockTag:head.number}
+ const codes=[]
+ for(const addr of [p.address,p.implementation,p.pool,a.mandate,a.proofs])codes.push(keccak256(await rpc.getCode(addr,head.number)))
+ check(row(codes)===row([p.runtime,p.implementationHash,p.expected.amm,p.expected.mandate,p.expected.proofs]),'RUNTIME')
+ const router=new Contract(p.address,a.abi,rpc),trader=new Contract(p.implementation,a.adapterAbi,rpc)
+ check(same(await router.pool(opts),p.pool)&&same(await router.implementation(opts),p.implementation)&&
+   same(await trader.factory(opts),p.address)&&same(await trader.pool(opts),p.pool),'LINKS')
+ const current=await snapshot(head.number)
+ check((await rpc.getBlock(head.number)).hash===head.hash,'REORG')
+ console.log('LINKED239',kind,head.number,row(current))
+ let historical=false
+ try{
+  const before=await snapshot(Number(tag)-1),after=await snapshot(Number(tag))
+  console.log('BEFORE_AFTER239',kind,row({before,after}))
+  check(row(before)===row(after),'POOL_CHANGE')
+  historical=true
+ }catch(e){
+  if(e.message==='POOL_CHANGE')throw e
+  console.log('HISTORY_UNAVAILABLE',kind,e.code)
+ }
+ verifyTx(tx,hash)
+ check(report.used<=Number(p.gasLimit)&&report.effective<=Number(p.maxFeePerGas)&&report.cost<=BigInt(p.cap),'CAP')
+ check((await raw(rpc,'eth_getBlockByNumber',tag,false)).hash===block.hash,'REORG')
+ return {report,current,historical,final:Number(final.number)>=Number(tag)}
+}
+try{
+ const results=await Promise.allSettled(clients.map(inspect))
+ for(const r of results)if(r.status==='rejected')console.log('CHECK_FAILURE239',r.reason.shortMessage||r.reason.message.slice(0,140))
+ check(results.every(x=>x.status==='fulfilled'),'CHECKS')
+ const [x,y]=results.map(r=>r.value)
+ check(row(x.report)===row(y.report)&&row(x.current)===row(y.current),'DISAGREEMENT')
+ console.log('CREATION_RECEIPT239',hash,row(x.report),x.final&&y.final?'FINALIZED':'AWAITING_FINALITY')
 }finally{clients.forEach(c=>c.destroy())}
