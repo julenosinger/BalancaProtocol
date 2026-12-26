@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 23
     env:
+      RECHECK_APPROVAL: ${{ github.ref_name == 'feature/prommx-2.3.8-autonomous-swap-execution' && contains(github.event.head_commit.message, '[recheck-approval]') && '1' || '0' }}
       CAPTURE_SWAP: '1'
       CHROME: /usr/bin/google-chrome
     steps:

@@ -61,7 +61,21 @@ async function run(browser,i,buy,delay){
     }
     if(!['eth_getBalance','eth_getTransactionCount'].includes(method))throw Error(method)
     m.walletReads++
-    return (await (await f(rpc,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),headers:{'Content-Type':'application/json'}})).json()).result
+    // Never return undefined on JSON-RPC errors. This adapter only reads
+    // public data. Retry the same read once on a temporary provider error.
+    for(let attempt=0;attempt<2;attempt++){
+     const start=t(),id=1+attempt
+     const r=await f(rpc,{method:'POST',body:JSON.stringify({jsonrpc:'2.0',id,method,params}),headers:{'Content-Type':'application/json'}})
+     const x=await r.json().catch(()=>null)
+     const ok=r.ok&&x?.jsonrpc==='2.0'&&x.id===id&&!x.error&&typeof x.result==='string'&&/^0x[0-9a-f]+$/i.test(x.result)
+     ;(m.adapterRPC??=[]).push({method,attempt,ms:t()-start,http:r.status,code:x?.error?.code,ok})
+     if(ok)return x.result
+     const wait=r.headers.get('retry-after')
+     if(attempt||wait&&(!/^\d+$/.test(wait)||Number(wait)>2)||
+        !([429,503,502,504].includes(r.status)||[-32005,-32017,-32002,-32016].includes(x?.error?.code)))
+      throw Error('Invalid wallet read '+method+' HTTP '+r.status+' RPC '+(x?.error?.code??'invalid'))
+     await new Promise(resolve=>setTimeout(resolve,Math.max(900,Number(wait)*1000)))
+    }
    }}
   },{owner:market.roles.treasury,rpc:market.rpc,i,hold:buy?0:delay})
   await page.goto(origin+'/?v5=99901#mainnet/overview',{waitUntil:'domcontentloaded'})
@@ -112,12 +126,22 @@ async function run(browser,i,buy,delay){
 ;(async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME})
  try{
-  for(const [i,ms] of [0,0,5000,5000,15000,15000,30000,30000,60000,60000].entries()){
+  const repeat=process.env.RECHECK_APPROVAL==='1'
+  const times=repeat?[0,0,0,0]:[0,0,5000,5000,15000,15000,30000,30000,60000,60000]
+  for(const [i,ms] of times.entries()){
    const t=Date.now()
-   await run(b,i,i%2===1,ms)
+   await run(b,i,repeat||i%2===1,ms)
    fs.writeFileSync('latency.json',JSON.stringify(samples,null,2))
-   if(i!==9)await new Promise(r=>setTimeout(r,Math.max(4000,27000-(Date.now()-t))))
+   if(i+1<times.length)await new Promise(r=>setTimeout(r,Math.max(4000,27000-(Date.now()-t))))
   }
  }finally{await b.close()}
  assert(samples.some(x=>x.transport?.length))
+ if(process.env.RECHECK_APPROVAL==='1'){
+  assert.equal(samples.length,4)
+  for(const x of samples){
+   assert.equal(x.transport?.length,1,x.status||x.problem)
+   assert.equal(x.transport[0].selector,'0x095ea7b3')
+   assert(x.adapterRPC.some(r=>r.ok&&r.method==='eth_getTransactionCount'))
+  }
+ }
 })()
