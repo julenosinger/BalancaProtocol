@@ -1,0 +1,123 @@
+name: PROMMX B.1 candidate build and interface checks
+on:
+  push:
+    branches: [feature/prommx-2.3.7b-hackathon-readiness]
+    paths: ['.github/workflows/prommx-b1-candidate.yml', 'automation/test/b1-validation.cjs']
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: c7b898e689d177196e116426c4a7a858890c58a6
+      - uses: actions/checkout@v4
+        with:
+          path: audit
+          persist-credentials: false
+          sparse-checkout: automation/test
+      - uses: actions/checkout@v4
+        with:
+          path: prior
+          ref: 021361d8a14b51a65dbb98e26f29b9374ab03b25
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - name: Compare V17 and the candidate using the same build toolchain
+        run: |
+          cp prior/vault/forge-reader.js before-reader.js
+          ln -s "$PWD/vault/node_modules" prior/vault/node_modules
+          (cd prior && node worker/build.cjs) > before-preview.js
+          node vault/bundle-reader.cjs
+          cp vault/forge-reader.js after-reader.js
+          node worker/build.cjs > after-preview.js
+          node --check after-reader.js
+          node --check --input-type=module < after-preview.js
+          node <<'BUILD'
+          'use strict'
+          const fs=require('node:fs'),{createHash}=require('node:crypto'),z=require('node:zlib')
+          const digest=s=>createHash('sha256').update(s).digest('hex')
+          function diff(old,s){
+           const dict=new Map(),parts=[]
+           let last=0
+           for(let i=0;i<old.length-16;i+=6)dict.set(old.slice(i,i+16),i)
+           for(let i=0;i<s.length-16;i++){
+            let j=dict.get(s.slice(i,i+16))
+            if(j==null)continue
+            let end=i+16
+            while(end<s.length&&old[j+end-i]===s[end])end++
+            while(i>last&&j>0&&old[j-1]===s[i-1]){i--;j--}
+            if(i>last)parts.push(s.slice(last,i))
+            parts.push([j,end-i])
+            last=end;i=end-1
+           }
+           if(last<s.length)parts.push(s.slice(last))
+           if(parts.map(p=>typeof p==='string'?p:old.slice(p[0],p[0]+p[1])).join('')!==s)throw Error('delta round trip failed')
+           return Buffer.from(JSON.stringify(parts))
+          }
+          for(const name of ['reader','preview']){
+           const [a,b]=['before','after'].map(f=>fs.readFileSync(f+'-'+name+'.js','utf8'))
+           if(name==='preview'&&digest(a)!=='b836cac611ce8ece774d3c1987928a7bab4307c7ded7bcba92350819bc19f9a2')throw Error('old build mismatch '+digest(a))
+           const bytes=diff(a,b)
+           const data=(name==='preview'?z.gzipSync(bytes,{level:9}):bytes).toString('base64')
+           console.log('ASSET',name,digest(a),digest(b),data.length,b.length)
+           for(let i=0;i<data.length;i+=3800)console.log('PART',name,i,data.slice(i,i+3800))
+          }
+          BUILD
+      - name: Test connected execution and financial protections
+        run: node --test automation/test/locale237b1.test.cjs automation/test/swap237*.test.cjs automation/test/readiness236.test.cjs automation/test/public235.test.cjs automation/test/continuous235a.test.cjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CHROME: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c7b898e689d177196e116426c4a7a858890c58a6
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: checks
+          sparse-checkout: |
+            automation/test/compare-activity.py
+            automation/test/activity-control.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 @metamask/providers@22 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          python3 -m pip install playwright==1.57.0 pillow
+          node vault/bundle-reader.cjs
+          cp checks/automation/test/*.py automation/test/
+      - uses: actions/checkout@v4
+        with:
+          ref: 41bc9c5f689b762ea7753ab20651925eba644c85
+          path: previous
+          persist-credentials: false
+      - name: Reconstruct archived V4 test inputs from the original contracts
+        run: |
+          echo "BALANCA_MANIFEST=$RUNNER_TEMP/contracts.json" >> "$GITHUB_ENV"
+          echo "RPC_CAPTURE=$RUNNER_TEMP/history.json" >> "$GITHUB_ENV"
+      - run: node automation/test/v4-history233b.cjs
+      - name: Compare against the pre-hotfix application on the same browser
+        run: |
+          (cd previous && python3 automation/test/visual.py "$RUNNER_TEMP/before") &
+          refpid=$!
+          (cd previous && python3 ../automation/test/activity-control.py "$RUNNER_TEMP/control") &
+          controlpid=$!
+          python3 automation/test/visual.py "$RUNNER_TEMP/after"
+          wait "$refpid"
+          wait "$controlpid"
+          python3 automation/test/compare-activity.py "$RUNNER_TEMP/before" "$RUNNER_TEMP/after" "$RUNNER_TEMP/control"
+
