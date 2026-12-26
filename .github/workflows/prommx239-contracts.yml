@@ -1,0 +1,27 @@
+name: PROMMX 239 contract and safety
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-contracts.yml', 'automation/v5/src/*239*', 'automation/v5/test/*239*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          cd automation/v5
+          forge test --use 0.8.30 --match-path 'test/*239*' -vv
+          node -e "const b=require('./out/IntentSettlement239.sol/IntentSettlement239.json'); console.log('INIT',b.bytecode.object.length/2-1,'RUNTIME',b.deployedBytecode.object.length/2-1,require('../../vault/node_modules/ethers').keccak256(b.bytecode.object))"
