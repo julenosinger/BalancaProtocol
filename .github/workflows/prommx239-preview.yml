@@ -32,9 +32,13 @@ jobs:
           curl -fsS --retry 2 https://prommx-239-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live"
           cmp vault/forge-reader.js "$RUNNER_TEMP/live"
           sha256sum "$RUNNER_TEMP/live"
+          node -e 'const fs=require("fs");process.stdout.write(require("./vault/bundle-settlement239.cjs").review(fs.readFileSync("review.js","utf8")))' > "$RUNNER_TEMP/review"
+          curl -fsS --retry 2 https://prommx-239-preview.julenosinger.workers.dev/review.js | cmp "$RUNNER_TEMP/review" -
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST https://prommx-239-preview.julenosinger.workers.dev/api/intent/status)" = 405
           curl -fsS https://prommx-239-preview.julenosinger.workers.dev/api/intent/status | tee "$RUNNER_TEMP/gate"
           grep -q '"execution":false' "$RUNNER_TEMP/gate"
           sed 's/prommx-237-preview/prommx-239-preview/g' automation/test/b1-validation.cjs > automation/test/locale239.cjs
+          echo
           node automation/test/locale239.cjs
       - name: Exercise the public economic review without a wallet signing channel
         if: always() && matrix.language == 'en'
