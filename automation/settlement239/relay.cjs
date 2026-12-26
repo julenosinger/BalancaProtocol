@@ -3,7 +3,7 @@
 // signer is an injected capability separate from the four proof services.
 const {DatabaseSync}=require('node:sqlite')
 const E=require('../../vault/node_modules/ethers')
-const {verify,iface,erc,check}=require('../../vault/intent239.cjs')
+const {verify,iface,erc,check,feeFor}=require('../../vault/intent239.cjs')
 const V5=new E.Interface(require('../v5/compiler232.json').AtomicAMM.abi)
 const terminal=['FINALIZED','REVERTED','EXPIRED','REFUSED','CANCELLED']
 const TRANSIENT=new Set(['BUSY','CANDLE_ROLLOVER','STALE_CANDLES','HYPER_RPC_UNAVAILABLE','RPC_THROTTLED',
@@ -61,7 +61,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
  const add=async packet=>{
   const {intent:i,signature}=packet,id=verify(c,packet,Math.floor(clock()/1000))
   if(row(id))return status(id)
-  check(typeof signature==='string'&&i.executorFee===String(c.executorFee),'FEE_POLICY')
+  check(typeof signature==='string'&&i.executorFee===String(feeFor(c,i.buy)),'FEE_POLICY')
   check(db.prepare("SELECT count(*) n FROM queue WHERE network=? AND stage IN ('QUEUED','PREPARING','PENDING','UNCERTAIN')").get(network).n<64,'CAPACITY')
   await ready(i,signature,id)
   // Retire only a previous unbroadcast nonce after the chain has passed

@@ -45,8 +45,16 @@ function verify(c,{intent,signature},now=Math.floor(Date.now()/1000)){
  check(/^0x[0-9a-fA-F]{130}$/.test(signature)&&E.verifyTypedData(domain,types,intent,signature)===intent.owner,'SIGNATURE')
  return digest
 }
+// Fee schedules are fixed by the release, denominated in the input asset.
+// A single raw amount is never interpreted in two different decimal systems.
+function feeFor(c,buy){
+ const fees=c.executorFees
+ check(typeof buy==='boolean'&&Array.isArray(fees)&&fees.length===2&&fees.every(x=>
+  typeof x==='string'&&/^(0|[1-9][0-9]{0,38})$/.test(x)&&BigInt(x)<1n<<128n),'FEE_SCHEDULE')
+ return BigInt(fees[+buy])
+}
 function terms(c,owner,quote,state){
- const {buy}=quote,budget=BigInt(quote.budget),size=BigInt(quote.size),fee=BigInt(c.executorFee)
+ const {buy}=quote,budget=BigInt(quote.budget),size=BigInt(quote.size),fee=feeFor(c,buy)
  check(typeof buy==='boolean'&&budget>fee&&state.paused===false&&Number.isSafeInteger(state.timestamp),'MARKET')
  const i={owner,receiver:owner,trader:predict(c.router,c.implementation,owner),market:c.amm,
   tokenIn:c.tokens[+buy],tokenOut:c.tokens[+!buy],buy,size:String(size),maxIn:String(budget),
@@ -55,4 +63,4 @@ function terms(c,owner,quote,state){
  encode(c,i)
  return Object.freeze(i)
 }
-module.exports={terms,encode,verify,check,types,erc,iface,predict}
+module.exports={feeFor,terms,encode,verify,check,types,erc,iface,predict}

@@ -48,9 +48,21 @@ async function requestProof(input){
  if(!res.ok)return {error:res.status===429?'RPC_THROTTLED':body.error||'NO_PROOF'}
  return body
 }
+// Independent gas-coverage policy. The operator supplies a verified
+// upper cost per HYPE, in atomic units of the signed input token. It can
+// refuse a job, never increase the signed payout or change trade terms.
+function costPolicy(quote,clock=Date.now){
+ return async(i,ceiling,head)=>{
+  const q=await quote(i.tokenIn,head)
+  if(!q||q.verified!==true||q.token!==i.tokenIn||q.anchor!==head.hash||
+     !Number.isSafeInteger(q.time)||q.time>clock()||clock()-q.time>=15000||
+     typeof q.perHype!=='bigint'||q.perHype<=0n||ceiling<=0n)return false
+  return BigInt(i.executorFee)>=(ceiling*q.perHype+10n**18n-1n)/10n**18n
+ }
+}
 // Supervisor runs this only with an independently verified release and a
 // non-Treasury transaction signer. The reverse proxy must enforce TLS/IP quotas.
-function serve({file,signer,config:c,abi,price,port=8090,log}){
+function serve({file,signer,config:c,abi,gasQuote,port=8090,log}){
  const p=require('../v5/runtime234.cjs').plans()[c.network]
  check(p&&c.chain===p.chain&&c.planHash===p.planHash&&c.amm===p.amm&&String(c.tokens)===String(p.tokens)&&
   c.maxSize===p.limits.maxSize&&c.router!==p.amm&&c.implementation===E.getCreateAddress({from:c.router,nonce:1})&&
@@ -58,13 +70,13 @@ function serve({file,signer,config:c,abi,price,port=8090,log}){
  check(![...Object.values(p.roles),p.amm,p.mandate,p.proofs,c.router,c.implementation,...p.tokens].includes(E.getAddress(signer.address)),'GAS_ACCOUNT')
  check(c.rpc.length===2&&new Set(c.rpc.map(x=>new URL(x).hostname)).size===2&&c.rpc.every(x=>new URL(x).protocol==='https:')&&
   new URL(c.origin).protocol==='https:'&&new URL(c.origin).origin===c.origin,'ENDPOINTS')
- check(file&&file!==':memory:'&&typeof log==='function'&&typeof price==='function'&&typeof signer.signTransaction==='function','POLICY')
+ check(file&&file!==':memory:'&&typeof log==='function'&&typeof gasQuote==='function'&&typeof signer.signTransaction==='function','POLICY')
  const [primary,audit]=c.rpc.map(url=>{
   const req=new E.FetchRequest(url)
   req.timeout=8500
   return new E.JsonRpcProvider(req,c.chain,{cacheTimeout:-1,batchMaxCount:16})
  })
- const relay=create({file,signer,config:c,primary,audit,proof:requestProof,abi,price,log})
+ const relay=create({file,signer,config:c,primary,audit,proof:requestProof,abi,price:costPolicy(gasQuote),log})
  const server=createServer({requestTimeout:6000,headersTimeout:5000},handler(relay,c.origin))
  let timer,stopping=false
  async function supervise(){
@@ -75,4 +87,4 @@ function serve({file,signer,config:c,abi,price,port=8090,log}){
  server.listen(port,'127.0.0.1',supervise)
  return {close(){stopping=true;server.close();if(timer)timer.ref()}}
 }
-module.exports={serve,handler,requestProof}
+module.exports={serve,handler,requestProof,costPolicy}

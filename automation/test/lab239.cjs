@@ -56,7 +56,7 @@ async function lab(network){
  const deployReceipt=await receipt(router.deploymentTransaction())
  const implementation=await router.implementation()
  const config={chain,amm:p.amm,tokens:p.tokens,planHash:p.planHash,router:router.target,implementation,
-  maxSize:p.limits.maxSize,gasCap:'2000000',gasPriceCap:'5000000000',executorFee:'7',
+  maxSize:p.limits.maxSize,gasCap:'2000000',gasPriceCap:'5000000000',executorFees:['7','9'],
   codeHash:E.keccak256(await primary.getCode(router.target)),implementationHash:E.keccak256(await primary.getCode(implementation))}
  console.log('LOCAL_DEPLOY',chain,deployReceipt.gasUsed.toString(),config.codeHash)
  const signer=E.Wallet.createRandom()
@@ -80,7 +80,7 @@ async function smoke(l){
  const w=await l.wallet(),owner=w.address
  for(const buy of [false,true]){
   const trader=codec.predict(c.router,c.implementation,owner)
-  const i=codec.terms(c,owner,{buy,size:100000000000000n,budget:buy?7007n:100000000000007n,
+  const i=codec.terms(c,owner,{buy,size:100000000000000n,budget:buy?7009n:100000000000007n,
    minOut:buy?100000000000000n:6000n,maxPoolFee:12n},
    {paused:await pool.paused(),timestamp:(await l.primary.getBlock('latest')).timestamp,
     nonce:await router.nonces(owner),marketNonce:await pool.nonces(trader)})
@@ -121,7 +121,7 @@ async function smoke(l){
   assert.equal(await pool.nonces(trader),BigInt(i.marketNonce)+1n)
   assert.equal(await router.nonces(owner),BigInt(i.nonce)+1n)
   assert.equal(await token.balanceOf(trader),0n)
-  assert.equal(await token.balanceOf(l.signer.address),7n)
+  assert.equal(await token.balanceOf(l.signer.address),buy?9n:7n)
   assert.equal((await relay.add(packet)).stage,'FINALIZED')
   const client=require('../../vault/intent239-ui.cjs')
   const ctx={c,owner,providers:[l.primary,l.audit],valid:()=>true,save:()=>{},refresh:async()=>{},remote:{status:async()=>{throw Error('offline')}}}

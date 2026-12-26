@@ -9,7 +9,7 @@ const {handler}=require('../settlement239/service.cjs')
 const owner=E.Wallet.createRandom(),other=E.Wallet.createRandom()
 const addr=()=>E.Wallet.createRandom().address
 const router=addr(),implementation=E.getCreateAddress({from:router,nonce:1})
-const c={router,implementation,chain:99801,amm:addr(),tokens:[addr(),addr()],maxSize:'5000000000000000',slippageBps:50,executorFee:'7'}
+const c={router,implementation,chain:99801,amm:addr(),tokens:[addr(),addr()],maxSize:'5000000000000000',slippageBps:50,executorFees:['7','9']}
 const state={timestamp:1000,nonce:5,marketNonce:9,paused:false}
 const q={buy:false,size:100000000000000n,budget:100000000000007n,minOut:6000n,maxPoolFee:12n}
 const intent=codec.terms(c,owner.address,q,state)
@@ -49,6 +49,8 @@ for(const buy of [false,true])test('239 indicative data becomes a bounded '+(buy
  const i=codec.terms(c,owner.address,terms,state)
  assert(BigInt(i.minOut)>0n&&BigInt(i.maxPoolFee)>0n)
  assert.equal(i.tokenIn,c.tokens[+buy])
+ assert.equal(i.executorFee,buy?'9':'7')
+ assert.throws(()=>codec.feeFor({...c,executorFees:['7']},buy))
  if(buy)assert.equal(i.minOut,i.size)
  else assert.equal(BigInt(i.size)+7n,q.budget)
  assert.throws(()=>ui.estimate(c,order,{...v,stamp:now-20000}))
@@ -92,4 +94,16 @@ test('239 relay rejects extra calldata, oversized and foreign requests before ad
   for(let j=0;j<58;j++)assert.equal((await req('{}')).status,409)
   assert.equal((await req('{}')).status,429)
  }finally{server.close()}
+})
+test('239 gas coverage rounds up, refuses stale prices and cannot debit a higher fee',async()=>{
+ const {costPolicy}=require('../settlement239/service.cjs')
+ const head={hash:E.id('ref')}
+ const q={verified:true,token:intent.tokenIn,anchor:head.hash,time:20000,perHype:10n**18n}
+ const price=patch=>costPolicy(async()=>({...q,...patch}),()=>21000)
+ assert(await price({})(intent,7n,head))
+ assert(!await price({})(intent,8n,head))
+ assert(!await price({perHype:10n**18n+1n})(intent,7n,head))
+ for(const patch of [{time:4000},{time:21500},{token:addr()},{verified:false},{anchor:E.ZeroHash},{perHype:0n}])
+  assert(!await price(patch)(intent,1n,head))
+ assert.equal(intent.executorFee,'7')
 })

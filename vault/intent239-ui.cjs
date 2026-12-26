@@ -1,6 +1,6 @@
 'use strict'
 const E=require('ethers')
-const {check,verify,terms,encode,erc,iface,predict}=require('./intent239.cjs')
+const {check,verify,feeFor,terms,encode,erc,iface,predict}=require('./intent239.cjs')
 const abi=new E.Interface(['function paused() view returns(bool)','function nonces(address) view returns(uint256)'])
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const busy=new Set()
@@ -8,7 +8,7 @@ const key=(c,owner)=>['prommx239',c.chain,c.router,owner].join('/')
 const hash=x=>E.isHexString(x,32)&&x!==E.ZeroHash
 function label(n,usdc){return E.formatUnits(n,usdc?6:18)+(usdc?' USDC':' WHYPE')}
 function estimate(c,order,view){
- const fee=BigInt(c.executorFee),bps=BigInt(c.slippageBps)
+ const fee=feeFor(c,order.buy),bps=BigInt(c.slippageBps)
  check(bps>=0n&&bps<=100n&&fee>=0n&&order.budget>fee,'BUDGET')
  check(view?.chain===c.chain&&view.market?.address===c.amm&&view.market.paused===false&&
   view.market.fee===10n&&!require('./depth237a.cjs').stale(view),'MARKET')

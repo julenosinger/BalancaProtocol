@@ -5,11 +5,21 @@ const {build}=require('../../vault/node_modules/esbuild')
 const {lab}=require('./lab239.cjs')
 const E=require('../../vault/node_modules/ethers')
 const {erc,types,encode}=require('../../vault/intent239.cjs')
+const client=require('../../vault/intent239-ui.cjs')
+// Isolated book from the same local 65 USDC profile. The live app obtains
+// the actual book from the selected market. Never used outside this test.
+function economics(api,c,buy){
+ const price=65n*10n**18n,now=Date.now()
+ const levels=[{price,size:10n**18n}]
+ return api.estimate(c,{buy,budget:buy?7009n:100000000000007n},
+   {atomic:true,chain:c.chain,market:{address:c.amm,fee:10n,paused:false},
+    mark:price,oracle:price,started:now,stamp:now,freshInfo:true,book:{time:now,asks:levels,bids:levels}})
+}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 async function run(){
  const network=process.argv[2],l=await lab(network)
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
- const c={...l.config,approvalPriceCap:'5000000000',approvalGasCap:'120000'}
+ const c={...l.config,slippageBps:50,approvalPriceCap:'5000000000',approvalGasCap:'120000'}
  const ui=await build({stdin:{contents:`
   const {BrowserProvider}=require('ethers'),api=require('./intent239-ui.cjs')
   window.test239=async({c,owner,buy,brand})=>{
@@ -17,7 +27,7 @@ async function run(){
    const providers=[0,1].map(index=>new BrowserProvider({request:args=>window.read239(index,args)},'any',{cacheTimeout:-1}))
    const ctx=api.session({c,provider:wallet,owner,providers,store:localStorage,valid:()=>window.ethereum===wallet,
     remote:{add:window.add239,status:window.status239},refresh:window.refresh239})
-   const quote={buy,size:100000000000000n,budget:buy?7007n:100000000000007n,minOut:buy?100000000000000n:6000n,maxPoolFee:12n,slippageBps:50}
+   const quote=(${economics.toString()})(api,c,buy)
    try{return await api.perform(ctx,quote,TxReview,buy)}
    finally{providers.forEach(p=>p.destroy())}
   }`,resolveDir:require('node:path').resolve('vault')},bundle:true,write:false,platform:'browser'})
@@ -50,8 +60,9 @@ async function run(){
   for(const delay of [5,15,30,60,120])for(const buy of [false,true]){
    const w=await l.wallet(),owner=w.address,token=l.tokens[+buy]
    const approval=buy?delay!==15:delay===15
+   const quote=economics(client,c,buy)
    const trader=await l.router.traderFor(owner)
-   if(!approval)await l.receipt(token.connect(w).approve(trader,buy?7007n:100000000000007n))
+   if(!approval)await l.receipt(token.connect(w).approve(trader,quote.budget))
    const page=await browser.newPage({viewport:buy?{width:390,height:844}:{width:1440,height:960}})
    page.setDefaultTimeout(25000)
    await page.route('https://test.invalid/**',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'}))
@@ -70,7 +81,7 @@ async function run(){
     if(method==='eth_sendTransaction'){
      const [tx]=params
      assert(approval&&tx.from===owner&&tx.to===token.target&&BigInt(tx.value)===0n)
-     assert.equal(tx.data,erc.encodeFunctionData('approve',[trader,buy?7007n:100000000000007n]))
+     assert.equal(tx.data,erc.encodeFunctionData('approve',[trader,quote.budget]))
      const raw=await w.sendTransaction({to:tx.to,data:tx.data,gasLimit:tx.gas,chainId:c.chain,
       maxFeePerGas:tx.maxFeePerGas,maxPriorityFeePerGas:tx.maxPriorityFeePerGas})
      const r=await l.receipt(raw)
@@ -85,6 +96,10 @@ async function run(){
     assert.equal(payload.message.trader.toLowerCase(),trader.toLowerCase())
     assert.equal(payload.domain.verifyingContract.toLowerCase(),c.router.toLowerCase())
     assert.equal(payload.message.buy,buy)
+    assert.equal(payload.message.size,String(quote.size))
+    assert.equal(payload.message.maxIn,String(quote.budget))
+    assert.equal(payload.message.minOut,String(quote.minOut))
+    assert.equal(payload.message.executorFee,buy?'9':'7')
     // Deliberately wait in the wallet, after the actual request. There must
     // be no signing round for this user until the wallet returns consent.
     const start=Date.now()
