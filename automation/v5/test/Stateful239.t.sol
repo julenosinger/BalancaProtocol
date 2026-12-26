@@ -18,11 +18,13 @@ contract Stateful239 is AtomicBase {
     mapping(address=>uint256) private completed;
     mapping(address=>uint256) private cancelled;
     mapping(bytes32=>bool) private consumed;
+    address[2] users;
     uint256 total;
     uint256 expectedFees;
 
     function setUp() public override {
         super.setUp();
+        users = [vm.addr(91),vm.addr(92)];
         r = new IntentSettlement239(v);
         handler = new Sequence239(IScenario239(address(this)));
     }
@@ -92,7 +94,7 @@ contract Stateful239 is AtomicBase {
         (,,,uint128 fees)=v.ledger(address(usd));
         require(fees==expectedFees);
         for(uint256 k=91;k<=92;k++){
-            address owner=vm.addr(k);
+            address owner=users[k-91];
             address traderAccount=r.traderFor(owner);
             require(v.nonces(traderAccount)==completed[owner]);
             require(r.nonces(owner)==completed[owner]+cancelled[owner]);

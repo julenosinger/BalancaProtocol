@@ -3,6 +3,9 @@ on:
   push:
     branches: [feature/autonomous-protocol-engine, feature/hackathon-readiness-2.3.6, feature/prommx-2.3.7-financial-activation, feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness, feature/prommx-2.3.8-autonomous-swap-execution, feature/prommx-2.3.9-structural-swap-settlement]
     paths:
+      - 'automation/v5/src/*239*'
+      - 'automation/v5/test/*239*'
+      - 'automation/test/*239*.test.cjs'
       - 'automation/test/*238*'
       - 'worker/*238*'
       - 'market/*238*'
