@@ -12,10 +12,10 @@ const word=x=>{
  ensure(typeof x==='string'&&/^0x[0-9a-f]{64}$/i.test(x),'Invalid token response.')
  return BigInt(x)
 }
-async function snapshot(registry,c,owner,signal,clock=Date.now){
+async function snapshot(registry,c,owner,signal,clock=Date.now,provider='wallet'){
  ensure(registry.get(c.key)===c&&c.family==='Elysium'&&[99901,99801].includes(c.chain),'Wrong wallet network.')
  const who=getAddress(owner),market=record(c.chain).history[0].to
- const raw=registry.rpc(c,signal,undefined,'index'),b=await registry.block(c,raw)
+ const raw=registry.rpc(c,signal,undefined,provider),b=await registry.block(c,raw)
  const read=(to,data)=>raw('eth_call',[{to,data},b.tag]).then(word)
  const token=async(to,dp)=>{
   const [decimals,balance,allowance]=await Promise.all([read(to,'0x313ce567'),
@@ -44,13 +44,39 @@ async function snapshot(registry,c,owner,signal,clock=Date.now){
  ensure(!signal.aborted&&header?.hash===b.hash&&header.number===b.tag&&valid(b.time,clock()),'Wallet checkpoint changed.')
  return {chain:c.chain,owner:who,market,base,quote,native,block:b}
 }
+// Restart the entire checkpoint on failover. Never mix two blocks or providers.
+async function refresh(registry,c,owner,signal,read=snapshot){
+ const sources=c.chain===99901?['wallet','wallet-backup']:['wallet']
+ for(const source of sources){
+  signal.throwIfAborted()
+  const scoped=AbortSignal.any([signal,AbortSignal.timeout(3400)])
+  try{
+   const row=await read(registry,c,owner,scoped,Date.now,source)
+   scoped.throwIfAborted()
+   ensure(row.base!=null&&row.quote!=null&&row.native!=null,'Incomplete wallet checkpoint.')
+   return row
+  }catch(error){
+   if(signal.aborted||source===sources.at(-1)||/Wrong |Invalid token|Invalid native|Unknown network/.test(error.message))throw error
+  }
+ }
+}
+// Reference only. No stale amount ever reaches portion(), allowance or a plan.
+function display(current,prior,decimals,missing,stale){
+ if(current!=null)return fmt(current,decimals)
+ return prior==null?missing:fmt(prior,decimals)+' ('+stale+')'
+}
 // A buy is a six-decimal spending ceiling. Derive the largest whole
 // micro-USDC budget whose implied base quantity stays within the AMM cap.
 function maximum(buy,balance,view,now=Date.now()){
  if(typeof balance!=='bigint'||balance<=0n||!view?.atomic||!view.market||view.market.paused)return 0n
  const {cap,base}=view.market
  if(typeof cap!=='bigint'||cap<=0n)return 0n
- if(!buy)return min(balance,cap)
+ if(!buy){
+  if(!view.market.quote)return min(balance,cap)
+  const cash=view.market.quote.available
+  if(typeof cash!=='bigint'||cash<=0n)return 0n
+  return min(min(balance,cap),cash*unit/ceilingFor(view,now))
+ }
  if(typeof base?.available!=='bigint'||base.available<=0n)return 0n
  const px=ceilingFor(view,now),limit=min(cap,base.available)
  const net=((limit+1n)*px-1n)/unit
@@ -102,7 +128,7 @@ function mount(get){
  const tradeInput=$('forgeSize').parentElement
  const tradeOutput=receive.querySelector('output')
  const place=(node,parent)=>{if(node.parentNode!==parent)parent.append(node)}
- let key,controller,reading,wallet,quote,due=0
+ let key,controller,reading,wallet,last,quote,due=0,failures=0
  const scope=()=>{
   const x=get()
   if(!x.enabled||!['homeTab','tradeTab'].includes(x.tab))return null
@@ -120,7 +146,7 @@ function mount(get){
   const v=amounts(wallet,buy,text,quote,now)
   const dp=buy?6:18,symbol=buy?'USDC':'WHYPE'
   const missing=reading?t('Checking…','Consultando…'):t('Unavailable','Indisponível')
-  const value=(n,d)=>n==null?missing:fmt(n,d)
+  const value=(n,d,old)=>display(n,old,d,missing,t('stale','antigo'))
   const input=lines[buy?1:0],output=lines[buy?0:1]
   if(x.home){
    place(lines[0],$('baseBox'));place(lines[1],$('quoteBox'))
@@ -136,10 +162,10 @@ function mount(get){
   connect.hidden=!!owner;gas.hidden=after.hidden=!owner
   put(connect,$('accountMenu').classList.contains('wrong')?t('Switch network','Trocar rede'):t('Connect wallet','Conectar carteira'))
   if(!owner)return
-  put($('swapWalletWHYPE'),value(v.base,18));put($('swapWalletUSDC'),value(v.quote,6))
+  put($('swapWalletWHYPE'),value(v.base,18,last?.base.balance));put($('swapWalletUSDC'),value(v.quote,6,last?.quote.balance))
   for(const line of lines)line.firstElementChild.title=line.firstElementChild.textContent
   put(gas.firstElementChild,t('Gas balance','Saldo para gas'))
-  put($('swapWalletHYPE'),value(v.native,18)+' HYPE')
+  put($('swapWalletHYPE'),value(v.native,18,last?.native)+' HYPE')
   put(gas.querySelectorAll('span')[1],t('Est. fee','Taxa est.'))
   put($('swapWalletfee'),v.fee!=null?fmt(v.fee,18)+' HYPE':t('After simulation','Após simulação'))
   after.hidden=!text
@@ -152,7 +178,9 @@ function mount(get){
    button.title=n?fmt(n,dp)+' '+symbol:t('Waiting for available balance and market','Aguardando saldo e mercado disponíveis')
   }
  }
- function clear(){
+ function clear(keep=false){
+  if(!keep)last=null
+  failures=0
   controller?.abort()
   reading=wallet=quote=null;due=0
  }
@@ -171,13 +199,20 @@ function mount(get){
   if(x.owner&&!reading&&Date.now()>=due&&!document.hidden){
    controller=new AbortController()
    const {signal}=controller
-   reading=snapshot({...ChainRegistry,groupWallet:true},x.c,x.owner,signal).then(data=>{
-    if(signal.aborted)return
-    wallet=data
-    due=Date.now()+([data.native,data.base,data.quote].some(v=>v==null)?4000:9500)
-   },()=>{
-    if(signal.aborted)return
-    wallet=null;due=Date.now()+4500
+   const start=performance.now()
+   reading=refresh({...ChainRegistry,groupWallet:true},x.c,x.owner,signal).then(data=>{
+    if(signal.aborted||x.key!==scope()?.key)return
+    if(last&&last.block.height>data.block.height)throw Error('Lagging balance provider.')
+    last=wallet=data
+    failures=0
+    due=Date.now()+8500
+    x.note?.('walletSnapshot',performance.now()-start)
+   }).catch(()=>{
+    if(signal.aborted||x.key!==scope()?.key)return
+    // Do not erase the same account's last verified values on throttling.
+    wallet=null
+    due=Date.now()+Math.min(9000,1500*2**Math.min(failures++,3))
+    x.note?.('walletReadFailed',performance.now()-start)
    }).finally(()=>{if(!signal.aborted){reading=null;paint()}})
   }
   paint()
@@ -202,6 +237,10 @@ function mount(get){
    height:s.b.height,time:s.b.time,until:q.until,fee:p?.fees?BigInt(p.fees.expectedWei):null}
   paint()
  }
- return {sync,show,reset:()=>{clear();sync()},edited:()=>{quote=null;queueMicrotask(paint)}}
+ // This singleton has the lifetime of the dashboard. Keep the balance lane
+ // running even while the foreground review pauses the market refresh loop.
+ setInterval(()=>{if(!document.hidden&&scope()?.owner)sync()},1000)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+ return {sync,show,reset:()=>{clear(true);sync()},edited:()=>{quote=null;queueMicrotask(paint)}}
 }
-module.exports={mount,portion,maximum,amounts,snapshot}
+module.exports={mount,portion,maximum,amounts,snapshot,display,refresh}

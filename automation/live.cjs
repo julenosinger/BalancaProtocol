@@ -38,7 +38,15 @@ async function annotate(call,c,b,g){
 }
 async function json(url,body,signal,request){
  const r=await request(url,{method:'POST',redirect:'manual',credentials:'omit',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal})
- if(!r.ok||r.redirected){await r.body?.cancel();check(false,r.status===429?'RPC_THROTTLED':'INFO_FAILED')}
+ if(!r.ok||r.redirected){
+  await r.body?.cancel()
+  const retry=r.headers?.get?.('retry-after')
+  if(r.status===429&&retry){
+   const ms=/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now()
+   throw Object.assign(Error('RPC_THROTTLED'),{retryMs:Number.isFinite(ms)?Math.max(500,ms):Infinity})
+  }
+  check(false,r.status===429?'RPC_THROTTLED':'INFO_FAILED')
+ }
  let raw='',size=0
  const decoder=new TextDecoder()
  for await(const part of r.body){
@@ -139,16 +147,20 @@ async function cached(storage,key,run=observe,clock=Date.now){
  storage.put(slot,{next:clock()+(slow?30000:6500),value:current})
  return current
 }
-async function candles(key,request=fetch,now=Date.now()){
- const end=Math.floor(now/60000)*60000
- const rows=await json(profiles[key].network.infoURL,{type:'candleSnapshot',req:{
-  coin:'HYPE',interval:'1m',startTime:end-360000,endTime:end-1
- }},AbortSignal.timeout(6500),request)
- return require('../market/oracle.cjs').history(rows,key,end)
+// Each service invocation owns its I/O promises. Workers cannot await an
+// in-flight fetch from a different request. Completed samples are immutable.
+function candleReader(request=fetch,clock=Date.now,note){
+ return require('../market/candles238.cjs').engine({
+  history:require('../market/oracle.cjs').history,clock,note,
+  load:(key,body,signal)=>json(profiles[key].network.infoURL,body,signal,request)
+ })
+}
+async function candles(key,request=fetch,now,note){
+ return candleReader(request,now==null?Date.now:()=>now,note)(key)
 }
 async function latestMark(key){
  const started=Date.now()
  const row=parseContext(await json(profiles[key].network.infoURL,{type:'metaAndAssetCtxs'},AbortSignal.timeout(6500),fetch),'HYPE')
  return {...row,started,received:Date.now()}
 }
-module.exports={latestMark,candles,annotate,observe,cached,fills,external}
+module.exports={latestMark,candleReader,candles,annotate,observe,cached,fills,external}

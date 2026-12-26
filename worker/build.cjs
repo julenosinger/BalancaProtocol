@@ -34,7 +34,7 @@ files['/v5/deploy.js']=buildSync({entryPoints:['worker/deploy23.cjs'],bundle:tru
  target:'es2022',minify:true,write:false,legalComments:'inline'}).outputFiles[0].text
 const hash=crypto.createHash('sha256').update(page.split('<script>')[1].split('</script>')[0]).digest('base64')
 const headers={
- 'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://testnet-rpc.elysium.kinetiq.xyz https://rpc.elysium.kinetiq.xyz https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz https://gateway-api.circle.com https://gateway-api-testnet.circle.com https://rpc.hyperliquid.xyz https://rpc.hyperliquid-testnet.xyz https://rpc.mainnet.arc.io https://rpc.testnet.arc.io; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+ 'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; script-src 'self' 'sha256-"+hash+"'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://testnet-rpc.elysium.kinetiq.xyz https://rpc.elysium.kinetiq.xyz https://elysium-rpc.publicnode.com https://api.hyperliquid.xyz https://api.hyperliquid-testnet.xyz https://gateway-api.circle.com https://gateway-api-testnet.circle.com https://rpc.hyperliquid.xyz https://rpc.hyperliquid-testnet.xyz https://rpc.mainnet.arc.io https://rpc.testnet.arc.io; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex','Referrer-Policy':'no-referrer'
 }
 const style=page.split('<style>')[1].split('html{scroll-behavior')[0]
@@ -42,6 +42,7 @@ const define={BASE_CSS:JSON.stringify(style),LIGHT_TOKENS:JSON.stringify(style.m
  LOGO:JSON.stringify(page.match(/<header>.*?(<svg.*?<\/svg>)/)[1])}
 const runtime=require('../automation/v5/runtime234.cjs').reader()
 const code=buildSync({stdin:{contents:`import mainnetRelease from './automation/v5/mainnet-history234.json'
+import {observe as monitor238} from './worker/observe238.mjs'
 import {margin} from './worker/margin237.mjs'
 import {center} from './worker/center234.mjs'
 import {serve} from './automation/status.mjs'
@@ -59,9 +60,11 @@ import {activation} from './worker/activation.mjs'
 import {atomic} from './worker/atomic.mjs'
 import {live,market} from './worker/live.mjs'
 const files=${JSON.stringify(files)}
-export default {async fetch(req,env,ctx){
+export default {
+ async scheduled(event,env,ctx){ctx.waitUntil(monitor238(event,env,verifiedMarkets))},
+ async fetch(req,env,ctx){
  const path=new URL(req.url).pathname
- // Dedicated release. No SQL binding, no cron, no private wallet journal or policy writes.
+ // Dedicated release. Scheduled reads only. No SQL binding, private journal or policy writes.
  if(env?.PROMMX_SCOPE==='PUBLIC_PROOFS_ONLY'||new URL(req.url).hostname==='prommx-237-preview.julenosinger.workers.dev'){
   const read=['GET','HEAD'].includes(req.method)
   if(path==='/api/v5/permit'||path==='/api/journal'||!read&&

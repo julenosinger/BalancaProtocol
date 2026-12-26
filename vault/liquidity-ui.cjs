@@ -53,7 +53,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   return task
  }
  const funds=require('./swap-wallet.cjs').mount(()=>({
-  c:network,owner:from,tab,enabled:!!network&&selection==='V5',view:context().view,busy:busy||updating
+  c:network,owner:from,tab,enabled:!!network&&selection==='V5',view:context().view,busy:busy||updating,note:flow.note
  }))
  function input(){
   if(selection!=='V5')return panel.input()
@@ -641,7 +641,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     const state=atomicQuote?.state
     // Approval confirmation clears the price, but not the previous nonce lease.
     // A receipt is never a standing instruction to send a swap.
-    const previous=atomicQuote||(!prior&&confirmed?.lease?{proof:confirmed.lease}:null)
+    const previous=atomicQuote||(prior?.proof?{proof:prior.proof}:confirmed?.lease?{proof:confirmed.lease}:null)
     const usable=!prior&&state&&Ticket.reusable(previous,Ticket.scope(state,who,payment))&&
      state.b.time>Date.now()-8000&&!state.signal?.aborted
     // A second click during the short proof window can reuse only the
@@ -706,6 +706,15 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      }
     }
     try{
+     if(!usable){
+      const pause=R.candleWait()
+      if(pause){
+       progress('Waiting for the next closed UTC minute before signing.')
+       await measure('minuteBoundary',()=>R.delay(pause,signal))
+       ensure(valid(),'Selection changed.')
+       if(fresh.b.time<=Date.now()-12000)fresh=await load()
+      }
+     }
      const result=await Ticket.collect({s:fresh,who,payment,previous:usable&&!prior?previous:null,
       read:load,valid,signal,progress,measure,view:()=>context().view,save:x=>{atomicQuote=x}})
      fresh=result.s;q=result.q;next=result.next
@@ -820,7 +829,8 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     }
     if(v5&&p.proof){
      noteWindow('Wallet',p)
-     return TxReview.handoff(provider,payload,Date.now()+R.inclusionHeadroom(p))
+     const intent=TxReview.handoff(provider,payload,Date.now()+R.inclusionHeadroom(p))
+     return flow.measure('walletDecision',()=>intent)
     }
     return TxReview.handoff(provider,payload)
    }
@@ -859,6 +869,10 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      notice:p.proof?'Proof validity is separate. Evidence refreshes automatically. Confirm in your wallet before the inclusion deadline.':
       'Balances, fees, nonce and simulation will be checked again before the wallet request.',
      data:{...p.tx,...p.fees?.fields,chainId:c.chain,nonce:p.nonce},valid,expires,renewable:!isAtomic})
+    // Prime one new read-only release check during the approval review.
+    // It has no signer or wallet side effects. Recheck latest at dispatch.
+    const prepareCheck=()=>measure('approvalCheckpoint',()=>read(c,signal))
+    const warming=v5&&p.approvalIntent?prepareCheck().catch(()=>null):null
     const approved=await answer
     confirmAt=performance.now()
     if(approved===TxReview.refresh){renew=true;return}
@@ -869,7 +883,11 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      if(v5&&p.approvalIntent){
       const active=()=>valid()&&Date.now()<expires
       const checked=await Ticket.confirmApproval({p,who,payment:input(),valid:active,view:()=>context().view,
-       progress,load:()=>measure('approvalCheckpoint',()=>read(c,signal,progress))})
+       progress,load:async()=>{
+        const row=await warming
+        ensure(active(),'Wallet or market changed.')
+        return row&&row.b.time>Date.now()-7500&&row.b.height>=p.block.height?row:prepareCheck()
+       }})
       return L.dispatch({...checked,p,provider,log:j,valid:active,handoff})
      }
      const reviewed=p

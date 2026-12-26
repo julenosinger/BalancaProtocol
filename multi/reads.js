@@ -16,6 +16,21 @@ const RpcReads=(()=>{
     if(lane.active>=(lane.batch&&lane.verifying?1:capacity)||!lane.queue.length)return
     lane.queue.sort((a,b)=>priority[a.category]-priority[b.category])
     if(lane.active&&lane.batch&&priority[lane.queue[0].category]<=0)return
+    // A six-to-ten request preflight previously put eth_call in the
+    // first envelope, imposing a cooldown even on simple header reads.
+    // Keep five per POST, stable IDs and the original call-rate limits.
+    if(lane.batch&&lane.queue[0].category==='swap'){
+     const jobs=lane.queue.filter(j=>j.category==='swap')
+     if(jobs.length>5&&jobs.length<=10){
+      const small=jobs.filter(j=>j.body.method!=='eth_call')
+      const take=Math.min(5,small.length,jobs.length-2)
+      if(jobs.length-take<=5){
+       const front=new Set(small.slice(0,take))
+       lane.queue.sort((a,b)=>Number(front.has(b))-Number(front.has(a)))
+       lane.queue[0].packet=take
+      }
+     }
+    }
     const first=lane.queue.shift()
     if(!first.listeners.size){queueMicrotask(drain);return}
     first.run(first)
@@ -30,7 +45,7 @@ const RpcReads=(()=>{
     let jobs=[first],controller=new AbortController()
     if(priority[category]<=0)lane.verifying=true
     if(lane.batch&&category!=='interactive'){
-     while(jobs.length<5&&lane.queue[0]?.category===category){
+     while(jobs.length<(first.packet||5)&&lane.queue[0]?.category===category){
       const next=lane.queue.shift()
       if(next.listeners.size)jobs.push(next)
      }

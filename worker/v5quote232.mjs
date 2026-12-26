@@ -1,5 +1,6 @@
 // Each user requests independent proofs only for their own execution address.
 import {getAddress} from '../automation/readonly-ethers.mjs'
+import {source} from './observe238.mjs'
 import D from '../automation/v5/failure235.cjs'
 // Deployments without the private service binding are read-only by construction.
 import testnet from '../automation/v5/testnet-history233.json' with {type:'json'}
@@ -63,7 +64,26 @@ export async function quote(req,env,pack){
     if(!publicGrant&&!lease?.active)return reply({error:lease?.error?'QUORUM_UNAVAILABLE':'OWNER_AUTHORIZATION_REQUIRED'},409)
     if(!publicGrant&&(lease.planHash!==planHash||lease.chain!==chain||!/^0x[a-f0-9]{64}$/.test(lease.grant)))throw Error()
    }
+   // Guard only the isolated public Preview. Never replace a signer's
+   // own history, grant check or reservation with a shared observation.
+   const preview=env.PROMMX_SCOPE==='PUBLIC_PROOFS_ONLY'&&!position&&lease?.marketPolicy?.continuous
+   const start=Date.now(),phase=start%60000
+   if(preview&&phase>=52500){
+    return reply({error:'CANDLE_ROLLOVER',role:'coordinator',stage:'assembly',retryAfterMs:60500-phase},409)
+   }
    response=await service.quote({chain,planHash,intent,...(publicGrant?{publicGrant}:{})})
+   if(preview){
+    const now=Date.now(),ok=!response.error
+    console.log(JSON.stringify({event:'round238',chain,phase,ms:now-start,
+     reason:ok?'RETURNED':D.failure(response).error,remaining:ok?response.expires-now:null,
+     inclusion:ok?Number(response.order?.deadline)*1000-now:null}))
+    if(response.error==='STALE_CANDLES'&&now-start<7200){
+     const local=await source(chain===99901?'mainnet':'testnet')
+     // Never use the public result as a signer's candle. The same trader
+     // may request one entirely new round after the publication delay.
+     return reply({...D.failure(response),retryAfterMs:local.ok?850:1600},409)
+    }
+   }
   }finally{active.delete(key)}
   if(response.error)return reply(D.failure(response),409)
   if(response.chain!==chain||response.planHash!==planHash||response.method!==(position?'reconcileAtomic':'swapAtomic')||response.order.trader!==address||

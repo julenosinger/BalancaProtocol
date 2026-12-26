@@ -587,6 +587,7 @@ const labels={
   "Waiting for the previous proof to expire before renewing the evidence": "Aguardando a expiração da prova anterior para renovar as evidências",
   "No transaction sent.": "Nenhuma transação enviada.",
   "Review cancelled. No transaction sent.": "Revisão cancelada. Nenhuma transação enviada.",
+  "Waiting for the next closed UTC minute before signing.": "Aguardando o fechamento do próximo minuto UTC antes de assinar.",
   "The last six closed market candles are unavailable.": "Os últimos seis candles fechados estão indisponíveis.",
   "Unavailable": "Indisponível",
   "Refresh market": "Atualizar mercado",

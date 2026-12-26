@@ -81,12 +81,13 @@ async function state(p=release,io=C.clients(AbortSignal.timeout(12000),undefined
  for(const [k,val] of Object.entries(p.genesis))check(String(out[k])===val,'GENESIS_CHANGED')
  return {...out,market:{time:0,depth:0},status:'PAUSED_GENESIS'}
 }
-async function collect(p=release,atomic=false){
+async function collect(p=release,atomic=false,role='observer'){
  const spec=profiles[p.network]
  check(spec.network.chain===p.chain&&spec.hyper.chain===p.source.chain&&spec.index===p.source.asset&&
   p.roles.account&&p.network===spec.network.env,'SOURCE_IDENTITY')
  const external=atomic?(_,signal)=>require('./hyper235.cjs').snapshot(C.clients(signal,undefined,p.network).l1,p):L.external
- const [t,c]=await Promise.all([L.observe(p.network,fetch,external,p),L.candles(p.network).catch(()=>null)])
+ const [t,c]=await Promise.all([L.observe(p.network,fetch,external,p),L.candles(p.network,fetch,undefined,
+  e=>{if(e.status!=='OK')console.warn(JSON.stringify({event:'candle238',role,...e}))}).catch(()=>null)])
  if(atomic)check(t.external,'HYPER_RPC_UNAVAILABLE')
  const x=inspectTape(t,spec)
  check(t.account?.user===p.roles.account&&t.orders?.user===p.roles.account&&t.external.account===p.roles.account,'UNVERIFIED_ACCOUNT')

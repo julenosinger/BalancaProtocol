@@ -55,6 +55,12 @@ function delay(ms,signal){
   signal.addEventListener('abort',stop,{once:true})
  })
 }
+// A signer reconstructs the six closed UTC minutes again at seal time.
+// Wait BEFORE sampling, never by moving the timestamps of an existing proof.
+function candleWait(now=Date.now()){
+ const phase=now%60000
+ return phase>=51000?60000-phase+500:Math.max(0,500-phase)
+}
 // Retry the identical request for evidence only. Never wrap wallet calls,
 // failed policy checks, the simulator or a transaction transport in this loop.
 async function requestProof(position,body,signal,request=fetch,wait=delay,onAttempt,interactive=false){
@@ -77,11 +83,15 @@ async function requestProof(position,body,signal,request=fetch,wait=delay,onAtte
   const x=await r.json()
   if(r.ok)return x
   const retryable=['STALE_READING','STALE_OBSERVATION','ROUND_EXPIRED','BUSY','EXPIRED','UNORDERED',
-   'L1_PRICE_CHANGED','STALE_CANDLES','RPC_UNAVAILABLE','RPC_THROTTLED','HYPER_RPC_UNAVAILABLE','STALE_BLOCK','STALE_SOURCE'].includes(x.error)||
+   'L1_PRICE_CHANGED','CANDLE_ROLLOVER','STALE_CANDLES','RPC_UNAVAILABLE','RPC_THROTTLED','HYPER_RPC_UNAVAILABLE','STALE_BLOCK','STALE_SOURCE'].includes(x.error)||
    /^RPC_(KINETIQ|PUBLICNODE)_(FINALITY|CHAIN|CODE|BLOCK|CALL)_(UNAVAILABLE|THROTTLED|TIMEOUT)$/.test(x.error)
   if(i>=(interactive?1:2)||!(r.status===409&&retryable||r.status===429&&x.error==='BUSY'))
    throw Error(position&&x.error==='OWNER_AUTHORIZATION_REQUIRED'?'V5 · A position permit for this wallet is required. Check its expiry.':explain(x))
-  await wait(!interactive?(i===0?2500:5000):x.error==='BUSY'?2500:800,signal)
+  const source=x.error==='STALE_CANDLES'||x.error==='CANDLE_ROLLOVER'
+  const bounded=Number.isInteger(x.retryAfterMs)&&x.retryAfterMs>0&&x.retryAfterMs<=10000?x.retryAfterMs:0
+  const pause=!interactive?(i===0?2500:5000):x.error==='BUSY'?2500:source?Math.max(850,candleWait(),bounded):800
+  if(interactive&&Date.now()+pause+4000>=swapDeadline)throw Error(explain(x))
+  await wait(pause,signal)
  }
 }
 function explain(x){
@@ -114,6 +124,7 @@ function explain(x){
   INSUFFICIENT_LIQUIDITY:'Available output reserves are below this order. Reduce the amount.',
   INSUFFICIENT_GAS:'There is not enough native HYPE in the transaction wallet for gas.',
   RISK_LIMIT_EXCEEDED:'The projected exposure violates a contract limit. Reduce the amount.',
+  CANDLE_ROLLOVER:'Waiting for the next closed UTC minute before signing.',
   STALE_CANDLES:'The last six closed market candles are unavailable.',
   RPC_UNAVAILABLE:'RPC unavailable. The read will retry without submitting a transaction.',
   STATE_CHANGED:'Sequence or revision changed. Request a fresh quote.',
@@ -137,4 +148,4 @@ function inclusionHeadroom(p,now=Date.now()){
  if(m)deadlines.push(Number(m.time)+30,Number(m.feed.time)+30)
  return Math.min(...deadlines)*1000-now
 }
-module.exports={delay,inclusionHeadroom,duration,terms,compare,current,explain,nextRound,requestProof}
+module.exports={candleWait,delay,inclusionHeadroom,duration,terms,compare,current,explain,nextRound,requestProof}

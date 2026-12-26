@@ -24,8 +24,16 @@ const ChainRegistry=(()=>{
  let id=0
  const reads=typeof module==='object'?require('./reads'):RpcReads
  const browser=reads.create(post)
+ // Short, bounded display reads must not queue behind the entire V5 verifier.
+ // The execution path retains its own canonical snapshot and provider policy.
+ const balancesOnly=reads.create(post,{capacity:1,spacing:260,timeout:2900})
  function rpc(c,signal,request=post,category='interactive'){
   check(get(c.key)===c,'Unknown network')
+  if(request===post&&(category==='wallet'||category==='wallet-backup')){
+   check(c.family==='Elysium'&&(category==='wallet'||c.chain===99901),'Unknown balance source')
+   const source=category==='wallet'?c:{...c,rpcURL:'https://elysium-rpc.publicnode.com'}
+   return balancesOnly(source,signal,'index')
+  }
   if(request===post)return (typeof window==='undefined'?reads.create(post):browser)(c,signal,category)
   return async(method,params=[])=>{
    const n=++id

@@ -155,9 +155,11 @@ async function collect({s,who,payment,previous,read,valid,signal,progress,view,s
    abort?.abort()
    abort=new AbortController()
    const current=signal?AbortSignal.any([signal,abort.signal]):abort.signal
-   // Start verification at the same time as the four signers.
-   // Deferring this read previously consumed up to 3s of a 15s window.
-   check=Promise.resolve(read(current)).then(state=>({state}),error=>({error}))
+   // Overlap the reads. A measured fast verifier can sample nearer the
+   // signers' block. Slow or unmeasured connections always start now.
+   const offset=fetchProof===A.requestOrder&&s.readMs>0?Math.max(0,Math.min(1800,4200-s.readMs)):0
+   const task=offset?R.delay(offset,current).then(()=>{current.throwIfAborted();return read(current)}):read(current)
+   check=Promise.resolve(task).then(state=>({state}),error=>({error}))
   }
   let signed,next
   start()

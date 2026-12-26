@@ -33,7 +33,7 @@ function manual(env,role){
   F.check(computeAddress(key.publicKey)===plan.roles[role],'WRONG_SIGNER')
   return key.sign(TypedDataEncoder.hash(domain,types,value)).serialized
  }}
- return O.roleService({plan,role,control:store.get,ownRead:()=>S.collect(plan,true),readState:state,store,wallet,
+ return O.roleService({plan,role,control:store.get,ownRead:()=>S.collect(plan,true,ROLE23),readState:state,store,wallet,
   publicDesk:desk(env),canonical:anchors})
 }
 function context(env,role){
@@ -49,7 +49,7 @@ function context(env,role){
  if(role==='coordinator')return {store,state}
  const key=new SigningKey(env[name])
  const wallet={address:computeAddress(key.publicKey),signTypedData:(domain,types,value)=>key.sign(TypedDataEncoder.hash(domain,types,value)).serialized}
- return O.roleService({plan,role,control:store.get,ownRead:()=>S.collect(plan),readState:state,store,wallet,
+ return O.roleService({plan,role,control:store.get,ownRead:()=>S.collect(plan,false,ROLE23),readState:state,store,wallet,
   canonical:(block,samples,g)=>P.anchors(C.clients(AbortSignal.timeout(8000),undefined,plan.network),plan,block,samples,g)})
 }
 class Session extends RpcTarget {
@@ -67,7 +67,7 @@ export class V5Operational extends WorkerEntrypoint {
  async sample235(){
   try{
    F.check(cp&&M.lane(this.env,plan,ROLE23,cp).identity==='MATCH','WRONG_SIGNER')
-   const {t,c}=await S.collect(plan,true)
+   const {t,c}=await S.collect(plan,true,ROLE23)
    return Quorum.copy({t,c})
   }catch(e){return D.failure(e,ROLE23,'evidence')}
  }
