@@ -1,7 +1,7 @@
 name: V5 receipt integrity
 on:
   push:
-    branches: [feature/autonomous-protocol-engine, feature/hackathon-readiness-2.3.6, feature/prommx-2.3.7-financial-activation, feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness, feature/prommx-2.3.8-autonomous-swap-execution]
+    branches: [feature/autonomous-protocol-engine, feature/hackathon-readiness-2.3.6, feature/prommx-2.3.7-financial-activation, feature/prommx-2.3.7a-swap-reliability, feature/prommx-2.3.7b-hackathon-readiness, feature/prommx-2.3.8-autonomous-swap-execution, feature/prommx-2.3.9-structural-swap-settlement]
     paths:
       - 'automation/test/*238*'
       - 'worker/*238*'
@@ -41,7 +41,7 @@ on:
 permissions:
   contents: read
 env:
-  PROMMX_PREVIEW: ${{ (github.ref_name == 'feature/prommx-2.3.7-financial-activation' || github.ref_name == 'feature/prommx-2.3.7a-swap-reliability' || github.ref_name == 'feature/prommx-2.3.7b-hackathon-readiness' || github.ref_name == 'feature/prommx-2.3.8-autonomous-swap-execution') && '1' || '0' }}
+  PROMMX_PREVIEW: ${{ (github.ref_name == 'feature/prommx-2.3.7-financial-activation' || github.ref_name == 'feature/prommx-2.3.7a-swap-reliability' || github.ref_name == 'feature/prommx-2.3.7b-hackathon-readiness' || github.ref_name == 'feature/prommx-2.3.8-autonomous-swap-execution' || github.ref_name == 'feature/prommx-2.3.9-structural-swap-settlement') && '1' || '0' }}
 jobs:
   receipt:
     runs-on: ubuntu-latest
@@ -69,7 +69,7 @@ jobs:
           node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
           node --check "$RUNNER_TEMP/preview.mjs"
           sha256sum "$RUNNER_TEMP/preview.mjs"
-          if [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.7b-hackathon-readiness" ] || [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.8-autonomous-swap-execution" ]; then
+          if [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.7b-hackathon-readiness" ] || [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.8-autonomous-swap-execution" ] || [ "$GITHUB_REF_NAME" = "feature/prommx-2.3.9-structural-swap-settlement" ]; then
             echo "826cb5dcc3ad0037adeb27def9ccc4b6015432659bb45585bb008d2d4c89b231  $RUNNER_TEMP/preview.mjs" | sha256sum --check
           fi
           git diff --check 41bc9c5f689b762ea7753ab20651925eba644c85 HEAD

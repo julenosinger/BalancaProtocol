@@ -1,0 +1,28 @@
+name: PROMMX 239 read-only state
+on:
+  push:
+    branches: [feature/prommx-2.3.9-structural-swap-settlement]
+    paths: ['.github/workflows/prommx239-read.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - run: node automation/test/swap-public-checks.cjs
+      - if: always()
+        run: |
+          node automation/v5/derive.cjs
+          node automation/activation21/build234.cjs "$RUNNER_TEMP/public-quorum" --continuous
+          node automation/activation21/build234.cjs "$RUNNER_TEMP/check" --continuous
+          diff -qr "$RUNNER_TEMP/public-quorum" "$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/public-quorum"
+          find . -type f -exec sha256sum {} +
