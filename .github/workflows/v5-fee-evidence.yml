@@ -73,13 +73,23 @@ jobs:
             echo "074c93352cfd475c46ec5c8f82232292f5f1e1b6cc88591d427bfb3ebe663866  $RUNNER_TEMP/preview.mjs" | sha256sum --check
           fi
           git diff --check 41bc9c5f689b762ea7753ab20651925eba644c85 HEAD
-      - name: Exercise the real Worker fetch runtime
+      - name: Install the isolated Worker runtime
         run: |
           npm install --prefix "$RUNNER_TEMP/edge" miniflare@4.20260730.0 --no-audit --no-fund
+      - name: Exercise the real Worker fetch runtime · monitor234
+        run: |
           NODE_PATH="$RUNNER_TEMP/edge/node_modules" node automation/test/monitor234.runtime.cjs "$RUNNER_TEMP/read-only-mainnet"
+      - name: Exercise the real Worker fetch runtime · manual234a
+        run: |
           NODE_PATH="$RUNNER_TEMP/edge/node_modules" node automation/test/manual234a.runtime.cjs "$RUNNER_TEMP/manual-quorum" "$RUNNER_TEMP/preview.mjs"
+      - name: Exercise the real Worker fetch runtime · continuous build
+        run: |
           node automation/activation21/build234.cjs "$RUNNER_TEMP/public-quorum" --continuous
+      - name: Exercise the real Worker fetch runtime · permit234a
+        run: |
           NODE_PATH="$RUNNER_TEMP/edge/node_modules" node automation/test/permit234a.runtime.cjs
+      - name: Exercise the real Worker fetch runtime · fee-proof
+        run: |
           NODE_PATH="$RUNNER_TEMP/edge/node_modules" node automation/test/fee-proof.runtime.cjs "$RUNNER_TEMP/preview.mjs"
   contracts:
     runs-on: ubuntu-latest
@@ -98,7 +108,9 @@ jobs:
       - run: |
           node automation/v5/derive.cjs
           cd automation/v5
-          forge test --use 0.8.30
+          set -o pipefail
+          forge test --use 0.8.30 -vv | tee "$RUNNER_TEMP/intent.log" | grep -v 'typed-.*: 0x'
+          node ../lab/intent238.cjs "$RUNNER_TEMP/intent.log"
           (cd ../participation235 && forge test --use 0.8.30)
   local-wallet:
     runs-on: ubuntu-latest
