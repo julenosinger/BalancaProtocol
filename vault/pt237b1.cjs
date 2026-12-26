@@ -1,6 +1,10 @@
 'use strict'
 // Exact public interface copy. Product names, account identifiers and amounts are not translated.
 const labels={
+  "Indicative mark only": "Apenas indicação de marcação",
+  "insufficient depth": "profundidade insuficiente",
+  "Mark / oracle gap above 1%.": "Diferença entre marcação e oráculo acima de 1%.",
+  "Pending nonce unavailable. Check your wallet connection and review again.": "Nonce pendente indisponível. Confira a conexão da carteira e revise novamente.",
   "Manifest restored": "Manifesto restaurado",
   "verification pending": "verificação pendente",
   "Manifest selected": "Manifesto selecionado",

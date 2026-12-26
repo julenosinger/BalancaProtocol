@@ -1,6 +1,7 @@
 'use strict'
 const {getAddress,Interface}=require('ethers')
 const {fresh,abi,erc,ensure,wrapper,verifyWrap}=require('./operations.cjs')
+const WalletNonce=require('./wallet-nonce.cjs')
 const Fees=require('./fees234.cjs')
 const validHash=h=>/^0x[0-9a-f]{64}$/i.test(h)&&BigInt(h)>0n
 const same=(a,b)=>a?.toLowerCase()===b?.toLowerCase()
@@ -147,8 +148,9 @@ async function dispatch({s,p,provider,log,valid,handoff,checkpoint}){
  const read=(method,params=[])=>provider.request({method,params})
  // All independent checks finish before journal reservation. The only
  // wallet write stays below the last freshness and economic guard.
+ const trade=s.plan&&(p.kind==='swap'||p.kind==='approve')
  const [accounts,chain,nonce,current,head,rev,output,feeRead]=await Promise.all([
-  read('eth_accounts'),read('eth_chainId'),read('eth_getTransactionCount',[tx.from,'pending']),
+  read('eth_accounts'),read('eth_chainId'),trade?WalletNonce.pending(read,tx.from,s.c.chain,valid):read('eth_getTransactionCount',[tx.from,'pending']),
   s.raw('eth_getTransactionCount',[tx.from,'pending']),s.raw('eth_getBlockByNumber',[s.b.tag,false]),
   s.raw('eth_call',[{to:s.a.address,data:abi.encodeFunctionData('revision')},'latest']),s.raw('eth_call',[tx,'latest']),
   p.fees?Promise.all([s.raw('eth_estimateGas',[tx]),s.raw('eth_gasPrice'),
@@ -156,6 +158,7 @@ async function dispatch({s,p,provider,log,valid,handoff,checkpoint}){
   checkpoint?.()])
  ensure(same(accounts?.[0],tx.from)&&BigInt(chain)===BigInt(s.c.chain),'Wallet or network changed.')
  ensure(valid(),'Wallet changed or review evidence expired. No request sent.')
+ if(trade)ensure(WalletNonce.quantity(current)&&WalletNonce.quantity(p.nonce),WalletNonce.message)
  ensure(BigInt(current)===BigInt(p.nonce)&&BigInt(nonce)===BigInt(p.nonce),'Pending nonce changed. Review again.')
  ensure(head?.hash===s.b.hash&&BigInt(rev)===s.revision&&output===p.simulation,'Contract changed. Review again.')
  fresh(s)

@@ -73,6 +73,10 @@ async function inspect(browser,network,buy,i){
   }else await page.waitForFunction(()=>window.timed.indicative!=null)
   const info=await page.evaluate(()=>({...window.timed,methodsOther:window.transports,display:document.getElementById('liveQuoteStatus').innerText.slice(0,150)}))
   console.log('latencyRead',JSON.stringify({chain:p.chain,lang,i,buy,...info}))
+  if(test&&lang==='pt'){
+   assert.doesNotMatch(info.display,/Indicative|insufficient depth|Paused/)
+   assert.doesNotMatch(await page.innerText('#v4Message'),/Mark \/ oracle gap above 1%/)
+  }
   assert.deepEqual(errors,[])
   assert.deepEqual(info.methodsOther,[])
   assert.deepEqual(proofs,[])

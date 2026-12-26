@@ -2,7 +2,7 @@ name: PROMMX 238 Preview build and interface checks
 on:
   push:
     branches: [feature/prommx-2.3.8-autonomous-swap-execution]
-    paths: ['.github/workflows/prommx238-build.yml', 'automation/test/reliability238.test.cjs', 'worker/observe238.mjs', 'worker/v5quote232.mjs', 'vault/ticket237a.cjs']
+    paths: ['vault/wallet-nonce.cjs', 'automation/test/wallet-nonce.test.cjs', '.github/workflows/prommx238-build.yml', 'automation/test/reliability238.test.cjs', 'worker/observe238.mjs', 'worker/v5quote232.mjs', 'vault/ticket237a.cjs']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 813f62577470d95980ab3615f9394f92f6e90695
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/checkout@v4
@@ -87,11 +86,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 813f62577470d95980ab3615f9394f92f6e90695
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 813f62577470d95980ab3615f9394f92f6e90695
           persist-credentials: false
           path: checks
           sparse-checkout: |
