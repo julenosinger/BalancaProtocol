@@ -29,7 +29,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
           node automation/v5/derive.cjs
           node --test automation/live239/policy.test.cjs automation/test/settlement239.test.cjs automation/activation239/latency.test.cjs
-          node automation/live239/activity.browser.cjs
+          NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/live239/activity.browser.cjs
           PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
           PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/live.mjs"
           node --check "$RUNNER_TEMP/live.mjs"
