@@ -36,8 +36,8 @@ function pricing(c,renew=false){
  if(globalThis.location?.origin!==c.origin)return Promise.reject(Error('ORIGIN'))
  if(performance.now()<blockedUntil)return Promise.reject(Error('QUOTE_BUSY'))
  const index=generation
- controller=new AbortController()
- inflight=transport(c,'/intent/fees',undefined,controller.signal).then(r=>{
+ controller=stable?new AbortController():null
+ inflight=transport(c,'/intent/fees',undefined,controller?.signal).then(r=>{
   if(index!==generation)throw Error('OBSOLETE')
   if(!r||r.chain!==c.chain||r.router!==c.router||r.at>Date.now()+1500||!Number.isSafeInteger(r.at)||
      !Number.isSafeInteger(r.until)||r.until>r.at+12000||r.until<=Date.now()||
@@ -192,7 +192,7 @@ async function transport(c,url,body,signal){
  if(!result.ok&&url==='/intent/fees'&&!body){
   const reason=await result.json().catch(()=>null)
   const code=reason?.error||(result.status===429?'THROTTLED':result.status===409?'BUSY':'UNAVAILABLE')
-  const retry=result.headers.get('retry-after')||'0'
+  const retry=result.headers?.get('retry-after')||'0'
   const ms=/^[0-9]+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now()
   throw Object.assign(Error('QUOTE_'+String(code)),{retryMs:Number.isFinite(ms)?Math.max(0,ms):0})
  }

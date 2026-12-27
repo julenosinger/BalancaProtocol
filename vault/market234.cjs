@@ -48,7 +48,24 @@ function projection(c,body,now=Date.now()){
   target:num(row.target),cap:num(row.cap),fee:num(row.fee),minimum:num(row.minimum)}
 }
 async function read(c,path,signal){
- const r=await fetch('/api/v5/'+path+'?network='+c.key,{signal:AbortSignal.any([signal,AbortSignal.timeout(16500)]),
+ const uri='/api/v5/'+path+'?network='+c.key
+ const early=globalThis.location?.origin==='https://prommx-2311a-preview.julenosinger.workers.dev'&&
+  c.chain===99901&&globalThis.prommxMarket2311a
+ const entry=early&&early.get(uri)
+ let r
+ if(entry){
+  early.delete(uri)
+  if(!early.size)delete globalThis.prommxMarket2311a
+  if(performance.now()-entry.at<10000){
+   const cancel=()=>entry.ctrl.abort()
+   if(signal.aborted)cancel()
+   signal.addEventListener('abort',cancel,{once:true})
+   try{r=await entry.task}finally{signal.removeEventListener('abort',cancel)}
+   signal.throwIfAborted()
+   check(r&&r.url===location.origin+uri,'V5 read delayed.')
+  }else entry.ctrl.abort()
+ }
+ if(!r)r=await fetch(uri,{signal:AbortSignal.any([signal,AbortSignal.timeout(16500)]),
   credentials:'omit',cache:'no-store',redirect:'error'})
  check(r.ok,'V5 read delayed.')
  const body=await r.json()

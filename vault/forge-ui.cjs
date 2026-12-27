@@ -28,7 +28,12 @@ const stream=Live.connect({
    if(Date.now()-(historyAt.get(c.chain)||0)>60000){
     const token=Date.now()
     historyAt.set(c.chain,token)
-    V.read(c,'history',signal).then(raw=>{
+    const gap=require('./intent-route239.cjs').stable&&c.chain===99901?1800:0
+    const historyRead=gap?new Promise(resolve=>setTimeout(resolve,gap)).then(()=>{
+     signal.throwIfAborted()
+     return V.read(c,'history',signal)
+    }):V.read(c,'history',signal)
+    historyRead.then(raw=>{
      if(!selected()){historyAt.delete(c.chain);return}
      Atomic.cacheHistory(c,raw)
      if(direct&&publicView?.chain===c.chain){publicView=Atomic.project(publicView,direct);render()}
