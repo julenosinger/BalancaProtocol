@@ -24,13 +24,13 @@ contract PublicLiquidity2311 is ReentrancyGuard {
     address public immutable base;
     address public immutable usd;
     address public immutable guardian;
-    address public immutable witness;
-    address public immutable reconciler;
-    address public immutable reporter;
-    address public immutable verifier;
+    address public witness;
+    address public reconciler;
+    address public reporter;
+    address public verifier;
     address public immutable independentAccount;
-    address private immutable setup;
-    uint128 public immutable bootstrapPrice;
+    address internal immutable setup;
+    uint128 internal immutable initialReference;
     uint256 public constant HOLD = 1 hours;
     uint256 public constant MIN_BASE = 1e12;
     uint256 private constant Q = 1 << 128;
@@ -82,8 +82,15 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         reporter = feed;
         verifier = check;
         independentAccount = externalAccount;
-        bootstrapPrice = initialPrice;
+        initialReference = initialPrice;
         setup = msg.sender;
+    }
+
+    // Legacy semantics remain available to the original deployment recipe.
+    function bootstrapPrice() public view virtual returns (uint128) { return initialReference; }
+
+    function _limits(AtomicAMM v) internal virtual {
+        v.setLimits(0, 1e17, 2e17, 6e16, 2e16);
     }
 
     /// Only after checking deployed code and immutable links against the build.
@@ -111,7 +118,7 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         address recovery = address(new NoRotation2311());
         for (uint256 i; i < roles.length; i++) require(roles[i] != recovery, "recovery role");
         v.setGuardians(guardian, recovery);
-        v.setLimits(0, 1e17, 2e17, 6e16, 2e16);
+        _limits(v);
         h.setRisk(1e17, 5e16, 10e6, 2e16);
         v.bindMandate(IHedgeRisk(address(h)));
         h.rotateObserver(reconciler, witness);
@@ -174,7 +181,7 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         bool free = _free();
         canExit = free && issued != 0;
         canJoin = free && _live() && capacity0 >= MIN_BASE && capacity1 > 0
-            && (issued == 0 || (reserves0 != 0 && reserves1 != 0));
+            && (issued == 0 ? bootstrapPrice() != 0 : (reserves0 != 0 && reserves1 != 0));
     }
 
     function totalFees() public view returns (uint256) {
@@ -238,9 +245,11 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         (uint256 x,uint256 y,) = _amounts();
         if (supply == 0) {
             require(x == 0 && y == 0, "orphan principal");
-            shares = Math.min(max0,Math.mulDiv(max1,1 ether,bootstrapPrice));
+            uint128 price = bootstrapPrice();
+            require(price != 0, "opening expired");
+            shares = Math.min(max0,Math.mulDiv(max1,1 ether,price));
             amount0 = shares;
-            amount1 = Math.mulDiv(shares,bootstrapPrice,1 ether,Math.Rounding.Ceil);
+            amount1 = Math.mulDiv(shares,price,1 ether,Math.Rounding.Ceil);
         } else {
             require(x != 0 && y != 0, "one sided");
             shares = Math.min(Math.mulDiv(max0,supply,x),Math.mulDiv(max1,supply,y));

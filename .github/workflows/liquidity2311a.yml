@@ -1,0 +1,21 @@
+name: PROMMX 2311A public AMM and rescue
+on:
+  push:
+    branches: [feature/prommx-2.3.11a-operational-completion]
+    paths: ['automation/v5/**/*.sol','.github/workflows/liquidity2311a.yml']
+permissions:
+  contents: read
+jobs:
+  pool:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - run: |
+          cd automation/v5
+          forge test --use 0.8.30 -vv
+          forge build --use 0.8.30 --sizes --skip test
