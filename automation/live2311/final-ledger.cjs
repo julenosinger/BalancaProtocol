@@ -67,21 +67,26 @@ async function run(){
  const n=Math.min(...await Promise.all(providers.map(async u=>Number((await read(u,'eth_getBlockByNumber',['finalized',false])).number))))
  const anchor=await pair(async u=>(await read(u,'eth_getBlockByNumber',[E.toQuantity(n),false])).hash)
  const final=await pair(u=>account(u,n)),pending=await pair(u=>at(u,'pending'))
+ console.log('HEAD2311',JSON.stringify({n,anchor,final,pending,priorBlock:baseline.auditBlock}))
  const rows=baseline.confirmedHistory.slice()
  check(rows.length===3&&Number(final.nonce)-rows.length<=6,'RANGE')
  const changes=[]
  for(let nonce=rows.length;nonce<Number(final.nonce);nonce++){
-  let lo=baseline.auditBlock,hi=n
+  let lo=Number(baseline.auditBlock),hi=n
   check(await pair(u=>at(u,lo))<=nonce,'EARLY')
   while(hi-lo>1){
    const m=Math.floor((lo+hi)/2)
    if(await at(providers[1],m)>nonce)hi=m;else lo=m
    await delay(160)
   }
-  check((await pair(u=>at(u,hi-1)))<=nonce&&(await pair(u=>at(u,hi)))>nonce,'NONCE')
+  const prev=await pair(u=>at(u,hi-1)),next=await pair(u=>at(u,hi))
+  console.log('SPAN2311',JSON.stringify({nonce,hi,prev,next}))
+  check(prev<=nonce&&next>nonce,'NONCE_SPAN')
   const row=await pair(u=>addition(u,hi,nonce))
+  console.log('ADDITION2311',JSON.stringify(row))
   changes.push(row);rows.push(row)
  }
+ check(Number(final.nonce)===pending,'PENDING_AHEAD')
  const ledger=inventory(rows,final,String(pending))
  const report={chain:99901,finalizedBlock:n,anchor,final,pending,changes,
   capacity:String(ledger.capacity),afterReserve:String(ledger.afterBatchReserve),batchGap:String(ledger.shortfall)}
