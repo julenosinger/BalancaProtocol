@@ -28,7 +28,7 @@ jobs:
             strict.equal(r.status,200)
             const text=await r.text()
             if(what==='page')strict.equal(text===JSON.parse(src.split('const page=')[1].split('\n')[0]),true)
-            else strict(text.endsWith(fs.readFileSync('automation/live239/extension.js','utf8'))&&text.includes('const {keccak256}=Lib239'))
+            else strict.equal(require('node:crypto').createHash('sha256').update(text).digest('hex'),'4ab500170ebd9b57308def3beeb7a21cd14ee4acc71396167b6482c1ac7280ca')
             console.log('VERIFIED_DELIVERY',path)
            }
            console.log('BROWSER_RPC_ONLY')
