@@ -78,6 +78,10 @@ async function test(app,browser,width){
  const ready=()=>page.waitForFunction(()=>document.querySelector('#liveQuoteStatus').dataset.quote==='Ready'&&!document.querySelector('#deskReview').disabled,null,{timeout:10000})
  try{
   await page.goto(origin+'/?v5=99901#mainnet/overview',{waitUntil:'domcontentloaded'})
+  await page.waitForSelector('#deskAmount:visible')
+  await page.fill('#deskAmount','0.002')
+  await ready()
+  a.equal(count,1,'one initial fee GET across DOMContentLoaded and mainnet selection')
   await page.click('#connect',{timeout:5000})
   await page.waitForFunction(()=>document.getElementById('address').textContent==='0x'+'1'.repeat(40),null,{timeout:5000})
   await page.fill('#deskAmount','0,002')

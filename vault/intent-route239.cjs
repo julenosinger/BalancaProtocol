@@ -67,8 +67,10 @@ function anticipate(chain){
  const c=available(chain)
  if(c&&!document.hidden)pricing(c).catch(()=>{})
 }
-// Start the anonymous fee request as soon as this release is loaded.
-if(live&&globalThis.document&&globalThis.location?.origin===releases[99901].origin&&
+// On 2311A quote-start already owns the anonymous GET. The first
+// balanca-network event invalidates pre-selection work. Consume it only
+// after that event selects the matching release, not on module import.
+if(!stable&&live&&globalThis.document&&globalThis.location?.origin===releases[99901].origin&&
    location.search==='?v5=99901'&&location.hash==='#mainnet/overview')anticipate(99901)
 let quoteClock
 function display(x,input,buy,redraw,pt=false){

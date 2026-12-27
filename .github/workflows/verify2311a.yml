@@ -208,7 +208,11 @@ jobs:
           path='https://prommx-2311a-preview.julenosinger.workers.dev/vault/forge-reader.js'
           for i in $(seq 1 32); do
             if curl --max-time 8 -fsS "$path" -o "$RUNNER_TEMP/served.js"; then
-              cmp vault/forge-reader.js "$RUNNER_TEMP/served.js"
+              if ! cmp -s vault/forge-reader.js "$RUNNER_TEMP/served.js"; then
+                echo "Waiting for the reviewed preview asset"
+                sleep 12
+                continue
+              fi
               sha256sum vault/forge-reader.js "$RUNNER_TEMP/served.js" | tee published.sha256
               break
             fi
@@ -325,6 +329,12 @@ jobs:
           name: CI-2311A
           path: result
       - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52176864308'
+          artifact-ids: '18003751253'
+          path: result/validation/first-published-53d7f16
+      - uses: actions/download-artifact@v4
         if: always()
         with:
           name: Legacy-2311A
@@ -360,6 +370,7 @@ jobs:
             'served_sha256':read('published.sha256').splitlines(),
             'adapter':re.findall(r'^ADAPTER2311.*',read('read-adapter.log'),re.M),
             'performance':json.loads(read('read-metrics.json') or '{}').get('stats'),
+            'initial_public':json.loads(read('first-published-53d7f16/read-metrics.json') or '{}').get('stats'),
             'certified':False,'new_mainnet_pool':False,'policy_activated':False}
           print(json.dumps(status))
           pathlib.Path('RESULTS.json').write_text(json.dumps(status,indent=2))

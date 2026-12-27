@@ -2,11 +2,18 @@
 const {buildSync}=require('../vault/node_modules/esbuild')
 const fs=require('node:fs'),crypto=require('node:crypto')
 // The offline V4 simulator retains its historical artwork. All hosted routes share the new lockup.
-const page=fs.readFileSync('index.html','utf8').replaceAll('Balança','PROMMX')
+let page=fs.readFileSync('index.html','utf8').replaceAll('Balança','PROMMX')
  .replace(/<p>Sign in with an EVM account for 15 minutes\.[^<]*<\/p>/, '<p>Private journal sync stays on the original site. This isolated preview keeps wallet submissions on this device.</p>')
  .replace('<div class="row"><button id="journalAuth"', '<div hidden inert><button id="journalAuth"')
  .replace('<p id="syncState"', '<p hidden id="syncState"')
  .replace(/M17 4v25M10 29[^"]+/, 'M5 29V5h10a7 7 0 0 1 0 14H5M16 15l13 14M29 15L16 29')
+if(process.env.PROMMX_PARALLEL2311A==='99901'){
+ const script='<script src="vault/quote-start2311.js"></script>'
+ const hint='<link rel="preload" href="vault/quote-start2311.js" as="script">'
+ if(page.split(script).length!==2||page.split(hint).length!==2)throw Error('Ambiguous start script')
+ // Start the three existing public reads before the parser reaches the UI.
+ page=page.replace(script,'').replace(hint,script)
+}
 const names=['index.html','vault/sample.json',...Array.from(page.matchAll(/(?:href|src)="([a-z0-9./-]+\.(?:js|css))"/g),m=>m[1])]
 const files=Object.fromEntries(names.map(f=>['/'+f,fs.readFileSync(f,'utf8')]))
 if(process.env.PROMMX_SETTLEMENT_BUILD==='239'){

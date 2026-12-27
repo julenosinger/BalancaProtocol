@@ -122,6 +122,22 @@ async function test(){
   await page.waitForSelector('#lpInput23110:enabled')
   const oldLock=/one[ -]hour|1[ -]hour|3600 seconds|uma hora/i
   a.doesNotMatch(await page.innerText('#lpPool2311'),oldLock)
+  // Exercise the actual bilateral form handler. No provider or network timing.
+  const costs=await page.evaluate(()=>{
+   const a=document.getElementById('lpInput23110'),b=document.getElementById('lpInput23111')
+   const xs=[]
+   for(let k=0;k<100;k++){
+    const start=performance.now()
+    a.value=k%2?'0.0005':'0.001'
+    a.dispatchEvent(new Event('input',{bubbles:true}))
+    if(b.value!==(k%2?'0.035':'0.07'))throw Error('BILATERAL')
+    xs.push(performance.now()-start)
+   }
+   return xs
+  })
+  const p95=costs.slice().sort((a,b)=>a-b)[94]
+  fs.writeFileSync(out+'/bilateral-local.json',JSON.stringify({synthetic:true,costs,p95}))
+  console.log('BILATERAL_BROWSER',costs.length,p95)
   await page.fill('#lpInput23110','0,001')
   a.equal(await page.inputValue('#lpInput23111'),'0.07')
   await page.fill('#lpInput23111','0.035')

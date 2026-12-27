@@ -14,7 +14,7 @@ const summary=xs=>{
  const percentile=v=>values[Math.ceil(values.length*v)-1]??null
  return {total:xs.length,ok:values.length,failed:xs.length-values.length,p50:percentile(.5),p95:percentile(.95)}
 }
-const quotes=[],fees=[],balances=[],errors=[]
+const quotes=[],fees=[],balances=[],errors=[],publicReads=[]
 async function measure(){
  const app=direct?null:(await import(pathToFileURL(process.argv[2]))).default
  const browser=await chromium.launch({headless:true,executablePath:'/usr/bin/google-chrome'})
@@ -25,6 +25,11 @@ async function measure(){
    let latest=0,loaded=false
    page.on('pageerror',e=>errors.push({i,error:e.message.slice(0,100)}))
    page.on('response',async r=>{
+    const path=new URL(r.url()).pathname
+    if(['/api/v5/live','/api/v5/pool','/intent/fees'].includes(path)){
+     const t=r.request().timing()
+     publicReads.push({i,path,status:r.status(),received:Math.ceil(t.responseStart),source:r.headers()['x-market-source']||r.headers()['x-quote-source']})
+    }
     if(!r.url().endsWith('/intent/fees'))return
     const data=await r.json().catch(()=>({}))
     if(r.ok())latest=data.until
@@ -93,9 +98,16 @@ async function measure(){
  }finally{
   await browser.close()
   const stats={scope:direct?'PUBLISHED':'LOCAL_UI_REAL_2311_GET',all:summary(quotes),first:summary(quotes.filter(x=>x.k===0)),reused:summary(quotes.filter(x=>x.reused)),balances:summary(balances),
+   bySource:Object.fromEntries([...new Set(publicReads.map(x=>x.path))].map(path=>[path,summary(publicReads.filter(x=>x.path===path).map(x=>({ok:x.status===200,ms:x.received})))])),
    feeReads:fees.length,feeErrors:fees.filter(r=>r.status!==200).length,errors:errors.length}
   console.log('SUMMARY2311A',JSON.stringify(stats))
-  fs.writeFileSync('read-metrics.json',JSON.stringify({stats,quotes,balances,fees,errors},null,2))
+  console.log('SOURCES2311A',JSON.stringify(publicReads.reduce((a,x)=>{
+   const k=[x.path,x.status,x.source].join(' ')
+   a[k]=(a[k]||0)+1
+   return a
+  },{})))
+  console.log('ERRORS2311A',JSON.stringify(fees.filter(r=>r.status!==200)))
+  fs.writeFileSync('read-metrics.json',JSON.stringify({stats,quotes,balances,fees,publicReads,errors},null,2))
   if(quotes.length!==5*count||!stats.all.ok||errors.length)process.exitCode=1
  }
 }
