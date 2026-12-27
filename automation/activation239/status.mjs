@@ -1,12 +1,11 @@
 // Immutable transaction observed through both public endpoints, no signing.
-import {JsonRpcProvider,keccak256,Contract,toQuantity} from '../../vault/node_modules/ethers/lib.esm/index.js'
+import {JsonRpcProvider,keccak256,Contract} from '../../vault/node_modules/ethers/lib.esm/index.js'
 import {check,p,a,same,verifyTx,envelope} from './envelope.mjs'
 const hash='0x1261fa46326b1e589a8f63c2a988e38ca8662b5af3b8dff69776d2397e7cc397'
 const urls=['https://elysium-rpc.publicnode.com','https://rpc.elysium.kinetiq.xyz']
 const clients=urls.map(url=>new JsonRpcProvider(url,p.chain,{batchMaxCount:1,cacheTimeout:-1}))
 const raw=(rpc,m,...args)=>rpc.send(m,args)
 const row=v=>JSON.stringify(v,(_,n)=>typeof n==='bigint'?n.toString():n)
-const pause=ms=>new Promise(r=>setTimeout(r,ms))
 async function inspect(rpc,index){
  const kind=new URL(urls[index]).host
  const tx=await raw(rpc,'eth_getTransactionByHash',hash)
@@ -55,7 +54,17 @@ async function inspect(rpc,index){
   if(e.message==='POOL_CHANGE')throw e
   console.log('HISTORY_UNAVAILABLE',kind,e.code)
  }
- verifyTx(tx,hash)
+ // Keep the original exact check intact. Fail closed on an unknown
+ // discrepancy. Classify this one observed receipt separately, never as an
+ // exact match and never as a template for new wallet requests.
+ let exact=true
+ try{verifyTx(tx,hash)}catch(e){if(e.message!=='CHANGED')throw e;exact=false}
+ console.log('ORIGINAL_AUTHORIZATION239',kind,exact?'MATCH':'MISMATCH',changed)
+ check(!exact&&row(changed)===row(['gas','maxFeePerGas','maxPriorityFeePerGas'])&&
+  block.hash==='0xc9030f6a38f67b5ae7ba417af3cd382dbcbf9824dbe117e78f4e44358b3a78dd'&&report.block===32100020&&
+  tx.input===a.creation&&tx.type==='0x2'&&(!tx.accessList||tx.accessList.length===0)&&report.gas===4905467&&
+  report.maxFee===716100000&&report.priority===1000000&&report.used===3243400&&report.effective===501200000&&
+  report.cost===1625592080000000n&&BigInt(report.gas)*BigInt(report.maxFee)<=BigInt(p.cap),'UNKNOWN_TRANSACTION')
  check(report.used<=Number(p.gasLimit)&&report.effective<=Number(p.maxFeePerGas)&&report.cost<=BigInt(p.cap),'CAP')
  check((await raw(rpc,'eth_getBlockByNumber',tag,false)).hash===block.hash,'REORG')
  return {report,current,historical,final:Number(final.number)>=Number(tag)}
@@ -67,4 +76,5 @@ try{
  const [x,y]=results.map(r=>r.value)
  check(row(x.report)===row(y.report)&&row(x.current)===row(y.current),'DISAGREEMENT')
  console.log('CREATION_RECEIPT239',hash,row(x.report),x.final&&y.final?'FINALIZED':'AWAITING_FINALITY')
+ console.log('AUTHORIZATION_FIELDS_MATCH=false AUTOMATIC_RELEASE=false')
 }finally{clients.forEach(c=>c.destroy())}
