@@ -19,4 +19,5 @@ jobs:
       - run: |
           npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
           export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          echo "Public Worker 63e57641-c2e4-4f9a-ac72-3d79c8dd7307"
           node automation/live239/latency-public239.cjs
