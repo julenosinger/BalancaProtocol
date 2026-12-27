@@ -1,0 +1,12 @@
+Ran 10 test suites in 2.92s (7.53s CPU time): 135 tests passed, 0 failed, 0 skipped (135 total tests)
+# tests 1234
+# pass 1233
+# fail 0
+# cancelled 0
+# skipped 1
+PASS_ACTIVITY_DOM fresh history, changed owner and mismatched amount
+PASS 390 15
+PASS 768 30
+PASS 1440 45
+PASS 1920 60
+Ran 3 test suites in 77.60ms (201.97ms CPU time): 12 tests passed, 0 failed, 0 skipped (12 total tests)

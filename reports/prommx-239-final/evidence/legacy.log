@@ -1,0 +1,10 @@
+FAIL_239 margin237
+page.waitForFunction: Timeout 45000ms exceeded.
+PASS_239 swap-cards
+PASS_239 balance238
+PASS_239 ui-b
+PASS_239 ui-b
+PASS_239 preview239
+PASS_239 markets238
+FAIL_239 fee-proof
+AssertionError The input did not match the regular expression /All eight transactions finalized/. Input:

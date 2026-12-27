@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-27T13:22:53.987Z",
+  "revision": "00bd6c28cf62695bef7fbe421788b59f7dcad53d",
+  "network": 99901,
+  "publicDeployment": null,
+  "publicRouteEnabled": false,
+  "financialTesting": "waiting-for-private-verification",
+  "swaps": [],
+  "privateCheck": {
+    "clockInvoked": true,
+    "subrequests": 0,
+    "proofsVerified": 0,
+    "removed": true
+  },
+  "regressionCertificate": false,
+  "externalAudit": "pending",
+  "release": "blocked"
+}

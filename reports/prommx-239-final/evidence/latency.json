@@ -1,0 +1,218 @@
+{
+  "milliseconds": true,
+  "localAnvil": {
+    "run": 52109719165,
+    "values": {
+      "balances": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "target": 2000,
+        "over": 0
+      },
+      "indicative": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null,
+        "target": 1000,
+        "over": 0
+      },
+      "review": {
+        "n": 10,
+        "p50": 332,
+        "p95": 410,
+        "p99": 410,
+        "max": 410,
+        "target": 2000,
+        "over": 0
+      },
+      "approvalRequest": {
+        "n": 5,
+        "p50": 96,
+        "p95": 114,
+        "p99": 114,
+        "max": 114,
+        "target": 2000,
+        "over": 0
+      },
+      "intentRequest": {
+        "n": 10,
+        "p50": 39,
+        "p95": 73,
+        "p99": 73,
+        "max": 73,
+        "target": 2000,
+        "over": 0
+      },
+      "proofs": {
+        "n": 10,
+        "p50": 1963,
+        "p95": 2061,
+        "p99": 2061,
+        "max": 2061,
+        "target": 5000,
+        "over": 0
+      },
+      "dispatch": {
+        "n": 10,
+        "p50": 28,
+        "p95": 33,
+        "p99": 33,
+        "max": 33,
+        "target": 2000,
+        "over": 0
+      },
+      "indicativeCold": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "indicativeWarm": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "priceFailure": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "intentWallet": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "approvalWallet": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "relayAcceptance": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "consentToProofs": {
+        "n": 10,
+        "p50": 2881,
+        "p95": 5093,
+        "p99": 5093,
+        "max": 5093
+      },
+      "queue": {
+        "n": 10,
+        "p50": 631,
+        "p95": 2728,
+        "p99": 2728,
+        "max": 2728
+      },
+      "rpcAcceptance": {
+        "n": 10,
+        "p50": 11,
+        "p95": 12,
+        "p99": 12,
+        "max": 12
+      },
+      "inclusion": {
+        "n": 10,
+        "p50": 42,
+        "p95": 51,
+        "p99": 51,
+        "max": 51
+      },
+      "finality": {
+        "n": 10,
+        "p50": 3956,
+        "p95": 3982,
+        "p99": 3982,
+        "max": 3982
+      },
+      "consentToInclusion": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "reviewToInclusion": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "max": null
+      },
+      "consentToFinality": {
+        "n": 10,
+        "p50": 3451,
+        "p95": 5482,
+        "p99": 5482,
+        "max": 5482
+      },
+      "total": {
+        "n": 10,
+        "p50": 33084,
+        "p95": 126206,
+        "p99": 126206,
+        "max": 126206
+      }
+    }
+  },
+  "legacyPublicBrowser": {
+    "run": 52113172580,
+    "values": [
+      {
+        "lang": "en",
+        "i": 0,
+        "buy": false,
+        "balance": 1027,
+        "input": 2308,
+        "indicative": 17,
+        "throttles": 0
+      },
+      {
+        "lang": "pt",
+        "i": 1,
+        "buy": false,
+        "balance": 933,
+        "input": 2407,
+        "indicative": 12,
+        "throttles": 0
+      },
+      {
+        "lang": "en",
+        "i": 2,
+        "buy": true,
+        "balance": 913,
+        "input": 2358,
+        "indicative": 3,
+        "throttles": 0
+      },
+      {
+        "lang": "pt",
+        "i": 3,
+        "buy": true,
+        "balance": 934,
+        "input": 2358,
+        "indicative": 3,
+        "throttles": 0
+      }
+    ]
+  },
+  "settledMainnetSamples": 0
+}

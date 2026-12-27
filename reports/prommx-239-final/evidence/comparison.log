@@ -1,0 +1,11 @@
+PASS 390 15
+PASS 768 30
+PASS 1440 45
+PASS 1920 60
+PASS 390 15
+PASS 768 30
+PASS 1440 45
+PASS 1920 60
+PRIOR_REGION {'file': 'liquidity-390-System.png', 'width': 368, 'height': 1031, 'change': [185, 74, 351, 111]}
+PIXELS239 60 []
+approval preparation ms (replay) 5380

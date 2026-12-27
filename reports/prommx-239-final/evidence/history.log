@@ -1,0 +1,6 @@
+MARGIN_OBSERVATION mainnet Verify registration and standard Perps account mode on Hyperliquid. { reviewDisabled: true, claimHidden: true }
+page.waitForFunction: Timeout 45000ms exceeded.
+PASS published Rabby adapter, 8 projected prices, 2 reviews, 0 sends
+PASS published MetaMask adapter, 8 projected prices, 2 reviews, 0 sends
+PASS candidate Rabby adapter, 8 projected prices, 2 reviews, 0 sends
+PASS candidate MetaMask adapter, 8 projected prices, 2 reviews, 0 sends

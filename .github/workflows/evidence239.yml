@@ -1,0 +1,67 @@
+name: PROMMX 239 collect public evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths:
+      - 'reports/prommx-239-final/**'
+      - '.github/workflows/evidence239.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52112158283
+          name: Browser-PROMMX-239
+          path: browser
+      - name: Check the source, images, receipts and status before archiving
+        run: |
+          set -euo pipefail
+          mkdir -p pack/screens
+          cp -R reports/prommx-239-final/. pack/
+          git rev-parse HEAD > pack/COMMIT.txt
+          git diff --exit-code 34cf624480248033431694e4bbc81ab54c2ba012 HEAD -- automation vault worker market
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,json,shutil
+          dst=Path("pack")
+          docs=list(dst.glob("PROMMX-2.3.9-*.md"))
+          assert len(docs)==9
+          r=json.loads((dst/"evidence/mainnet.json").read_text())
+          assert r["chainId"]==99901
+          assert len(set(t["hash"] for t in r["receipts"] if t["final"]))==7
+          assert all(t["block"]<=r["block"]["final"]["number"] for t in r["receipts"])
+          f,=Path("browser").rglob("pixel-diff.json")
+          rows=json.loads(f.read_text())
+          assert len(rows)==60 and all(row["change"] is None for row in rows)
+          shutil.copy(f,dst/"screens")
+          for row in rows:
+              file=Path(row["file"])
+              assert file.suffix==".png" and file.name==str(file)
+              path=f.parent/file
+              assert path.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))
+              shutil.copy(path,dst/"screens")
+          if (f.parent/"checks.json").is_file():
+              shutil.copy(f.parent/"checks.json",dst/"screens")
+          files=sorted(p for p in dst.rglob("*") if p.is_file())
+          assert all(p.suffix in (".txt",".png",".md",".json",".log") for p in files)
+          def hash_file(p):
+              return hashlib.sha256(p.read_bytes()).hexdigest()
+          (dst/"SHA256SUMS.txt").write_text("".join(hash_file(p)+"  "+str(p.relative_to(dst))+"\n" for p in files))
+          print("EVIDENCE239",len(docs),len(rows),len(files)+1)
+          PY
+          (cd pack && sha256sum -c SHA256SUMS.txt --quiet)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2.3.9-FINAL-EVIDENCES
+          path: pack/
+          if-no-files-found: error
+          retention-days: 30

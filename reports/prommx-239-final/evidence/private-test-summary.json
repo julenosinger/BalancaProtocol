@@ -1,0 +1,25 @@
+{
+  "hasRealWallet": false,
+  "privateCases": 16,
+  "privateAssertions": 155,
+  "sqlite": {
+    "logs": [
+      "PASS_RETIREMENT only approved digest after expiry, restart and later stop preserved",
+      "PASS_FINAL239 two expired orders, single activation and reconciliation while stopped"
+    ],
+    "count": 80,
+    "engine": "SQLite 3.54.1 ASM + V8",
+    "wallet": "inert"
+  },
+  "transport": {
+    "mockOnly": true,
+    "calls": 7,
+    "allowed": 1,
+    "ambiguous": 6,
+    "retries": 0
+  },
+  "validator": {
+    "blocked": 34,
+    "acceptedByInertAdapter": 2
+  }
+}
