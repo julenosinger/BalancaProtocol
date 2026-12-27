@@ -1,0 +1,31 @@
+name: PROMMX 239 Mainnet receipt and allowance audit
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/audit239.yml','automation/live239/audit239.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Inventory versioned test suites
+        run: |
+          git ls-files | grep -E '(^\.github/workflows/|\.test\.cjs$|foundry.toml$|/package.json$|\.spec\.[jt]s$)' | sort
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          (cd automation/v5 && forge build --use 0.8.30 src/IntentSettlement239.sol)
+      - run: node automation/live239/audit239.cjs
+      - if: success() || failure()
+        run: node automation/live239/confirm.cjs
+      - if: success() || failure()
+        run: node automation/live239/prices-only.cjs
