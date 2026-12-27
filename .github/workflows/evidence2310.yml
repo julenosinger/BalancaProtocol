@@ -1,0 +1,88 @@
+name: PROMMX 2310 verified evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.10-liquidity-swap-optimization]
+    paths: ['.github/workflows/evidence2310.yml','reports/prommx-2310/**','automation/live2310/reconcile.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          cp -r reports/prommx-2310 "$RUNNER_TEMP/evidence"
+          git rev-parse HEAD > "$RUNNER_TEMP/evidence/COMMIT.txt"
+          cp automation/live2310/reconcile.cjs "$RUNNER_TEMP/evidence/reconcile.cjs"
+          git archive --format=zip --output="$RUNNER_TEMP/evidence/source-2310.zip" HEAD automation/live2310/ automation/test/margin237.browser.cjs automation/test/*2310*.cjs vault/paired*.cjs vault/fees2310.cjs vault/intent-route239.cjs vault/intent239-ui.cjs vault/liquidity-ui.cjs vault/liquidity.css vault/dashboard.cjs vault/operation-log.cjs vault/operations.cjs vault/bundle-settlement239.cjs vault/package*.json worker/parallel2310.mjs index.html
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: "17988694617"
+          run-id: "52142940859"
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: "17991195803"
+          run-id: "52146462867"
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/regression
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: "17990640651"
+          run-id: "52145354624"
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/onchain
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: "17990921956"
+          run-id: "52146628360"
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/browser
+      - name: Compare signed settlement events, token ledgers and gas costs
+        run: node automation/live2310/reconcile.cjs "$RUNNER_TEMP/evidence"
+      - name: Compare all historical images and measure the new form
+        run: |
+          cd "$RUNNER_TEMP/evidence"
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,math
+          def pngs(root):
+              return {p.name:p.read_bytes() for p in Path(root).rglob("*.png")}
+          a,b=pngs('baseline'),pngs('regression')
+          assert len(a)==len(b)==60 and a==b
+          print('identical baseline images',len(a))
+          form=json.loads(next(Path('browser').rglob('live.json')).read_text())
+          assert sorted(f['width'] for f in form)==[390,768,1440]
+          timings=sorted(s['ms'] for item in form for s in item['observed']['data'])
+          assert len(timings)==300
+          latency={str(k):round(timings[math.ceil(k*len(timings)/100)-1],3) for k in [50,95,99]}
+          print('CALCULATION_MS',latency)
+          Path('form-quantiles.json').write_text(json.dumps({'n':len(timings),'ms':latency},indent=2))
+          adapter=pngs('browser/adapter2310')
+          assert len(adapter)>=4
+          verified=json.loads(next(Path('browser').rglob('verified.json')).read_text())
+          rows=[row for row in verified['results'] if 'hash' in row]
+          assert len(rows)==3 and len(set(row['hash'] for row in rows))==3
+          assert all(row['found']==1 and row['matched'] and row['stage']=='FINALIZED' for row in rows)
+          print('images in published workflow',len(pngs('browser')),'of which account adapter',len(adapter))
+          PY
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum --quiet -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2.3.10-EVIDENCES
+          path: ${{ runner.temp }}/evidence
+          retention-days: 30
+          if-no-files-found: error

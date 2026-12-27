@@ -1,0 +1,1128 @@
+{
+  "chain": 99901,
+  "branch": "feature/prommx-2.3.10-liquidity-swap-optimization",
+  "base": "291a4b11dbf1f0cf8f474b04deb93fc16c4eeb5f",
+  "applicationCommit": "83dd983bc100b6064ded06291a7297933f27a78f",
+  "priorApp": {
+    "sha256": "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1",
+    "bytesInUTF16CodeUnits": 4277267,
+    "published": true,
+    "repositoryBuild": "02f7a79df72b5a4325e0317835c8c298dc00f792",
+    "run": 52129016404,
+    "exactAssets": [
+      [
+        "index.html",
+        true
+      ],
+      [
+        "vault/forge-reader.js",
+        true
+      ],
+      [
+        "review.js",
+        true
+      ]
+    ],
+    "version": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+    "wrapperSha256": "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4",
+    "time": "2026-12-27T16:37:12.748108Z",
+    "activation": "627b40f5-c6e9-41fd-89ea-ff2dac018f03",
+    "url": "https://prommx-swap.julenosinger.workers.dev/",
+    "verified": {
+      "ok": true,
+      "id": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+      "enabled": true,
+      "previews": false,
+      "bindings": [
+        "EXECUTOR",
+        "PUBLIC_READ"
+      ],
+      "checksums": true
+    },
+    "rebuiltAt": "00ebb2d9f6c84780f7685a16877644259011bbaf"
+  },
+  "observed": {
+    "HEADER": {
+      "head": {
+        "number": 32420758,
+        "hash": "0xb49e260e46d2cd881e01a305a99c5acbc80b4b8432803d6f42fe665fdb3c4a9f",
+        "timestamp": 1798392650,
+        "baseFee": "500000000"
+      },
+      "final": {
+        "number": 32419545,
+        "hash": "0xab71f3d46118364459460ba6d6475c6aeb46c57c9b08fb480ecd354064b6b7d4",
+        "timestamp": 1798392253,
+        "baseFee": "500000000"
+      }
+    },
+    "LEDGER": {
+      "market": {
+        "FEE": "10",
+        "target": "40000000000000000",
+        "maxSize": "5000000000000000",
+        "minInventory": "0",
+        "maxInventory": "100000000000000000",
+        "maxGrossExposure": "200000000000000000",
+        "maxSkew": "60000000000000000",
+        "dailyVolumeLimit": "20000000000000000",
+        "revision": "26",
+        "paused": false,
+        "dailyVolume": "4083478132202480",
+        "volumeDay": "20814"
+      },
+      "risk": {
+        "riskConfigured": true,
+        "marketId": "0x847856d780c92fcbb0d24092d743d80e4f439b29fdab8a80e43fed33151139c3",
+        "minMargin": "10000000",
+        "margin": "11800000",
+        "marginFresh": false,
+        "position": "0",
+        "positionFresh": false,
+        "operator": "0x0000000000000000000000000000000000000000",
+        "sequence": "4",
+        "pending": "0",
+        "maxPosition": "100000000000000000",
+        "maxResidual": "50000000000000000",
+        "dailyLimit": "20000000000000000"
+      },
+      "reserves": [
+        {
+          "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+          "reserves": "9916521867797520",
+          "committed": "0",
+          "hedge": "0",
+          "fees": "0",
+          "available": "9916521867797520",
+          "actual": "9916521867797520",
+          "tracked": "9916521867797520"
+        },
+        {
+          "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+          "reserves": "707633",
+          "committed": "0",
+          "hedge": "0",
+          "fees": "287",
+          "available": "707633",
+          "actual": "707920",
+          "tracked": "707920"
+        }
+      ]
+    },
+    "PURCHASE": {
+      "hash": "0xc7d9a1f3a9c2da358f58599b99551adf51579ec2af7918de2b60ac92de558e3b",
+      "block": 32412105,
+      "stage": "FINALIZED",
+      "debit": "59775",
+      "ammInput": "5875",
+      "poolFee": "6",
+      "executorFee": "53900",
+      "received": "83478132202480",
+      "executorShareBpsRounded": "9017",
+      "gas": "751007",
+      "feeWei": "376254507000000",
+      "gasAtTradePriceUSDC6Ceil": "26452"
+    },
+    "EXECUTOR": {
+      "address": "0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66",
+      "balance": {
+        "whype": "686034474000000",
+        "usdc": "108360",
+        "native": "2729749069000000",
+        "nonce": "3"
+      },
+      "gasCeilingWei": "719940000000000",
+      "fullGasCeilingsCovered": "3",
+      "batchThresholdUSDC6": "320000",
+      "shortfallUSDC6": "211640",
+      "enoughBaseForBatchMinimum": true,
+      "note": "Token balances are not evidence of eligible fees. No recycling or future revenue is assumed."
+    },
+    "VERIFIED": {
+      "chain": 99901,
+      "bytecodes": 10,
+      "providers": [
+        {
+          "name": "Kinetiq",
+          "requests": 123,
+          "retries": 14
+        },
+        {
+          "name": "dRPC",
+          "requests": 109,
+          "retries": 0
+        }
+      ],
+      "ownerReceipt": "FINALIZED"
+    }
+  },
+  "identities": {
+    "Trader239": {
+      "address": "0x363E6ca5e9df57E9CD34F8A28BB2E60DB59A2797",
+      "keccak256": "0x4cdc654fe92ebc6a999965b93031c0e9bf813c44be2932e09c30025b823e17c8"
+    },
+    "Settlement": {
+      "address": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+      "keccak256": "0x3b4951e65030bcef28a76ca7064bfc37cb5d1252ca320b3c3fe4755708a4d524"
+    },
+    "V5": {
+      "address": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "keccak256": "0x033afaa6ac67e33d651b58e56bdc8853c4c4ab6fe2bde36b6ae3cbc6f215e875"
+    },
+    "Mandate": {
+      "address": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+      "keccak256": "0x8a34e24aed274d4ded47ec05acdde69089150cb64db74b8fde430b1422964f83"
+    },
+    "WHYPE": {
+      "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+      "keccak256": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353"
+    },
+    "Proofs": {
+      "address": "0x80f295C45c05010b5AB7756827F47CFFd01e8743",
+      "keccak256": "0x843bccb3c136416b9df9c3680e5592d6c8b48c5aab626d4027c5a61679ca04c8"
+    },
+    "USDC": {
+      "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+      "keccak256": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+    },
+    "beacon": {
+      "address": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+      "keccak256": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c"
+    },
+    "wrapper": {
+      "address": "0xf098387f303B6bBfE9dA7CB16F70639b76430542",
+      "keccak256": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f"
+    },
+    "usdcImpl": {
+      "address": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+      "keccak256": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd"
+    }
+  },
+  "previous": {
+    "nonce": 2,
+    "nativeWei": "3106003576000000",
+    "tokens": [
+      "686034474000000",
+      "54460"
+    ],
+    "costWei": "893996424000000",
+    "txReservations": 2
+  },
+  "historical": [
+    {
+      "hash": "0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+      "status": 1,
+      "chain": 99901,
+      "block": 32392996,
+      "blockHash": "0x757b16b9453f213e8343d1b4d246e134351cec45e40739becba981c34610de48",
+      "timestamp": 1798385957,
+      "owner": "0x6903eB5d8796f60554f8AD9cfD64C920F6230C57",
+      "buyer": false,
+      "gas": "1013317",
+      "cost": "507671817000000",
+      "gasLimit": "1413231",
+      "maxFeePerGas": "507000000",
+      "nonce": 0,
+      "paid": "2686034474000000",
+      "received": "138891",
+      "poolFee": "140",
+      "executorFee": "686034474000000",
+      "id": "0xa7c21f3dc2f5866b6dcdd20cef623a79df9b06aa9988de5d860e1882d44c9c19",
+      "trade": "0x58b51e7aa47a04e4afb05d7372c9b1a206f3b386a117e8bcb6a8b14c4b13876b"
+    },
+    {
+      "hash": "0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+      "status": 1,
+      "chain": 99901,
+      "block": 32393401,
+      "blockHash": "0x3ad35ca608c759ae09c30ad7c2e3df03fc813b94da42b8bb7a7bb09725250a5b",
+      "timestamp": 1798386015,
+      "owner": "0x003337e5FC6E292518Fe382F549ea3233e5Cc98a",
+      "buyer": true,
+      "gas": "771107",
+      "cost": "386324607000000",
+      "gasLimit": "1128058",
+      "maxFeePerGas": "507000000",
+      "nonce": 1,
+      "paid": "195396",
+      "received": "2000000000000000",
+      "poolFee": "141",
+      "executorFee": "54460",
+      "id": "0xed6b41754c7f58614995f7a74387d93b9d378f0a982d12ed69c7dfd615c7190f",
+      "trade": "0x614d4a5d023cde4735edda95ac3a2275758649cb739e84ac74cb0898c1915406"
+    }
+  ],
+  "priorPerformance": [
+    {
+      "name": "Primeira cotação no Chrome",
+      "n": 4,
+      "p50": 825,
+      "p95": 2220,
+      "p99": 2220,
+      "failed": 0,
+      "exceeded": 2
+    },
+    {
+      "name": "Edição posterior",
+      "n": 8,
+      "p50": 1,
+      "p95": 1,
+      "p99": 1,
+      "failed": 0,
+      "exceeded": 0
+    },
+    {
+      "name": "Leitura dos dois saldos nos dois RPCs",
+      "n": 4,
+      "p50": 397,
+      "p95": 399,
+      "p99": 399,
+      "failed": 0,
+      "exceeded": 0
+    },
+    {
+      "name": "Resposta da tabela de taxas no serviço privado",
+      "n": 5,
+      "p50": 79,
+      "p95": 1653,
+      "p99": 1653,
+      "failed": 0,
+      "exceeded": null
+    },
+    {
+      "name": "Entrada na fila até o início",
+      "n": 2,
+      "p50": 396,
+      "p95": 554,
+      "p99": 554,
+      "failed": 0,
+      "exceeded": null
+    },
+    {
+      "name": "Verificações antes das provas",
+      "n": 2,
+      "p50": 1029,
+      "p95": 1638,
+      "p99": 1638,
+      "failed": 0,
+      "exceeded": null
+    },
+    {
+      "name": "Quatro provas",
+      "n": 2,
+      "p50": 6480,
+      "p95": 6627,
+      "p99": 6627,
+      "failed": 0,
+      "exceeded": 2
+    },
+    {
+      "name": "Provas válidas até o início do envio",
+      "n": 2,
+      "p50": 208,
+      "p95": 277,
+      "p99": 277,
+      "failed": 0,
+      "exceeded": 0
+    },
+    {
+      "name": "Início do envio até resposta RPC",
+      "n": 2,
+      "p50": 339,
+      "p95": 385,
+      "p99": 385,
+      "failed": 0,
+      "exceeded": null
+    },
+    {
+      "name": "Resposta RPC até inclusão observada",
+      "n": 2,
+      "p50": 1317,
+      "p95": 1329,
+      "p99": 1329,
+      "failed": 0,
+      "exceeded": null
+    },
+    {
+      "name": "Início do envio até inclusão observada",
+      "n": 2,
+      "p50": 1656,
+      "p95": 1714,
+      "p99": 1714,
+      "failed": 0,
+      "exceeded": null
+    },
+    {
+      "name": "Consentimento registrado até inclusão",
+      "n": 2,
+      "p50": 9974,
+      "p95": 10605,
+      "p99": 10605,
+      "failed": 0,
+      "exceeded": null
+    },
+    {
+      "name": "Inclusão até confirmação de finalidade",
+      "n": 2,
+      "p50": 2725228,
+      "p95": 2781111,
+      "p99": 2781111,
+      "failed": 0,
+      "exceeded": null
+    },
+    {
+      "name": "Consentimento registrado até finalidade",
+      "n": 2,
+      "p50": 2735202,
+      "p95": 2791716,
+      "p99": 2791716,
+      "failed": 0,
+      "exceeded": null
+    }
+  ],
+  "historyRun": 52137373459,
+  "preliminary": {
+    "build": "12b101823aef7c8e3ebf2e73eae87aca03089993",
+    "run": 52146071276,
+    "measured": {
+      "first": {
+        "n": 6,
+        "failures": 1,
+        "p50": 64,
+        "p95": 1723,
+        "p99": 1723,
+        "overGoal": 1
+      },
+      "subsequent": {
+        "n": 12,
+        "failures": 1,
+        "p50": 1,
+        "p95": 1375,
+        "p99": 1375,
+        "overGoal": 1
+      },
+      "warm": {
+        "n": 10,
+        "failures": 0,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "overGoal": 0
+      },
+      "balanceRead": {
+        "n": 6,
+        "failures": 0,
+        "p50": 375,
+        "p95": 704,
+        "p99": 704,
+        "overGoal": 0
+      },
+      "review": {
+        "n": 2,
+        "failures": 0,
+        "p50": 415,
+        "p95": 439,
+        "p99": 439,
+        "overGoal": 0
+      }
+    },
+    "failures": [
+      {
+        "width": 390,
+        "cold": true,
+        "finishedReads": 3,
+        "n": "0.002",
+        "ok": false,
+        "ms": 8008,
+        "reason": "Quote unavailable. Refresh the market. BUSY"
+      },
+      {
+        "width": 390,
+        "cold": false,
+        "finishedReads": 2,
+        "n": "0.001",
+        "ok": false,
+        "ms": 8009,
+        "reason": "Quote unavailable. Refresh the market. BUSY"
+      }
+    ],
+    "reason": "409 BUSY and 429 seen while testing in parallel. Worker HTML prefetch removed and public reads coalesced after this sample."
+  },
+  "verification": {
+    "baseline": 52142940859,
+    "paired": 52145354624,
+    "build": 52146462944,
+    "regression": 52146462867,
+    "browser": 52146628360,
+    "browserCommit": "21c32cadcd7b0a1fcf936872cff8fd51fa7f735d",
+    "suite": {
+      "legacy": [
+        "PASS_239 margin-registered239",
+        "PASS_239 margin237",
+        "PASS_239 swap-cards",
+        "PASS_239 balance238",
+        "PASS_239 ui-b",
+        "PASS_239 ui-b",
+        "PASS_239 preview239",
+        "PASS_239 markets238",
+        "PASS_239 fee-proof"
+      ],
+      "verify": [
+        "[PASS] testFuzzIsolatedSurplusNeverCreditsReserve(uint96) (runs: 256, μ: 1556744, ~: 1556725)",
+        "[PASS] testFuzzAuthorization(uint64,bool,uint32) (runs: 256, μ: 2803847, ~: 2803824)",
+        "[PASS] invariantAtomicLedger() (runs: 64, calls: 2048, reverts: 0)",
+        "[PASS] invariant_conservationAndIsolation() (runs: 64, calls: 2048, reverts: 0)",
+        "[PASS] testFuzzAccounting(uint64,bool) (runs: 256, μ: 1541901, ~: 1543200)",
+        "[PASS] testFuzzDivergence(uint64) (runs: 256, μ: 1583748, ~: 1583745)",
+        "[PASS] testFuzzFinalityDelay(uint16) (runs: 256, μ: 1969602, ~: 1969602)",
+        "Ran 10 test suites in 2.10s (6.24s CPU time): 135 tests passed, 0 failed, 0 skipped (135 total tests)",
+        "Historical V4 replay only 37512000 0x15bcf4edfedb68e4b8d90ba0323447167443186ac24e47062ad32041f5311d6e reads 82",
+        "ok 263 - 2310 fee percentage uses the debit after refunds without adding gas or pool fee twice",
+        "ok 264 - 2310 sales use raw WHYPE input, including all eighteen decimals",
+        "ok 265 - 2310 advisory comparison is exact at the 20% boundary and never edits the quote",
+        "ok 266 - 2310 gas estimates are optional, isolated, bounded integer strings",
+        "ok 267 - 2310 Activity separates the approval from actual swap costs",
+        "ok 268 - 2310 a provider disagreement on fee or inclusion timestamp cannot enter Activity",
+        "ok 269 - 2310 presents all-in cost before intent consent",
+        "ok 270 - 2310 presents all-in cost before approval consent",
+        "ok 271 - 2310 duplicate requests share a fee read and only the current view renders",
+        "ok 536 - 2310 WHYPE and USDC independent rounding in raw units",
+        "ok 537 - 2310 comma, dot, exact decimals, dust, malformed input",
+        "ok 538 - 2310 zero reserves never imply equal weights or a market rate",
+        "ok 539 - 2310 bilateral MAX respects wallet, risk, uint128, rounding · 4096 pairs",
+        "ok 540 - 2310 reserve scope, outage, pause, expiry, withdrawal floor",
+        "ok 541 - 2310 a different, duplicated or reverted transfer cannot advance the pair",
+        "ok 542 - 2310 simultaneous wallet reads only coalesce within one pinned scope",
+        "ok 543 - 2310 deposit recovery from lost hash checks exact transfer and capital event",
+        "ok 544 - 2310 withdraw recovery from lost hash checks exact transfer and capital event",
+        "# tests 1299",
+        "# pass 1299",
+        "# fail 0",
+        "# skipped 0",
+        "STATIC2310 18 2",
+        "VISUAL2310 60 60 changed []",
+        "[PASS] testFuzzSegregateUnsolicitedTokens(uint64) (runs: 256, μ: 351492, ~: 351613)",
+        "[PASS] testFuzzNoRoundingProfit(uint64) (runs: 256, μ: 511978, ~: 512009)",
+        "[PASS] testFuzzConservation(uint32) (runs: 256, μ: 834975, ~: 834727)",
+        "Ran 3 test suites in 53.78ms (139.56ms CPU time): 12 tests passed, 0 failed, 0 skipped (12 total tests)"
+      ],
+      "build": [
+        "BUILD2310 858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1 3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe 9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6 4302354 231632",
+        "SCOPE2310 PASS 1",
+        "RETRY2310 PASS read-only, single POST, 429, conflict, recovery"
+      ]
+    }
+  },
+  "inspection": {
+    "at": "2026-12-27T17:40:51.574Z",
+    "sameVersions": true,
+    "base": "291a4b11dbf1f0cf8f474b04deb93fc16c4eeb5f",
+    "main": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc",
+    "hashes": [
+      {
+        "name": "prommx-swap",
+        "hash": [
+          [
+            "candidate.mjs",
+            "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1"
+          ],
+          [
+            "index.js",
+            "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4"
+          ]
+        ]
+      },
+      {
+        "name": "prommx-2310-preview",
+        "hash": [
+          [
+            "candidate.mjs",
+            "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe"
+          ],
+          [
+            "index.js",
+            "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6"
+          ]
+        ]
+      }
+    ]
+  },
+  "preview": {
+    "client": "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe",
+    "entry": "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6",
+    "size": 4302354,
+    "name": "prommx-2310-preview",
+    "version": "874341a0-9b8e-45fa-ac24-60e0f7644c93",
+    "deployment": "d18237aa-0145-4d90-8bcb-19327496c5cb",
+    "at": "2026-12-27T17:40:12.432692Z",
+    "enabled": true,
+    "previews": false,
+    "bindings": [
+      {
+        "type": "service",
+        "name": "PUBLIC_READ",
+        "service": "prommx-237-preview"
+      },
+      {
+        "type": "service",
+        "name": "EXECUTOR",
+        "service": "prommx-239-executor-mainnet"
+      }
+    ],
+    "readback": true
+  },
+  "publicQuote": {
+    "a": {
+      "phase": "2.3.10",
+      "chains": [
+        99901
+      ],
+      "execution": true,
+      "approval": true,
+      "relayer": true,
+      "deployments": [
+        "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633"
+      ]
+    },
+    "market": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+    "router": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+    "fees": [
+      "684608283000000",
+      "53900"
+    ],
+    "chain": 99901,
+    "until": 1798393302005,
+    "at": 1798393295535,
+    "estimatedGasWei": [
+      "624608283000000",
+      "498570111000000"
+    ]
+  },
+  "publicObservations": {
+    "stage": {
+      "first": {
+        "n": 6,
+        "failures": 1,
+        "p50": 1743,
+        "p95": 2045,
+        "p99": 2045,
+        "overGoal": 4
+      },
+      "subsequent": {
+        "n": 12,
+        "failures": 1,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "overGoal": 0
+      },
+      "warm": {
+        "n": 11,
+        "failures": 0,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "overGoal": 0
+      },
+      "balanceRead": {
+        "n": 6,
+        "failures": 0,
+        "p50": 472,
+        "p95": 477,
+        "p99": 477,
+        "overGoal": 0
+      },
+      "review": {
+        "n": 2,
+        "failures": 0,
+        "p50": 464,
+        "p95": 539,
+        "p99": 539,
+        "overGoal": 0
+      }
+    },
+    "quote": [
+      {
+        "width": 1440,
+        "cold": true,
+        "finishedReads": 0,
+        "n": "0.002",
+        "ok": true,
+        "ms": 1759,
+        "display": "0.091209"
+      },
+      {
+        "width": 1440,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.001",
+        "ok": true,
+        "ms": 1,
+        "display": "0.021869"
+      },
+      {
+        "width": 1440,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.0015",
+        "ok": true,
+        "ms": 1,
+        "display": "0.056539"
+      },
+      {
+        "width": 390,
+        "cold": true,
+        "finishedReads": 1,
+        "n": "0.002",
+        "ok": true,
+        "ms": 2045,
+        "display": "0.091209"
+      },
+      {
+        "width": 390,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.001",
+        "ok": true,
+        "ms": 1,
+        "display": "0.021869"
+      },
+      {
+        "width": 390,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.0015",
+        "ok": true,
+        "ms": 1,
+        "display": "0.056539"
+      },
+      {
+        "width": 768,
+        "cold": true,
+        "finishedReads": 0,
+        "n": "0.002",
+        "ok": true,
+        "ms": 1743,
+        "display": "0.091209"
+      },
+      {
+        "width": 768,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.001",
+        "ok": true,
+        "ms": 1,
+        "display": "0.021869"
+      },
+      {
+        "width": 768,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.0015",
+        "ok": true,
+        "ms": 1,
+        "display": "0.056539"
+      },
+      {
+        "width": 1440,
+        "cold": true,
+        "finishedReads": 0,
+        "n": "0.002",
+        "ok": true,
+        "ms": 1408,
+        "display": "0.091209"
+      },
+      {
+        "width": 1440,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.001",
+        "ok": true,
+        "ms": 1,
+        "display": "0.021869"
+      },
+      {
+        "width": 1440,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.0015",
+        "ok": true,
+        "ms": 1,
+        "display": "0.056539"
+      },
+      {
+        "width": 390,
+        "cold": true,
+        "finishedReads": 4,
+        "n": "0.002",
+        "ok": false,
+        "ms": 8013,
+        "reason": "Quote unavailable. Refresh the market. UNAVAILABLE"
+      },
+      {
+        "width": 390,
+        "cold": false,
+        "finishedReads": 2,
+        "n": "0.001",
+        "ok": false,
+        "ms": 8010,
+        "reason": "Quote unavailable. Refresh the market. UNAVAILABLE"
+      },
+      {
+        "width": 390,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.0015",
+        "ok": true,
+        "ms": 1,
+        "display": "0.056549"
+      },
+      {
+        "width": 768,
+        "cold": true,
+        "finishedReads": 0,
+        "n": "0.002",
+        "ok": true,
+        "ms": 15,
+        "display": "0.091225"
+      },
+      {
+        "width": 768,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.001",
+        "ok": true,
+        "ms": 1,
+        "display": "0.021873"
+      },
+      {
+        "width": 768,
+        "cold": false,
+        "finishedReads": 0,
+        "n": "0.0015",
+        "ok": true,
+        "ms": 1,
+        "display": "0.056549"
+      }
+    ],
+    "balances": [
+      {
+        "width": 1440,
+        "ms": 473,
+        "results": [
+          {
+            "ms": 227,
+            "amounts": [
+              "99901",
+              "113965526000000",
+              "138891"
+            ]
+          },
+          {
+            "ms": 473,
+            "amounts": [
+              "99901",
+              "113965526000000",
+              "138891"
+            ]
+          }
+        ]
+      },
+      {
+        "width": 390,
+        "ms": 475,
+        "results": [
+          {
+            "ms": 154,
+            "amounts": [
+              "99901",
+              "2000000000000000",
+              "44604"
+            ]
+          },
+          {
+            "ms": 475,
+            "amounts": [
+              "99901",
+              "2000000000000000",
+              "44604"
+            ]
+          }
+        ]
+      },
+      {
+        "width": 768,
+        "ms": 477,
+        "results": [
+          {
+            "ms": 326,
+            "amounts": [
+              "99901",
+              "113965526000000",
+              "138891"
+            ]
+          },
+          {
+            "ms": 477,
+            "amounts": [
+              "99901",
+              "113965526000000",
+              "138891"
+            ]
+          }
+        ]
+      },
+      {
+        "width": 1440,
+        "ms": 472,
+        "results": [
+          {
+            "ms": 154,
+            "amounts": [
+              "99901",
+              "113965526000000",
+              "138891"
+            ]
+          },
+          {
+            "ms": 472,
+            "amounts": [
+              "99901",
+              "113965526000000",
+              "138891"
+            ]
+          }
+        ]
+      },
+      {
+        "width": 390,
+        "ms": 470,
+        "results": [
+          {
+            "ms": 228,
+            "amounts": [
+              "99901",
+              "2000000000000000",
+              "44604"
+            ]
+          },
+          {
+            "ms": 470,
+            "amounts": [
+              "99901",
+              "2000000000000000",
+              "44604"
+            ]
+          }
+        ]
+      },
+      {
+        "width": 768,
+        "ms": 469,
+        "results": [
+          {
+            "ms": 363,
+            "amounts": [
+              "99901",
+              "113965526000000",
+              "138891"
+            ]
+          },
+          {
+            "ms": 469,
+            "amounts": [
+              "99901",
+              "113965526000000",
+              "138891"
+            ]
+          }
+        ]
+      }
+    ],
+    "lp": [
+      {
+        "reserves": [
+          "0.00991652186779752",
+          "0.707633"
+        ],
+        "output": "0.071359",
+        "n": 100,
+        "p50us": 100,
+        "p95us": 300,
+        "p99us": 500
+      },
+      {
+        "reserves": [
+          "0.00991652186779752",
+          "0.707633"
+        ],
+        "output": "0.071359",
+        "n": 100,
+        "p50us": 200,
+        "p95us": 400,
+        "p99us": 600
+      },
+      {
+        "reserves": [
+          "0.00991652186779752",
+          "0.707633"
+        ],
+        "output": "0.071359",
+        "n": 100,
+        "p50us": 200,
+        "p95us": 300,
+        "p99us": 600
+      }
+    ],
+    "reviews": [
+      {
+        "id": "Rabby",
+        "width": 390,
+        "elapsed": 539,
+        "action": "cancel",
+        "walletSignature": false
+      },
+      {
+        "id": "MetaMask",
+        "width": 1440,
+        "elapsed": 464,
+        "action": "cancel",
+        "walletSignature": false
+      }
+    ],
+    "activity": [
+      {
+        "hash": "0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+        "found": 1,
+        "stage": "FINALIZED",
+        "matched": true,
+        "links": 1,
+        "href": "https://elysium.kinetiq.xyz/tx/0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+        "text": "Swap · Finalized · 0.002686034474 WHYPE → 0.138891 USDC · 0x2bf60678 ↗ · Block 32392996 · 2026-12-27T15:39:17.000Z · Pool fee 0.00014 USDC · Executor fee 0.000686034474 WHYPE · Executor gas 0.000507671817 HYPE"
+      },
+      {
+        "hash": "0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+        "found": 1,
+        "stage": "FINALIZED",
+        "matched": true,
+        "links": 1,
+        "href": "https://elysium.kinetiq.xyz/tx/0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+        "text": "Swap · Finalized · 0.195396 USDC → 0.002 WHYPE · 0xe2da1258 ↗ · Block 32393401 · 2026-12-27T15:40:15.000Z · Pool fee 0.000141 USDC · Executor fee 0.05446 USDC · Executor gas 0.000386324607 HYPE"
+      },
+      {
+        "hash": "0xc7d9a1f3a9c2da358f58599b99551adf51579ec2af7918de2b60ac92de558e3b",
+        "found": 1,
+        "stage": "FINALIZED",
+        "matched": true,
+        "links": 1,
+        "href": "https://elysium.kinetiq.xyz/tx/0xc7d9a1f3a9c2da358f58599b99551adf51579ec2af7918de2b60ac92de558e3b",
+        "text": "Swap · Finalized · 0.059775 USDC → 0.00008347813220248 WHYPE · 0xc7d9a1f3 ↗ · Block 32412105 · 2026-12-27T16:50:10.000Z · Pool fee 0.000006 USDC · Executor fee 0.0539 USDC · Executor gas 0.000376254507 HYPE"
+      }
+    ],
+    "feeStatus": {
+      "a": {
+        "phase": "2.3.10",
+        "chains": [
+          99901
+        ],
+        "execution": true,
+        "approval": true,
+        "relayer": true,
+        "deployments": [
+          "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633"
+        ]
+      },
+      "market": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "router": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+      "fees": [
+        "684608283000000",
+        "53900"
+      ],
+      "chain": 99901,
+      "until": 1798393302005,
+      "at": 1798393295535
+    },
+    "inspections": [
+      "OFFER2310 1440 200 - 11858",
+      "OFFER2310 1440 200 - 11853",
+      "FLAGS2310 1440 2.3.10 true 99901 [ '624608283000000', '498570111000000' ] undefined",
+      "COST2310 1440 V5 price $70.328837 To AMM 0.005876 USDC Executor included 0.0539 USDC · 90.17% Pool fee 0.000006 USDC Available WHYPE 0.0099 Max swap 0.005 WHYPE Slippage / impact 0.50% / +1.15% External book with fee 0.005809 USDC V5 minus book +0.000067 USDC Est. executor gas 0.000498570111 HYPE Est. total debit 0.059776 USDC",
+      "OFFER2310 768 200 - 8670",
+      "FLAGS2310 768 2.3.10 true 99901 [ '624608283000000', '498570111000000' ] undefined",
+      "OFFER2310 768 200 - 8541",
+      "COST2310 768 V5 price $70.328837 To AMM 0.005876 USDC Executor included 0.0539 USDC · 90.17% Pool fee 0.000006 USDC Available WHYPE 0.0099 Max swap 0.005 WHYPE Slippage / impact 0.50% / +1.15% External book with fee 0.005809 USDC V5 minus book +0.000067 USDC Est. executor gas 0.000498570111 HYPE Est. total debit 0.059776 USDC",
+      "FLAGS2310 390 2.3.10 true 99901 [ '624608283000000', '498570111000000' ] undefined",
+      "OFFER2310 390 200 - 6232",
+      "OFFER2310 390 200 - 6180",
+      "COST2310 390 V5 price $70.328837 To AMM 0.005876 USDC Executor included 0.0539 USDC · 90.17% Pool fee 0.000006 USDC Available WHYPE 0.0099 Max swap 0.005 WHYPE Slippage / impact 0.50% / +1.15% External book with fee 0.00581 USDC V5 minus book +0.000066 USDC Est. executor gas 0.000498570111 HYPE Est. total debit 0.059776 USDC",
+      "LINK2310 https://prommx-2310-preview.julenosinger.workers.dev/?v5=99901#mainnet/liquidity",
+      "OFFER2310 1440 200 - 5096",
+      "OFFER2310 390 200 - 11796",
+      "OFFER2310 768 200 - 8802",
+      "OFFER2310 1440 200 - 4526",
+      "OFFER2310 390 409 BUSY -",
+      "OFFER2310 390 409 BUSY -",
+      "OFFER2310 390 409 UNAVAILABLE -",
+      "OFFER2310 390 409 UNAVAILABLE -",
+      "OFFER2310 390 409 UNAVAILABLE -",
+      "OFFER2310 390 200 - 11845",
+      "OFFER2310 768 200 - 9732",
+      "OFFER2310 390 200 - 6546",
+      "OFFER2310 390 200 - 11835",
+      "MAX2310 Rabby Base 0.000113965526 0.008133 WHYPE · wallet limit · Only the V5 Treasury can deposit.",
+      "MAX2310 Rabby Quote 0.000113965526 0.008133 WHYPE · wallet limit · Only the V5 Treasury can deposit.",
+      "ADAPTER2310 scoped Rabby reconnected",
+      "OFFER2310 390 200 - 10865",
+      "OFFER2310 1440 200 - 10053",
+      "MAX2310 MetaMask Base 0.000113965526 0.008133 WHYPE · wallet limit · Only the V5 Treasury can deposit.",
+      "MAX2310 MetaMask Quote 0.000113965526 0.008133 WHYPE · wallet limit · Only the V5 Treasury can deposit.",
+      "ADAPTER2310 scoped MetaMask reconnected"
+    ]
+  },
+  "priorSettlementTimings": [
+    {
+      "side": "sell",
+      "queued": 554,
+      "checks": 1638,
+      "proofs": 6480,
+      "toSend": 277,
+      "sendAck": 339,
+      "ackToIncluded": 1317,
+      "sendToIncluded": 1656,
+      "consentToIncluded": 10605,
+      "includedToFinal": 2781111,
+      "consentToFinal": 2791716,
+      "iso": [
+        "2026-12-27T15:39:08.026Z",
+        "2026-12-27T15:39:10.218Z",
+        "2026-12-27T15:39:16.698Z",
+        "2026-12-27T15:39:16.975Z",
+        "2026-12-27T15:39:17.314Z",
+        "2026-12-27T15:39:18.631Z",
+        "2026-12-27T16:25:39.742Z"
+      ]
+    },
+    {
+      "side": "buy",
+      "queued": 396,
+      "checks": 1029,
+      "proofs": 6627,
+      "toSend": 208,
+      "sendAck": 385,
+      "ackToIncluded": 1329,
+      "sendToIncluded": 1714,
+      "consentToIncluded": 9974,
+      "includedToFinal": 2725228,
+      "consentToFinal": 2735202,
+      "iso": [
+        "2026-12-27T15:40:06.679Z",
+        "2026-12-27T15:40:08.104Z",
+        "2026-12-27T15:40:14.731Z",
+        "2026-12-27T15:40:14.939Z",
+        "2026-12-27T15:40:15.324Z",
+        "2026-12-27T15:40:16.653Z",
+        "2026-12-27T16:25:41.881Z"
+      ]
+    }
+  ]
+}
