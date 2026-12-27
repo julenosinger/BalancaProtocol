@@ -48,14 +48,6 @@ async function run(){
   }
   const page=await browser.newPage()
   await page.goto(c.origin+'/?v5=99901#mainnet/activity',{waitUntil:'domcontentloaded'})
-  const status=await page.evaluate(async()=>{
-   const get=async p=>{const r=await fetch(p,{cache:'no-store'});if(!r.ok)throw Error('status '+r.status);return r.json()}
-   const a=await get('/api/intent/status')
-   const q=await get('/intent/fees')
-   return {a,market:q.frame?.market,router:q.router,fees:q.executorFees,chain:q.chain,until:q.until,at:Date.now()}
-  })
-  assert(status.a.execution&&status.a.approval&&status.a.relayer&&status.chain===99901&&status.market===c.amm&&status.router===c.router&&status.until>status.at)
-  console.log('PUBLIC_FEE_READ',JSON.stringify(status))
   const code=await build({plugins:[{name:'site',setup(app){app.onLoad({filter:/live239[/\\]release\.json$/},()=>({contents:JSON.stringify(c),loader:'json'}))}}],stdin:{resolveDir:process.cwd(),contents:"window.historyProbe239=require('./vault/intent-route239.cjs').activity"},define:{PROMMX_LIVE239:'true'},platform:'browser',format:'iife',bundle:true,write:false,minify:true})
   await page.evaluate(code.outputFiles[0].text)
   for(const [owner,id,hash] of expected){
@@ -78,7 +70,15 @@ async function run(){
    assert.match(report.text,/Finalized/);assert.match(report.text,/Pool fee/);assert.match(report.text,/Executor gas/)
    results.push(report)
   }
+  const status=await page.evaluate(async()=>{
+   const get=async p=>{const r=await fetch(p,{cache:'no-store'});if(!r.ok)throw Error(p+' status '+r.status);return r.json()}
+   const a=await get('/api/intent/status')
+   const q=await get('/intent/fees')
+   return {a,market:q.frame?.market,router:q.router,fees:q.executorFees,chain:q.chain,until:q.until,at:Date.now()}
+  })
+  assert(status.a.execution&&status.a.approval&&status.a.relayer&&status.chain===99901&&status.market===c.amm&&status.router===c.router&&status.until>status.at)
+  console.log('PUBLIC_FEE_READ',JSON.stringify(status))
   fs.writeFileSync('verified239/verified.json',JSON.stringify({results,status},null,2))
  }finally{await browser.close()}
 }
-run().catch(e=>{console.error(e.message.slice(0,300),e.stack?.split('\n').find(s=>s.includes('published239.cjs:')));process.exitCode=1})
+run().catch(e=>{console.error(e.message.slice(0,300),e.stack?.split('\n').find(s=>s.includes('activity.cjs:')));process.exitCode=1})
