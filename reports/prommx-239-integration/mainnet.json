@@ -1,0 +1,337 @@
+{
+  "chain": 99901,
+  "observations": {
+    "source": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52120148629",
+    "headers": {
+      "b": {
+        "number": 32364127,
+        "hash": "0x44449086210fb6fee4bed48d13d86c52903d7764cfc44aff8a4117407f48cffd",
+        "time": 1798380415,
+        "base": "500300000"
+      },
+      "final": {
+        "number": 32360884,
+        "hash": "0x8864418334f934659541270ac949e6679fc9d3769f376e359249a6fc33578933",
+        "time": 1798379833
+      }
+    },
+    "expiry": {
+      "chain": 99901,
+      "priorExpiry": 1798380372,
+      "expiredAtHead": true,
+      "expiredAtFinal": false,
+      "finalHeight": 32360884,
+      "finalTime": 1798379833,
+      "lag": 582
+    },
+    "wallets": [
+      {
+        "a": "0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66",
+        "gas": "4000000000000000",
+        "nonce": 0,
+        "pending": 0,
+        "auth": "0",
+        "amounts": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "0",
+            "0"
+          ]
+        ],
+        "trader": "0x9B852Db40afd9cA0d1c360F778e5Dbec852307C3",
+        "ms": 710
+      },
+      {
+        "a": "0x6903eB5d8796f60554f8AD9cfD64C920F6230C57",
+        "gas": "64357938000000",
+        "nonce": 2,
+        "pending": 2,
+        "auth": "0",
+        "amounts": [
+          [
+            "2800000000000000",
+            "2800000000000000"
+          ],
+          [
+            "0",
+            "0"
+          ]
+        ],
+        "trader": "0x60a3477443b6eE8968B360f867f6bbE260Bb4224",
+        "ms": 879
+      },
+      {
+        "a": "0x003337e5FC6E292518Fe382F549ea3233e5Cc98a",
+        "gas": "31768149000000",
+        "nonce": 1,
+        "pending": 1,
+        "auth": "0",
+        "amounts": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "240000",
+            "240000"
+          ]
+        ],
+        "trader": "0xc17b56183180CEDA5685e23df52c6E1c5d2BB219",
+        "ms": 1026
+      }
+    ],
+    "funding": [
+      {
+        "hash": "0xf842a8a075bcf82e4bc68c0f47ee015097c501efc0c42141fa0e5c24c739f81d",
+        "blockHash": "0x0e09287d4d6d922c3baf3c6b55d88e391d8c902be2092c4cb8240bc2e7fdf6e0",
+        "block": 32123649,
+        "cost": "10500000000000",
+        "final": true
+      },
+      {
+        "hash": "0xc07bc4d69dcd96d38e7da65bec8a64eafc64f2f2ad18a025e28fca3f64871ed6",
+        "blockHash": "0xf78c95e4de043e2d4e743b0fa90b4704cbfbb66513b6d7cf38f50ea830d819c9",
+        "block": 32123788,
+        "cost": "10500000000000",
+        "final": true
+      },
+      {
+        "hash": "0x40bb2599b12d3f4cc39c390a2c3479d5c99c142d852aa00ed7c1e97e370abb0a",
+        "blockHash": "0xc894904627556e10ba755385be0026a70536ccddd3e416da7aade7cdcc356c73",
+        "block": 32123980,
+        "cost": "10501050000000",
+        "final": true
+      },
+      {
+        "hash": "0x4c3f51fb73537e6713e56aa7b1ee995524e5de19e6d3fb15f527172963a6c1ec",
+        "blockHash": "0xda904c19f07919f2af76c52fe0232d32c59cfe788fc9f2d74f658bc5d0225600",
+        "block": 32124142,
+        "cost": "30772500000000",
+        "final": true
+      }
+    ],
+    "setup": [
+      {
+        "hash": "0x3043473c7b809c5290b4852becac847eca4423bcaa77c5b173013f9fffbbece2",
+        "owner": "0x6903eB5d8796f60554f8AD9cfD64C920F6230C57",
+        "nonce": 0,
+        "block": 32129791,
+        "blockHash": "0x88019fd460c59e2ea83d28a966a6d29b510c2976c8ddf1efad3f9d51574f7a64",
+        "gas": "57648",
+        "cost": "28881648000000",
+        "final": true,
+        "before": {
+          "base": [
+            "0",
+            "0"
+          ],
+          "usd": [
+            "0",
+            "0"
+          ],
+          "gas": "2920000000000000"
+        },
+        "after": {
+          "base": [
+            "2800000000000000",
+            "0"
+          ],
+          "usd": [
+            "0",
+            "0"
+          ],
+          "gas": "91118352000000"
+        }
+      },
+      {
+        "hash": "0x022d4e4bf0a73ca9f95d3babe2b382a411ed3ce903f40136bf75cab78e0ac8c1",
+        "owner": "0x6903eB5d8796f60554f8AD9cfD64C920F6230C57",
+        "nonce": 1,
+        "block": 32129814,
+        "blockHash": "0x1b64e2f8391ec6f25727ec75f30a35e2390162048e8f1d9e0eeec9d4b4e70d41",
+        "gas": "53414",
+        "cost": "26760414000000",
+        "final": true,
+        "before": {
+          "base": [
+            "2800000000000000",
+            "0"
+          ],
+          "usd": [
+            "0",
+            "0"
+          ],
+          "gas": "91118352000000"
+        },
+        "after": {
+          "base": [
+            "2800000000000000",
+            "2800000000000000"
+          ],
+          "usd": [
+            "0",
+            "0"
+          ],
+          "gas": "64357938000000"
+        }
+      },
+      {
+        "hash": "0xb88fad1f1713f09414a01c8acde357c708df7838fe45d836b970362436c3e896",
+        "owner": "0x003337e5FC6E292518Fe382F549ea3233e5Cc98a",
+        "nonce": 0,
+        "block": 32129802,
+        "blockHash": "0xad914543a45dc3b3027c7485b9abc699e4af3049fe3712c8be84229236d2fd0d",
+        "gas": "56351",
+        "cost": "28231851000000",
+        "final": true,
+        "before": {
+          "base": [
+            "0",
+            "0"
+          ],
+          "usd": [
+            "240000",
+            "0"
+          ],
+          "gas": "60000000000000"
+        },
+        "after": {
+          "base": [
+            "0",
+            "0"
+          ],
+          "usd": [
+            "240000",
+            "240000"
+          ],
+          "gas": "31768149000000"
+        }
+      }
+    ],
+    "prices": [
+      {
+        "height": 32364223,
+        "buy": true,
+        "ms": 1722,
+        "book": "138411",
+        "v5": "139986",
+        "edge": "114",
+        "fee": "140",
+        "min": "2000000000000000",
+        "max": "140685",
+        "poolFeeCap": "141",
+        "batch": "4549139969006142",
+        "batchMax": "320000"
+      },
+      {
+        "height": 32364223,
+        "buy": false,
+        "ms": 1724,
+        "book": "138131",
+        "v5": "137936",
+        "edge": "14",
+        "fee": "139",
+        "min": "137247",
+        "max": "2000000000000000",
+        "poolFeeCap": "140",
+        "batch": "4549139969006142",
+        "batchMax": "320000"
+      }
+    ],
+    "margin": {
+      "status": 200,
+      "chain": 99901,
+      "verified": true,
+      "registered": true,
+      "mode": "disabled",
+      "infoRole": true,
+      "userExists": true,
+      "issue": null
+    }
+  },
+  "test": {
+    "outcome": "GAS_CAP",
+    "sell": {
+      "signedOnce": true,
+      "amountWei": "2000000000000000",
+      "sent": false,
+      "hash": null,
+      "txReservation": false,
+      "signerCount": 4,
+      "proofMs": 6450,
+      "admissionToProofMs": 9495,
+      "receipt": null,
+      "gasPaid": "0"
+    },
+    "buy": {
+      "signed": false,
+      "sent": false,
+      "hash": null,
+      "receipt": null
+    },
+    "measurement": {
+      "sameIntent": true,
+      "stage": "finished",
+      "gasLimit": 1200000,
+      "ms": 7556,
+      "publicnode": {
+        "estimate": "1228899",
+        "capped": false,
+        "issue": null
+      },
+      "drpc": {
+        "estimate": "1228899",
+        "capped": false,
+        "issue": null
+      },
+      "guardedUnits": 1413234
+    }
+  },
+  "diagnostics": {
+    "financial": false,
+    "proofRoundMs": [
+      7355,
+      4039,
+      7238
+    ],
+    "proofRoundStatus": [
+      "verified",
+      "UNVERIFIED_ACCOUNT",
+      "verified"
+    ],
+    "quorumAccount": true,
+    "openOrders": 0,
+    "matchedMargin": true
+  },
+  "ui": {
+    "sha256": "f6660ce6ed670bd9d453e81dfbc14c7a2bf2275dc127ba910bb08a62957c87ca",
+    "bytesInUTF16CodeUnits": 4276881,
+    "published": false
+  },
+  "suite": {
+    "commit": "69f6c7c3b1d209d68af9667dc124d819cbe8e0ba",
+    "run": 52118910716,
+    "success": {
+      "node": 1261,
+      "foundry": 147,
+      "invariantCalls": 4096,
+      "uiChecks": 60,
+      "fuzzCases": 1792
+    },
+    "legacy": [
+      "PASS_239 margin-registered239",
+      "FAIL_239 margin237",
+      "PASS_239 swap-cards",
+      "PASS_239 balance238",
+      "PASS_239 ui-b",
+      "PASS_239 ui-b",
+      "PASS_239 preview239",
+      "PASS_239 markets238",
+      "PASS_239 fee-proof"
+    ],
+    "uiArtifactSha256": "3c0c1c9c45a9bc8a291bcccef7443c289834578ad5dc5b8a545078384d36f1de"
+  }
+}

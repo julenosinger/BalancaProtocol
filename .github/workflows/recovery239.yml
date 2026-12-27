@@ -1,0 +1,63 @@
+name: PROMMX 239 reproducible public archive
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/recovery239.yml','reports/prommx-239-integration/**']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Assemble the exact public checkout and its history reference
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/prommx239"
+          mkdir -p "$OUT"
+          git rev-parse HEAD > "$OUT/COMMIT.txt"
+          git rev-parse 'HEAD^{tree}' > "$OUT/TREE.txt"
+          git merge-base --is-ancestor 8bd1ac93adb85a3b0a97a8fa97085feab3ee7d0a HEAD
+          git archive --format=zip --output="$OUT/BalancaProtocol-source.zip" HEAD
+          unzip -tq "$OUT/BalancaProtocol-source.zip"
+          cp -r reports/prommx-239-integration "$OUT/"
+          git diff --stat 8bd1ac93adb85a3b0a97a8fa97085feab3ee7d0a HEAD > "$OUT/CHANGES.txt"
+      - name: Recover local visual artifacts from the pinned regression run
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '17979044234'
+          run-id: '52118910716'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prommx239/ui
+      - name: Verify the public evidence
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/prommx239"
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("ui")
+          files = [f for f in root.rglob("*") if f.is_file()]
+          assert all(not f.is_symlink() and (f.suffix==".png" or f.name=="checks.json") for f in files)
+          shots = [f for f in files if f.suffix==".png"]
+          assert len(shots)>0 and all(f.read_bytes()[:8]==b"\x89PNG\r\n\x1a\n" for f in shots)
+          assert any(f.name=="checks.json" and json.loads(f.read_text()) for f in files)
+          doc=json.loads(Path("prommx-239-integration/mainnet.json").read_text())
+          assert doc["chain"]==99901
+          refs=doc["observations"]["funding"]+doc["observations"]["setup"]
+          assert len({x["hash"] for x in refs})==len(refs)==7
+          print("UI captures",len(shots),"preparation receipts",len(refs))
+          PY
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum --check --quiet SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2.3.9-CONTINUITY
+          path: ${{ runner.temp }}/prommx239
+          retention-days: 30
+          if-no-files-found: error
