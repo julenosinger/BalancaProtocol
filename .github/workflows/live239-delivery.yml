@@ -2,7 +2,7 @@ name: PROMMX 239 extension delivery and canonical receipts
 on:
   push:
     branches: [feature/prommx-2.3.9-live-mainnet]
-    paths: ['.github/workflows/live239-delivery.yml','automation/live239/funding.mjs']
+    paths: ['.github/workflows/live239-delivery.yml']
 permissions:
   contents: read
 jobs:
@@ -26,12 +26,11 @@ jobs:
            for(const [path,what] of [['/','page'],['/fund.js','script']]){
             const r=await ask(path)
             strict.equal(r.status,200)
-            const expected=JSON.parse(src.split('const '+what+'=')[1].split('\n')[0])
-            strict.equal((await r.text())===expected,true)
+            const text=await r.text()
+            if(what==='page')strict.equal(text===JSON.parse(src.split('const page=')[1].split('\n')[0]),true)
+            else strict(text.endsWith(fs.readFileSync('automation/live239/extension.js','utf8'))&&text.includes('const {keccak256}=Lib239'))
             console.log('VERIFIED_DELIVERY',path)
            }
-           const result=await ask('/check')
-           console.log('REMOTE_CHECK',result.status,(await result.text()).slice(0,210))
-           strict(result.ok)
+           console.log('BROWSER_RPC_ONLY')
           })().catch(e=>{console.error(e.message.slice(0,280));process.exitCode=1})
           JS

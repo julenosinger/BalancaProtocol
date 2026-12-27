@@ -2,7 +2,7 @@ name: PROMMX 239 bounded funding extension
 on:
   push:
     branches: [feature/prommx-2.3.9-live-mainnet]
-    paths: ['.github/workflows/live239-funding.yml','automation/live239/funding.mjs']
+    paths: ['.github/workflows/live239-funding.yml','automation/live239/funding.mjs','automation/live239/extension.js']
 permissions:
   contents: read
 jobs:
@@ -18,12 +18,16 @@ jobs:
           node-version: 24
       - run: |
           npm ci --prefix vault --no-audit --no-fund
-          node <<'JS'
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          NODE_PATH="$RUNNER_TEMP/tools/node_modules" node <<'JS'
           const E=require('./vault/node_modules/ethers'),{createHash}=require('node:crypto')
           const {buildSync}=require('./vault/node_modules/esbuild')
           const {readFileSync}=require('node:fs')
           const file='automation/live239/funding.mjs'
-          const {outputFiles:[{text:code}]}=buildSync({entryPoints:[file],format:'esm',bundle:true,platform:'browser',target:'es2022',write:false,minify:true,legalComments:'inline'})
+          const front=readFileSync('automation/live239/extension.js','utf8')
+          const lib=buildSync({stdin:{contents:"export {keccak256} from 'ethers'",resolveDir:process.cwd()+'/vault'},bundle:true,globalName:'Lib239',format:'iife',platform:'browser',minify:true,write:false}).outputFiles[0].text
+          const clientJS=lib+'\nconst {keccak256}=Lib239\n'+front
+          const {outputFiles:[{text:code}]}=buildSync({entryPoints:[file],define:{CLIENT_JS:JSON.stringify(clientJS)},format:'esm',bundle:true,platform:'browser',target:'es2022',write:false,minify:true,legalComments:'inline'})
           const data=Buffer.from(code).toString('base64')
           ;(async()=>{
            const {default:app}=await import('data:text/javascript;base64,'+data)
@@ -33,7 +37,7 @@ jobs:
            new Function(script)
            const source=readFileSync(file,'utf8')
            const f=JSON.parse(source.split('const f=')[1].split('\n')[0])
-           const tx=new Function('return '+script.split('function screen')[0])()
+           const tx=new Function('return '+front.split('const f=')[0])()
            let cost=0n,native=0n
            for(let k=0;k<4;k++){
             const t=tx(f,k)
@@ -44,6 +48,20 @@ jobs:
            }
            if(cost!==205000000000000n||native!==6980000000000000n||(await ask('/','POST')).status!==404)throw Error('limits')
            console.log('FUNDING_ENVELOPES_OK',String(cost),String(native))
+           const browser=await require('playwright').chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
+           try{
+            const page=await browser.newPage({viewport:{width:375,height:822}})
+            await page.route(url+'/**',async route=>{
+             const r=await ask(new URL(route.request().url()).pathname)
+             await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:await r.text()})
+            })
+            page.on('pageerror',e=>console.log('PAGE_ERROR',e.message.slice(0,160)))
+            page.on('requestfailed',req=>console.log('CORS',new URL(req.url()).host,req.failure().errorText))
+            await page.goto(url+'/')
+            console.log('BROWSER_DUAL_CHECK',await page.evaluate(()=>inspectBoth([])))
+            if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('layout')
+           }finally{await browser.close()}
+           console.log('CLIENT_SHA',createHash('sha256').update(script).digest('hex'))
            console.log('PUBLIC_MODULE','fund',createHash('sha256').update(code).digest('hex'),data.length)
            for(let i=0;i<data.length;i+=3400)console.log('MODULE239','fund',i,data.slice(i,i+3400))
            const check=await ask('/check')
