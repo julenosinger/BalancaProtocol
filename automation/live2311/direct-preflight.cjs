@@ -50,7 +50,9 @@ function inspect(deployment,order,data){
  return {chain:p.chain,c,runtimes,expected,tx:{from:o.trader,to:c.market,data,value:'0x0'},
   feed:trade?args[2].feed.time:pair.read.observedAt,deadline:o.deadline,first:pair.info.observedAt,last:pair.read.observedAt,capWei,capPrice,capUnits}
 }
-async function verify({deployment,order,data,rpc}){
+async function preflight({deployment,order,data,rpc}){
+ order={...order}
+ deployment={...deployment,runtimes:{...deployment.runtimes}}
  const {chain,c,runtimes,expected,tx,feed,deadline,first,last,capWei,capPrice,capUnits}=inspect(deployment,order,data)
  const gas=await quote({chain,rpc,tx,capWei,capPrice,capUnits})
  const tag=E.toQuantity(BigInt(gas.block))
@@ -78,7 +80,27 @@ async function verify({deployment,order,data,rpc}){
   return now
  }))
  check(results[0]===results[1],'TIME_DIVERGENCE')
+ // Re-read the latest header after the paired checks so a slow simulation
+ // cannot hide that the intent or observation window has already elapsed.
+ const heads=await Promise.all(rpc.map(read=>read('eth_getBlockByNumber',['latest',false])))
+ for(const h of heads){
+  check(/^0x[0-9a-f]{1,64}$/i.test(h.timestamp)&&/^0x[0-9a-f]{1,64}$/i.test(h.number),'RPC_QUANTITY')
+  const height=BigInt(h.number),clock=BigInt(h.timestamp)
+  check(height>=BigInt(gas.block)&&height<=BigInt(gas.block)+8n&&hash(h.hash)&&
+   (height!==BigInt(gas.block)||h.hash===gas.hash),'HEAD_MOVED')
+  check(clock>=results[0]&&first+15n>=clock&&deadline>=clock+5n,'WINDOW')
+ }
+ check(heads[0].number!==heads[1].number||heads[0].hash===heads[1].hash,'BLOCK')
  return Object.freeze({status:'PREFLIGHT_ONLY',chain,market:c.market,operation:order.operation,
   payloadHash:order.payloadHash,proofCount:expected==='0x'?2:4,gas,deadline:String(deadline)})
+}
+// Decoders and RPC clients may attach the entire signed calldata to an error.
+// Never forward arbitrary messages or nested RPC exceptions.
+async function verify(request){
+ try{return await preflight(request)}
+ catch(e){
+  const safe=/^(?:INTEGER|UNPINNED|RUNTIME_PINS|DOMAIN|PAYLOAD|METHOD|NONCANONICAL|TRADER|REVIEW_(?:size|minOut|maxIn|deadline|version|sequence|nonce)|SIZE|UNITS|PRICE_ANCHOR|CHECKPOINT|PROOFS|SOURCE|EXTERNAL_ACCOUNT|OBSERVATIONS|BLOCK|WINDOW|LINKS|RUNTIME|SIMULATION|GAS_(?:BALANCE|BUDGET|RPC|TX|CHAIN|HEAD|CAP|BLOCK|QUANTITY|EMPTY|DIVERGENCE)|TIME_DIVERGENCE|HEAD_MOVED|RPC_QUANTITY)$/
+  throw Error(safe.test(e?.message)?e.message:'PREFLIGHT_REJECTED')
+ }
 }
 module.exports={verify}

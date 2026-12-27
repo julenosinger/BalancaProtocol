@@ -81,3 +81,17 @@ test('2311 direct preflight fails closed on gas, state, expiry, and simulation m
  await assert.rejects(verify(caseData('sell',{time:1017})),/WINDOW/)
  await assert.rejects(verify(caseData('buy',{returned:true})),/SIMULATION/)
 })
+test('2311 direct preflight discards signed details in RPC errors and detects stale results',async()=>{
+ const input=caseData('buy')
+ input.rpc[1]=async()=>{throw Error('debug '+input.data)}
+ await assert.rejects(verify(input),e=>e.message==='PREFLIGHT_REJECTED'&&!e.message.includes(input.data))
+ const slow=caseData('sell')
+ const call=slow.rpc[0]
+ let reads=0
+ slow.rpc[0]=async(method,params)=>{
+  if(method==='eth_getBlockByNumber'&&params[0]==='latest'&&++reads>1)
+   return {number:'0x53',timestamp:'0x400',hash:E.id('future')}
+  return call(method,params)
+ }
+ await assert.rejects(verify(slow),/HEAD_MOVED/)
+})

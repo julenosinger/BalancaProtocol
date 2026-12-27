@@ -93,7 +93,7 @@ async function readQuote(){
   }catch(e){
    const recoverable=/^(PUBLIC_FEE_(409|429|502|503|504)|OFFER_WINDOW|V5_FRAME|V5_FEED|PUBLIC_RPC_READ)$/.test(e.message)||e.name==='TimeoutError'
    if(i===2||!recoverable)throw e
-   await delay(i===0?3100:9300)
+   await delay(i===0?12000:30000)
   }
  }
 }
@@ -137,7 +137,7 @@ async function run(){
  let ledger,reason
  try{ledger=inventory(result,balances,pending)}catch(e){reason=e.message}
  // Do not send a public quote into the burst used to reconcile the two archives.
- await delay(14000)
+ await delay(30000)
  const q=await readQuote(),now=Date.now(),f=q.frame,m=a.identity.market
  check(f.state.target===m.target&&dec(f.state.whype)<=dec(a.identity.reserves[0].reserves)&&
   dec(f.state.usdc)<=dec(a.identity.reserves[1].reserves),'RESERVE_CHANGE')

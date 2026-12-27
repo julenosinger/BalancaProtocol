@@ -120,6 +120,10 @@ jobs:
         run: cd automation/participation235 && forge test --use 0.8.30
 
   legacy-read:
+    # The public network jobs share upstream quotas with the archive and receipt checks.
+    # Keep the same assertions and run them away from the initial RPC burst.
+    needs: verify
+    if: success() || failure()
     runs-on: ubuntu-latest
     timeout-minutes: 22
     env:
