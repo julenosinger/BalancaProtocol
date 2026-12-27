@@ -51,7 +51,16 @@ async function run(){
      assert.equal(await page.evaluate(()=>document.body.classList.contains('light')),mode!=='Dark')
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),[label,mode,width].join(' '))
      await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
-     await page.locator(selector).screenshot({path:path.join(out,[label,width,mode].join('-')+'.png'),animations:'disabled',caret:'hide'})
+     // Require two consecutive, identical paints before comparing the two builds.
+     const panel=page.locator(selector)
+     let previous=null,stable=false
+     for(let frame=0;frame<6;frame++){
+      const picture=await panel.screenshot({animations:'disabled',caret:'hide'})
+      if(previous&&picture.equals(previous)){stable=true;break}
+      previous=picture
+     }
+     assert(stable,'Unstable panel '+[label,width,mode].join('-'))
+     fs.writeFileSync(path.join(out,[label,width,mode].join('-')+'.png'),previous)
      results.push({width,label,mode})
     }
    }

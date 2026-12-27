@@ -5,6 +5,7 @@ on:
     paths: ['.github/workflows/compare239.yml']
 permissions:
   contents: read
+  actions: read
 jobs:
   screenshots:
     runs-on: ubuntu-latest
@@ -41,6 +42,13 @@ jobs:
               node automation/test/ux231.cjs captures
             )
           done
+      - name: Load both sides of the prior pixel check
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52111594338
+          name: Browser-PROMMX-239
+          path: previous
       - name: Compare every frozen screenshot
         run: |
           python - <<'PY'
@@ -49,6 +57,10 @@ jobs:
           import json
           base=Path("reference/captures")
           new=Path("captures")
+          for old in Path("previous").rglob("pixel-diff.json"):
+              for row in json.loads(old.read_text()):
+                  if row["change"]:
+                      print("PRIOR_REGION",row)
           images={p.name for p in base.glob("*.png")}
           assert images=={p.name for p in new.glob("*.png")} and len(images)==60
           rows=[]
@@ -61,6 +73,9 @@ jobs:
               rows.append(dict(file=name,width=a.width,height=a.height,change=change))
           (new/"pixel-diff.json").write_text(json.dumps(rows,indent=2))
           print("PIXELS239",len(rows),[r["file"] for r in rows if r["change"]])
+          for row in rows:
+              if row["change"]:
+                  print("CHANGED_REGION",row)
           assert not any(r["change"] for r in rows)
           PY
       - uses: actions/upload-artifact@v4
