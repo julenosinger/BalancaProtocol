@@ -23,7 +23,7 @@ async function main(){
   const txs={wrap:{to:p.tokens[0],value:3000000000000000n,data:wrapper.encodeFunctionData('deposit',[])},
    unwrap:{to:p.tokens[0],data:wrapper.encodeFunctionData('withdraw',[1000000000000000n])},
    native:{to:executor.address,value:8000000000000000n},
-   token:{to:p.tokens[1],data:erc.encodeFunctionData('transfer',[executor.address,250000n])}}
+   token:{to:p.tokens[1],data:new E.Interface(['function transfer(address,uint256) returns(bool)']).encodeFunctionData('transfer',[executor.address,250000n])}}
   for(const [n,token] of p.tokens.entries())txs['approval'+n]={to:token,data:erc.encodeFunctionData('approve',[executor.address,n?250000n:3000000000000000n])}
   const estimates={}
   for(const [k,v] of Object.entries(txs)){
