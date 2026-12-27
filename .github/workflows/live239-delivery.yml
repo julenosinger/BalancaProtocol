@@ -1,0 +1,37 @@
+name: PROMMX 239 extension delivery and canonical receipts
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/live239-delivery.yml','automation/live239/funding.mjs']
+permissions:
+  contents: read
+jobs:
+  reads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          node <<'JS'
+          const fs=require('node:fs'),strict=require('node:assert/strict')
+          const src=fs.readFileSync('automation/live239/funding.mjs','utf8')
+          const f=JSON.parse(src.split('const f=')[1].split('\n')[0])
+          ;(async()=>{
+           const ask=path=>fetch(f.url+path,{redirect:'error',signal:AbortSignal.timeout(40000)})
+           for(const [path,what] of [['/','page'],['/fund.js','script']]){
+            const r=await ask(path)
+            strict.equal(r.status,200)
+            const expected=JSON.parse(src.split('const '+what+'=')[1].split('\n')[0])
+            strict.equal((await r.text())===expected,true)
+            console.log('VERIFIED_DELIVERY',path)
+           }
+           const result=await ask('/check')
+           console.log('REMOTE_CHECK',result.status,(await result.text()).slice(0,210))
+           strict(result.ok)
+          })().catch(e=>{console.error(e.message.slice(0,280));process.exitCode=1})
+          JS
