@@ -22,7 +22,7 @@ function quote(frame,buy,n,now=Date.now()){
  validate(frame,now)
  check(typeof buy==='boolean'&&typeof n==='bigint'&&n>0n,'SIZE')
  const x=price(frame.state,buy,n,frame.feed)
- check(x.output<=BigInt(buy?frame.state.whype:frame.state.usdc),'NO_LIQUIDITY')
+ check(buy?x.output<=BigInt(frame.state.whype):x.output+x.fee<=BigInt(frame.state.usdc),'NO_LIQUIDITY')
  const value=buy?x.input:x.output,unit=10000n,slip=BigInt(c.slippageBps)
  check(slip===50n&&value>0n,'SLIPPAGE')
  // Round in favour of the owner even at a one-micro-USDC boundary.

@@ -164,7 +164,10 @@ async function gather(list,services,req,samples,wait){
  const read=k=>at(k,'evidence',()=>services[k].observe(req))
  // Start the second independent request in parallel with the tail of the first.
  // Still require a strictly later source timestamp AND HyperEVM block.
- const [first,rest]=await Promise.all([read('witness'),wait(1550).then(()=>Promise.all(list.slice(1).map(read)))])
+ const start=read('witness')
+ const stagger=Promise.resolve().then(()=>wait(1550))
+ const results=await Promise.allSettled([start,...list.slice(1).map(k=>stagger.then(()=>read(k)))])
+ const [first,...rest]=require('./source239.cjs').unwrap(results)
  samples.witness=first
  list.slice(1).forEach((k,i)=>{samples[k]=rest[i]})
  const second=samples.reconciler.t.external

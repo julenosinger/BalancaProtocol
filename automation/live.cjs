@@ -37,13 +37,19 @@ async function annotate(call,c,b,g){
   firstAt:g.first.observedAt,pending:g.pending,operator:g.operator,witness:g.witness,reconciler:g.reconciler,guardian:g.guardian}:null}
 }
 async function json(url,body,signal,request){
- const r=await request(url,{method:'POST',redirect:'manual',credentials:'omit',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal})
+ let r
+ try{r=await request(url,{method:'POST',redirect:'manual',credentials:'omit',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal})}
+ catch(e){
+  if(body.type!=='metaAndAssetCtxs'||signal.aborted||reason(e)==='TIMEOUT')throw e
+  if(['RPC_THROTTLED','RPC_FORBIDDEN'].includes(reason(e)))check(false,reason(e))
+  check(false,'INFO_FAILED')
+ }
  if(!r.ok||r.redirected){
   await r.body?.cancel()
   const retry=r.headers?.get?.('retry-after')
   if(r.status===429&&retry){
    const ms=/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now()
-   throw Object.assign(Error('RPC_THROTTLED'),{retryMs:Number.isFinite(ms)?Math.max(500,ms):Infinity})
+   throw Object.assign(Error('RPC_THROTTLED'),{status:429,retryMs:Number.isFinite(ms)?Math.max(500,ms):Infinity})
   }
   check(false,r.status===429?'RPC_THROTTLED':'INFO_FAILED')
  }
@@ -87,7 +93,7 @@ function fills(list,start,end){
  }
  return {start,end,complete:list.length<2000,rows}
 }
-async function observe(key,request=fetch,readExternal=external,release){
+async function observe(key,request=fetch,readExternal=external,release,{atomic=false}={}){
  check(contexts.includes(key),'INVALID_ENVIRONMENT')
  const source=profiles[key]
  if(release)check(release.schema==='balanca.atomic/5'&&release.chain===source.network.chain&&release.network===key&&
@@ -115,13 +121,16 @@ async function observe(key,request=fetch,readExternal=external,release){
    const list=await query('openOrders',{user});check(Array.isArray(list)&&list.every(x=>typeof x.coin==='string'),'BAD_OBSERVATION')
    return {user,at:Date.now(),all:list.length,hype:list.filter(x=>x.coin==='HYPE').length}
   }
-  work.fills=async()=>{
+  if(!atomic)work.fills=async()=>{
    const startTime=started-86400000
    return {user,...fills(await query('userFillsByTime',{user,startTime,endTime:started}),startTime,started)}
   }
  }
  await Promise.all(Object.entries(work).map(async ([name,read])=>{
-  try{result[name]=await read()}catch(e){result.errors[name]=signal.aborted?'TIMEOUT':reason(e)}
+  try{result[name]=await read()}catch(e){
+   const known=name==='external'&&['SOURCE_IDENTITY','WRONG_CHAIN','BYTECODE_MISMATCH','REORG','STALE_SOURCE','INVALID_PRICE'].includes(e?.message)
+   result.errors[name]=known?e.message:signal.aborted?'TIMEOUT':reason(e)
+  }
  }))
  result.completed=Date.now()
  return plain(result)

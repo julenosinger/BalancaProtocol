@@ -38,3 +38,11 @@ test('largest quote that fits the USDC budget after fee and 50 bps',()=>{
  assert(size===BigInt(c.maxSize)||q.quote(frame,true,size+1n,now).maximum>320000n)
  assert.throws(()=>q.fundedSize({...frame,state:{...frame.state,whype:'3799999999999999'}},320000n,3800000000000000n,now))
 })
+
+test('sale requires liquidity for both net proceeds and the pool fee',()=>{
+ const q0=q.quote(frame,false,n,now)
+ const sell=usdc=>q.quote({...frame,state:{...frame.state,usdc:String(usdc)}},false,n,now)
+ assert.throws(()=>sell(q0.value),/NO_LIQUIDITY/)
+ assert.throws(()=>sell(q0.gross-1n),/NO_LIQUIDITY/)
+ assert.deepEqual(sell(q0.gross),q0)
+})

@@ -1,0 +1,49 @@
+name: PROMMX 239 source, price and regression checks
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/verify239.yml','automation/test/source239.test.cjs','automation/v5/source239.cjs','automation/live239/execution-price.cjs','automation/v5/state23.cjs','automation/v5/operations232.cjs','automation/live.cjs','vault/*239*.cjs','vault/dashboard.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Local build and suite inventory
+        run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          git ls-files | grep -Ei '(browser|visual|invariant|e2e|ux|\.test\.[jm]s$|\.t\.sol$|\.spec\.)' | head -200
+          node automation/v5/derive.cjs
+      - name: Source, timing and liquidity boundaries
+        run: node --test automation/test/source239.test.cjs automation/live239/execution-price.test.cjs
+      - name: Full V5 Foundry and invariants
+        if: success() || failure()
+        run: cd automation/v5 && forge test --use 0.8.30 -vv
+      - name: All versioned Node suites
+        if: success() || failure()
+        run: |
+          git ls-files -z '*.test.cjs' '*.test.js' '*.test.mjs' | xargs -0 node --test --test-reporter=tap --test-concurrency=2
+      - name: Public market proof availability, two samples without user signatures
+        if: github.event.head_commit.message == 'Test source refusal classification, drain concurrent reads and reserve the full sale liquidity'
+        run: node automation/live239/proof-check.cjs
+      - name: Browser activity
+        if: success() || failure()
+        run: node automation/live239/activity.browser.cjs
+      - name: Verify browser build without deployment
+        if: success() || failure()
+        run: |
+          PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/live.mjs"
+          node --check "$RUNNER_TEMP/live.mjs"
