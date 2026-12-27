@@ -1,0 +1,76 @@
+name: PROMMX browser comparison and isolated regression
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/compare239.yml']
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      CHROME: /usr/bin/google-chrome
+      PROMMX_SETTLEMENT_BUILD: '239'
+      PROMMX_LIVE239: '99901'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: reference
+          ref: f57c497e27a02638d9fed9cc146960094445b98e
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 miniflare@4.20260730.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          python -m pip install pillow
+      - run: |
+          set -euo pipefail
+          for tree in reference .; do
+            (
+              cd "$tree"
+              npm ci --prefix vault --no-audit --no-fund
+              node automation/v5/derive.cjs
+              node vault/bundle-settlement239.cjs
+              node automation/test/ux231.cjs captures
+            )
+          done
+      - name: Compare every frozen screenshot
+        run: |
+          python - <<'PY'
+          from PIL import Image,ImageChops
+          from pathlib import Path
+          import json
+          base=Path("reference/captures")
+          new=Path("captures")
+          images={p.name for p in base.glob("*.png")}
+          assert images=={p.name for p in new.glob("*.png")} and len(images)==60
+          rows=[]
+          for name in sorted(images):
+              a=Image.open(base/name).convert("RGB")
+              b=Image.open(new/name).convert("RGB")
+              assert a.size==b.size,name
+              diff=ImageChops.difference(a,b)
+              change=diff.getbbox()
+              rows.append(dict(file=name,width=a.width,height=a.height,change=change))
+          (new/"pixel-diff.json").write_text(json.dumps(rows,indent=2))
+          print("PIXELS239",len(rows),[r["file"] for r in rows if r["change"]])
+          assert not any(r["change"] for r in rows)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Browser-PROMMX-239
+          path: |
+            captures/*.png
+            captures/*.json
+      - name: Sessions and replay in Chrome
+        if: success() || failure()
+        run: |
+          node automation/test/swap-session.browser.cjs
+          node automation/test/approval-replay.browser.cjs
