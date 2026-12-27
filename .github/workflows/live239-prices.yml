@@ -1,0 +1,23 @@
+name: PROMMX 239 two-node unsigned V5 prices
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/live239-prices.yml','automation/live239/prices-only.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          node --test automation/live239/execution-price.test.cjs
+          node automation/live239/prices-only.cjs

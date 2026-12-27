@@ -44,4 +44,17 @@ function fundedSize(frame,budget,floor,now){
  }
  return l
 }
-module.exports={validate,quote,fundedSize}
+// Sales retain the external floor in addition to the V5 floor. Buy limits
+// use the verified pool amount. The external book stays visible to the user.
+const bookCap=buy=>!buy
+function protect(pool,book,buy){
+ check(book?.value>0n&&book.minimum>0n&&book.maximum>0n,'NO_DEPTH')
+ const result={...pool,external:book.value}
+ if(bookCap(buy)){
+  if(result.minimum<book.minimum)result.minimum=book.minimum
+  if(result.maxPoolFee>book.maxPoolFee)result.maxPoolFee=book.maxPoolFee
+ }
+ check((buy?result.value<=result.maximum:result.value>=result.minimum)&&result.fee<=result.maxPoolFee,'V5_BOOK_LIMIT')
+ return result
+}
+module.exports={validate,quote,fundedSize,protect,bookCap}
