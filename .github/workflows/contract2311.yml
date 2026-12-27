@@ -1,0 +1,47 @@
+name: PROMMX 2311 independent LP contracts
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['automation/v5/**','automation/live2311/ceremony.cjs','.github/workflows/contract2311.yml']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Recreate the pinned V5 dependencies
+        run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+      - name: Build and measure creation and runtime code
+        run: |
+          cd automation/v5
+          forge build src/PublicLiquidity2311.sol --use 0.8.30 --skip test
+          mkdir -p ../../abi2311
+          node <<'ABI'
+          const fs=require('node:fs'),E=require('../../vault/node_modules/ethers')
+          for(const c of ['PublicLiquidity2311','AtomicAMM','AtomicMandate','AtomicProofs']){
+            const q=require('./out/'+c+'.sol/'+c+'.json'),abi=q.abi,creation=q.bytecode.object,runtimeTemplate=q.deployedBytecode.object
+            console.log('SIZE2311',c,E.dataLength(creation),E.dataLength(runtimeTemplate),E.keccak256(creation))
+            if(E.dataLength(creation)>49152||E.dataLength(runtimeTemplate)>24576)throw Error('Contract too large')
+            fs.writeFileSync('../../abi2311/'+c+'.json',JSON.stringify({abi,creation,runtimeTemplate,templateHash:E.keccak256(runtimeTemplate)},null,2))
+          }
+          ABI
+      - name: New positions and swap tests
+        if: hashFiles('automation/v5/test/PublicLiquidity2311.t.sol') != ''
+        run: cd automation/v5 && FOUNDRY_FUZZ_RUNS=512 FOUNDRY_INVARIANT_RUNS=128 FOUNDRY_INVARIANT_DEPTH=48 forge test --use 0.8.30 --match-path test/PublicLiquidity2311.t.sol -vv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LP-abi-bytecode
+          path: abi2311
+          if-no-files-found: error
