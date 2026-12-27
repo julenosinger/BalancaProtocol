@@ -163,7 +163,7 @@ async function snapshot(rs,account,c=C){
    // Withdrawals remain independent of the four signing services.
    currentRoles=[c.reporter,c.verifier,c.witness,c.reconciler].every((v,i)=>get(extra+11+i)===v)
   }
-  check([c.origin===modern?get(2):BigInt(c.bootstrapPrice),get(3),get(4),3600n,99901n,time,base,usd,pool,mandate,base,usd,controller,mandate,proofs,pool,pool,pins.usdc,18n,6n]
+  check([c.origin===modern?get(2):BigInt(c.bootstrapPrice),get(3),get(4),c.origin===modern?0n:3600n,99901n,time,base,usd,pool,mandate,base,usd,controller,mandate,proofs,pool,pool,pins.usdc,18n,6n]
    .every((v,i)=>v===get(i+2)),'BINDINGS')
   const [version,supply,b,q,fees,providers,capB,capQ,canJoin,canExit]=out[0]
   const s={version,supply,b,q,fees,providers,capB,capQ,canJoin:canJoin&&currentRoles,canExit,currentRoles,validThrough,

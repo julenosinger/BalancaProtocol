@@ -12,7 +12,7 @@ A rotina histórica em `automation/live239/engine.cjs` não reproduz o serviço 
 
 A [primeira consulta desta correção](https://github.com/julenosinger/BalancaProtocol/actions/runs/52174072161/job/161335758731), em 27/12/2026 às 21h28 UTC, releu os sete recibos independentemente. Os dois provedores confirmaram os seis swaps finalizados no bloco comum 32.476.539. O nonce 6 estava incluído no bloco 32.476.984, ainda acima da finalidade comum. A leitura no bloco 32.491.310 confirmou nonce 7, também visto em pending. A rotina retornou capacidade financeira nula e não validou o uso da receita pendente. Use a leitura mais recente do [job do diário](https://github.com/julenosinger/BalancaProtocol/actions/workflows/ledger2311a.yml) para verificar alterações posteriores.
 
-| Nonce | Operação | Gas consumido | Custo em HYPE | Estado nessa leitura |
+| Nonce | Operação | Gas consumido | Custo em HYPE | Estado no bloco 32.491.337 |
 |---:|---|---:|---:|---|
 | [0](https://elysium.kinetiq.xyz/tx/0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25) | Venda | 1013317 | 0,000507671817 | FINALIZED |
 | [1](https://elysium.kinetiq.xyz/tx/0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8) | Compra | 771107 | 0,000386324607 | FINALIZED |
@@ -20,7 +20,9 @@ A [primeira consulta desta correção](https://github.com/julenosinger/BalancaPr
 | [3](https://elysium.kinetiq.xyz/tx/0x46cf78478d5d2932e677408ae81d6d85fd0108fbaa68e9b1648356c75a549df1) | Venda | 730447 | 0,000365953947 | FINALIZED |
 | [4](https://elysium.kinetiq.xyz/tx/0xe0e02bf4837c5b43b5464aef88f1ad3e72bdcf9b96db53d3342bea3e75e9a374) | Venda | 670020 | 0,000335881026 | FINALIZED |
 | [5](https://elysium.kinetiq.xyz/tx/0x874671728d527d7871d085cb0f4b3f64e62cd0e1ccaeb83beea1e77e5a3f602c) | Compra | 676978 | 0,0003392336758 | FINALIZED |
-| [6](https://elysium.kinetiq.xyz/tx/0x586943cb52e03a43357ac407e3f09ac6e40981a0243f92eb6be78874dda4fa2f) | Conversão | 47898 | 0,000023996898 | INCLUDED |
+| [6](https://elysium.kinetiq.xyz/tx/0x586943cb52e03a43357ac407e3f09ac6e40981a0243f92eb6be78874dda4fa2f) | Conversão | 47898 | 0,000023996898 | FINALIZED |
+
+A [segunda reconciliação](https://github.com/julenosinger/BalancaProtocol/actions/runs/52176019227/job/161342114046) no bloco final 32.491.337 confirmou também a conversão, sem diferença entre os saldos incluídos e finalizados. O nonce pendente foi 7 nos dois RPCs. A leitura dos preços de 500.150.000 wei nos dois provedores, aplicada à política candidata, produziu 0,00060735565745 WHYPE e 0,045030 USDC. O campo executable permaneceu falso. As entradas privadas da fila não podem ser deduzidas do nonce. A leitura de cada execução está em validation/final-ledger.json.
 
 Reconstituição dos sete primeiros nonces com os dados históricos. Estes números não autorizam despesas futuras.
 

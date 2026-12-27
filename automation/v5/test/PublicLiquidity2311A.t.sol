@@ -241,3 +241,152 @@ contract SignerRecovery2311ATest is Fixture2311A {
         _invalid();
     }
 }
+
+contract ImmediateLiquidity2311ATest is Fixture2311A {
+    function _immediate(address user) private view {
+        (,,,,,,,,,uint256 unlockedAt) = lp.position(user);
+        require(lp.HOLD() == 0 && unlockedAt == 0, "unexpected delay");
+    }
+
+    function testSameBlockAddTopUpPartialAndFullRedemption() public {
+        _prime(65e6);
+        uint256 height = block.number;
+        uint256 stamp = block.timestamp;
+        uint256 x = base.balanceOf(alice);
+        uint256 y = usd.balanceOf(alice);
+        uint256 n = _add(alice,2e15,130_000);
+        _immediate(alice);
+        n += _add(alice,2e15,130_000);
+        _immediate(alice);
+        require(lp.providers() == 1 && lp.sharesOf(alice) == n);
+        require(_redeem(alice,n/4) == 0 && lp.sharesOf(alice) == n*3/4);
+        _immediate(alice);
+        require(_redeem(alice,n*3/4) == 0);
+        require(lp.supply() == 0 && lp.providers() == 0);
+        require(base.balanceOf(alice) == x && usd.balanceOf(alice) == y);
+        require(block.number == height && block.timestamp == stamp);
+        solvent();
+    }
+
+    function testProofOutageAndPauseDoNotTrapOrRequireIndividualMargin() public {
+        _prime(65e6);
+        uint256 a = _add(alice,4e15,260_000);
+        address newcomer = address(0x1234567);
+        base.mint(newcomer,3e15);
+        usd.mint(newcomer,195_000);
+        uint256 n = _add(newcomer,3e15,195_000);
+        vm.prank(h.witness());
+        h.invalidatePosition();
+        vm.prank(guardian);
+        v.pause();
+        uint256 height = block.number;
+        uint256 stamp = block.timestamp;
+        require(!h.marginFresh() && v.paused());
+        (,,,,,,,,bool canJoin,bool canExit) = lp.state();
+        require(!canJoin && canExit);
+        _allow(bob,1e15,65_000);
+        _rejectCall(bob,abi.encodeCall(L.join,(1e15,65_000,1,v.revision(),block.timestamp)));
+        require(v.paused() && !h.marginFresh());
+        _immediate(newcomer);
+        _redeem(newcomer,n/3);
+        require(v.paused() && lp.sharesOf(alice) == a);
+        _redeem(alice,a);
+        _redeem(newcomer,n-n/3);
+        require(block.number == height && block.timestamp == stamp);
+        require(base.balanceOf(newcomer) == 3e15 && usd.balanceOf(newcomer) == 195_000);
+        require(v.paused() && lp.supply() == 0 && !h.marginFresh());
+        solvent();
+    }
+
+    function testNoHistoricalFeesForInstantEntrantsOrReentrants() public {
+        _prime(65e6);
+        uint256 a = _add(alice,6e15,390_000);
+        vm.prank(trader);
+        usd.approve(address(v),100e6);
+        _swap(true);
+        uint256 height = block.number;
+        uint256 stamp = block.timestamp;
+        uint256 revenue = lp.totalFees();
+        uint256 earned = _earned(alice);
+        require(earned > 0 && earned <= revenue);
+        uint256 b = _add(bob,2e15,200_000);
+        require(_earned(alice) == earned && _earned(bob) == 0);
+        require(_redeem(bob,b) == 0 && lp.paidFees() == 0);
+        require(_earned(alice) == earned && lp.totalFees() == revenue);
+        b = _add(bob,2e15,200_000);
+        require(_earned(bob) == 0);
+        require(_redeem(alice,a/2) == earned);
+        require(_redeem(alice,a-a/2) == 0 && _earned(bob) == 0);
+        require(_redeem(bob,b) == 0 && lp.paidFees() == earned);
+        require(lp.supply() == 0 && lp.totalFees() == revenue && usd.balanceOf(address(v)) == revenue-earned);
+        require(block.number == height && block.timestamp == stamp);
+        _prime(65e6);
+        b = _add(bob,2e15,130_000);
+        require(_earned(bob) == 0 && _redeem(bob,b) == 0);
+        require(lp.paidFees() == earned && lp.totalFees() == revenue);
+        solvent();
+    }
+
+    function testFeesUseCurrentSupplyAndPartialBurnPaysOnce() public {
+        _prime(65e6);
+        uint256 a = _add(alice,6e15,390_000);
+        vm.prank(trader);
+        usd.approve(address(v),100e6);
+        vm.prank(trader);
+        base.approve(address(v),Q);
+        _swap(true);
+        uint256 prior = _earned(alice);
+        uint256 first = lp.totalFees();
+        uint256 b = _add(bob,2e15,200_000);
+        _swap(false);
+        uint256 increase = lp.totalFees() - first;
+        uint256 credit = _earned(bob);
+        require(credit > 0 && credit <= increase*b/(a+b));
+        require(_earned(alice) > prior && _earned(alice) + credit <= lp.totalFees());
+        require(_redeem(bob,b/2) == credit && _earned(bob) == 0);
+        require(_redeem(bob,b-b/2) == 0);
+        require(_redeem(alice,a) > prior);
+        require(lp.supply() == 0 && lp.paidFees() <= lp.totalFees());
+        solvent();
+    }
+
+}
+
+contract ImmediateLiquiditySafety2311ATest is Fixture2311A {
+    function testNoCrossOwnerSpendOrCallbackOrPartialUnpause() public {
+        _prime(65e6);
+        uint256 n = _add(alice,4e15,260_000);
+        _rejectCall(bob,abi.encodeCall(L.exit,(n,0,0,v.revision(),block.timestamp)));
+        _rejectCall(alice,abi.encodeCall(L.exit,(n+1,0,0,v.revision(),block.timestamp)));
+        _rejectCall(alice,abi.encodeCall(L.exit,(n,4e15+1,0,v.revision(),block.timestamp)));
+        _allow(bob,1e15,65_000);
+        LPToken2311(address(usd)).configure(1,lp);
+        _rejectCall(bob,abi.encodeCall(L.join,(1e15,65_000,1,v.revision(),block.timestamp)));
+        require(!v.paused() && lp.supply() == n && v.available(address(base)) == 4e15);
+        LPToken2311(address(usd)).configure(3,lp);
+        uint256 b = _add(bob,1e15,65_000);
+        require(LPToken2311(address(usd)).rejected() && !v.paused());
+        vm.prank(guardian);
+        v.pause();
+        _rejectCall(bob,abi.encodeCall(L.exit,(b,1e15+1,0,v.revision(),block.timestamp)));
+        require(v.paused());
+        _redeem(bob,b);
+        _redeem(alice,n);
+        require(v.paused() && lp.providers() == 0);
+        solvent();
+    }
+
+    function testFuzzImmediatePartialExitNeverConsumesOtherPrincipal(uint64 seed) public {
+        _prime(65e6);
+        uint256 a = _add(alice,4e15,260_000);
+        uint256 b = _add(bob,2e15,130_000);
+        uint256 partialShares = 1 + uint256(seed) % (a-1);
+        _redeem(alice,partialShares);
+        (uint256 x,uint256 y,uint256 fee) = lp.previewExit(bob,b);
+        require(x >= 2e15 && y >= 130_000 && fee == 0);
+        _redeem(alice,a-partialShares);
+        _redeem(bob,b);
+        require(lp.supply() == 0 && lp.providers() == 0);
+        solvent();
+    }
+}

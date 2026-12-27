@@ -31,7 +31,8 @@ contract PublicLiquidity2311 is ReentrancyGuard {
     address public immutable independentAccount;
     address internal immutable setup;
     uint128 internal immutable initialReference;
-    uint256 public constant HOLD = 1 hours;
+    // Preserve the original ABI and policy. The independent 2311A market returns zero.
+    function HOLD() public pure virtual returns (uint256) { return 1 hours; }
     uint256 public constant MIN_BASE = 1e12;
     uint256 private constant Q = 1 << 128;
     uint256 private constant MAX = type(uint128).max;
@@ -315,7 +316,8 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         p.units += shares;
         p.in0 += a;
         p.in1 += b;
-        p.unlockedAt = block.timestamp + HOLD;
+        uint256 delay = HOLD();
+        p.unlockedAt = delay == 0 ? 0 : block.timestamp + delay;
         emit Joined(msg.sender,shares,a,b);
     }
 

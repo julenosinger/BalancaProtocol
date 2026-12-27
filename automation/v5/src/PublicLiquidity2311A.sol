@@ -135,6 +135,10 @@ contract PublicLiquidity2311A is PublicLiquidity2311 {
         require(x != stop && x != w && x != r && x != feed && x != check && x != externalAccount, "review role");
     }
 
+    // Fee accounting at the pre-mint index excludes historical revenue.
+    // Admission still checks market risk. Redemption never consults live proofs.
+    function HOLD() public pure override returns (uint256) { return 0; }
+
     function _limits(AtomicAMM v) internal override {
         // No offset credit for an external short can lift the inventory cap.
         v.setLimits(0, 5e16, 5e16, 4e16, 2e16);

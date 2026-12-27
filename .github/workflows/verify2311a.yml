@@ -71,6 +71,9 @@ jobs:
           name: LP-2311-synthetic
           path: lp2311-synthetic
           if-no-files-found: error
+      - name: Same timestamp liquidity browser, no real wallet or proofs
+        if: success() || failure()
+        run: node automation/live2311/immediate2311a.browser.cjs | tee "$RUNNER_TEMP/immediate.log"
       - name: Verify browser build without deployment
         if: success() || failure()
         run: |
@@ -137,7 +140,9 @@ jobs:
           node automation/live2311/renewal.browser.cjs "$RUNNER_TEMP/candidate.mjs" | tee "$RUNNER_TEMP/cycles.log"
       - name: Compare dynamic creation estimates on both networks with non-deployable example inputs
         if: success() || failure()
-        run: node automation/live2311/estimate-creation.cjs --2311a --simulate-sequence > "$RUNNER_TEMP/creation-read.json"
+        run: |
+          node automation/live2311/estimate-creation.cjs --2311a --simulate-sequence > "$RUNNER_TEMP/creation-read.json"
+          jq -c '.results[]|{chain,simulations}' "$RUNNER_TEMP/creation-read.json"
       - name: Read canonical journal again
         if: success() || failure()
         run: node automation/live2311/final-ledger.cjs
@@ -154,7 +159,7 @@ jobs:
           mkdir -p "$root/workflows"
           cp .github/workflows/*2311a.yml "$root/workflows/"
           git archive HEAD automation/live2311 automation/v5 automation/test/executor2311a.test.cjs vault worker/parallel2311a.mjs worker/build.cjs worker/pool-proofs2311a.cjs .github/workflows/*2311a.yml | tar -x -C "$root/source"
-          for path in cycles2311a lp2311-synthetic final-ledger.json "$RUNNER_TEMP"/{checks239,creation-read.json,demo-only.json,cycles.log,foundry.log,node.log,participation.log,static.log,visual.log}; do
+          for path in cycles2311a lp2311-synthetic immediate2311a final-ledger.json "$RUNNER_TEMP"/{immediate.log,checks239,creation-read.json,demo-only.json,cycles.log,foundry.log,node.log,participation.log,static.log,visual.log}; do
             if test -e "$path"; then cp -r "$path" "$root/validation/"; else echo "Missing $path" >> "$root/INCOMPLETE.txt"; fi
           done
           for m in candidate.mjs index.mjs policy2311a.mjs; do
@@ -179,6 +184,7 @@ jobs:
         if: always()
         run: test ! -e "$RUNNER_TEMP/results/INCOMPLETE.txt"
   sampling:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -196,17 +202,46 @@ jobs:
           PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
           PROMMX_PARALLEL2311A=99901 PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/candidate.mjs"
           sha256sum "$RUNNER_TEMP/candidate.mjs"
-      - run: node automation/live2311/read2311a.cjs "$RUNNER_TEMP/candidate.mjs"
+      - name: Require exact published JS before live measurement
+        run: |
+          set -eo pipefail
+          path='https://prommx-2311a-preview.julenosinger.workers.dev/vault/forge-reader.js'
+          for i in $(seq 1 32); do
+            if curl --max-time 8 -fsS "$path" -o "$RUNNER_TEMP/served.js"; then
+              cmp vault/forge-reader.js "$RUNNER_TEMP/served.js"
+              sha256sum vault/forge-reader.js "$RUNNER_TEMP/served.js" | tee published.sha256
+              break
+            fi
+            sleep 12
+          done
+          test -s published.sha256
+      - name: Published wallet adapter, read and cancel only
+        id: adapter
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          sed -e 's/prommx-2311-preview/prommx-2311a-preview/g' -e "s/()=>document.querySelector('#deskCosts')/()=>document.querySelector('#liveQuoteStatus').dataset.quote==='Ready'\&\&!document.querySelector('#deskReview').disabled\&\&document.querySelector('#deskCosts')/" automation/live2311/adapter.cjs > automation/live2311/adapter-check.cjs
+          node automation/live2311/adapter-check.cjs | tee read-adapter.log
+      - name: Measure every published read, including errors
+        run: |
+          set -eo pipefail
+          node automation/live2311/read2311a.cjs --published | tee read-sample.log
+      - name: Propagate wallet adapter failures
+        if: always()
+        run: test "${{ steps.adapter.outcome }}" = "success"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: metrics2311a
-          path: read-metrics.json
+          path: |
+            read-metrics.json
+            read-adapter.log
+            read-sample.log
+            published.sha256
+            adapter2311/*.png
           if-no-files-found: error
 
   original-suite:
-    needs: sampling
-    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -321,6 +356,9 @@ jobs:
             'invariant_calls':sum(map(int,re.findall(r'\[PASS\] invariant.*?calls: (\d+)',solidity))),
             'visual':read('visual.log').strip(),'cycles':read('cycles.log').splitlines(),
             'historical':re.findall(r'^(?:PASS|FAIL)_239.*',read('legacy.log'),re.M),
+            'permissionless_browser':read('immediate.log').strip(),
+            'served_sha256':read('published.sha256').splitlines(),
+            'adapter':re.findall(r'^ADAPTER2311.*',read('read-adapter.log'),re.M),
             'performance':json.loads(read('read-metrics.json') or '{}').get('stats'),
             'certified':False,'new_mainnet_pool':False,'policy_activated':False}
           print(json.dumps(status))

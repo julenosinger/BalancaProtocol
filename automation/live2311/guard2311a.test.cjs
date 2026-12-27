@@ -32,3 +32,22 @@ test('2311A empty pool requires fresh opening. Withdrawal needs neither an openi
  a.equal(M.plan(pool,detail,pool.time+30n).name,'exit')
  a.throws(()=>M.plan({...pool,canExit:false},detail,pool.time+30n),/LOCKED/)
 })
+test('2311A unprivileged wallet can redeem immediately without live proofs or LP margin',()=>{
+ const cfg=config(),account=E.getAddress('0x'+'cd'.repeat(20))
+ const now=10000n,position={account,controller:cfg.controller,canJoin:false,canExit:true,
+  currentRoles:false,paused:true,validThrough:0n,bootstrapPrice:0n,supply:8000n,b:4000n,q:8000n,
+  time:now,version:2n,user:{unlockedAt:0n,shares:4000n,earned:123n}}
+ for(const n of [25,50,75,100]){
+  const detail=M.exit(position,n)
+  const p=M.plan(position,detail,now+30n)
+  a.equal(p.tx.from,account)
+  a.equal(p.tx.to,cfg.controller)
+  a.deepEqual(p.args,[BigInt(n)*40n,BigInt(n)*20n,BigInt(n)*40n,2n,now+30n])
+  a.equal(p.name,'exit')
+  a.equal(detail.fee,123n)
+  a.throws(()=>M.plan(position,{...detail,fee:124n},now+30n),/POSITION/)
+ }
+ const detail=M.exit(position,100)
+ a.throws(()=>M.plan(position,{...detail,shares:4002n,amount0:2001n,amount1:4002n},now+30n),/POSITION/)
+ a.throws(()=>M.plan({...position,canExit:false},detail,now+30n),/LOCKED/)
+})

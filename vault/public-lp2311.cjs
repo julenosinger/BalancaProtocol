@@ -30,11 +30,14 @@ function mount({t,pairs,state,exclusive,after}){
  const badge=el(header,'small','lpLive2311',t('Not deployed','Sem implantação'))
  const tip=el(section,'small','lpState2311')
  tip.setAttribute('role','status')
+ const publicOrigin='https://prommx-2311a-preview.julenosinger.workers.dev'
+ const immediate=C.origin===publicOrigin||globalThis.location?.origin===publicOrigin
  const Direct=require('./direct2311a.cjs')
  const direct=C.active&&C.origin==='https://prommx-2311a-preview.julenosinger.workers.dev'&&M.enabled()?
   Direct.mount({section,t,state,exclusive,after,pairs}):()=>{}
  if(!M.enabled()){
-  tip.textContent=t('WHYPE / USDC · Public deposits and withdrawals require a separate verified pool. The V5 controls above manage Treasury reserves only.',
+  tip.textContent=immediate?t('WHYPE / USDC · Separate pool pending deployment. Any compatible wallet will be able to deposit both assets and redeem its share of available assets immediately. No LP margin. The V5 controls manage Treasury reserves only.',
+   'WHYPE / USDC · Pool independente ainda sem implantação. Qualquer carteira compatível poderá depositar os dois ativos e resgatar sua parte disponível sem carência ou margem individual. Os controles V5 gerenciam apenas a Treasury.'):t('WHYPE / USDC · Public deposits and withdrawals require a separate verified pool. The V5 controls above manage Treasury reserves only.',
    'WHYPE / USDC · Depósitos e resgates públicos dependem de uma pool separada e verificada. Os controles V5 acima gerenciam apenas as reservas da Treasury.')
   return ()=>{direct();section.hidden=!state().main}
  }
@@ -65,7 +68,8 @@ function mount({t,pairs,state,exclusive,after}){
  const send=button(form,'lpReview2311','',()=>review().catch(error),'primary')
  el(detail,'h3',null,t('My position','Minha posição'))
  el(detail,'dl','lpMy2311')
- el(detail,'small',null,t('Non-transferable shares. Every deposit restarts a one-hour hold for your entire position. An exit pays all earned USDC fees. Asset amounts can change after swaps.',
+ el(detail,'small',null,immediate?t('Non-transferable shares. No waiting period or individual margin. Withdraw any available share without third-party signatures. Each exit pays all earned USDC fees. Swaps change the asset mix.',
+ 'Cotas intransferíveis, sem carência ou margem individual. Resgate sua parte disponível sem assinatura de terceiros. Cada resgate paga todas as taxas acumuladas em USDC. Swaps alteram a composição dos ativos.'):t('Non-transferable shares. Every deposit restarts a one-hour hold for your entire position. An exit pays all earned USDC fees. Asset amounts can change after swaps.',
  'Cotas intransferíveis. Cada aporte reinicia a espera de uma hora para toda a posição. Qualquer resgate paga todas as taxas acumuladas em USDC. Os valores podem mudar com os swaps.'))
  const controls=el(section,'div',null,null,'lp-buttons')
  button(controls,'lpRefresh2311',t('Refresh','Atualizar'),()=>refresh())
@@ -183,7 +187,7 @@ function mount({t,pairs,state,exclusive,after}){
     join?t('Review atomic deposit','Revisar depósito atômico'):t('Review withdrawal','Revisar resgate')
   }catch(e){
    if(join&&!$('lpBounds2311').childElementCount)fields[1-lead].input.value=''
-   const reasons={BALANCE:t('Insufficient balance.','Saldo insuficiente.'),LOCKED:t('Withdrawal unavailable or still locked.','Resgate indisponível ou bloqueado.'),
+   const reasons={BALANCE:t('Insufficient balance.','Saldo insuficiente.'),LOCKED:immediate?t('Assets unavailable for a safe withdrawal.','Ativos indisponíveis para um resgate seguro.'):t('Withdrawal unavailable or still locked.','Resgate indisponível ou bloqueado.'),
     JOIN_UNAVAILABLE:t('Pool unavailable for new deposits.','Pool indisponível para novos depósitos.'),CAPACITY:t('Above capacity.','Acima da capacidade.'),
     POSITION:t('No shares available.','Sem cotas disponíveis.')}
    note.textContent=reasons[e.message]||t('Check amount, minimum and precision.','Confira valor, mínimo e precisão.')
@@ -332,6 +336,7 @@ function mount({t,pairs,state,exclusive,after}){
      Nonce:p.nonce,
      ...(p.name!=='approve'?{[t('Deadline','Prazo')]:new Date(Number(deadline)*1000).toISOString()}:{})},
     notice:p.name==='approve'?t('This approval does not deposit funds and does not expire. Check the receipt before continuing.','A aprovação não deposita ativos e não expira. Confira o recibo antes de continuar.'):
+     p.name==='join'&&immediate?t('Both assets enter together. You earn fees from this deposit onward and can redeem available assets immediately.','Os dois ativos entram juntos. As cotas recebem as taxas geradas a partir do depósito. Resgate imediato dos ativos disponíveis.'):
      p.name==='join'?t('One atomic transaction. All your shares will be locked for one hour.','Uma transação atômica. Todas as suas cotas ficam bloqueadas por uma hora.'):
       t('The fee credit is paid in full.','O crédito de taxas será pago integralmente.'),
     data:p.tx,visual:true,valid,expires:Number(deadline)*1000-20000})

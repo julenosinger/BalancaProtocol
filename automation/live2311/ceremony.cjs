@@ -102,7 +102,7 @@ function plan(input,revised){
  if(revised)Object.assign(profile,{
   review,priceCeiling:price,maxInventory:'50000000000000000',maxGrossExposure:'50000000000000000',
   maxResidual:'50000000000000000',maxSkew:'40000000000000000',maxSize:'5000000000000000',
-  dailyVolumeLimit:'20000000000000000',minMargin:'10000000',holdSeconds:3600,hedgeExecution:false,
+  dailyVolumeLimit:'20000000000000000',minMargin:'10000000',holdSeconds:0,providerMarginRequired:false,permissionlessExit:true,hedgeExecution:false,
   firstObservation:'prime on controller with all four proofs, trader=controller, <=15 s from first source until join',
   subsequentTrades:'wallet-paid swapAtomic on this market only, never the original settlement'
  })
