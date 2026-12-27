@@ -64,14 +64,17 @@ async function addition(u,n,nonce){
 async function run(){
  const baseline=require(process.argv[2])
  const cid=await pair(u=>read(u,'eth_chainId',[]));check(Number(cid)===99901,'CHAIN')
- const n=Math.min(...await Promise.all(providers.map(async u=>Number((await read(u,'eth_getBlockByNumber',['finalized',false])).number))))
+ const f=Math.min(...await Promise.all(providers.map(async u=>Number((await read(u,'eth_getBlockByNumber',['finalized',false])).number))))
+ const n=Math.min(...await Promise.all(providers.map(async u=>Number((await read(u,'eth_getBlockByNumber',['latest',false])).number))))-5
+ check(n>baseline.auditBlock&&n>=f,'STALE_RPC')
+ const finalized={number:f,hash:await pair(async u=>(await read(u,'eth_getBlockByNumber',[E.toQuantity(f),false])).hash),balance:await pair(u=>account(u,f))}
  const anchor=await pair(async u=>(await read(u,'eth_getBlockByNumber',[E.toQuantity(n),false])).hash)
- const final=await pair(u=>account(u,n)),pending=await pair(u=>at(u,'pending'))
- console.log('HEAD2311',JSON.stringify({n,anchor,final,pending,priorBlock:baseline.auditBlock}))
+ const included=await pair(u=>account(u,n)),pending=await pair(u=>at(u,'pending'))
+ console.log('HEAD2311',JSON.stringify({n,anchor,finalized,included,pending,priorBlock:baseline.auditBlock}))
  const rows=baseline.confirmedHistory.slice()
- check(rows.length===3&&Number(final.nonce)-rows.length<=6,'RANGE')
+ check(rows.length===3&&Number(included.nonce)-rows.length<=6,'RANGE')
  const changes=[]
- for(let nonce=rows.length;nonce<Number(final.nonce);nonce++){
+ for(let nonce=rows.length;nonce<Number(included.nonce);nonce++){
   let lo=Number(baseline.auditBlock),hi=n
   check(await pair(u=>at(u,lo))<=nonce,'EARLY')
   while(hi-lo>1){
@@ -84,12 +87,19 @@ async function run(){
   check(prev<=nonce&&next>nonce,'NONCE_SPAN')
   const row=await pair(u=>addition(u,hi,nonce))
   console.log('ADDITION2311',JSON.stringify(row))
+  row.stage=hi<=f?'FINALIZED':'INCLUDED'
   changes.push(row);rows.push(row)
  }
- check(Number(final.nonce)===pending,'PENDING_AHEAD')
- const ledger=inventory(rows,final,String(pending))
- const report={chain:99901,finalizedBlock:n,anchor,final,pending,changes,
-  capacity:String(ledger.capacity),afterReserve:String(ledger.afterBatchReserve),batchGap:String(ledger.shortfall)}
+ check(Number(included.nonce)===pending,'PENDING_AHEAD')
+ check(await pair(async u=>(await read(u,'eth_getBlockByNumber',[E.toQuantity(n),false])).hash)===anchor,'REORG')
+ const complete=changes.every(r=>r.stage==='FINALIZED')
+ const ledger=inventory(rows.filter(r=>r.block<=f),finalized.balance,finalized.balance.nonce)
+ const observed=inventory(rows,included,String(pending))
+ check(observed.nonce>=ledger.nonce,'INCLUSION')
+ // Always separate the inclusion snapshot from finalized inventory.
+ for(const row of changes)if(row.stage==='INCLUDED')row.confirmed=false
+ const report={chain:99901,finalized,includedBlock:n,anchor,included,pending,changes,complete,observedCapacity:String(observed.capacity),
+  capacity:complete?String(ledger.capacity):null,afterReserve:complete?String(ledger.afterBatchReserve):null,batchGap:complete?String(ledger.shortfall):null}
  console.log('FINAL_LEDGER2311',JSON.stringify(report))
  require('node:fs').writeFileSync('final-ledger.json',JSON.stringify(report,null,2))
 }
