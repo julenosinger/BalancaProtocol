@@ -1,0 +1,52 @@
+name: PROMMX 239 recheck archived V5 states
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/history239.yml']
+permissions:
+  contents: read
+jobs:
+  legacy-read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      CHROME: /usr/bin/google-chrome
+      PROMMX_PREVIEW: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+      - name: Observe the state the legacy margin assertion depends on
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('automation/test/margin237.browser.cjs')
+          s=p.read_text()
+          anchor="   await p.waitForFunction(()=>document.querySelector('#hmMessage')"
+          assert s.count(anchor)==1
+          p.write_text(s.replace(anchor, """   setTimeout(async()=>{
+              if(!p.isClosed()) console.log('MARGIN_OBSERVATION',network,
+                (await p.textContent('#hmMessage')).replace(/0x[a-fA-F0-9]{40,}/g,'[address]').slice(0,220),
+                {reviewDisabled:await p.isDisabled('#hmReview'),claimHidden:await p.isHidden('#hmClaim')})
+            },8500).unref()
+          """+anchor))
+          PY
+          git diff -- automation/test/margin237.browser.cjs
+          node automation/test/margin237.browser.cjs "$RUNNER_TEMP/margin"
+      - name: Cross-check all eight prior testnet receipts against the public service
+        if: success() || failure()
+        run: node automation/test/fee-proof.browser.cjs --published
+      - name: Cross-check the same receipts in the candidate build
+        if: success() || failure()
+        run: |
+          PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/preview.mjs"
+          node automation/test/fee-proof.browser.cjs
