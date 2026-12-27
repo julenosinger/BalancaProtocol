@@ -11,4 +11,12 @@ function indicative(input,a,now){
  // Deliberately exclude order, minimum, proof and signature fields.
  return {value:pool.value,fee,until:a.until}
 }
-module.exports={indicative}
+// A projected market can precede the external book. Do not invent a
+// depth check, reuse a previous input, or supply a budget to the signer.
+function duringDepth(view,buy,input,offer,now){
+ if(buy!==false||view?.chain!==99901||!view.atomic||view.market?.paused!==false||
+    offer?.frame?.chain!==view.chain)return null
+ const estimate=indicative(input,offer,now)
+ return estimate?{estimate}:null
+}
+module.exports={indicative,duringDepth}

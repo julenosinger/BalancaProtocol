@@ -22,3 +22,15 @@ test('2311 provisional V5 display rejects expired, mismatched and overbudget off
  }
  a.throws(()=>indicative('0.002',{...offer,frame:{...frame,chain:99801}},now))
 })
+test('2311 depth transition keeps a fresh non-executable estimate for the current sell only',()=>{
+ const {duringDepth}=require('../../vault/sale2311.cjs')
+ const view={atomic:true,chain:99901,market:{paused:false}}
+ const p=duringDepth(view,false,'0.002',offer,now)
+ a.deepEqual(p,{estimate:indicative('0.002',offer,now)})
+ a.notEqual(duringDepth(view,false,'0.003',offer,now).estimate.value,p.estimate.value)
+ a.equal(duringDepth(view,true,'0.002',offer,now),null)
+ a.equal(duringDepth(view,false,'0.002',offer,offer.until-500),null)
+ for(const x of [{chain:99801},{market:{paused:true}},{atomic:false},{market:null}]){
+  a.equal(duringDepth({...view,...x},false,'0.002',offer,now),null)
+ }
+})

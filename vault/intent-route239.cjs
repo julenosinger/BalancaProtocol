@@ -91,7 +91,13 @@ function display(x,input,buy,redraw,pt=false){
  const size=require('./payment236.cjs').input(E.formatUnits(budget-fee,dp),buy,x).size
  const pool=require('../automation/live239/execution-price.cjs').quote(prices.frame,buy,size)
  const book=require('./live-model.cjs').indicative(x,size,buy)
- if(!book||!book.value||!book.fee)throw Error('DEPTH')
+ if(!book||!book.value||!book.fee){
+  if(parallel){
+   const info=require('./sale2311.cjs').duringDepth(x,buy,input,prices,Date.now())
+   if(info)return info
+  }
+  throw Error('DEPTH')
+ }
  const difference=pool.value-book.value
  const costs=feeView.breakdown({buy,size,fee,reference:pool.value,estimate:prices.gasEstimateWei?.[+buy]},pt)
  if(!sample.finished){

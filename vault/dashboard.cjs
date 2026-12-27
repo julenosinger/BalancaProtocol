@@ -287,6 +287,8 @@ function mount(checkQuote){
  let expiry2311
  function indicate(){
   clearTimeout(expiry2311)
+  const output=$('deskReceive')
+  if(output.dataset?.frameOnly)delete output.dataset.frameOnly
   const x=projection,s=x.market,br=document.documentElement.lang==='pt-BR'
   let q,invalid=false,n,net
   const input=$('deskAmount').value.trim().replace(',','.')
@@ -295,11 +297,31 @@ function mount(checkQuote){
    if(x.atomic)net=require('./intent-route239.cjs').display(x,input,buy,()=>{
     if(projection===x&&$('deskAmount').value.trim().replace(',','.')===input)indicate()
    },br)
+   if(net?.estimate){
+    const {value,fee,until}=net.estimate
+    output.dataset.frameOnly='true'
+    output.removeAttribute('title')
+    put('deskReceive',display(value,6,6))
+    $('deskCosts').replaceChildren()
+    put('deskRiskText',br?'Profundidade pendente':'Depth pending')
+    put('liveQuoteStatus',(br?'Estimativa V5 · conferindo livro e risco · executor incluído ':'V5 estimate · checking depth and risk · executor included ')+formatUnits(fee,18)+' WHYPE')
+    expiry2311=setTimeout(()=>{
+     if(projection!==x||buy||output.dataset.frameOnly!=='true'||$('deskAmount').value.trim().replace(',','.')!==input)return
+     delete output.dataset.frameOnly
+     put('deskReceive',dash)
+     put('liveQuoteStatus',br?'Estimativa vencida':'Estimate expired')
+    },Math.max(0,until-Date.now()-500))
+    return
+   }
    if(net?.waiting||net?.overBudget)throw Error('FEE')
    n=net?.size??(x.atomic?require('./payment236.cjs').input(input,buy,x).size:parseUnits(input,18))
    if(n<=0n)throw Error()
    q=net?.pool?{...net.book,...net.pool}:MarketView.indicative(x,n,buy)??require('./valuation237.cjs').valuation(x,n,buy)
-  }catch{invalid=true}
+  }catch(error){
+   invalid=true
+   if(typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311&&x.atomic&&error.message==='DEPTH')
+    net={overBudget:br?'Aguardando profundidade verificada do livro.':'Waiting for verified book depth.'}
+  }
   put('deskReceive',q?buy&&x.atomic?formatUnits(n,18):display(q.value,6,6):dash)
   if(typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311&&net?.until){
    const side=buy
