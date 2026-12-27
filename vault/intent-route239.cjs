@@ -281,7 +281,7 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
      a.textContent=hint.hash.slice(0,10)+' ↗';a.rel='noopener noreferrer';a.target='_blank'
      d.append(a)
      const detail=feeView.receiptText({id:hint.id,buy,poolFee:String(e.poolFee),executorFee:String(e.executorFee),
-      block:entry.r.blockNumber,blockTime:entry.blockTime,gas:String(entry.r.fee)},pt)
+      gasUsed:String(entry.r.gasUsed),gasLimit:String(entry.t.gasLimit),effectivePrice:String(entry.r.gasPrice),block:entry.r.blockNumber,blockTime:entry.blockTime,gas:String(entry.r.fee)},pt)
      if(detail)d.append(' · '+detail)
      d.title=dest
      // The host hides a fresh browser's empty history before either RPC

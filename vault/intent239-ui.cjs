@@ -5,6 +5,26 @@ const {check,verifyNow,feeFor,terms,encode,erc,iface,predict}=require('./intent2
 const abi=new E.Interface(['function paused() view returns(bool)','function nonces(address) view returns(uint256)'])
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const busy=new Set()
+const Gas=require('./gas2311.cjs')
+const dynamic=typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311
+async function walletGas(ctx,tx){
+ const {c,providers}=ctx
+ if(dynamic){
+  const g=await Gas.quote({chain:c.chain,rpc:providers.map(p=>(m,args)=>p.send(m,args)),tx,capUnits:c.approvalGasCap,capPrice:c.approvalPriceCap})
+  return {g,limit:BigInt(g.limit),cost:BigInt(g.ceiling),envelope:Gas.apply(tx,g)}
+ }
+ const rpc=providers[0]
+ const [estimate,fees]=await Promise.all([rpc.estimateGas(tx),feeData(rpc,c)])
+ const limit=(estimate*115n+99n)/100n,cost=limit*fees.maxFeePerGas
+ check(fees.maxFeePerGas>0n&&fees.maxPriorityFeePerGas!=null&&limit<=BigInt(c.approvalGasCap)&&fees.maxFeePerGas<=BigInt(c.approvalPriceCap),'GAS')
+ return {limit,cost,envelope:{gas:E.toQuantity(limit),maxFeePerGas:E.toQuantity(fees.maxFeePerGas),maxPriorityFeePerGas:E.toQuantity(fees.maxPriorityFeePerGas)}}
+}
+function quoteRows(g,t){
+ return g?{[t('Gas estimate / limit','Gas estimado / limite')]:g.estimate+' / '+g.limit,
+  [t('Gas price · gwei','Preço do gas · gwei')]:E.formatUnits(g.price,9),
+  ...(!g.legacy?{[t('Max fee / priority · gwei','Taxa máxima / prioridade · gwei')]:E.formatUnits(g.maxFee,9)+' / '+E.formatUnits(g.priority,9)}:{}),
+  [t('Projected gas cost','Custo estimado de gas')]:E.formatEther(g.projected)+' HYPE'}:{}
+}
 async function feeData(rpc,c){
  if(!c.canonicalInclusion)return rpc.getFeeData()
  const h=await rpc.getBlock('latest')
@@ -175,7 +195,7 @@ async function track(ctx,row){
  if(!done){
   if(['APPROVAL_INCLUDED','INCLUDED'].includes(row.stage)){
    row.stage='PENDING'
-   for(const k of ['block','blockHash','blockTime','paid','received','trade','gas','poolFee','executorFee'])delete row[k]
+   for(const k of ['block','blockHash','blockTime','paid','received','trade','gas','gasUsed','gasLimit','effectivePrice','poolFee','executorFee'])delete row[k]
    save(row)
    if(valid())await ctx.refresh(row)
   }
@@ -215,6 +235,10 @@ async function track(ctx,row){
  if(!done.final&&r.status!==1)return row
  row.stage=r.status===1?(done.final?(row.id?'FINALIZED':'APPROVED'):(row.id?'INCLUDED':'APPROVAL_INCLUDED')):(row.id?'ATTEMPT_REVERTED':'REVERTED')
  row.blockHash=r.blockHash;row.blockTime=done.blockTime
+ if(dynamic){
+  row.gasUsed=String(r.gasUsed);row.effectivePrice=String(r.gasPrice)
+  row.gasLimit=String(t.gasLimit)
+ }
  row.gas=String(r.fee);row.block=r.blockNumber;save(row)
  if(valid()&&previous!==row.stage&&row.stage!=='APPROVAL_INCLUDED')await ctx.refresh(row)
  return row
@@ -280,24 +304,28 @@ async function perform(ctx,quote,ui,pt=false){
   for(let step=0;step<2&&s.allowance<quote.budget;step++){
    const i=terms(c,owner,quote,s),amount=s.allowance===0n?i.maxIn:'0'
    const tx={from:owner,to:i.tokenIn,data:erc.encodeFunctionData('approve',[s.trader,amount]),value:'0x0'}
-   const rpc=providers[0], [out,estimate,fees]=await Promise.all([rpc.call(tx),rpc.estimateGas(tx),feeData(rpc,c)])
-   check(erc.decodeFunctionResult('approve',out)[0]&&fees.maxFeePerGas>0n&&fees.maxPriorityFeePerGas!=null,'APPROVAL_SIMULATION')
-   const gas=(estimate*115n+99n)/100n,cost=gas*fees.maxFeePerGas
-   check(s.gas>=cost&&gas<=BigInt(c.approvalGasCap)&&fees.maxFeePerGas<=BigInt(c.approvalPriceCap),'GAS')
-   Object.assign(tx,{gas:E.toQuantity(gas),maxFeePerGas:E.toQuantity(fees.maxFeePerGas),
-    maxPriorityFeePerGas:E.toQuantity(fees.maxPriorityFeePerGas),chainId:E.toQuantity(c.chain)})
+   const [out,plan]=await Promise.all([providers[0].call(tx),walletGas(ctx,tx)])
+   check(erc.decodeFunctionResult('approve',out)[0],'APPROVAL_SIMULATION')
+   const {cost}=plan
+   check(s.gas>=cost,'GAS')
+   Object.assign(tx,plan.envelope,{chainId:E.toQuantity(c.chain)})
    const ask=await review({title:t('Review token approval','Revisar autorização'),valid,visual:true,expires:Date.now()+180000,
     rows:{[t('Network','Rede')]:c.chain,Token:i.tokenIn,[t('Spender · personal adapter','Destino · adaptador pessoal')]:i.trader,
      [t('Approval','Autorização')]:label(amount,i.buy),[t('Current allowance','Autorização atual')]:label(s.allowance,i.buy),
      ...details,...(costs?{[t('Swap executor fee · included','Taxa do executor do swap · incluída')]:costs.feeText}:{}),
-     [t('Maximum approval gas cost','Gas máximo da aprovação')]:E.formatEther(cost)+' HYPE'},data:tx,
+     ...quoteRows(plan.g,t),[t('Maximum approval gas cost','Gas máximo da aprovação')]:E.formatEther(cost)+' HYPE'},data:tx,
     notice:warn+t('This adapter is separate from the AMM. An approval is not a swap.','Este adaptador é separado do AMM. A aprovação não liquida o swap.')})
    if(!ask)return
    const approvalAction=performance.now()
-   const next=await snapshot()
+   const [next,current]=await Promise.all([snapshot(),dynamic?walletGas(ctx,tx):null])
    if(next.allowance>=quote.budget){ui.close();s=next;break}
    check(next.allowance===s.allowance&&valid(),'ALLOWANCE_CHANGED')
-   const row={uid:crypto.randomUUID(),startBlock:next.block,intent:i,amount,stage:'APPROVAL_REQUESTED',at:Date.now()}
+   if(dynamic){
+    Gas.within(plan.g,current.g)
+    check(next.gas>=current.cost&&valid(),'GAS')
+    Object.assign(tx,current.envelope)
+   }
+   const row={uid:crypto.randomUUID(),...(dynamic?{gasQuote:current.g}:{}),startBlock:next.block,intent:i,amount,stage:'APPROVAL_REQUESTED',at:Date.now()}
    save(row)
    elapsed('approvalRequest',approvalAction)
    const prompt=performance.now()
@@ -352,7 +380,7 @@ async function perform(ctx,quote,ui,pt=false){
   const [verified]=await Promise.all([verifyNow(c,packet,providers),account()])
   check(verified===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
   if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
-  const row={uid:crypto.randomUUID(),startBlock:s.block,intent:i,consent:Date.now()-Math.round(performance.now()-consent),stage:'AUTHORIZED',at:Date.now(),id:digest}
+  const row={uid:crypto.randomUUID(),...(dynamic&&c.gasEstimateWei?.[+i.buy]!=null?{gasProjection:String(c.gasEstimateWei[+i.buy])}:{}),startBlock:s.block,intent:i,consent:Date.now()-Math.round(performance.now()-consent),stage:'AUTHORIZED',at:Date.now(),id:digest}
   save(row)
   const delivery=performance.now()
   try{await remote.add(packet);elapsed('relayAcceptance',delivery)}
@@ -385,19 +413,23 @@ async function cancel(ctx,row,ui,pt=false){
  }
  await validate()
  const tx={from:owner,to:c.router,data:iface.encodeFunctionData('cancel',[i.nonce]),value:'0x0',chainId:E.toQuantity(c.chain)}
- const [estimate,fees,balance]=await Promise.all([rpc.estimateGas(tx),feeData(rpc,c),rpc.getBalance(owner)])
- const limit=(estimate*115n+99n)/100n,cost=limit*fees.maxFeePerGas
- check(fees.maxFeePerGas>0n&&fees.maxPriorityFeePerGas!=null&&limit<=BigInt(c.approvalGasCap)&&
-  fees.maxFeePerGas<=BigInt(c.approvalPriceCap)&&cost<=balance,'GAS')
- Object.assign(tx,{gas:E.toQuantity(limit),maxFeePerGas:E.toQuantity(fees.maxFeePerGas),
-  maxPriorityFeePerGas:E.toQuantity(fees.maxPriorityFeePerGas)})
+ const [plan,balance]=await Promise.all([walletGas(ctx,tx),rpc.getBalance(owner)])
+ const {cost}=plan
+ check(cost<=balance,'GAS')
+ Object.assign(tx,plan.envelope)
  const ok=await ui.ask({title:t('Cancel swap intent','Cancelar intenção de swap'),valid,visual:true,expires:Date.now()+180000,
   rows:{[t('Network','Rede')]:c.chain,[t('Contract','Contrato')]:c.router,Nonce:i.nonce,
-   [t('Owner','Titular')]:owner,ID:row.id,[t('Maximum gas cost','Custo máximo de gas')]:E.formatEther(cost)+' HYPE'},
+   [t('Owner','Titular')]:owner,ID:row.id,...quoteRows(plan.g,t),[t('Maximum gas cost','Custo máximo de gas')]:E.formatEther(cost)+' HYPE'},
   notice:t('The first included operation wins. Gas can be charged if the cancellation reverts. The token approval remains.',
    'A primeira operação incluída prevalece. Se o cancelamento reverter, pode haver cobrança de gas. A autorização do token permanece.'),data:tx})
  if(!ok)return
- await validate()
+ const [,current,funds]=await Promise.all([validate(),dynamic?walletGas(ctx,tx):null,dynamic?rpc.getBalance(owner):null])
+ if(dynamic){
+  Gas.within(plan.g,current.g)
+  check(current.cost<=funds&&valid(),'GAS')
+  Object.assign(tx,current.envelope)
+  row.cancelGasQuote=current.g
+ }
  row.cancelHash=await ui.handoff(provider,{method:'eth_sendTransaction',params:[tx]})
  save(row)
  ui.finish(t('Cancellation submitted. Check Activity for finality.','Cancelamento enviado. Confira a finalidade em Atividade.'))

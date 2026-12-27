@@ -2,7 +2,7 @@ name: PROMMX 2311 independent LP contracts
 on:
   push:
     branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
-    paths: ['automation/v5/**','automation/live2311/ceremony.cjs','.github/workflows/contract2311.yml']
+    paths: ['automation/v5/**','automation/live2311/ceremony.cjs','automation/live2311/estimate-creation.cjs','vault/gas2311.cjs','.github/workflows/contract2311.yml']
 permissions:
   contents: read
 jobs:
@@ -50,6 +50,11 @@ jobs:
         run: |
           node --test automation/live2311/ceremony.test.cjs
           node automation/live2311/ceremony.cjs --local-fixture > abi2311/UNDEPLOYED-FIXTURE.json
+      - name: RPC fee survey with synthetic unsigned constructor arguments only
+        run: |
+          set -eo pipefail
+          node --test automation/test/gas2311.test.cjs
+          node automation/live2311/estimate-creation.cjs | tee abi2311/creation-gas2311.json
       - uses: actions/upload-artifact@v4
         with:
           name: LP-abi-bytecode

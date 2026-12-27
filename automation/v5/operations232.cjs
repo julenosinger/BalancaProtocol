@@ -127,10 +127,12 @@ function roleService({plan:p,role,control,ownRead,readState,canonical,store,wall
 }
 // A journal may retain the unsigned challenge. Only an identical request can
 // recover an interrupted signature round, never a partially signed transaction.
-async function aggregate({plan:p,permit:v,services,readState,clock=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms)),resume,save,overlap=false}){
+async function aggregate({plan:p,permit:v,services,readState,clock=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms)),resume,save,overlap=false,pipeline2311=false}){
  const req=intent(v),list=lanes(v),samples=resume?.samples||{}
  const state=()=>at('coordinator','state',()=>readState(v.trader))
- const s=resume?await state():await collectState(list,services,req,samples,wait,state,overlap)
+ // Operator opt-in for fresh swaps only. Never take scheduling hints from an intent.
+ const pipeline=pipeline2311===true&&v.purpose==='SWAP_ATOMIC'
+ const s=resume?await state():await collectState(list,services,req,samples,wait,state,overlap||pipeline,pipeline)
  const block=resume?.block||s.block,challenge=copy({req,block,samples})
  if(resume)check(fingerprint(challenge)===fingerprint(resume),'CHANGED_ROUND')
  const d=await at('coordinator','assembly',()=>derive(p,v,s,samples,block,clock()))
@@ -150,23 +152,34 @@ async function aggregate({plan:p,permit:v,services,readState,clock=Date.now,wait
  return copy({method:v.purpose==='SWAP_ATOMIC'?'swapAtomic':'reconcileAtomic',chain:p.chain,planHash:p.planHash,
   order:d.order,pair:d.pair,prices:d.prices,signatures,expires:d.until,block,writes:0})
 }
-async function collectState(list,services,req,samples,wait,state,overlap=true){
- const work=gather(list,services,req,samples,wait)
+async function collectState(list,services,req,samples,wait,state,overlap=true,pipeline2311=false){
+ const work=gather(list,services,req,samples,wait,pipeline2311)
  if(!overlap){await work;return state()}
  // Start the tagged state read alongside the second source. No state is
  // trusted across proposals. Each signer and the coordinator read it again.
- const both=await Promise.allSettled([work,wait(1550).then(state)])
+ const tagged=pipeline2311===true?Promise.resolve().then(()=>wait(1550)):wait(1550)
+ const both=await Promise.allSettled([work,tagged.then(state)])
+ if(pipeline2311===true)return require('./source239.cjs').unwrap(both)[1]
  const failed=both.find(x=>x.status==='rejected')
  if(failed)throw failed.reason
  return both[1].value
 }
-async function gather(list,services,req,samples,wait){
+async function gather(list,services,req,samples,wait,pipeline2311=false){
  const read=k=>at(k,'evidence',()=>services[k].observe(req))
  // Start the second independent request in parallel with the tail of the first.
  // Still require a strictly later source timestamp AND HyperEVM block.
  const start=read('witness')
  const stagger=Promise.resolve().then(()=>wait(1550))
- const results=await Promise.allSettled([start,...list.slice(1).map(k=>stagger.then(()=>read(k)))])
+ // Overlap independent price reads with the witness. Keep the ordered
+ // observation pair intact, including the single conditional read below.
+ const pipeline=pipeline2311===true&&req.purpose==='SWAP_ATOMIC'
+ const launch=k=>{
+  if(pipeline&&(k==='reporter'||k==='verifier')){
+   return Promise.resolve().then(()=>wait(k==='reporter'?450:900)).then(()=>read(k))
+  }
+  return stagger.then(()=>read(k))
+ }
+ const results=await Promise.allSettled([start,...list.slice(1).map(launch)])
  const [first,...rest]=require('./source239.cjs').unwrap(results)
  samples.witness=first
  list.slice(1).forEach((k,i)=>{samples[k]=rest[i]})

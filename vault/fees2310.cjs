@@ -58,6 +58,10 @@ function receiptText(row,pt){
   parts.push((pt?'Taxa da pool ':'Pool fee ')+token(BigInt(row.poolFee),true,pt))
   parts.push((pt?'Taxa do executor ':'Executor fee ')+token(BigInt(row.executorFee),row.buy,pt))
  }
+ const projection=row.gasQuote?.projected??row.gasProjection
+ if(valid(projection))parts.push((pt?'Estimativa ':'Estimate ')+gas(BigInt(projection),pt))
+ if(valid(row.gasUsed)&&valid(row.gasLimit))parts.push((pt?'Gas usado / limite ':'Gas used / limit ')+row.gasUsed+' / '+row.gasLimit)
+ if(valid(row.effectivePrice))parts.push((pt?'Preço efetivo ':'Effective price ')+amount(BigInt(row.effectivePrice),9,pt)+' gwei')
  if(valid(row.gas))parts.push((row.id?(pt?'Gas do executor ':'Executor gas '):(pt?'Gas da aprovação ':'Approval gas '))+gas(BigInt(row.gas),pt))
  return parts.join(' · ')
 }
