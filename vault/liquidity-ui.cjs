@@ -48,6 +48,14 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   }
   return {s,from,wallets,action,main:mainPair(),busy:busy||updating,checking,pending,snap:selected}
  }})
+ const lpPublic=typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311?require('./public-lp2311.cjs').mount({
+  t,pairs,after,state:()=>({main:mainPair(),tab,account:from,busy:busy||updating,view:context().view}),
+  exclusive:async task=>{
+   if(busy||updating||!lock(true))throw Error('PENDING')
+   busy=true
+   try{paint();await task()}finally{busy=false;lock(false);paint()}
+  }
+ }):null
  const intentKey=()=>Flow.scope(network,from,tab,$('forgeDirection').value,$('forgeSize').value,run)
  let lastRead,waiting,continuation
  function invalidate(){
@@ -396,6 +404,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   if(different)cancelQuote()
   tab=ctx.tab
   $('liquidityManager').hidden=!active()
+  lpPublic?.()
   if(different&&!active()&&!busy&&!updating){controller.abort();controller=new AbortController();run++;checking=false}
   history();paint()
   $('approveSwap').hidden=selection==='V5'

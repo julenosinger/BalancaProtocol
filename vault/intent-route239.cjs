@@ -5,7 +5,11 @@ const E=require('ethers')
 const feeView=require('./fees2310.cjs')
 const live=typeof PROMMX_LIVE239!=='undefined'&&PROMMX_LIVE239
 const releases=Object.freeze(live?{99901:Object.freeze({...require('../automation/live239/release.json'),canonicalInclusion:true})}:{})
+const parallel=typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311
 let lastFee,inflight,blockedUntil=0
+const early=parallel?globalThis.prommxEarly2311:null
+if(early)delete globalThis.prommxEarly2311
+let usedEarly=false
 function schedule(c){
  if(!c||globalThis.location?.origin!==c.origin)return null
  return lastFee?.until>Date.now()+500?lastFee:null
@@ -50,6 +54,7 @@ function display(x,input,buy,redraw,pt=false){
   if(sample.failed){
    quoteClock=null
    const cause=sample.failed
+   if(cause==='COVERAGE')return {overBudget:pt?'Gas do executor insuficiente. Nenhuma assinatura necessária.':'Insufficient executor gas coverage. No signature needed.'}
    return {overBudget:(pt?'Cotação indisponível. Atualize o mercado. ':'Quote unavailable. Refresh the market. ')+cause}
   }
   // A new projection can arrive while the same amount is loading.
@@ -71,7 +76,7 @@ function display(x,input,buy,redraw,pt=false){
       },Math.ceil(Math.max(0,blockedUntil-performance.now()))+75)
       return
      }
-     sample.failed=/^QUOTE_(BUSY|TIMEOUT|STALE|INCONSISTENT|NO_MARKET)$/.test(e?.message)?e.message.slice(6):'UNAVAILABLE'
+     sample.failed=/^QUOTE_(BUSY|TIMEOUT|STALE|INCONSISTENT|NO_MARKET|COVERAGE)$/.test(e?.message)?e.message.slice(6):'UNAVAILABLE'
      sample.redraw()
      if(quoteClock===sample)quoteClock=null
     }
@@ -136,7 +141,10 @@ function diagnostic({chain,view,order,owner,valid,ui,pt}){
  return {stage:'DISABLED'}
 }
 async function transport(c,url,body){
- const result=await fetch((c.relayOrigin||c.origin)+url,{method:body?'POST':'GET',redirect:'error',credentials:'omit',cache:'no-store',
+ const pre=early&&!usedEarly&&!body&&url==='/intent/fees'
+ if(pre)usedEarly=true
+ const initial=pre?await early.start:null
+ const result=initial&&initial.url===c.origin+url&&(!initial.ok||Number(initial.headers.get('X-Quote-Until'))>Date.now()+500)?initial:await fetch((c.relayOrigin||c.origin)+url,{method:body?'POST':'GET',redirect:'error',credentials:'omit',cache:'no-store',
   signal:AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
  if(result.status===404&&!body)return null
  if(!result.ok&&url==='/intent/fees'&&!body){

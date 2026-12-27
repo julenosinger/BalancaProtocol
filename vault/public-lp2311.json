@@ -1,0 +1,16 @@
+{
+  "chain": 99901,
+  "origin": "https://prommx-2311-preview.julenosinger.workers.dev",
+  "active": false,
+  "controller": null,
+  "pool": null,
+  "mandate": null,
+  "proofs": null,
+  "bootstrapPrice": null,
+  "hashes": {
+    "controller": null,
+    "pool": null,
+    "mandate": null,
+    "proofs": null
+  }
+}

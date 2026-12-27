@@ -57,13 +57,14 @@ function review(source){
 }
 async function compile(){
  await build({entryPoints:[path.join(__dirname,'forge-ui.cjs')],bundle:true,platform:'browser',format:'iife',
-  target:'es2022',define:{PROMMX_LIVE239:JSON.stringify(process.env.PROMMX_LIVE239==='99901')},minify:true,legalComments:'inline',outfile:path.join(__dirname,'forge-reader.js'),
+  target:'es2022',define:{PROMMX_PARALLEL2311:JSON.stringify(process.env.PROMMX_PARALLEL2311==='99901'),PROMMX_LIVE239:JSON.stringify(process.env.PROMMX_LIVE239==='99901')},minify:true,legalComments:'inline',outfile:path.join(__dirname,'forge-reader.js'),
   plugins:[{name:'settlement239',setup(app){
-   if(process.env.PROMMX_PARALLEL2310==='99901'){
+   const current=process.env.PROMMX_PARALLEL2311==='99901'
+   if(current||process.env.PROMMX_PARALLEL2310==='99901'){
     app.onLoad({filter:/[/\\]live239[/\\]release\.json$/},args=>{
      const v=JSON.parse(fs.readFileSync(args.path,'utf8'))
      if(v.chain!==99901||v.origin!=='https://prommx-swap.julenosinger.workers.dev')throw Error('Unexpected release')
-     return {contents:JSON.stringify({...v,origin:'https://prommx-2310-preview.julenosinger.workers.dev',gasCap:'1420000',gasPriceCap:'507000000'}),loader:'json'}
+     return {contents:JSON.stringify({...v,origin:current?'https://prommx-2311-preview.julenosinger.workers.dev':'https://prommx-2310-preview.julenosinger.workers.dev',gasCap:'1420000',gasPriceCap:'507000000'}),loader:'json'}
     })
    }
    app.onLoad({filter:/[/\\]forge-ui\.cjs$/},args=>({
