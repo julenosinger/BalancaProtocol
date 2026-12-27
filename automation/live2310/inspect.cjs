@@ -11,6 +11,7 @@ const origin='https://prommx-2310-preview.julenosinger.workers.dev'
  const get=(u,opts)=>app.fetch(new Request(origin+u,opts),env,{waitUntil:()=>{}})
  a.equal((await get('/')).status,302)
  const page=await get('/?v5=99901')
+ a.equal(hits.length,0,'page loads must not reserve an executor slot')
  a.equal(page.status,200);a.match(await page.text(),/capitalPair/)
  const js=await (await get('/vault/forge-reader.js')).text()
  a(js.includes(origin));a(js.includes('capitalBase')||js.includes('capitalPair'))

@@ -34,13 +34,8 @@ export default {
  async fetch(req,env,ctx){
   const u=new URL(req.url)
   if(u.origin!=='https://prommx-2310-preview.julenosinger.workers.dev')return new Response(null,{status:404})
-  // Start the public fee snapshot while the browser is loading the app.
-  // The executor coalesces concurrent requests and enforces quote expiry.
-  // Only a new, anonymous, read-only request crosses the binding.
-  if(req.method==='GET'&&u.pathname==='/'&&u.searchParams.get('v5')==='99901'&&env?.EXECUTOR&&ctx?.waitUntil){
-   ctx.waitUntil(env.EXECUTOR.fetch('https://private.invalid/intent/fees')
-    .then(r=>r.arrayBuffer()).then(()=>undefined).catch(()=>{}))
-  }
+  // The browser starts the fee read. An extra page-load request would
+  // occupy a second slot on the shared executor during cold starts.
   if(u.pathname==='/'&&!u.search&&(req.method==='GET'||req.method==='HEAD')){
    return new Response(null,{status:302,headers:{'Location':'/?v5=99901#mainnet/overview','Cache-Control':'no-store'}})
   }

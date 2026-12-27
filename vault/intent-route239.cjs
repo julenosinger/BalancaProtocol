@@ -5,7 +5,7 @@ const E=require('ethers')
 const feeView=require('./fees2310.cjs')
 const live=typeof PROMMX_LIVE239!=='undefined'&&PROMMX_LIVE239
 const releases=Object.freeze(live?{99901:Object.freeze({...require('../automation/live239/release.json'),canonicalInclusion:true})}:{})
-let lastFee,inflight
+let lastFee,inflight,blockedUntil=0
 function schedule(c){
  if(!c||globalThis.location?.origin!==c.origin)return null
  return lastFee?.until>Date.now()+500?lastFee:null
@@ -15,6 +15,7 @@ function pricing(c){
  if(fresh)return Promise.resolve(fresh)
  if(inflight)return inflight
  if(globalThis.location?.origin!==c.origin)return Promise.reject(Error('ORIGIN'))
+ if(performance.now()<blockedUntil)return Promise.reject(Error('QUOTE_BUSY'))
  inflight=transport(c,'/intent/fees').then(r=>{
   if(!r||r.chain!==c.chain||r.router!==c.router||r.at>Date.now()+1500||!Number.isSafeInteger(r.at)||
      !Number.isSafeInteger(r.until)||r.until>r.at+12000||r.until<=Date.now()||
@@ -25,6 +26,9 @@ function pricing(c){
   if(r.until<=Date.now()+500)throw Error('QUOTE_STALE')
   lastFee={frame,gasEstimateWei:feeView.estimates(r.gasEstimateWei),executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
   return lastFee
+ }).catch(error=>{
+  if(error?.message==='QUOTE_BUSY')blockedUntil=performance.now()+2200
+  throw error
  }).finally(()=>{inflight=null})
  return inflight
 }
@@ -56,6 +60,17 @@ function display(x,input,buy,redraw,pt=false){
    pricing(c).then(()=>{if(quoteClock===sample){sample.queued=false;if(!schedule(c))sample.failed='STALE';sample.redraw()}}).catch(e=>{
     if(quoteClock===sample){
      history.record({priceFailure:performance.now()-sample.start})
+     // One deferred repaint of the current indicative amount only. No
+     // automatic review, wallet method, expired offer or signed POST here.
+     if(e?.message==='QUOTE_BUSY'&&!sample.deferred&&!document.hidden){
+      sample.deferred=true
+      setTimeout(()=>{
+       if(quoteClock!==sample)return
+       sample.queued=false
+       if(!document.hidden)sample.redraw()
+      },Math.ceil(Math.max(0,blockedUntil-performance.now()))+75)
+      return
+     }
      sample.failed=/^QUOTE_(BUSY|TIMEOUT|STALE|INCONSISTENT|NO_MARKET)$/.test(e?.message)?e.message.slice(6):'UNAVAILABLE'
      sample.redraw()
      if(quoteClock===sample)quoteClock=null
