@@ -1,0 +1,21 @@
+name: PROMMX 239 funding finality and execution evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/live239-finality.yml','automation/live239/evidence.cjs','automation/live239/funding-record.json','automation/live239/receipts.mjs']
+permissions:
+  contents: read
+jobs:
+  reads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/live239/evidence.cjs
