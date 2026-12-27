@@ -38,7 +38,7 @@ export default {async fetch(req,env,ctx){
   const j=await r.json()
   const strip=x=>({hash:x?.hash,status:x?.stage,block:x?.block,gasCost:x?.gasCost,
    timings:x?.timings,paid:x?.paid,received:x?.received,final:x?.final,reason:x?.reason,blockHash:x?.blockHash})
-  return Response.json({chain:99901,stop:j.stop?.reason,last:j.last?.reason,passed:j.passed?.manifest,
+  return Response.json({chain:99901,probe:j.probe,enabled:j.enabled,mode:j.mode,stop:j.stop?.reason,last:j.last?.reason,passed:j.passed?.manifest,
     actions:j.actions.map(([id,a])=>[id,strip(a)]),orders:j.orders.map(o=>strip(o.result)),at:j.at},{headers})
  }
  if(u.pathname==='/finality.json'){

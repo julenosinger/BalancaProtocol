@@ -1,12 +1,12 @@
 // Query only publicly available chain, ledger, tape and funding data.
 const E=require('../../vault/node_modules/ethers')
 const net=require('./network.cjs'),policy=require('./policy.cjs'),c=require('./release.json'),p=require('./acceptance.json')
-const rpcUrls=c.rpc
-const clients=rpcUrls.map(url=>new E.JsonRpcProvider(url,99901,{cacheTimeout:-1,batchMaxCount:url===c.rpc[1]?1:8,staticNetwork:true}))
+const rpcUrls=[c.rpc[0],'https://elysium.drpc.org']
+const clients=rpcUrls.map(url=>new E.JsonRpcProvider(url,99901,{cacheTimeout:-1,batchMaxCount:url===c.rpc[0]?8:1,staticNetwork:true}))
 const out=x=>console.log('remote239',JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v))
 async function read(){
  const now=Date.now()
- for(const url of [...rpcUrls,'https://elysium.drpc.org']){
+ for(const url of [...rpcUrls,c.rpc[1]]){
   try{
    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({method:'eth_chainId',jsonrpc:'2.0',params:[],id:1}),redirect:'error',signal:AbortSignal.timeout(5000)})
    out({url,status:r.status,chain:(await r.text()).slice(0,180)})

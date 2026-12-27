@@ -19,10 +19,10 @@ function storage(sql){
 function network(){
  // Two distinct operators. Limit batch size and never share a block tag
  // across unauthenticated chains or use the wallet as the quorum.
- return c.rpc.map(url=>{
+ return [c.rpc[0],'https://elysium.drpc.org'].map(url=>{
   const req=new E.FetchRequest(url)
   req.timeout=6500
-  return new E.JsonRpcProvider(req,99901,{cacheTimeout:-1,batchMaxCount:url===c.rpc[1]?1:8,batchStallTime:5,staticNetwork:true})
+  return new E.JsonRpcProvider(req,99901,{cacheTimeout:-1,batchMaxCount:url===c.rpc[0]?8:1,batchStallTime:5,staticNetwork:true})
  })
 }
 function make(sql,env,rpcs=network()){
@@ -161,6 +161,12 @@ function make(sql,env,rpcs=network()){
    return {block:block.number,hash:block.hash,gasCost:String(receipt.fee),final:f.number>=block.number}
   })
   if(!done)return false
+  // A cached state may only be reused after BOTH providers revalidate
+  // exactly the transaction and block it was read against.
+  if(a.included&&a.blockHash===done.hash&&a.block===done.block&&a.after&&a.gasCost===done.gasCost){
+   if(done.final)put(k,{...a,final:true,finalAt:time()})
+   return done.final
+  }
   const after=await net.balances(rpcs,owner,{number:done.block,hash:done.hash})
   const delta=kind==='wrap'?BigInt(amount):kind==='withdraw'?-BigInt(amount):0n
   check(after.gas===BigInt(a.before.gas)-delta-BigInt(done.gasCost)&&after.amounts[0][0]===BigInt(a.before.amounts[0][0])+delta&&
@@ -171,6 +177,7 @@ function make(sql,env,rpcs=network()){
 
  async function acceptance(){
   const hashes=JSON.parse(env.FUNDING_HASHES)
+  check(serial(hashes)===serial(require('./funding-record.json').map(x=>x.hash)),'FUNDING_HASHES')
   const source=key(serial(hashes))
   if(!get('funding')){
    const receipts=await net.confirmFunding(rpcs,hashes)
@@ -197,6 +204,11 @@ function make(sql,env,rpcs=network()){
     if(!['INCLUDED','FINALIZED'].includes(x.stage))return
     check(x.done,'ACCEPTANCE_REVERTED')
     const h={number:x.block,hash:x.blockHash}
+    const recorded=get('result/'+owner)
+    if(recorded?.hash===x.hash&&recorded.blockHash===x.blockHash&&recorded.paid===x.paid&&recorded.received===x.received&&recorded.after){
+     if(x.stage!==recorded.stage)put('result/'+owner,{...recorded,...x})
+     continue
+    }
     const after=await net.balances(rpcs,owner,h)
     const before=prior.before.amounts
     check(after.auth===1n&&after.amounts[j][0]===BigInt(before[j][0])-BigInt(x.paid)&&
@@ -311,10 +323,22 @@ function make(sql,env,rpcs=network()){
   if(get('stop'))return tasks().some(x=>['UNCERTAIN','PENDING'].includes(x.stage))?15000:null
   if(tasks().some(x=>x.stage!=='INCLUDED'))return 1100
   if(test&&!get('passed'))return !get('funding')?25000:tasks().length===2?18000:1900
-  if(live&&verified())return tasks().length||get('recycle')||get('recycleApproval')?9500:30000
+  if(live&&verified())return tasks().length||get('recycle')||get('recycleApproval')?9500:
+   revenue().whype>60000000000000n||revenue().usdc>=fee.BATCH?12000:null
   return null
  }
- return {active,advance,diagnostic,history,delay,offer,status:relay.status,
+ async function checkRuntime(){
+  check(env.MODE==='CHECK','MODE')
+  const [b,t]=await Promise.all([net.head(rpcs),tape()])
+  await net.pinCode(rpcs,b)
+  const q=fee.schedule({base:b.base,tape:t,at:time(),units:[estimate(false),estimate(true)]})
+  const states=await Promise.all(p.addresses.map(a=>net.balances(rpcs,a,b)))
+  check(states.every((s,i)=>s.gas===BigInt(p.funded[i])&&!s.nonce&&!s.pending&&s.auth===0n&&s.amounts[0][0]===0n&&
+   s.amounts[1][0]===(i===2?240000n:0n)&&s.amounts.every(x=>x[1]===0n)),'FUNDING_BALANCE')
+  const last=await Promise.all(rpcs.map(r=>r.getBlock('finalized')))
+  return {height:b.number,hash:b.hash,quote:q,final:last.map(x=>x.number)}
+ }
+ return {active,advance,diagnostic,history,delay,offer,checkRuntime,status:relay.status,
   async add(packet){
    check(active()&&live&&!get('recycle')&&!get('recycleApproval')&&
     !one("SELECT k FROM journal WHERE k LIKE 'withdraw/%' AND json_extract(body,'$.final')=0"),'DISABLED')

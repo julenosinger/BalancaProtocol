@@ -30,7 +30,7 @@ export class SettlementLane extends DurableObject{
   try{
    await this.schedule(90000)
    await this.core.advance()
-   if(this.env.EVIDENCE)await this.env.EVIDENCE.put('latest',JSON.stringify(this.core.diagnostic()))
+   // SQLite is authoritative. No external store receives signed packets.
   }finally{
    this.working=false
    const delay=this.core.delay()
@@ -43,7 +43,16 @@ export class SettlementLane extends DurableObject{
   if(!ok(request))return new Response(null,{status:404})
   const u=new URL(request.url),path=u.pathname,m=request.method
   if(u.search)return response({},400)
-  if(m==='GET'&&path==='/diagnostic')return response(this.core.diagnostic())
+  if(m==='GET'&&path==='/diagnostic'){
+   const j=this.core.diagnostic()
+   if(this.env.MODE==='CHECK'&&this.env.PROBE==='1'){
+    if(this.checked?.expires>Date.now())return response({...j,probe:this.checked.probe})
+    this.checking??=this.core.checkRuntime().catch(e=>({error:svc.safeCode(e),code:e?.code,reason:e?.shortMessage?.slice(0,74)})).finally(()=>{this.checking=null})
+    this.checked={probe:await this.checking,expires:Date.now()+20000}
+    return response({...j,probe:this.checked.probe})
+   }
+   return response(j)
+  }
   if(m==='POST'&&path==='/start'&&this.env.MODE==='ACCEPTANCE'){
    await this.schedule(50)
    return response({scheduled:true})
