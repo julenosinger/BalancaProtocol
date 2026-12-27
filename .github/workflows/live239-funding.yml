@@ -1,0 +1,53 @@
+name: PROMMX 239 bounded funding extension
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/live239-funding.yml','automation/live239/funding.mjs']
+permissions:
+  contents: read
+jobs:
+  reads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node <<'JS'
+          const E=require('./vault/node_modules/ethers'),{createHash}=require('node:crypto')
+          const {buildSync}=require('./vault/node_modules/esbuild')
+          const {readFileSync}=require('node:fs')
+          const file='automation/live239/funding.mjs'
+          const {outputFiles:[{text:code}]}=buildSync({entryPoints:[file],format:'esm',bundle:true,platform:'browser',target:'es2022',write:false,minify:true,legalComments:'inline'})
+          const data=Buffer.from(code).toString('base64')
+          ;(async()=>{
+           const {default:app}=await import('data:text/javascript;base64,'+data)
+           const url='https://prommx-239-funding.julenosinger.workers.dev'
+           const ask=async(path,method='GET')=>app.fetch(new Request(url+path,{method}))
+           const script=await (await ask('/fund.js')).text()
+           new Function(script)
+           const source=readFileSync(file,'utf8')
+           const f=JSON.parse(source.split('const f=')[1].split('\n')[0])
+           const tx=new Function('return '+script.split('function screen')[0])()
+           let cost=0n,native=0n
+           for(let k=0;k<4;k++){
+            const t=tx(f,k)
+            if(+t.chainId!==99901||+t.nonce!==k+5||t.from!==E.getAddress(f.from)||t.to!==E.getAddress(k===3?f.usd:f.to[k]))throw Error('target')
+            if(k===3&&t.data!==new E.Interface(['function transfer(address,uint256)']).encodeFunctionData('transfer',[f.to[2],240000n]))throw Error('token')
+            cost+=BigInt(t.gas)*BigInt(t.maxFeePerGas)
+            native+=BigInt(t.value)
+           }
+           if(cost!==205000000000000n||native!==6980000000000000n||(await ask('/','POST')).status!==404)throw Error('limits')
+           console.log('FUNDING_ENVELOPES_OK',String(cost),String(native))
+           console.log('PUBLIC_MODULE','fund',createHash('sha256').update(code).digest('hex'),data.length)
+           for(let i=0;i<data.length;i+=3400)console.log('MODULE239','fund',i,data.slice(i,i+3400))
+           const check=await ask('/check')
+           console.log('FUNDING_CHECK',check.status,await check.text())
+           if(!check.ok)throw Error('preflight')
+          })().catch(e=>{console.error(e.message.slice(0,160));process.exitCode=1})
+          JS

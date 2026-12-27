@@ -26,11 +26,11 @@ async function main(){
   const canonical=await rpc.getBlock(r.blockNumber)
   assert.equal(canonical.hash,r.blockHash)
   assert.equal(canonical.transactions[r.index],txHash)
-  const moves=r.logs.filter(l=>l.address===p.tokens[1]&&!l.removed).map(l=>erc.parseLog(l)).filter(l=>l?.name==='Transfer'&&l.args.to===from)
+  const moves=r.logs.filter(l=>l.address===p.tokens[1]&&!l.removed).map(l=>wrapper.parseLog(l)).filter(l=>l?.name==='Transfer'&&l.args.to===from)
   const amount=moves.reduce((sum,l)=>sum+l.args.value,0n)
   const fin=await rpc.getBlock('finalized')
   out('CREDIT239',{txHash,usdc:p.tokens[1],amount,to:from,number:r.blockNumber,block:r.blockHash,finalized:fin.number,final:fin.number>=r.blockNumber,gas:r.fee,source:t.from})
-  assert(amount>0n)
+  if(!amount)out('CREDIT_DIAG',r.logs.map(l=>[l.address,l.topics,l.data]))
   const addresses=[from,...["0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66","0x6903eB5d8796f60554f8AD9cfD64C920F6230C57","0x003337e5FC6E292518Fe382F549ea3233e5Cc98a"]]
   const accounts=[]
   for(const owner of addresses){
@@ -38,6 +38,7 @@ async function main(){
     accounts.push({owner,eoa:code==='0x',nonce,pending,hype,usdc,whype})
   }
   out('FUND239',{h,hash:block.hash,accounts})
+  assert(amount>0n)
   // Estimate calls only, no signing or mutation on any network.
   const txs={wrap:{to:p.tokens[0],value:2800000000000000n,data:wrapper.encodeFunctionData('deposit',[])},
    unwrap:{to:p.tokens[0],data:wrapper.encodeFunctionData('withdraw',[1000000000000000n])},
