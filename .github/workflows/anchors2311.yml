@@ -1,0 +1,55 @@
+name: PROMMX 2311 finality and canonical receipt follow-up
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['.github/workflows/anchors2311.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17997001719'
+          run-id: '52162638413'
+          path: ${{ runner.temp }}/economics
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17998062956'
+          run-id: '52166688673'
+          path: ${{ runner.temp }}/inclusion
+          merge-multiple: true
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          sleep 120
+          node automation/live2311/final-ledger.cjs "$RUNNER_TEMP/economics/economics2311.json"
+          node <<'NODE'
+          const a=require('node:assert/strict')
+          const old=require(process.env.RUNNER_TEMP+'/inclusion/final-ledger.json')
+          const next=require('./final-ledger.json')
+          a.equal(old.chain,next.chain)
+          a(next.includedBlock>=old.includedBlock)
+          a(next.finalized.number>=old.finalized.number)
+          for(const i of old.changes){
+            const row=next.changes.find(x=>x.nonce===i.nonce)
+            a(row)
+            for(const key of ['hash','block','blockHash','spent','received','poolFee','gas','cost','fee'])a.equal(row[key],i[key])
+          }
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2311-anchors
+          path: final-ledger.json
+          if-no-files-found: error
