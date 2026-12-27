@@ -73,6 +73,18 @@ jobs:
       - name: Same timestamp liquidity browser, no real wallet or proofs
         if: success() || failure()
         run: node automation/live2311/immediate2311a.browser.cjs | tee "$RUNNER_TEMP/immediate.log"
+      - name: Repeat immediate bilateral liquidity and redemptions at the B origin
+        if: success() || failure()
+        run: |
+          sed -e 's/prommx-2311a-preview/prommx-2311b-preview/g' -e 's/LP2311A SYNTHETIC/LP2311B SYNTHETIC/g' automation/live2311/immediate2311a.browser.cjs > automation/live2311/immediate2311b.browser.cjs
+          node automation/live2311/immediate2311b.browser.cjs immediate2311b | tee "$RUNNER_TEMP/immediate-b.log"
+      - name: Original A renewal scenario using its own build origin
+        if: success() || failure()
+        run: |
+          export PROMMX_PARALLEL2311A=99901
+          PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/heritage.mjs"
+          node automation/live2311/renewal.browser.cjs "$RUNNER_TEMP/heritage.mjs" | tee "$RUNNER_TEMP/heritage.log"
       - name: Verify browser build without deployment
         if: success() || failure()
         run: |
@@ -161,8 +173,8 @@ jobs:
           cp -r reports/prommx-2311b/. "$root/docs/"
           mkdir -p "$root/workflows"
           cp .github/workflows/*2311b.yml "$root/workflows/"
-          git archive HEAD automation/live2311 automation/v5 automation/test/executor2311a.test.cjs vault index.html monitor.js dashboard.css worker/parallel2311b.mjs worker/build.cjs worker/pool-proofs2311a.cjs .github/workflows/*2311b.yml | tar -x -C "$root/source"
-          for path in cycles2311b lp2311-synthetic immediate2311a final-ledger.json approval-reads.json "$RUNNER_TEMP"/{immediate.log,checks239,creation-read.json,demo-only.json,cycles.log,foundry.log,node.log,participation.log,static.log,visual.log}; do
+          git archive HEAD automation/operational19.cjs automation/live2311 automation/v5 automation/test/executor2311a.test.cjs vault index.html monitor.js dashboard.css worker/parallel2311b.mjs worker/build.cjs worker/pool-proofs2311a.cjs .github/workflows/*2311b.yml | tar -x -C "$root/source"
+          for path in cycles2311b cycles2311a lp2311-synthetic immediate2311a immediate2311b final-ledger.json approval-reads.json "$RUNNER_TEMP"/{immediate.log,immediate-b.log,heritage.log,checks239,creation-read.json,demo-only.json,cycles.log,foundry.log,node.log,participation.log,static.log,visual.log}; do
             if test -e "$path"; then cp -r "$path" "$root/validation/"; else echo "Missing $path" >> "$root/INCOMPLETE.txt"; fi
           done
           for m in candidate.mjs index.mjs policy2311a.mjs; do
@@ -382,7 +394,7 @@ jobs:
             'invariant_calls':sum(map(int,re.findall(r'\[PASS\] invariant.*?calls: (\d+)',solidity))),
             'visual':read('visual.log').strip(),'cycles':read('cycles.log').splitlines(),
             'historical':re.findall(r'^(?:PASS|FAIL)_239.*',read('legacy.log'),re.M),
-            'permissionless_browser':read('immediate.log').strip(),
+            'permissionless_browser':read('immediate.log').strip(),'permissionless_b':read('immediate-b.log').strip(),
             'served_sha256':read('published.sha256').splitlines(),
             'adapter':re.findall(r'^ADAPTER2311.*',read('read-adapter.log'),re.M),
             'soak':[line for line in read('soak.log').splitlines() if line.startswith('SOAK2311B')],

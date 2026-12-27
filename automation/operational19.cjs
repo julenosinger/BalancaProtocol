@@ -9,6 +9,12 @@ function assess(view,now=Date.now()){
    view.hyper!==(view.key==='testnet'?998:999)||view.index!==(view.key==='testnet'?135:159)){
   stop('UNVERIFIED_DEPLOYMENT');return out
  }
+ // V5 projections can omit legacy maintenance fields. Unknown is never zero.
+ const uint=v=>typeof v==='bigint'&&v>=0n||Number.isSafeInteger(v)&&v>=0||
+  typeof v==='string'&&/^(?:[0-9]{1,78}|0x[0-9a-fA-F]{1,64})$/.test(v)
+ if(!uint(g.pending)||!uint(g.firstAt)||!uint(g.operator)){
+  stop('UNVERIFIED_MAINTENANCE_STATE');out.next='OBSERVE';return out
+ }
  if(view.controls?.emergency!==false)stop('EMERGENCY_OR_UNKNOWN')
  if(view.controls?.breaker!=='CLOSED')stop('BREAKER_OR_UNKNOWN')
  if(m.historical||m.stamp>now+2000||now-m.stamp>=15000)stop('STALE_HEAD')

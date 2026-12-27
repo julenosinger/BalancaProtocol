@@ -12,7 +12,9 @@ async function walletGas(ctx,tx,previous=null){
  const {c,providers}=ctx
  if(dynamic){
   if(adaptive(ctx))check(providers.length===2&&providers[0]!==providers[1],'GAS_RPC')
-  const g=await Gas.quote({previous,chain:c.chain,rpc:providers.map(p=>(m,args)=>p.send(m,args)),tx,
+  const g=await Gas.quote({previous,chain:c.chain,rpc:providers.map(p=>async(m,args)=>{
+   try{return await p.send(m,args)}catch{throw Error('GAS_RPC')}
+  }),tx,
    capUnits:c.approvalGasCap,capPrice:c.approvalPriceCap,
    capWei:adaptive(ctx)?BigInt(c.approvalGasCap)*BigInt(c.approvalPriceCap):null})
   return {g,limit:BigInt(g.limit),cost:BigInt(g.ceiling),envelope:Gas.apply(tx,g)}

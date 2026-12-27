@@ -1,7 +1,7 @@
 'use strict'
-// Public GETs only. With --published, request the named 2311A preview itself.
+// Public GETs only. With --published, request the named 2311B preview itself.
 // Default mode runs the actual local build against the unmodified public
-// 2311 read APIs. This is not a measurement of a deployed 2311A Worker.
+// 2311 read APIs. This is not a measurement of a deployed 2311B Worker.
 const {chromium}=require('playwright')
 const fs=require('node:fs'),{pathToFileURL}=require('node:url')
 const c=require('../live239/release.json'),p=require('../live239/acceptance.json')
@@ -77,7 +77,7 @@ async function measure(){
     },value).catch(()=>({ok:false,reason:'CONTEXT'})):{ok:false,reason:'NAVIGATION'}
     if(q.ok&&latest<=Date.now()){q.ok=false;q.reason='STALE'}
     quotes.push({i,width,k,value,reused:k>0&&before===fees.length,...q})
-    console.log('READ2311A',JSON.stringify(quotes.at(-1)))
+    console.log('READ2311B',JSON.stringify(quotes.at(-1)))
     await delay(420)
    }
    const b=loaded?await page.evaluate(async({rpc,tokens,owner})=>{
@@ -100,13 +100,13 @@ async function measure(){
   const stats={scope:direct?'PUBLISHED':'LOCAL_UI_REAL_2311_GET',all:summary(quotes),first:summary(quotes.filter(x=>x.k===0)),reused:summary(quotes.filter(x=>x.reused)),balances:summary(balances),
    bySource:Object.fromEntries([...new Set(publicReads.map(x=>x.path))].map(path=>[path,summary(publicReads.filter(x=>x.path===path).map(x=>({ok:x.status===200,ms:x.received})))])),
    feeReads:fees.length,feeErrors:fees.filter(r=>r.status!==200).length,errors:errors.length}
-  console.log('SUMMARY2311A',JSON.stringify(stats))
-  console.log('SOURCES2311A',JSON.stringify(publicReads.reduce((a,x)=>{
+  console.log('SUMMARY2311B',JSON.stringify(stats))
+  console.log('SOURCES2311B',JSON.stringify(publicReads.reduce((a,x)=>{
    const k=[x.path,x.status,x.source].join(' ')
    a[k]=(a[k]||0)+1
    return a
   },{})))
-  console.log('ERRORS2311A',JSON.stringify(fees.filter(r=>r.status!==200)))
+  console.log('ERRORS2311B',JSON.stringify(fees.filter(r=>r.status!==200)))
   fs.writeFileSync('read-metrics.json',JSON.stringify({stats,quotes,balances,fees,publicReads,errors},null,2))
   if(quotes.length!==5*count||!stats.all.ok||errors.length)process.exitCode=1
  }

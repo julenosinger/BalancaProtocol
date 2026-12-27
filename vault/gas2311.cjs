@@ -39,10 +39,7 @@ async function quote({chain,rpc,tx,capWei=null,capPrice=null,capUnits=null,previ
   /^0x(?:[0-9a-f]{2})*$/i.test(tx.data??'0x')&&(tx.chainId==null||BigInt(tx.chainId)===BigInt(chain)),'GAS_TX')
  // Ignore an earlier offer's envelope. Fees are re-derived for the same call.
  const call=Object.fromEntries(['from','to','value','data','nonce','accessList'].filter(k=>tx[k]!=null).map(k=>[k,tx[k]]))
- const rows=await Promise.all(rpc.map(r=>sample(chain,r,call))).catch(e=>{
-  if(/^GAS_/.test(e?.message))throw e
-  throw Error('GAS_RPC')
- })
+ const rows=await Promise.all(rpc.map(r=>sample(chain,r,call)))
  const [a,b]=rows,[low,high]=a.head.n<b.head.n?[a,b]:[b,a]
  check(high.head.n-low.head.n<=8n,'GAS_HEAD')
  const common=await Promise.all(rpc.map(async read=>block(await read('eth_getBlockByNumber',[hex(low.head.n),false]))))

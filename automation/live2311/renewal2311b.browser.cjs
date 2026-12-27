@@ -28,7 +28,8 @@ function fixture(n){
  return {fees,live,pool}
 }
 async function test(app,browser,width){
- const page=await browser.newPage({viewport:{width,height:930}})
+ const context=await browser.newContext({viewport:{width,height:930}})
+ const page=await context.newPage()
  const errors=[],traces=[],requests=[]
  let count=0,outage=false,late=false
  const save=async label=>page.locator('#deskSwapPreview').screenshot({path:out+'/'+width+'-'+label+'.png',animations:'disabled'})
@@ -136,6 +137,33 @@ async function test(app,browser,width){
   a.equal((await snapshot()).output,first.output)
   a.deepEqual((await snapshot()).attempts,[]);a.deepEqual(errors,[])
   a(requests.some(x=>x.code!==200))
+  // Hold the same account lock in a second tab. Chromium arbitrates the lock.
+  const other=await context.newPage()
+  await other.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Read-only second tab</title>'}))
+  await other.goto(origin+'/')
+  const lockName=['prommx239',c.chain,c.router,edited.user].join('/')
+  await other.evaluate(name=>new Promise(resolve=>{
+   navigator.locks.request(name,()=>new Promise(release=>{window.release=release;resolve(true)}))
+  }),lockName)
+  await page.bringToFront()
+  await ready()
+  await page.evaluate(name=>{
+   const original=navigator.locks.request.bind(navigator.locks)
+   navigator.locks.request=(key,options,fn)=>key!==name?original(key,options,fn):
+    original(key,options,lock=>{
+     window.lockResult={acquired:!!lock,exclusive:!!options.ifAvailable}
+     return fn(lock)
+    })
+   document.getElementById('deskReview').click()
+  },lockName)
+  await page.waitForFunction(()=>!!window.lockResult,null,{timeout:4000})
+  a.deepEqual(await page.evaluate(()=>window.lockResult),{acquired:false,exclusive:true})
+  a.deepEqual((await snapshot()).attempts,[])
+  a.equal(await page.evaluate(key=>localStorage.getItem(key),lockName),null)
+  await other.evaluate(()=>window.release())
+  await other.close()
+  if(await page.isVisible('#txReview'))await page.click('#txCancel')
+  console.log('CROSS_TAB_PASS',width)
   await page.evaluate(()=>document.getElementById('riskTab').click())
   await page.evaluate(()=>document.getElementById('homeTab').click())
   await ready()
@@ -153,7 +181,7 @@ async function test(app,browser,width){
   throw e
  }finally{
   fs.writeFileSync(out+'/'+width+'.json',JSON.stringify({synthetic:true,errors,traces,requests}))
-  await page.close()
+  await context.close()
  }
 }
 ;(async()=>{

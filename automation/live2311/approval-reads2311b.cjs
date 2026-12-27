@@ -3,7 +3,7 @@
 const {writeFileSync}=require('node:fs')
 const c=require('../live239/release.json'),Gas=require('../../vault/gas2311.cjs')
 const {predict,erc}=require('../../vault/intent239.cjs')
-const owner='0x6903eB5d8796f60554f8AD9cfD64C920F6230C57'
+const owner='0x003337e5FC6E292518Fe382F549ea3233e5Cc98a'
 const spender=predict(c.router,c.implementation,owner)
 const tx={from:owner,to:c.tokens[0],data:erc.encodeFunctionData('approve',[spender,10n**15n])}
 const rpc=c.rpc.map(url=>async(method,params)=>{
