@@ -167,7 +167,7 @@ function mount(checkQuote){
  $('marketRefresh').onclick=$('quickRefresh').onclick=()=>projection||waiting?window.dispatchEvent(new Event('balanca-refresh-data')):current||$('forgeManifest').files.length?$('forgeVerify').click():settings()
  $('earlierEvents').onclick=()=>$('nextEvents').click()
  function resetQuote(){
-  clearTimeout(quoteTimer);requestId++
+  clearTimeout(quoteTimer);clearTimeout(expiry2311);requestId++
   projection=current=archive=null;waiting=''
   $('deskAmount').value=''
   $('forgeSize').value=''
@@ -362,10 +362,40 @@ function mount(checkQuote){
  function preview(){
   const id=++requestId,s=current
   clearTimeout(quoteTimer)
+  clearTimeout(expiry2311)
+  if($('deskReceive').dataset?.frameOnly)delete $('deskReceive').dataset.frameOnly
   if(projection)return indicate()
   $('deskReceive').removeAttribute('title')
   breakdown()
-  if(!s){put('liveQuoteStatus','Load a verified market to quote.');return}
+  if(!s){
+   put('liveQuoteStatus','Load a verified market to quote.')
+   // The default side before projection is pay WHYPE. Never infer that a
+   // pre-projection buy input (receive WHYPE) is a USDC spending limit.
+   if(typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311&&!buy){
+    const raw=$('deskAmount').value.trim().replace(',','.')
+    const same=()=>requestId===id&&!projection&&!current&&!buy&&!document.hidden&&
+     $('netSelect').value==='mainnet'&&location.search==='?v5=99901'&&location.hash==='#mainnet/overview'&&
+     $('deskAmount').value.trim().replace(',','.')===raw
+    if(same()&&/^\d+(?:\.\d{1,18})?$/.test(raw)&&raw.length<=70){
+     const pt=document.documentElement.lang==='pt-BR'
+     const out=$('deskReceive')
+     put('liveQuoteStatus',pt?'Consultando o V5…':'Reading V5…')
+     require('./intent-route239.cjs').firstSale(raw).then(v=>{
+      if(!same()||!v||v.until<=Date.now()+500)return
+      out.dataset.frameOnly='true'
+      put('deskReceive',display(v.value,6,6))
+      put('liveQuoteStatus',(pt?'Estimativa V5 · conferindo livro e risco · executor incluído ':'V5 estimate · checking depth and risk · executor included ')+formatUnits(v.fee,18)+' WHYPE')
+      expiry2311=setTimeout(()=>{
+       if(id!==requestId||out.dataset.frameOnly!=='true')return
+       delete out.dataset.frameOnly
+       put('deskReceive',dash)
+       put('liveQuoteStatus',pt?'Estimativa vencida':'Estimate expired')
+      },v.until-Date.now()-500)
+     }).catch(()=>{if(same())put('liveQuoteStatus',pt?'Aguardando dados verificados':'Waiting for verified market data')})
+    }
+   }
+   return
+  }
   const text=$('deskAmount').value.trim().replace(',','.')
   if(!text){put('liveQuoteStatus','Enter the base amount to preview.');return}
   if(!/^\d+(?:\.\d+)?$/.test(text)||text.length>70){put('liveQuoteStatus','Enter a positive decimal amount.');return}

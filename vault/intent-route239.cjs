@@ -106,6 +106,14 @@ function display(x,input,buy,redraw,pt=false){
  }
  return {size,pool,book,difference,costs,label:costs.feeText,until:prices.until}
 }
+// Indicative only. Neither the order builder nor the wallet receives this
+// result. The full book, external floor, risk and consent checks still run.
+async function firstSale(raw){
+ const c=available(99901)
+ if(!parallel||!c||globalThis.location?.origin!==c.origin)return null
+ const a=await pricing(c)
+ return require('./sale2311.cjs').indicative(raw,a,Date.now())
+}
 function available(chain){return releases[chain]}
 function diagnostic({chain,view,order,owner,valid,ui,pt}){
  const t=(en,br)=>pt?br:en
@@ -363,4 +371,4 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
   box.append(line)
  }
 }
-module.exports={anticipate,display,available,diagnostic,route,activity,prepare,history}
+module.exports={anticipate,display,firstSale,available,diagnostic,route,activity,prepare,history}
