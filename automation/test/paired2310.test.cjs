@@ -86,3 +86,25 @@ test('2310 simultaneous wallet reads only coalesce within one pinned scope',asyn
  await O.wallet({...s},'base',treasury);a.equal(calls,8)
  await a.rejects(P.verify(s,treasury,{from:treasury,amm:c.amm,reserves:'1/1'}),/Reserve change/)
 })
+
+for(const kind of ['deposit','withdraw'])test('2310 '+kind+' recovery from lost hash checks exact transfer and capital event',async()=>{
+ const L=require('../../vault/operation-log.cjs')
+ const qty=1000n,token=c.tokens[0],hash='0x'+'4'.repeat(64),blockHash='0x'+'7'.repeat(64),blockNumber='0x5'
+ const data=O.abi.encodeFunctionData(kind,kind==='deposit'?[token,qty]:[token,qty,false])
+ const row={chain:c.chain,version:5,kind,nonce:'0x1',revision:'9',amm:c.amm,tx:{to:c.amm,from:treasury,value:'0x0',data},hash:null}
+ const tx={...row.tx,hash,input:data,nonce:'0x1',chainId:'0x'+c.chain.toString(16),blockNumber,blockHash}
+ const event=(address,log)=>({address,...log,transactionHash:hash,blockHash})
+ const parties=kind==='deposit'?[treasury,c.amm]:[c.amm,treasury]
+ const cap=event(c.amm,O.abi.encodeEventLog('Capital',[token,10n,[qty,0n,0n,0n]]))
+ const paid=event(token,O.wrapper.encodeEventLog('Transfer',[...parties,qty]))
+ const receipt={...tx,transactionHash:hash,status:'0x1',logs:[cap,paid]}
+ const rpc={eth_chainId:tx.chainId,eth_getTransactionByHash:tx,eth_getTransactionReceipt:receipt,
+  eth_getBlockByNumber:{number:blockNumber,hash:blockHash,timestamp:'0x456'}}
+ const raw=async k=>rpc[k]
+ const result=await L.receipt(raw,row,hash)
+ a(result.included&&result.finalized);a.equal(result.reserveTransfer.amount,'1000')
+ for(const logs of [[cap],[cap,paid,paid],[cap,event(token,O.wrapper.encodeEventLog('Transfer',[...parties,qty-1n]))]]){
+  receipt.logs=logs
+  await a.rejects(L.receipt(raw,row,hash),/reserve transfer/)
+ }
+})

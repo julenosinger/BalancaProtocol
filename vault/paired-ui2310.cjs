@@ -2,7 +2,7 @@
 const O=require('./operations.cjs'),P=require('./paired2310.cjs')
 const $=id=>document.getElementById(id)
 const name=k=>k==='base'?'Base':'Quote'
-const el=(k,a='')=>$('capital'+name(k)+a)
+const el=(k,a='')=>k==='base'&&!a?$('lpAmount'):$('capital'+name(k)+a)
 const fields=['base','quote']
 const label=(k,n)=>P.fmt(k,n)+' '+P.token[k]
 function mount({state,calculate,put,pairs,t}){
@@ -15,6 +15,15 @@ function mount({state,calculate,put,pairs,t}){
   toggle(false)
  }
  function toggle(show){
+  const base=el('base')
+  if(show&&base.parentNode!==$('capitalBaseSlot')){
+   $('capitalBaseSlot').append(base)
+   base.setAttribute('aria-describedby','capitalBaseBalance capitalHint')
+  }else if(!show&&base.parentNode===$('capitalBaseSlot')){
+   $('lpMax').before(base)
+   base.readOnly=false
+   base.removeAttribute('aria-describedby')
+  }
   $('capitalPair').hidden=!show
   $('capitalSingle').hidden=show
   $('lpForm').toggleAttribute('data-pair',show)
@@ -22,7 +31,8 @@ function mount({state,calculate,put,pairs,t}){
  }
  for(const k of fields){
   el(k).oninput=()=>{
-   if(!active()||first||ticket||state().busy)return
+   if(!active()){if(k==='base')calculate();return}
+   if(first||ticket||state().busy)return
    lead=k;limited='';finished=false;calculate()
   }
   el(k,'Max').onclick=()=>{
@@ -41,7 +51,7 @@ function mount({state,calculate,put,pairs,t}){
   if(!on)return false
   const {s,wallets:w,snap,from,busy,checking,pending}=state()
   const pool=from?s:snap
-  const ready=P.valid(pool),ratio=ready&&!!pool.base.reserves&&!!pool.quote.reserves
+  const ready=P.valid(pool)&&(!first||s?.b?.height>=Number(first.block)),ratio=ready&&!!pool.base.reserves&&!!pool.quote.reserves
   const k=side(),b=$('lpSubmit'),p=$('capitalHint')
   $('lpToken').value=k
   b.disabled=true
@@ -120,7 +130,7 @@ function mount({state,calculate,put,pairs,t}){
   put('lpNative',s?.native!=null?t('Balance ','Saldo ')+O.fmt(s.native)+' HYPE':'—')
   $('lpWrap').disabled=busy||checking||$('lpWrapPanel').hidden
   $('lpUnwrap').disabled=$('lpWrap').disabled||!w?.base.balance
-  $('lpAmount').value=values?P.fmt(k,values[k]):''
+  put('lpRate',obs.price>0n?O.fmt(obs.price)+' USDC / WHYPE · '+obs.source:'—')
   put('lpHint',!from?t('Connect the Treasury wallet to deposit.','Conecte a Treasury para depositar.'):
    pending?t('Resolve the pending transaction in Activity.','Confira a transação pendente em Activity.'):
    !values?t('Edit either amount to calculate its pair.','Edite qualquer valor para calcular o par.'):
@@ -142,11 +152,18 @@ function mount({state,calculate,put,pairs,t}){
   return job
  }
  function sent(row,request){
-  if(request!==job||!request||row.kind!=='deposit')return
-  ticket={...job,hash:row.hash,data:row.tx.data,qty:job.values[job.side]}
+  if(request!==job||!request||row?.kind!=='deposit'||row.chain!==99901||row.tx.from!==request.from||row.amm!==request.amm)return
+  ticket={...job,nonce:row.nonce,hash:row.hash,data:row.tx.data,qty:job.values[job.side]}
+ }
+ function reject(request){
+  if(job===request&&!ticket?.hash)ticket=null
+ }
+ function lost(row){
+  if(row.hash&&row.hash===first?.hash){reset();$('lpToken').value='base';$('lpAmount').value=''}
  }
  function included(row){
-  if(!active()||!ticket||row.hash!==ticket.hash)return false
+  if(!active()||!ticket||row.nonce!==ticket.nonce||ticket.hash&&row.hash!==ticket.hash)return false
+  if(!ticket.hash&&row.tx?.data===ticket.data&&row.tx.from===ticket.from&&row.amm===ticket.amm)ticket.hash=row.hash
   if(row.included&&row.reverted){ticket=null;return false}
   if(!P.receiptMatches(row,ticket))return false
   if(ticket.step===1){first=row;values=ticket.values;limited=''}
@@ -155,6 +172,6 @@ function mount({state,calculate,put,pairs,t}){
   $('lpToken').value=side()
   return true
  }
- return {draw,active,reset,side,start,sent,included,current:req=>req===job&&active(),focus:()=>el('base').focus()}
+ return {draw,active,reset,side,start,sent,included,reject,lost,current:req=>req===job&&active(),focus:()=>el('base').focus()}
 }
 module.exports={mount}

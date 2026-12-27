@@ -123,7 +123,7 @@ async function receipt(raw,row,hash=row.hash){
  if(!reverted&&row.version===5&&row.chain===99901&&['withdraw','deposit'].includes(row.kind)){
   const [token,qty]=abi.decodeFunctionData(row.kind,row.tx.data)
   const [source,target]=row.kind==='deposit'?[row.tx.from,row.amm]:[row.amm,row.tx.from]
-  const paid=r.logs.filter(l=>same(l.address,token)&&!l.removed&&same(l.transactionHash,row.hash)&&same(l.blockHash,r.blockHash))
+  const paid=r.logs.filter(l=>same(l.address,token)&&!l.removed&&same(l.transactionHash,hash)&&same(l.blockHash,r.blockHash))
    .map(l=>wrapper.parseLog(l)).filter(e=>e?.name==='Transfer'&&same(e.args[0],source)&&same(e.args[1],target)&&e.args[2]===qty)
   ensure(paid.length===1&&same(row.tx.to,row.amm),'Cannot verify the reserve transfer. Inspect Activity before signing.')
   next.reserveTransfer={token,amount:String(qty)}

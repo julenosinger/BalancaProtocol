@@ -425,7 +425,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
  $('lpClose').onclick=()=>{showForm(null);$('lpAdd').focus()}
  $('lpConnect').onclick=()=>$($('accountMenu').classList.contains('wrong')?'switchChain':'connect').click()
  $('lpToken').onchange=()=>{w=null;$('lpAmount').value='';calculate();poll(true)}
- $('lpAmount').oninput=calculate
+ // The same amount control serves single-token operations and WHYPE in the pair.
  $('lpMethod').onchange=()=>{
   if(mainPair()){
    paired.reset();$('lpToken').value='base';$('lpAmount').value='';w=wallets?.base||null
@@ -451,13 +451,13 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    const current=j.list().find(r=>r.nonce===row.nonce)
    if(!current||current.finalized||id!==run||account!==from)return
    const check=await L.receipt(ChainRegistry.rpc(c,controller.signal),current,hash).catch(e=>{
-    if(current.included&&/reorg|Block changed|Inconsistent receipt/.test(e.message))j.put({...current,included:false,finalized:false})
+    if(current.included&&/reorg|Block changed|Inconsistent receipt/.test(e.message)){paired.lost(current);j.put({...current,included:false,finalized:false})}
     throw e
    })
    if(id!==run)return
    j.put(check);history()
    if(paired.active()&&check.included&&check.reverted)paired.included(check)
-   if(current.included&&!check.included){wallets=null;notice='Inclusion lost · recover the receipt before signing.';dirty=true;w=null}
+   if(current.included&&!check.included){paired.lost(current);wallets=null;notice='Inclusion lost · recover the receipt before signing.';dirty=true;w=null}
    if(!current.included&&check.included){
     if(!check.reverted){
      if(check.kind==='swap'||check.kind==='approve')cancelQuote(true)
@@ -478,7 +478,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
       $('lpToken').value=side()==='base'?'quote':'base'
       $('lpMethod').value='single'
      }
-     if(['withdraw','deposit'].includes(check.kind))$('lpAmount').value=''
+     if(['withdraw','deposit'].includes(check.kind)&&!paired.active())$('lpAmount').value=''
      wallets=w=null;lastPoll=0;dirty=check.kind!=='approve'
      window.dispatchEvent(new Event('balanca-refresh-data'))
     }
@@ -835,7 +835,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     ensure(action&&side()==='base'&&$('lpWrapPanel').open,'Open the separate wrap form.')
     plan=await O[mode](fresh,account,O.amount($(mode==='wrap'?'lpWrapAmount':'lpUnwrapAmount').value,18))
    }else if(['deposit','withdraw','approve'].includes(mode)){
-    const n=O.amount($('lpAmount').value,fresh[side()].dp)
+    const n=O.amount($(depositReview?.side==='quote'?'capitalQuote':'lpAmount').value,fresh[side()].dp)
     if(depositReview){
      const q=depositReview
      ensure(paired.current(q)&&q.side===side()&&n===q.values[q.side]&&action==='deposit','Pair changed.')
@@ -876,6 +876,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     flow.note('inclusionAt'+stage,x.inclusion)
    }
    const handoff=(provider,payload)=>{
+    if(depositReview&&p.kind==='deposit')paired.sent(j.pending(),depositReview)
     if(v5){
      flow.move('WALLET_CONFIRMATION')
      flow.note('confirmToProvider',performance.now()-confirmAt)
@@ -990,6 +991,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      return L.dispatch({s:fresh,p,provider,log:j,valid:safe,handoff,checkpoint})
     })
    }
+   if(depositReview)paired.sent(row,depositReview)
    if(!valid()){TxReview.finish('Submitted · check Activity on the original network.');return}
    if(v5){
     flow.move(row.kind==='approve'?'APPROVAL_PENDING':'SWAP_PENDING')
@@ -998,7 +1000,6 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      lease:row.kind==='approve'&&atomicQuote?.proof?{order:{deadline:atomicQuote.proof.order.deadline},expires:atomicQuote.proof.expires}:null,
      reset:row.kind==='approve'&&O.erc.decodeFunctionData('approve',row.tx.data)[1]===0n}
    }
-   if(depositReview)paired.sent(row,depositReview)
    history();put(target,'Transaction pending · '+row.hash)
    let result
    for(let i=0;i<4&&valid();i++){
@@ -1018,6 +1019,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    }
    TxReview.finish(text,!!result?.reverted)
   }catch(e){
+   if(depositReview&&Number(e.code)===4001)paired.reject(depositReview)
    if(v5&&valid()&&!waiting)flow.move('FAILED')
    if(started)TxReview.failure(swap&&e.revertData?Error(Swap.readable(e)):e)
    if(valid()){
