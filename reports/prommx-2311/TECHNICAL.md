@@ -4,23 +4,23 @@
 
 O código parte de 8eeab8deebdcdbc98313e0864af6bb4fe9e04cf8 na branch feature/prommx-2.3.10-liquidity-swap-optimization. A última referência publicada informada foi 83dd983bc100b6064ded06291a7297933f27a78f. A reprodução do bundle a partir do código de referência confirmou o SHA-256 público da 2.3.10. A 2.3.9 continua em 291a4b11dbf1f0cf8f474b04deb93fc16c4eeb5f. O snapshot público está em [protected.json](protected.json). O procedimento [RECOVERY.md](RECOVERY.md) não exige nenhuma mudança administrativa nos serviços anteriores.
 
-A [compilação independente](https://github.com/julenosinger/BalancaProtocol/actions/runs/52162286222) e a [suíte integrada](https://github.com/julenosinger/BalancaProtocol/actions/runs/52162638429) produziram o mesmo módulo público. O último ajuste em 904a8d3aaf182bf4042932620d58657b29b8c990 afeta validações auxiliares, tratamento de erros e espaçamento das leituras de testes. O SHA-256 de candidate.mjs é 7b2024d34fa1a497e19b299f73f6b0f75e4982e2f5b0ec438729c667a11bf30c. O do ponto de entrada é 4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3. A construção usa npm ci, Node 24, Foundry v1.11.0 e Solidity 0.8.30. Os arquivos de workflow versionam a sequência exata.
+A [compilação independente](https://github.com/julenosinger/BalancaProtocol/actions/runs/52164373140) e a [suíte integrada](https://github.com/julenosinger/BalancaProtocol/actions/runs/52164373139) produziram o mesmo módulo público. O ajuste em bd62734dad7a3ab1699ab17225c005e85dc6678b antecipa a estimativa de venda enquanto o livro externo é conferido. A estimativa não alimenta uma assinatura. O SHA-256 de candidate.mjs é b8644ae76e2c15662512fabe81ce2fd8ed9b483a4e8f3ff8c3eda4758b9b6d24. O do ponto de entrada é 4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3. A construção usa npm ci, Node 24, Foundry v1.11.0 e Solidity 0.8.30. Os arquivos de workflow versionam a sequência exata.
 
 ## Resultados
 
 | Critério | Referência | Suíte integrada |
 |---|---:|---:|
-| Node | 1.299 | 1.342 aprovados, 0 ignorados |
+| Node | 1.299 | 1.344 aprovados, 0 ignorados |
 | Foundry | 147 | 153 V5 e 12 de participação |
 | Exemplos de fuzz | 2.048 | 2.560 |
 | Chamadas de invariantes | 4.096 | 6.144 |
 | Comparação binária das capturas históricas | 60 | 60 idênticas |
 
-A execução ampliada [dos contratos LP](https://github.com/julenosinger/BalancaProtocol/actions/runs/52162286182) usou ainda dois testes de 512 exemplos e uma invariante de 128 × 48 chamadas sem reversão. Não somar como testes distintos dos já listados. A verificação estática passou para 42 arquivos, com análise de tipos de cinco módulos. O replay V4 consultou o bloco 37512000. As comparações históricas não certificam por si sós a nova tela.
+A execução ampliada [dos contratos LP](https://github.com/julenosinger/BalancaProtocol/actions/runs/52162286182) usou ainda dois testes de 512 exemplos e uma invariante de 128 × 48 chamadas sem reversão. Não somar como testes distintos dos já listados. A verificação estática passou para 49 arquivos, com análise de tipos de cinco módulos. O replay V4 consultou o bloco 37512000. As comparações históricas não certificam por si sós a nova tela.
 
 O navegador de teste LP executou cancelamento, duas aprovações exatas, depósito, carência, retirada de 50%, crédito de taxas e Activity em ambiente simulado. As imagens sintéticas são identificadas no pacote. As provas do novo domínio ainda dependem de perfis reais. A validação de leituras e carteiras disponíveis no GitHub não substitui uma assinatura em extensão nem comprova liquidação.
 
-A [baseline reexecutada](https://github.com/julenosinger/BalancaProtocol/actions/runs/52159857377) teve um timeout de 70 segundos no teste histórico markets238 enquanto esperava o indicador de pausa da Testnet. O caso margin237 passou. A execução integrada final 52162638429 passou nos nove cenários históricos, incluindo markets238 e fee-proof, sem mudanças nas asserções. Houve também uma divergência transitória do preço efetivo entre fontes na etapa seis de fee-proof em uma execução intermediária. O teste protege a validação de recibos e permanece intacto. Uma [execução anterior dos mesmos nove testes](https://github.com/julenosinger/BalancaProtocol/actions/runs/52160981561/job/161293605049) passou integralmente. Os erros de compilação do acumulador de invariantes, tipagem do modelo e ordem do script de revisão foram corrigidos sem remover asserções.
+A [baseline reexecutada](https://github.com/julenosinger/BalancaProtocol/actions/runs/52159857377) teve um timeout de 70 segundos no teste histórico markets238 enquanto esperava o indicador de pausa da Testnet. O caso margin237 passou. Houve também uma divergência transitória do preço efetivo entre fontes na etapa seis de fee-proof em uma execução intermediária. O teste protege a validação de recibos e permanece intacto. Uma [execução anterior dos mesmos nove testes](https://github.com/julenosinger/BalancaProtocol/actions/runs/52160981561/job/161293605049) passou integralmente. Os erros de compilação do acumulador de invariantes, tipagem do modelo e ordem do script de revisão foram corrigidos sem remover asserções.
 
 ## Cotações e provas
 
