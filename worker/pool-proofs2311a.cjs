@@ -141,4 +141,4 @@ async function issue(req,env,c,clock=Date.now){
  }catch{return reply({error:'POOL_PROOFS_UNAVAILABLE'},409)}
  finally{if(held.get(key)===ticket)held.delete(key)}
 }
-module.exports={serve:(req,env)=>issue(req,env,C),issue,domain,inspect}
+module.exports={serve:(req,env)=>issue(req,env,C),issue,domain,inspect,parse}

@@ -60,7 +60,7 @@ function fixture(operation='swapAtomic',buy=false){
   const req=new Request(origin+path,{method:'POST',headers:{origin,'content-type':'application/json','content-length':String(body.length)},body})
   return issue(req,env,c,clock)
  }
- return {c,q,s,challenge,health,env,calls,run}
+ return {c,q,s,challenge,health,env,calls,run,keys}
 }
 for(const [operation,buy] of [['swapAtomic',true],['swapAtomic',false],['prime',false],['reconcileAtomic',false]]){
  test('2311A synthetic independent proof round '+operation+' buy='+buy,async()=>{
@@ -107,4 +107,62 @@ test('2311A rejects mismatched key, expired observation or revoked grant after c
   a.deepEqual(await r.json(),{error:'POOL_PROOFS_UNAVAILABLE'})
   a.equal(f.calls.length,4)
  }
+})
+
+function privateRound(operation,buy=false){
+ const {coordinator,signer,profile}=require('./pool-service2311a.cjs')
+ const {sqlite}=require('../test/operation-fixture232.cjs')
+ const {sample}=require('../test/pilot-fixture23.cjs')
+ const {leases}=require('../v5/lease232.cjs')
+ const f=fixture(operation,buy),p=profile(f.c),{db,d1}=sqlite(),clock=()=>now
+ if(operation==='swapAtomic'&&!buy)f.q.minOut='60000'
+ Object.assign(f.s,{firstEvidence:E.ZeroHash,market:{time:0,depth:0},referenceTime:0,consumed:'0'})
+ const services={},inputs={}
+ const control=role=>async()=>({...f.health,role,signer:p.roles[role],begin:now-2000,generation:1,operator:E.ZeroAddress,
+  stop:false,breaker:false,finalizedGenesis:true})
+ const dependencies={config:f.c,readState:async()=>f.s,canonical:async b=>b.hash===f.s.block.hash,clock}
+ for(const [i,role] of roleNames.entries()){
+  db.prepare('INSERT INTO v5_grant VALUES(?,?,?,?,?,?,?,?,?,0,0)').run(p.planHash,p.chain,role,f.health.grant,now-2000,f.health.expires,1,E.id('final'),'0x40')
+  const input=inputs[role]={...dependencies,role,control:control(role),wallet:f.keys[i],store:leases(d1,p,role,clock),ownRead:async()=>{
+   const row=sample(p,now-(i===0?2000:i===1?0:1000),i===0)
+   row.t.account.free=row.t.external.free='11000000'
+   return row
+  }}
+  services[role]=signer(input)
+  f.env['PUBLIC_POOL_'+role.toUpperCase()]=services[role]
+ }
+ const desk=coordinator({...dependencies,role:'coordinator',control:control('coordinator'),services,wait:async()=>{}})
+ f.env.PUBLIC_POOL_2311A=desk
+ return {...f,db,desk,services,inputs}
+}
+for(const [method,buy] of [['prime',false],['swapAtomic',true],['swapAtomic',false],['reconcileAtomic',false]]){
+ test('2311A complete private round, real typed signatures on synthetic evidence and disposable SQLite '+method+' '+buy,async()=>{
+  const f=privateRound(method,buy)
+  try{
+   const packet={request:f.q,grant:f.health.grant}
+   const challenge=await f.desk.prepare2311a(packet)
+   a.equal(challenge.order.trader,f.q.trader)
+   a.equal(challenge.order.version,f.q.version)
+   const r=await f.run()
+   a.equal(r.status,200)
+   const {data}=await r.json()
+   const args=abi.decodeFunctionData(method,data)
+   a.equal(args[1].read.user,f.c.independentAccount)
+   a.equal(args[1].info.market,f.c.marketId)
+   a.equal(f.db.prepare('SELECT count(*) AS n FROM v5_lease').get().n,method==='reconcileAtomic'?2:4)
+   a.equal(f.db.prepare('SELECT count(*) AS n FROM v5_execution').get().n,0)
+  }finally{f.db.close()}
+ })
+}
+test('2311A private signers independently reject substituted observations and disabled grant',async()=>{
+ const f=privateRound('prime')
+ try{
+  const packet={request:f.q,grant:f.health.grant}
+  const challenge=await f.desk.prepare2311a(packet)
+  challenge.samples.reporter.t.external.free='100000099'
+  await a.rejects(f.services.witness.seal2311a({...packet,challenge}),/SUBSTITUTED_SOURCE/)
+  f.health.active=false
+  await a.rejects(f.services.verifier.seal2311a({...packet,challenge}),/DENIED/)
+  a.equal(f.db.prepare('SELECT count(*) AS n FROM v5_lease').get().n,0)
+ }finally{f.db.close()}
 })
