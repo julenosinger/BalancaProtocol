@@ -1,28 +1,27 @@
 {
   "chain": 99901,
   "observations": {
-    "source": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52120148629",
     "headers": {
       "b": {
-        "number": 32364127,
-        "hash": "0x44449086210fb6fee4bed48d13d86c52903d7764cfc44aff8a4117407f48cffd",
-        "time": 1798380415,
-        "base": "500300000"
+        "number": 32380789,
+        "hash": "0x44dfeeabdc751f26429345b9e47d9552b54f55739c14584a00d089fe36763d52",
+        "time": 1798383848,
+        "base": "500450000"
       },
       "final": {
-        "number": 32360884,
-        "hash": "0x8864418334f934659541270ac949e6679fc9d3769f376e359249a6fc33578933",
-        "time": 1798379833
+        "number": 32375831,
+        "hash": "0x3875fdc097a280b6a523b116893db6007527a1429427bbd11fa4ea80b382271e",
+        "time": 1798382762
       }
     },
     "expiry": {
       "chain": 99901,
-      "priorExpiry": 1798380372,
+      "priorExpiry": 1798383807,
       "expiredAtHead": true,
       "expiredAtFinal": false,
-      "finalHeight": 32360884,
-      "finalTime": 1798379833,
-      "lag": 582
+      "finalHeight": 32375831,
+      "finalTime": 1798382762,
+      "lag": 1086
     },
     "wallets": [
       {
@@ -42,7 +41,7 @@
           ]
         ],
         "trader": "0x9B852Db40afd9cA0d1c360F778e5Dbec852307C3",
-        "ms": 710
+        "ms": 326
       },
       {
         "a": "0x6903eB5d8796f60554f8AD9cfD64C920F6230C57",
@@ -61,7 +60,7 @@
           ]
         ],
         "trader": "0x60a3477443b6eE8968B360f867f6bbE260Bb4224",
-        "ms": 879
+        "ms": 634
       },
       {
         "a": "0x003337e5FC6E292518Fe382F549ea3233e5Cc98a",
@@ -80,7 +79,7 @@
           ]
         ],
         "trader": "0xc17b56183180CEDA5685e23df52c6E1c5d2BB219",
-        "ms": 1026
+        "ms": 932
       }
     ],
     "funding": [
@@ -213,31 +212,31 @@
     ],
     "prices": [
       {
-        "height": 32364223,
+        "height": 32380897,
         "buy": true,
-        "ms": 1722,
-        "book": "138411",
-        "v5": "139986",
-        "edge": "114",
-        "fee": "140",
+        "ms": 2015,
+        "book": "138939",
+        "v5": "140542",
+        "edge": "116",
+        "fee": "141",
         "min": "2000000000000000",
-        "max": "140685",
-        "poolFeeCap": "141",
-        "batch": "4549139969006142",
+        "max": "141244",
+        "poolFeeCap": "142",
+        "batch": "4531150837583921",
         "batchMax": "320000"
       },
       {
-        "height": 32364223,
+        "height": 32380897,
         "buy": false,
-        "ms": 1724,
-        "book": "138131",
-        "v5": "137936",
-        "edge": "14",
+        "ms": 2017,
+        "book": "138659",
+        "v5": "138429",
+        "edge": "16",
         "fee": "139",
-        "min": "137247",
+        "min": "137737",
         "max": "2000000000000000",
         "poolFeeCap": "140",
-        "batch": "4549139969006142",
+        "batch": "4531150837583921",
         "batchMax": "320000"
       }
     ],
@@ -250,9 +249,10 @@
       "infoRole": true,
       "userExists": true,
       "issue": null
-    }
+    },
+    "source": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52127142245"
   },
-  "test": {
+  "prior": {
     "outcome": "GAS_CAP",
     "sell": {
       "signedOnce": true,
@@ -290,6 +290,32 @@
       "guardedUnits": 1413234
     }
   },
+  "adjusted": {
+    "sell": {
+      "refused": "SOURCE_IDENTITY",
+      "role": "verifier",
+      "stage": "evidence",
+      "consentSeen": true,
+      "attemptsBeforeReservation": 2,
+      "hash": null,
+      "transactionReserved": false,
+      "broadcast": false,
+      "expires": 1798383807
+    },
+    "buy": {
+      "signed": false
+    }
+  },
+  "policy": {
+    "gasUnitMax": 1420000,
+    "gasPriceCapWei": "507000000",
+    "maxCostWei": "719940000000000",
+    "twoOrdersMaxWei": "1439880000000000",
+    "debitCapSellWei": "2800000000000000",
+    "sellMinimumUSDC6": "120000",
+    "buyDebitCapUSDC6": "240000",
+    "slippageBps": 50
+  },
   "diagnostics": {
     "financial": false,
     "proofRoundMs": [
@@ -306,20 +332,125 @@
     "openOrders": 0,
     "matchedMargin": true
   },
+  "collector": {
+    "workers": [
+      {
+        "previous": "84e841de-24be-4cb9-8361-f49739114fd7",
+        "name": "balanca-witness-mainnet",
+        "ok": true,
+        "sha": "a4f62fbad71c76e904212e7c136a92d6351573a24e87e6c8ace53a7003c96ab6",
+        "id": "6fb887d1-07c6-4a0c-80fe-aa801efe5cb5",
+        "cron": 0,
+        "public": false,
+        "checks": 35
+      },
+      {
+        "previous": "35ee51d7-542a-472f-b74f-734b3b215e7a",
+        "name": "balanca-reconciler-mainnet",
+        "ok": true,
+        "sha": "d9d13e364dc835beaf60a22c21c369f9198af007fec4cd2a7e8df5808dd150ff",
+        "id": "fd6179ab-0ffe-4200-a31c-ec487fb68762",
+        "cron": 0,
+        "public": false,
+        "checks": 35
+      },
+      {
+        "previous": "c715f180-9706-4127-b96c-4b1a460b165d",
+        "name": "balanca-reporter-mainnet",
+        "ok": true,
+        "sha": "19af1dbd23013dd9e4579dc87d92962ac47868b38a217c1f0cc14e98f050db6c",
+        "id": "5449a88c-b817-4cc9-9149-123dc5ca0665",
+        "cron": 0,
+        "public": false,
+        "checks": 35
+      },
+      {
+        "previous": "f65baeac-a3ca-4630-b1c7-e0cd6137a94c",
+        "name": "balanca-verifier-mainnet",
+        "ok": true,
+        "sha": "07e0604d214b64762efd45f6b654792384b9515d7db5b33df004a040c6afe14c",
+        "id": "60f4400b-b546-4be2-a73b-15f21eee2ca9",
+        "cron": 0,
+        "public": false,
+        "checks": 35
+      },
+      {
+        "previous": "a2e59957-24da-4fa9-930a-240249175190",
+        "name": "balanca-automation-mainnet",
+        "ok": true,
+        "sha": "e4b46a43f53ca13128377f77cd45136cc68a72bb6403be3fefe02174df3e34fa",
+        "id": "c128bbe3-f514-4c1d-9943-2829d85cdb21",
+        "cron": 1,
+        "public": false,
+        "checks": 35
+      }
+    ],
+    "assertions": 589,
+    "syntheticFragmentAssertions": 175
+  },
+  "privateRunner": {
+    "assertions": 326,
+    "cases": 16,
+    "hashes": {
+      "wallet": {
+        "index.js": "0xcf606df9f9ccf74605ad0c11831bace21172739f5ee1caa8ab13afdf0c9130ab",
+        "private.js": "0xa0236f7f1c687b5e176588b1cb8c2cade300ee2a5277e308b9115dab2722594f",
+        "ethers.js": "0xc04e9a931b58a62428bb6f0a8e5058ca1d58d6a7b1eff01d3388ba7778e345bb"
+      },
+      "executor": {
+        "index.js": "0x86bb5992bf840063f1e435960f17197dcc45983b1fb7b9f45d028ca44a432a58",
+        "private.js": "0x0f5a3ba6b426cdfad028fea9b69e71a9874a9b679fe8e8e871a586faa696c645",
+        "ethers.js": "0xc04e9a931b58a62428bb6f0a8e5058ca1d58d6a7b1eff01d3388ba7778e345bb"
+      }
+    }
+  },
   "ui": {
-    "sha256": "f6660ce6ed670bd9d453e81dfbc14c7a2bf2275dc127ba910bb08a62957c87ca",
-    "bytesInUTF16CodeUnits": 4276881,
-    "published": false
+    "sha256": "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1",
+    "bytesInUTF16CodeUnits": 4277267,
+    "published": true,
+    "repositoryBuild": "02f7a79df72b5a4325e0317835c8c298dc00f792",
+    "run": 52129016404,
+    "exactAssets": [
+      [
+        "index.html",
+        true
+      ],
+      [
+        "vault/forge-reader.js",
+        true
+      ],
+      [
+        "review.js",
+        true
+      ]
+    ],
+    "version": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+    "wrapperSha256": "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4",
+    "time": "2026-12-27T16:37:12.748108Z",
+    "activation": "627b40f5-c6e9-41fd-89ea-ff2dac018f03",
+    "url": "https://prommx-swap.julenosinger.workers.dev/",
+    "verified": {
+      "ok": true,
+      "id": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+      "enabled": true,
+      "previews": false,
+      "bindings": [
+        "EXECUTOR",
+        "PUBLIC_READ"
+      ],
+      "checksums": true
+    },
+    "rebuiltAt": "00ebb2d9f6c84780f7685a16877644259011bbaf"
   },
   "suite": {
-    "commit": "69f6c7c3b1d209d68af9667dc124d819cbe8e0ba",
-    "run": 52118910716,
+    "commit": "cb39fe23c20632a33bec8f8830963da53ec92269",
+    "run": 52128510041,
     "success": {
-      "node": 1261,
+      "node": 1266,
       "foundry": 147,
       "invariantCalls": 4096,
       "uiChecks": 60,
-      "fuzzCases": 1792
+      "fuzzCases": 2048
     },
     "legacy": [
       "PASS_239 margin-registered239",
@@ -332,6 +463,1093 @@
       "PASS_239 markets238",
       "PASS_239 fee-proof"
     ],
-    "uiArtifactSha256": "3c0c1c9c45a9bc8a291bcccef7443c289834578ad5dc5b8a545078384d36f1de"
+    "uiArtifactSha256": "6cd25fe790a8ee5dc0b89e79be22f81c3972047db48aa8ac32b4d17e2c75e8cb",
+    "privateOnPublished": {
+      "checks": 348,
+      "suites": 17,
+      "gateCases": 9
+    }
+  },
+  "postSettlement": {
+    "run": 52137373459,
+    "chain": 99901,
+    "finalCommonHeight": 32405511,
+    "receiptAuditCommit": "d9cc78677afbfcf87f0c77169aad73ce58d50790",
+    "transactions": [
+      {
+        "hash": "0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+        "status": 1,
+        "chain": 99901,
+        "block": 32392996,
+        "blockHash": "0x757b16b9453f213e8343d1b4d246e134351cec45e40739becba981c34610de48",
+        "timestamp": 1798385957,
+        "owner": "0x6903eB5d8796f60554f8AD9cfD64C920F6230C57",
+        "buyer": false,
+        "gas": "1013317",
+        "cost": "507671817000000",
+        "gasLimit": "1413231",
+        "maxFeePerGas": "507000000",
+        "nonce": 0,
+        "events": {
+          "Settled": "0xa7c21f3dc2f5866b6dcdd20cef623a79df9b06aa9988de5d860e1882d44c9c19",
+          "Swap": "0x58b51e7aa47a04e4afb05d7372c9b1a206f3b386a117e8bcb6a8b14c4b13876b",
+          "AtomicTrade": "0x58b51e7aa47a04e4afb05d7372c9b1a206f3b386a117e8bcb6a8b14c4b13876b",
+          "transfers": [
+            {
+              "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+              "from": "0x6903eB5d8796f60554f8AD9cfD64C920F6230C57",
+              "to": "0x60a3477443b6eE8968B360f867f6bbE260Bb4224",
+              "value": "2686034474000000"
+            },
+            {
+              "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+              "from": "0x60a3477443b6eE8968B360f867f6bbE260Bb4224",
+              "to": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+              "value": "2000000000000000"
+            },
+            {
+              "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+              "from": "0x60a3477443b6eE8968B360f867f6bbE260Bb4224",
+              "to": "0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66",
+              "value": "686034474000000"
+            },
+            {
+              "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+              "from": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+              "to": "0x60a3477443b6eE8968B360f867f6bbE260Bb4224",
+              "value": "138891"
+            },
+            {
+              "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+              "from": "0x60a3477443b6eE8968B360f867f6bbE260Bb4224",
+              "to": "0x6903eB5d8796f60554f8AD9cfD64C920F6230C57",
+              "value": "138891"
+            }
+          ]
+        },
+        "paid": "2686034474000000",
+        "received": "138891",
+        "poolFee": "140",
+        "executorFee": "686034474000000",
+        "states": [
+          {
+            "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+            "before": "2800000000000000",
+            "after": "113965526000000"
+          },
+          {
+            "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+            "before": "0",
+            "after": "138891"
+          }
+        ]
+      },
+      {
+        "hash": "0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+        "status": 1,
+        "chain": 99901,
+        "block": 32393401,
+        "blockHash": "0x3ad35ca608c759ae09c30ad7c2e3df03fc813b94da42b8bb7a7bb09725250a5b",
+        "timestamp": 1798386015,
+        "owner": "0x003337e5FC6E292518Fe382F549ea3233e5Cc98a",
+        "buyer": true,
+        "gas": "771107",
+        "cost": "386324607000000",
+        "gasLimit": "1128058",
+        "maxFeePerGas": "507000000",
+        "nonce": 1,
+        "events": {
+          "Settled": "0xed6b41754c7f58614995f7a74387d93b9d378f0a982d12ed69c7dfd615c7190f",
+          "Swap": "0x614d4a5d023cde4735edda95ac3a2275758649cb739e84ac74cb0898c1915406",
+          "AtomicTrade": "0x614d4a5d023cde4735edda95ac3a2275758649cb739e84ac74cb0898c1915406",
+          "transfers": [
+            {
+              "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+              "from": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+              "to": "0xc17b56183180CEDA5685e23df52c6E1c5d2BB219",
+              "value": "2000000000000000"
+            },
+            {
+              "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+              "from": "0xc17b56183180CEDA5685e23df52c6E1c5d2BB219",
+              "to": "0x003337e5FC6E292518Fe382F549ea3233e5Cc98a",
+              "value": "2000000000000000"
+            },
+            {
+              "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+              "from": "0x003337e5FC6E292518Fe382F549ea3233e5Cc98a",
+              "to": "0xc17b56183180CEDA5685e23df52c6E1c5d2BB219",
+              "value": "196099"
+            },
+            {
+              "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+              "from": "0xc17b56183180CEDA5685e23df52c6E1c5d2BB219",
+              "to": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+              "value": "140936"
+            },
+            {
+              "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+              "from": "0xc17b56183180CEDA5685e23df52c6E1c5d2BB219",
+              "to": "0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66",
+              "value": "54460"
+            },
+            {
+              "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+              "from": "0xc17b56183180CEDA5685e23df52c6E1c5d2BB219",
+              "to": "0x003337e5FC6E292518Fe382F549ea3233e5Cc98a",
+              "value": "703"
+            }
+          ]
+        },
+        "paid": "195396",
+        "received": "2000000000000000",
+        "poolFee": "141",
+        "executorFee": "54460",
+        "states": [
+          {
+            "token": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+            "before": "0",
+            "after": "2000000000000000"
+          },
+          {
+            "token": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+            "before": "240000",
+            "after": "44604"
+          }
+        ]
+      }
+    ],
+    "timing": [
+      {
+        "side": "sell",
+        "queued": 554,
+        "checks": 1638,
+        "proofs": 6480,
+        "toSend": 277,
+        "sendAck": 339,
+        "ackToIncluded": 1317,
+        "sendToIncluded": 1656,
+        "consentToIncluded": 10605,
+        "includedToFinal": 2781111,
+        "consentToFinal": 2791716,
+        "iso": [
+          "2026-12-27T15:39:08.026Z",
+          "2026-12-27T15:39:10.218Z",
+          "2026-12-27T15:39:16.698Z",
+          "2026-12-27T15:39:16.975Z",
+          "2026-12-27T15:39:17.314Z",
+          "2026-12-27T15:39:18.631Z",
+          "2026-12-27T16:25:39.742Z"
+        ]
+      },
+      {
+        "side": "buy",
+        "queued": 396,
+        "checks": 1029,
+        "proofs": 6627,
+        "toSend": 208,
+        "sendAck": 385,
+        "ackToIncluded": 1329,
+        "sendToIncluded": 1714,
+        "consentToIncluded": 9974,
+        "includedToFinal": 2725228,
+        "consentToFinal": 2735202,
+        "iso": [
+          "2026-12-27T15:40:06.679Z",
+          "2026-12-27T15:40:08.104Z",
+          "2026-12-27T15:40:14.731Z",
+          "2026-12-27T15:40:14.939Z",
+          "2026-12-27T15:40:15.324Z",
+          "2026-12-27T15:40:16.653Z",
+          "2026-12-27T16:25:41.881Z"
+        ]
+      }
+    ],
+    "executor": {
+      "nonce": 2,
+      "nativeWei": "3106003576000000",
+      "tokens": [
+        "686034474000000",
+        "54460"
+      ],
+      "costWei": "893996424000000",
+      "txReservations": 2
+    },
+    "unchangedIntentLimits": [
+      {
+        "maxIn": "2686034474000000",
+        "minOut": "138417",
+        "maxPoolFee": "141",
+        "executorFee": "686034474000000",
+        "sendAttempts": 1
+      },
+      {
+        "maxIn": "196099",
+        "minOut": "2000000000000000",
+        "maxPoolFee": "142",
+        "executorFee": "54460",
+        "sendAttempts": 1
+      }
+    ]
+  },
+  "publicServices": {
+    "authority": "end-user signed intents",
+    "executor": "23055651-0158-4566-9d05-128181d64d0f",
+    "readChecks": "0651af53-af10-4693-8e56-adb5d6a22dac",
+    "privateCanary": {
+      "records": [
+        {
+          "hash": "0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+          "stage": "FINALIZED"
+        },
+        {
+          "hash": "0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+          "stage": "FINALIZED"
+        }
+      ],
+      "samples": [
+        {
+          "ok": true,
+          "ms": 1653,
+          "at": 1798388960023,
+          "fees": [
+            "684608283000000",
+            "53900"
+          ],
+          "height": 32406789,
+          "units": [
+            "1231969",
+            "983373"
+          ],
+          "size": "4532035740462295"
+        },
+        {
+          "ok": true,
+          "ms": 99,
+          "at": 1798388960023,
+          "fees": [
+            "684608283000000",
+            "53900"
+          ],
+          "height": 32406789,
+          "units": [
+            "1231969",
+            "983373"
+          ],
+          "size": "4532035740462295"
+        },
+        {
+          "ok": true,
+          "ms": 76,
+          "at": 1798388960023,
+          "fees": [
+            "684608283000000",
+            "53900"
+          ],
+          "height": 32406789,
+          "units": [
+            "1231969",
+            "983373"
+          ],
+          "size": "4532035740462295"
+        },
+        {
+          "ok": true,
+          "ms": 74,
+          "at": 1798388960023,
+          "fees": [
+            "684608283000000",
+            "53900"
+          ],
+          "height": 32406789,
+          "units": [
+            "1231969",
+            "983373"
+          ],
+          "size": "4532035740462295"
+        },
+        {
+          "ok": true,
+          "ms": 79,
+          "at": 1798388960023,
+          "fees": [
+            "684608283000000",
+            "53900"
+          ],
+          "height": 32406789,
+          "units": [
+            "1231969",
+            "983373"
+          ],
+          "size": "4532035740462295"
+        }
+      ]
+    },
+    "privateTests": 348,
+    "remoteWalletBindings": false,
+    "signers": 4,
+    "workers": [
+      {
+        "name": "prommx-239-verify-private",
+        "id": "0651af53-af10-4693-8e56-adb5d6a22dac",
+        "public": false,
+        "cron": 0
+      },
+      {
+        "name": "prommx-239-executor-mainnet",
+        "id": "23055651-0158-4566-9d05-128181d64d0f",
+        "public": false,
+        "cron": 0
+      },
+      {
+        "name": "prommx-239-validation-sell",
+        "id": "dd459d6b-9fae-451e-8ae8-2a065aa07ec7",
+        "public": false,
+        "cron": 0
+      },
+      {
+        "name": "prommx-239-validation-buy",
+        "id": "b8fe7c8a-fdc5-406c-84df-014b72221b5d",
+        "public": false,
+        "cron": 0
+      }
+    ]
+  },
+  "browserRPC": {
+    "run": 52132753629,
+    "calls": [
+      {
+        "i": 0,
+        "chain": 99901,
+        "checks": [
+          true,
+          true
+        ],
+        "ms": 331
+      },
+      {
+        "i": 1,
+        "chain": 99901,
+        "checks": [
+          true,
+          true
+        ],
+        "ms": 382
+      }
+    ]
+  },
+  "browser": {
+    "branch": "feature/prommx-2.3.9-live-mainnet",
+    "run": 52138207044,
+    "visible": [
+      [
+        "1440",
+        "en",
+        "mainnet",
+        "0"
+      ],
+      [
+        "390",
+        "en",
+        "mainnet",
+        "0"
+      ]
+    ],
+    "fees": {
+      "a": {
+        "phase": "2.3.9",
+        "chains": [
+          99901
+        ],
+        "execution": true,
+        "approval": true,
+        "relayer": true,
+        "deployments": [
+          "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633"
+        ]
+      },
+      "market": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "router": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+      "fees": [
+        "684608283000000",
+        "53900"
+      ],
+      "chain": 99901,
+      "until": 1798389210495,
+      "at": 1798389208992
+    },
+    "history": [
+      {
+        "hash": "0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+        "found": 1,
+        "stage": "FINALIZED",
+        "matched": true,
+        "links": 1,
+        "href": "https://elysium.kinetiq.xyz/tx/0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+        "text": "Swap · Finalized · 0.002686034474 WHYPE → 0.138891 USDC · 0x2bf60678 ↗"
+      },
+      {
+        "hash": "0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+        "found": 1,
+        "stage": "FINALIZED",
+        "matched": true,
+        "links": 1,
+        "href": "https://elysium.kinetiq.xyz/tx/0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+        "text": "Swap · Finalized · 0.195396 USDC → 0.002 WHYPE · 0xe2da1258 ↗"
+      }
+    ],
+    "artifactSha256": "cb01851b46e7205fd85ad181395fd8b64e78ff971c251473cc3ffef4cfa9380c"
+  },
+  "sources": {
+    "reference": "8bd1ac93adb85a3b0a97a8fa97085feab3ee7d0a",
+    "math": "f57c497e27a02638d9fed9cc146960094445b98e",
+    "browser": "43537155a90082de4c1eaa1ae56b9181d40f277c",
+    "publicBuild": "02f7a79df72b5a4325e0317835c8c298dc00f792",
+    "regression": "00ebb2d9f6c84780f7685a16877644259011bbaf"
+  },
+  "performance": {
+    "unit": "ms",
+    "percentile": "nearest rank",
+    "before": {
+      "quotes": [
+        {
+          "width": 1440,
+          "cold": true,
+          "n": "0.002",
+          "ok": true,
+          "ms": 2144,
+          "display": "0.090938"
+        },
+        {
+          "width": 1440,
+          "cold": false,
+          "n": "0.001",
+          "ok": true,
+          "ms": 1,
+          "display": "0.021804"
+        },
+        {
+          "width": 1440,
+          "cold": false,
+          "n": "0.0015",
+          "ok": true,
+          "ms": 1,
+          "display": "0.056371"
+        },
+        {
+          "width": 390,
+          "cold": true,
+          "n": "0.002",
+          "ok": true,
+          "ms": 298,
+          "display": "0.090938"
+        },
+        {
+          "width": 390,
+          "cold": false,
+          "n": "0.001",
+          "ok": true,
+          "ms": 1,
+          "display": "0.021804"
+        },
+        {
+          "width": 390,
+          "cold": false,
+          "n": "0.0015",
+          "ok": true,
+          "ms": 1,
+          "display": "0.056371"
+        },
+        {
+          "width": 1440,
+          "cold": true,
+          "n": "0.002",
+          "ok": true,
+          "ms": 2473,
+          "display": "0.090938"
+        },
+        {
+          "width": 1440,
+          "cold": false,
+          "n": "0.001",
+          "ok": true,
+          "ms": 1,
+          "display": "0.021804"
+        },
+        {
+          "width": 1440,
+          "cold": false,
+          "n": "0.0015",
+          "ok": true,
+          "ms": 1,
+          "display": "0.056371"
+        },
+        {
+          "width": 390,
+          "cold": true,
+          "n": "0.002",
+          "ok": true,
+          "ms": 5790,
+          "display": "0.090938"
+        },
+        {
+          "width": 390,
+          "cold": false,
+          "n": "0.001",
+          "ok": true,
+          "ms": 1,
+          "display": "0.021804"
+        },
+        {
+          "width": 390,
+          "cold": false,
+          "n": "0.0015",
+          "ok": true,
+          "ms": 6,
+          "display": "0.056371"
+        }
+      ],
+      "balances": [
+        {
+          "width": 1440,
+          "ms": 394,
+          "results": [
+            {
+              "ms": 248,
+              "amounts": [
+                "99901",
+                "113965526000000",
+                "138891"
+              ]
+            },
+            {
+              "ms": 394,
+              "amounts": [
+                "99901",
+                "113965526000000",
+                "138891"
+              ]
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "ms": 395,
+          "results": [
+            {
+              "ms": 327,
+              "amounts": [
+                "99901",
+                "2000000000000000",
+                "44604"
+              ]
+            },
+            {
+              "ms": 395,
+              "amounts": [
+                "99901",
+                "2000000000000000",
+                "44604"
+              ]
+            }
+          ]
+        },
+        {
+          "width": 1440,
+          "ms": 551,
+          "results": [
+            {
+              "ms": 211,
+              "amounts": [
+                "99901",
+                "113965526000000",
+                "138891"
+              ]
+            },
+            {
+              "ms": 550,
+              "amounts": [
+                "99901",
+                "113965526000000",
+                "138891"
+              ]
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "ms": 399,
+          "results": [
+            {
+              "ms": 230,
+              "amounts": [
+                "99901",
+                "2000000000000000",
+                "44604"
+              ]
+            },
+            {
+              "ms": 399,
+              "amounts": [
+                "99901",
+                "2000000000000000",
+                "44604"
+              ]
+            }
+          ]
+        }
+      ],
+      "cold": [
+        2144,
+        298,
+        2473,
+        5790
+      ],
+      "warm": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        6
+      ],
+      "reads": [
+        394,
+        395,
+        551,
+        399
+      ]
+    },
+    "after": {
+      "quotes": [
+        {
+          "width": 1440,
+          "cold": true,
+          "n": "0.002",
+          "ok": true,
+          "ms": 2103,
+          "display": "0.091059"
+        },
+        {
+          "width": 1440,
+          "cold": false,
+          "n": "0.001",
+          "ok": true,
+          "ms": 1,
+          "display": "0.021833"
+        },
+        {
+          "width": 1440,
+          "cold": false,
+          "n": "0.0015",
+          "ok": true,
+          "ms": 1,
+          "display": "0.056446"
+        },
+        {
+          "width": 390,
+          "cold": true,
+          "n": "0.002",
+          "ok": true,
+          "ms": 383,
+          "display": "0.091059"
+        },
+        {
+          "width": 390,
+          "cold": false,
+          "n": "0.001",
+          "ok": true,
+          "ms": 1,
+          "display": "0.021833"
+        },
+        {
+          "width": 390,
+          "cold": false,
+          "n": "0.0015",
+          "ok": true,
+          "ms": 1,
+          "display": "0.056446"
+        },
+        {
+          "width": 1440,
+          "cold": true,
+          "n": "0.002",
+          "ok": true,
+          "ms": 2220,
+          "display": "0.091059"
+        },
+        {
+          "width": 1440,
+          "cold": false,
+          "n": "0.001",
+          "ok": true,
+          "ms": 1,
+          "display": "0.021833"
+        },
+        {
+          "width": 1440,
+          "cold": false,
+          "n": "0.0015",
+          "ok": true,
+          "ms": 1,
+          "display": "0.056446"
+        },
+        {
+          "width": 390,
+          "cold": true,
+          "n": "0.002",
+          "ok": true,
+          "ms": 825,
+          "display": "0.091058"
+        },
+        {
+          "width": 390,
+          "cold": false,
+          "n": "0.001",
+          "ok": true,
+          "ms": 1,
+          "display": "0.021833"
+        },
+        {
+          "width": 390,
+          "cold": false,
+          "n": "0.0015",
+          "ok": true,
+          "ms": 1,
+          "display": "0.056445"
+        }
+      ],
+      "balances": [
+        {
+          "width": 1440,
+          "ms": 399,
+          "results": [
+            {
+              "ms": 263,
+              "amounts": [
+                "99901",
+                "113965526000000",
+                "138891"
+              ]
+            },
+            {
+              "ms": 399,
+              "amounts": [
+                "99901",
+                "113965526000000",
+                "138891"
+              ]
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "ms": 396,
+          "results": [
+            {
+              "ms": 238,
+              "amounts": [
+                "99901",
+                "2000000000000000",
+                "44604"
+              ]
+            },
+            {
+              "ms": 396,
+              "amounts": [
+                "99901",
+                "2000000000000000",
+                "44604"
+              ]
+            }
+          ]
+        },
+        {
+          "width": 1440,
+          "ms": 397,
+          "results": [
+            {
+              "ms": 337,
+              "amounts": [
+                "99901",
+                "113965526000000",
+                "138891"
+              ]
+            },
+            {
+              "ms": 397,
+              "amounts": [
+                "99901",
+                "113965526000000",
+                "138891"
+              ]
+            }
+          ]
+        },
+        {
+          "width": 390,
+          "ms": 398,
+          "results": [
+            {
+              "ms": 223,
+              "amounts": [
+                "99901",
+                "2000000000000000",
+                "44604"
+              ]
+            },
+            {
+              "ms": 398,
+              "amounts": [
+                "99901",
+                "2000000000000000",
+                "44604"
+              ]
+            }
+          ]
+        }
+      ],
+      "cold": [
+        2103,
+        383,
+        2220,
+        825
+      ],
+      "warm": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "reads": [
+        399,
+        396,
+        397,
+        398
+      ]
+    },
+    "summary": [
+      {
+        "name": "Primeira cotação no Chrome",
+        "n": 4,
+        "p50": 825,
+        "p95": 2220,
+        "p99": 2220,
+        "failed": 0,
+        "exceeded": 2
+      },
+      {
+        "name": "Edição posterior",
+        "n": 8,
+        "p50": 1,
+        "p95": 1,
+        "p99": 1,
+        "failed": 0,
+        "exceeded": 0
+      },
+      {
+        "name": "Leitura dos dois saldos nos dois RPCs",
+        "n": 4,
+        "p50": 397,
+        "p95": 399,
+        "p99": 399,
+        "failed": 0,
+        "exceeded": 0
+      },
+      {
+        "name": "Resposta da tabela de taxas no serviço privado",
+        "n": 5,
+        "p50": 79,
+        "p95": 1653,
+        "p99": 1653,
+        "failed": 0,
+        "exceeded": null
+      },
+      {
+        "name": "Entrada na fila até o início",
+        "n": 2,
+        "p50": 396,
+        "p95": 554,
+        "p99": 554,
+        "failed": 0,
+        "exceeded": null
+      },
+      {
+        "name": "Verificações antes das provas",
+        "n": 2,
+        "p50": 1029,
+        "p95": 1638,
+        "p99": 1638,
+        "failed": 0,
+        "exceeded": null
+      },
+      {
+        "name": "Quatro provas",
+        "n": 2,
+        "p50": 6480,
+        "p95": 6627,
+        "p99": 6627,
+        "failed": 0,
+        "exceeded": 2
+      },
+      {
+        "name": "Provas válidas até o início do envio",
+        "n": 2,
+        "p50": 208,
+        "p95": 277,
+        "p99": 277,
+        "failed": 0,
+        "exceeded": 0
+      },
+      {
+        "name": "Início do envio até resposta RPC",
+        "n": 2,
+        "p50": 339,
+        "p95": 385,
+        "p99": 385,
+        "failed": 0,
+        "exceeded": null
+      },
+      {
+        "name": "Resposta RPC até inclusão observada",
+        "n": 2,
+        "p50": 1317,
+        "p95": 1329,
+        "p99": 1329,
+        "failed": 0,
+        "exceeded": null
+      },
+      {
+        "name": "Início do envio até inclusão observada",
+        "n": 2,
+        "p50": 1656,
+        "p95": 1714,
+        "p99": 1714,
+        "failed": 0,
+        "exceeded": null
+      },
+      {
+        "name": "Consentimento registrado até inclusão",
+        "n": 2,
+        "p50": 9974,
+        "p95": 10605,
+        "p99": 10605,
+        "failed": 0,
+        "exceeded": null
+      },
+      {
+        "name": "Inclusão até confirmação de finalidade",
+        "n": 2,
+        "p50": 2725228,
+        "p95": 2781111,
+        "p99": 2781111,
+        "failed": 0,
+        "exceeded": null
+      },
+      {
+        "name": "Consentimento registrado até finalidade",
+        "n": 2,
+        "p50": 2735202,
+        "p95": 2791716,
+        "p99": 2791716,
+        "failed": 0,
+        "exceeded": null
+      }
+    ],
+    "run": 52138851370,
+    "comparison": 52138487208
+  },
+  "browserFinal": {
+    "branch": "feature/prommx-2.3.9-live-mainnet",
+    "run": 52138990111,
+    "visible": [
+      [
+        "1440",
+        "en",
+        "mainnet",
+        "0"
+      ],
+      [
+        "390",
+        "en",
+        "mainnet",
+        "0"
+      ]
+    ],
+    "fees": {
+      "a": {
+        "phase": "2.3.9",
+        "chains": [
+          99901
+        ],
+        "execution": true,
+        "approval": true,
+        "relayer": true,
+        "deployments": [
+          "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633"
+        ]
+      },
+      "market": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "router": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+      "fees": [
+        "684608283000000",
+        "53900"
+      ],
+      "chain": 99901,
+      "until": 1798389569500,
+      "at": 1798389561429
+    },
+    "history": [
+      {
+        "hash": "0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+        "found": 1,
+        "stage": "FINALIZED",
+        "matched": true,
+        "links": 1,
+        "href": "https://elysium.kinetiq.xyz/tx/0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+        "text": "Swap · Finalized · 0.002686034474 WHYPE → 0.138891 USDC · 0x2bf60678 ↗"
+      },
+      {
+        "hash": "0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+        "found": 1,
+        "stage": "FINALIZED",
+        "matched": true,
+        "links": 1,
+        "href": "https://elysium.kinetiq.xyz/tx/0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+        "text": "Swap · Finalized · 0.195396 USDC → 0.002 WHYPE · 0xe2da1258 ↗"
+      }
+    ],
+    "artifactSha256": "ebeaaed1d7224168fdb79a48243643a53d756d7a0f8bccdd93c593b11649e2cd"
+  },
+  "suiteFinal": {
+    "commit": "00ebb2d9f6c84780f7685a16877644259011bbaf",
+    "run": 52138990114,
+    "verify": "success",
+    "success": {
+      "node": 1266,
+      "foundry": 147,
+      "invariantCalls": 4096,
+      "uiChecks": 60,
+      "fuzzCases": 2048
+    },
+    "uiArtifactSha256": "de59cd5ff0d5c099ed943d3827bd519951b9475b38e7ec660de5c2c2a62f53ca",
+    "preloadChecks": 10,
+    "legacy": [
+      "PASS_239 margin-registered239",
+      "FAIL_239 margin237",
+      "PASS_239 swap-cards",
+      "PASS_239 balance238",
+      "PASS_239 ui-b",
+      "PASS_239 ui-b",
+      "PASS_239 preview239",
+      "PASS_239 markets238",
+      "PASS_239 fee-proof"
+    ]
   }
 }

@@ -30,10 +30,24 @@ jobs:
       - name: Recover local visual artifacts from the pinned regression run
         uses: actions/download-artifact@v4
         with:
-          artifact-ids: '17979044234'
-          run-id: '52118910716'
+          artifact-ids: '17987577813'
+          run-id: '52138990114'
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/prommx239/ui
+      - name: Recover deployment checks and browser captures
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '17987776933'
+          run-id: '52138990111'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prommx239/published
+      - name: Recover independently decoded finalized receipts
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '17987332849'
+          run-id: '52137373459'
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prommx239/settlements
       - name: Verify the public evidence
         run: |
           set -euo pipefail
@@ -45,19 +59,32 @@ jobs:
           files = [f for f in root.rglob("*") if f.is_file()]
           assert all(not f.is_symlink() and (f.suffix==".png" or f.name=="checks.json") for f in files)
           shots = [f for f in files if f.suffix==".png"]
-          assert len(shots)>0 and all(f.read_bytes()[:8]==b"\x89PNG\r\n\x1a\n" for f in shots)
+          assert len(shots)==60 and all(f.read_bytes()[:8]==b"\x89PNG\r\n\x1a\n" for f in shots)
           assert any(f.name=="checks.json" and json.loads(f.read_text()) for f in files)
           doc=json.loads(Path("prommx-239-integration/mainnet.json").read_text())
           assert doc["chain"]==99901
           refs=doc["observations"]["funding"]+doc["observations"]["setup"]
           assert len({x["hash"] for x in refs})==len(refs)==7
-          print("UI captures",len(shots),"preparation receipts",len(refs))
+          issued = [p for p in Path("published").rglob("*") if p.is_file()]
+          assert len(issued)==7 and all(not p.is_symlink() and (p.suffix==".png" or p.name=="verified.json") for p in issued)
+          images=[p for p in issued if p.suffix==".png"]
+          assert len(images)==6 and all(p.read_bytes()[:8]==b"\x89PNG\r\n\x1a\n" for p in images)
+          checked=json.loads(next(Path("published").rglob("verified.json")).read_text())
+          assert checked["results"] and checked["status"]
+          receipts=json.loads(next(Path("settlements").rglob("settlements239.json")).read_text())
+          assert receipts==doc["postSettlement"]["transactions"]
+          assert len(receipts)==2 and [r["nonce"] for r in receipts]==[0,1]
+          assert all(r["status"]==1 and r["chain"]==99901 for r in receipts)
+          assert sum(int(r["cost"]) for r in receipts)==893996424000000
+          assert len({h["hash"] for h in doc["browserFinal"]["history"] if h["found"]==1 and h["stage"]=="FINALIZED" and h["matched"]} & {r["hash"] for r in receipts})==2
+          assert doc["browserFinal"]["fees"]["a"]["execution"] and doc["ui"]["published"]
+          print("UI captures",len(shots),"preparation receipts",len(refs),"live screenshots",len(images),"finalized swaps",len(receipts))
           PY
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum --check --quiet SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: PROMMX-2.3.9-CONTINUITY
+          name: PROMMX-2.3.9-FINAL-EVIDENCES
           path: ${{ runner.temp }}/prommx239
           retention-days: 30
           if-no-files-found: error

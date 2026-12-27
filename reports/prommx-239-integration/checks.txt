@@ -1,0 +1,58 @@
+GitHub Actions job 161218035714
+CONFIRMED_TWO_FINAL_SETTLEMENTS
+With the provided path, there will be 1 file uploaded
+SHA256 digest of uploaded artifact zip is 6cfdd1c1ea5d36ca4b67af738111cc5712dc42107fc9f54db5616ac7d63e4184
+Artifact download URL: https://github.com/julenosinger/BalancaProtocol/actions/runs/52137373459/artifacts/17987332849
+
+GitHub Actions job 161223222669
+[PASS] testContractBuyPreapprovedDigest() (gas: 6321533)
+[PASS] testContractCancelBeforeInclusion() (gas: 5299319)
+[PASS] testContractCannotReuseWrongDigestOrSigner() (gas: 5547743)
+[PASS] testContractSellLongSignature() (gas: 6525240)
+[PASS] testFuzzIsolatedSurplusNeverCreditsReserve(uint96) (runs: 256, μ: 1556746, ~: 1556725)
+[PASS] testFuzzAuthorization(uint64,bool,uint32) (runs: 256, μ: 2804001, ~: 2807724)
+[PASS] testFuzzAccounting(uint64,bool) (runs: 256, μ: 1541839, ~: 1540550)
+[PASS] testFuzzDivergence(uint64) (runs: 256, μ: 1583750, ~: 1583745)
+[PASS] testFuzzFinalityDelay(uint16) (runs: 256, μ: 1969602, ~: 1969602)
+[PASS] invariantAtomicLedger() (runs: 64, calls: 2048, reverts: 0)
+[PASS] invariant_conservationAndIsolation() (runs: 64, calls: 2048, reverts: 0)
+Ran 10 test suites in 2.44s (6.08s CPU time): 135 tests passed, 0 failed, 0 skipped (135 total tests)
+Historical V4 replay only 37512000 0x15bcf4edfedb68e4b8d90ba0323447167443186ac24e47062ad32041f5311d6e reads 82
+# tests 1266
+# pass 1266
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+live.mjs: OK
+With the provided path, there will be 61 files uploaded
+SHA256 digest of uploaded artifact zip is de59cd5ff0d5c099ed943d3827bd519951b9475b38e7ec660de5c2c2a62f53ca
+Artifact download URL: https://github.com/julenosinger/BalancaProtocol/actions/runs/52138990114/artifacts/17987577813
+[PASS] testFuzzSegregateUnsolicitedTokens(uint64) (runs: 256, μ: 351425, ~: 351613)
+[PASS] testFuzzConservation(uint32) (runs: 256, μ: 835017, ~: 834727)
+[PASS] testFuzzNoRoundingProfit(uint64) (runs: 256, μ: 511976, ~: 512009)
+Ran 3 test suites in 50.81ms (134.22ms CPU time): 12 tests passed, 0 failed, 0 skipped (12 total tests)
+
+GitHub Actions job 161223222897
+PASS_239 margin-registered239
+Registration 99901 true true true true disabled
+FAIL_239 margin237
+page.waitForFunction: Timeout 45000ms exceeded.
+    at automation/test/margin237.browser.cjs:27:12 {
+PASS_239 swap-cards
+PASS_239 balance238
+PASS_239 ui-b
+PASS_239 ui-b
+PASS_239 preview239
+PASS_239 markets238
+PASS_239 fee-proof
+
+GitHub Actions job 161223222721
+VISIBLE_239 1440 en mainnet 0
+VISIBLE_239 390 en mainnet 0
+PUBLIC_FEE_READ {"a":{"phase":"2.3.9","chains":[99901],"execution":true,"approval":true,"relayer":true,"deployments":["0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633"]},"market":"0xC80648b76312C2F0D8867811e0a4488F6CA001F6","router":"0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633","fees":["684608283000000","53900"],"chain":99901,"until":1798389569500,"at":1798389561429}
+FINAL_ACTIVITY_READ {"hash":"0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25","found":1,"stage":"FINALIZED","matched":true,"links":1,"href":"https://elysium.kinetiq.xyz/tx/0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25","text":"Swap · Finalized · 0.002686034474 WHYPE → 0.138891 USDC · 0x2bf60678 ↗"}
+FINAL_ACTIVITY_READ {"hash":"0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8","found":1,"stage":"FINALIZED","matched":true,"links":1,"href":"https://elysium.kinetiq.xyz/tx/0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8","text":"Swap · Finalized · 0.195396 USDC → 0.002 WHYPE · 0xe2da1258 ↗"}
+With the provided path, there will be 7 files uploaded
+SHA256 digest of uploaded artifact zip is ebeaaed1d7224168fdb79a48243643a53d756d7a0f8bccdd93c593b11649e2cd
+Artifact download URL: https://github.com/julenosinger/BalancaProtocol/actions/runs/52138990111/artifacts/17987776933
