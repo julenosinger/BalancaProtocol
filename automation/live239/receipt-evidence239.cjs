@@ -9,7 +9,7 @@ const v5=new E.Interface(require('../v5/compiler232.json').AtomicAMM.abi)
 const c=require('./release.json'), p=require('./acceptance.json')
 const hashes=process.argv.slice(2)
 assert(hashes.length===2&&new Set(hashes).size===2&&hashes.every(x=>E.isHexString(x,32)))
-const rpcs=[c.rpc[0],'https://elysium.drpc.org'].map(url=>new E.JsonRpcProvider(url,c.chain,{staticNetwork:true,batchMaxCount:1,cacheTimeout:-1}))
+const rpcs=[c.rpc[1],'https://elysium.drpc.org'].map(url=>new E.JsonRpcProvider(url,c.chain,{staticNetwork:true,batchMaxCount:1,cacheTimeout:-1}))
 async function inspect(rpc,hash,j){
  const owner=p.addresses[j+1],buyer=!!j
  const [chain,receipt,tx,final]=await Promise.all([rpc.send('eth_chainId',[]),rpc.getTransactionReceipt(hash),rpc.getTransaction(hash),rpc.getBlock('finalized')])
@@ -64,7 +64,15 @@ async function inspect(rpc,hash,j){
 async function main(){
  const records=[]
  for(const [j,hash] of hashes.entries()){
-  const [a,b]=await Promise.all(rpcs.map(r=>inspect(r,hash,j)))
+  const [a,b]=await Promise.all(rpcs.map(async (r,i)=>{
+   for(let k=0;k<3;k++){
+    try{return await inspect(r,hash,j)}catch(e){
+     console.error('PROVIDER_READ',i,j,k,e.code,Number(e.response?.statusCode)||0,e.action||null,e.info?.error?.code||null,e.stack?.split('\n').find(l=>l.includes('receipt-evidence239.cjs:'))?.trim())
+     if(k===2||!['SERVER_ERROR','TIMEOUT','NETWORK_ERROR'].includes(e.code))throw e
+     await new Promise(f=>setTimeout(f,1500*(k+1)))
+    }
+   }
+  }))
   assert.deepEqual(a,b)
   records.push(a)
  }
