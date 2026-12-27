@@ -1,4 +1,4 @@
-name: PROMMX 239 Mainnet public checks
+name: PROMMX 239 Mainnet funding and public checks
 on:
   push:
     branches: [feature/prommx-2.3.9-live-mainnet]
