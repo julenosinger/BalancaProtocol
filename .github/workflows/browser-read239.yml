@@ -1,0 +1,22 @@
+name: PROMMX 239 browser access to 99901 receipts
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/browser-read239.yml','automation/live239/browser-read239.cjs']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/live239/browser-read239.cjs
