@@ -63,6 +63,10 @@ function plan(input,revised){
   return [k,value]
  }))
  const {deployer,guardian,witness,reconciler,reporter,verifier,independentAccount}=roles
+ if(revised){
+  const protectedRoles=require('../v5/releases234.cjs').record(chain).input
+  assert(!Object.values(roles).includes(E.getAddress(protectedRoles.account)),'shared V5 risk account')
+ }
  const [controller,market,mandate]=[0,1,2].map(i=>E.getCreateAddress({from:deployer,nonce:input.nonce+i}))
  const proofs=E.getCreateAddress({from:market,nonce:1})
  const review=revised?E.getCreateAddress({from:controller,nonce:1}):null

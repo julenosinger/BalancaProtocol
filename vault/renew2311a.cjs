@@ -107,6 +107,11 @@ function mount({$,state,display,price}){
    mark('Unavailable',say('Enter a positive amount','Informe um valor positivo'))
    return true
   }
+  if($('accountMenu')?.classList.contains('wrong')){
+   clearTimeout(timer)
+   mark('Unavailable',say('Switch wallet to Elysium 99901','Selecione Elysium 99901 na carteira'))
+   return true
+  }
   if(!visible()){
    clearTimeout(timer)
    mark(retained&&now>=deadline?'Stale':'Updating')
@@ -162,6 +167,14 @@ function mount({$,state,display,price}){
   if(!active())return true
   render()
   return key===same()&&deadline>Date.now()&&!button.disabled&&status.dataset.quote==='Ready'
+ }
+ const menu=$('accountMenu')
+ if(menu&&typeof MutationObserver==='function'){
+  let wrong=menu.classList.contains('wrong')
+  new MutationObserver(()=>{
+   const mismatch=menu.classList.contains('wrong')
+   if(wrong!==mismatch){wrong=mismatch;if(active())render()}
+  }).observe(menu,{attributes:true,attributeFilter:['class']})
  }
  document.addEventListener('visibilitychange',()=>{if(active())render()})
  window.addEventListener('balanca-tab',()=>queueMicrotask(()=>{if(active())render()}))

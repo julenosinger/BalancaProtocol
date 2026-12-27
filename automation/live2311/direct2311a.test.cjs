@@ -101,7 +101,7 @@ const U=require('../../vault/direct2311a.cjs')
 const {V}=require('../../vault/lp2311-model.cjs')
 const wire=require('../../vault/direct-abi2311a.cjs').abi
 const cfg={...c,pool:c.market,manifestHash:p.manifestHash,independentAccount:c.account,chain:99901}
-const state={version:5n,b:10n**16n,q:700000n,fees:0n,supply:10n**16n,account:trader,time:1000n,
+const state={currentRoles:true,version:5n,b:10n**16n,q:700000n,fees:0n,supply:10n**16n,account:trader,time:1000n,
  wallet:[10n**18n,10000000n],free:[10n**16n,700000n]}
 function direct(side,opts={}){
  const trade=side==='buy'||side==='sell'
@@ -123,6 +123,7 @@ test('2311A browser ABI is interoperable with compiled signatures and binds pric
  assert.throws(()=>D.inspect(cfg,{...s,time:1009n},w,data),/EXPIRED/)
  assert.throws(()=>D.inspect(cfg,s,w,data+'00'),/CANONICAL/)
  assert.throws(()=>D.terms(cfg,s,'prime',false,0n,0n),/POOL_STATE/)
+ assert.throws(()=>D.terms(cfg,{...s,currentRoles:false},'swapAtomic',true,1n,1n),/MARKET/)
 })
 test('2311A browser receipts prove both token movements, fee increment, checkpoint, trade and ledger revisions',()=>{
  for(const side of ['buy','sell']){
@@ -163,4 +164,19 @@ test('2311A wallet adapter rejects stale requests and increased gas, reserves am
  assert(!memory.includes('aa'.repeat(65)))
  await assert.rejects(attempt(review),/PENDING/)
  assert.equal(calls,1)
+})
+
+test('2311A first bilateral allowances are exact and separate from proof timing and AMM authorization',()=>{
+ const s={...state,controller:cfg.controller,supply:0n,bootstrapPrice:0n,allowance:[0n,0n]}
+ const b=1000000000000000n,q=80000n
+ const x=D.openingAllowance(cfg,s,b,q)
+ assert.equal(x.tx.to,V.tokens[0])
+ assert.equal(x.tx.data,wire.encodeFunctionData('approve',[cfg.controller,b]))
+ const y=D.openingAllowance(cfg,{...s,allowance:[b,0n]},b,q)
+ assert.equal(y.tx.to,V.tokens[1])
+ assert.equal(y.tx.data,wire.encodeFunctionData('approve',[cfg.controller,q]))
+ assert.equal(D.openingAllowance(cfg,{...s,allowance:[b,q]},b,q),null)
+ assert.equal(D.openingAllowance(cfg,{...s,allowance:[b+1n,q]},b,q).a.amount,0n)
+ assert.throws(()=>D.openingAllowance(cfg,s,b,100001n),/LIMIT/)
+ assert.throws(()=>D.openingAllowance(cfg,{...s,supply:b},b,q),/POOL_STATE/)
 })

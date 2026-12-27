@@ -14,7 +14,7 @@ function active(){
   E.isAddress(C.independentAccount)&&E.isAddress(C.review)&&E.isAddress(C.inert)&&hash(C.hashes.review)&&hash(C.hashes.inert)
 }
 function terms(c,s,operation,buy,size,limit){
- check(act.includes(operation)&&s.account&&c.chain===99901&&!s.paused,'MARKET')
+ check(act.includes(operation)&&s.account&&c.chain===99901&&s.currentRoles===true&&!s.paused,'MARKET')
  const trade=operation==='swapAtomic',opening=operation==='prime'
  check(opening?s.supply===0n&&s.bootstrapPrice===0n:s.supply>0n,'POOL_STATE')
  if(trade){
@@ -98,6 +98,22 @@ async function allowance(rs,s,w){
  if(amount===BigInt(w.maxIn))return null
  return {token,amount:amount===0n?BigInt(w.maxIn):0n}
 }
+// The 15-second opening is intentionally too short to assume that two
+// approvals can also be mined. A holder can preapprove explicit bilateral
+// maxima on the controller before opening. This call never submits a deposit.
+function openingAllowance(c,s,b,q){
+ check(s.account&&s.controller===c.controller&&s.supply===0n&&s.currentRoles===true&&!s.paused,'POOL_STATE')
+ check(b>=1000000000000n&&b<=50000000000000000n&&q>0n&&q<(1n<<128n)&&
+  q<=ceil(b*BigInt(c.priceCeiling),10n**18n)&&s.wallet[0]>=b&&s.wallet[1]>=q,'LIMIT')
+ const amounts=[b,q]
+ const i=amounts.findIndex((n,k)=>s.allowance[k]!==n)
+ if(i===-1)return null
+ const amount=s.allowance[i]===0n?amounts[i]:0n
+ const a={token:V.tokens[i],amount,spender:c.controller}
+ const w={operation:'approveOpening',size:String(b),maxIn:String(q),version:String(s.version),payer:s.account}
+ return {name:'approve',w,a,tx:{to:a.token,from:s.account,
+  data:abi.encodeFunctionData('approve',[c.controller,amount]),value:'0x0'}}
+}
 async function plan(rs,s,w,signal){
  check(active()&&C.controller===s.controller&&s.account===w.payer,'INACTIVE')
  if(w.operation==='swapAtomic'){
@@ -121,14 +137,15 @@ async function simulate(rs,p){
    check(nonce===confirmed,'PENDING')
    return {nonce,balance:BigInt(balance),output}
   }))])
- check(String(s.version)===w.version&&!s.paused,'CHANGED')
+ check(String(s.version)===w.version&&s.currentRoles===true&&!s.paused,'CHANGED')
  const [a,b]=results
  check(a.nonce===b.nonce&&a.output===b.output,'RPC_MISMATCH')
  const fees=M.projected(g,s)
  check(a.balance>=BigInt(g.ceiling)&&b.balance>=BigInt(g.ceiling),'GAS_BALANCE')
  let v
  if(p.name==='approve'){
-  check(encode(await allowance(rs,s,w))===encode(p.a)&&abi.decodeFunctionResult('approve',a.output)[0],'ALLOWANCE')
+  const current=w.operation==='approveOpening'?openingAllowance(C,s,BigInt(w.size),BigInt(w.maxIn))?.a:await allowance(rs,s,w)
+  check(encode(current)===encode(p.a)&&abi.decodeFunctionResult('approve',a.output)[0],'ALLOWANCE')
   v={...p.a,until:s.time+60n}
  }else{
   v=inspect(C,s,w,tx.data)
@@ -146,7 +163,7 @@ function event(row,r,c=C){
  const one=(addr,name)=>{const x=logs(addr,name);check(x.length===1,'EVENT');return x[0]}
  if(kind==='approve'){
   const a=one(tx.to,'Approval')
-  check(V.tokens.includes(tx.to)&&a.owner===tx.from&&a.spender===c.pool&&a.value===BigInt(v.amount),'APPROVAL')
+  check(V.tokens.includes(tx.to)&&a.owner===tx.from&&a.spender===(v.spender===c.controller?c.controller:c.pool)&&a.value===BigInt(v.amount),'APPROVAL')
   return {token:tx.to,amount:String(a.value)}
  }
  check(act.includes(kind)&&tx.to===(kind==='prime'?c.controller:c.pool),'DESTINATION')
@@ -178,4 +195,4 @@ function event(row,r,c=C){
  return {id:v.id,buy:v.buy,input:String(b.quote.input),output:String(b.quote.output),fee:String(b.quote.fee),
   reserves:capital.map(x=>String(x.balances.reserves))}
 }
-module.exports={active,terms,economics,inspect,plan,simulate,event,fresh}
+module.exports={active,openingAllowance,terms,economics,inspect,plan,simulate,event,fresh}

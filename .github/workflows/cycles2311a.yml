@@ -43,3 +43,14 @@ jobs:
           node automation/live2311/stage-executor.cjs --build "$RUNNER_TEMP/policy2311a.mjs"
           node --check "$RUNNER_TEMP/policy2311a.mjs"
           node --test automation/live2311/*2311a.test.cjs automation/test/executor2311a.test.cjs
+      - name: Synthetic creation and independent chain observations
+        if: success() || failure()
+        run: |
+          node automation/live2311/estimate-creation.cjs --2311a --simulate-sequence > creation-read.json
+          cat creation-read.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deployment-read
+          path: creation-read.json
+          if-no-files-found: error

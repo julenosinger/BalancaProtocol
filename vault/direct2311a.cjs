@@ -89,6 +89,7 @@ function mount({section,t,state,exclusive,after}){
  const bar=node(root,'div',null,'lp-buttons')
  const side=node(bar,'select')
  const titles={sell:t('Sell WHYPE','Vender WHYPE'),buy:t('Buy WHYPE','Comprar WHYPE'),
+  approveOpening:t('Set first deposit limits','Autorizar limites do primeiro aporte'),
   prime:t('Verify opening price','Verificar preço de abertura'),reconcileAtomic:t('Refresh risk','Atualizar risco')}
  for(const [key,name] of Object.entries(titles))node(side,'option',name).value=key
  side.setAttribute('aria-label',t('Public market action','Operação da pool pública'))
@@ -106,9 +107,10 @@ function mount({section,t,state,exclusive,after}){
  let epoch=0,scope='',owner=null,busy=false,controller,reading=false,last=0
  const verified=new Map()
  const setup=()=>{
-  const trade=['sell','buy'].includes(side.value)
+  const trade=['sell','buy','approveOpening'].includes(side.value)
   size.label.hidden=bound.label.hidden=!trade
-  bound.title.textContent=side.value==='buy'?t('Maximum USDC','Máximo em USDC'):t('Minimum USDC','Mínimo em USDC')
+  size.title.textContent=side.value==='approveOpening'?t('Maximum WHYPE','Máximo em WHYPE'):'WHYPE'
+  bound.title.textContent=side.value!=='sell'?t('Maximum USDC','Máximo em USDC'):t('Minimum USDC','Mínimo em USDC')
   let p
   try{p=owner&&journal(owner).pending()}catch{p=true}
   recover.hidden=!p||p===true||!!p.hash
@@ -166,6 +168,7 @@ function mount({section,t,state,exclusive,after}){
   }finally{reading=false;last=Date.now()}
  }
  const problem=e=>({
+  APPROVED:t('Both limits match. Verify the opening price next.','Os dois limites conferem. Agora verifique o preço de abertura.'),
   PRICE_LIMIT:t('Quote outside your USDC limit.','Cotação fora do limite em USDC.'),
   PROOFS_UNAVAILABLE:t('Fresh proofs are unavailable.','Provas recentes indisponíveis.'),
   EXPIRED:t('Proof expired. Review again.','Prova expirada. Revise novamente.'),
@@ -179,7 +182,7 @@ function mount({section,t,state,exclusive,after}){
   if(busy||review.disabled||document.getElementById('txReview').open)return
   const account=owner,id=epoch,wallet=window.ethereum,j=journal(owner),key=I.key(V,owner)
   const manual=L.journal(localStorage,99901,owner)
-  const k=side.value,buy=k==='buy',trade=buy||k==='sell',op=trade?'swapAtomic':k
+  const k=side.value,buy=k==='buy',trade=buy||k==='sell',prepare=k==='approveOpening',op=trade?'swapAtomic':k
   controller=new AbortController()
   const valid=()=>epoch===id&&owner===account&&state().account===account&&state().main&&state().tab==='readTab'&&
    !document.hidden&&window.ethereum===wallet&&D.active()
@@ -189,11 +192,11 @@ function mount({section,t,state,exclusive,after}){
   }
   const locked=async()=>{
    guard()
-   const n=trade?amount(size.input.value,18):0n,limit=trade?amount(bound.input.value,6):0n
+   const n=trade||prepare?amount(size.input.value,18):0n,limit=trade||prepare?amount(bound.input.value,6):0n
    const s=await M.snapshot(rs,account)
-   const w=D.terms(C,s,op,buy,n,limit)
    guard()
-   const p=await D.plan(rs,s,w,controller.signal)
+   const p=prepare?D.openingAllowance(C,s,n,limit):await D.plan(rs,s,D.terms(C,s,op,buy,n,limit),controller.signal)
+   check(p,'APPROVED')
    const first=await D.simulate(rs,p)
    guard()
    const {v,fees}=first,g=fees.quote,approval=p.name==='approve'
@@ -201,7 +204,7 @@ function mount({section,t,state,exclusive,after}){
    const rows={
     [t('Network','Rede')]:'Elysium · 99901',[t('Wallet','Carteira')]:account,
     [t('Public market','Mercado público')]:C.pool,[t('Destination','Destino')]:p.tx.to,
-    ...(approval?{[t('Allowance','Aprovação')]:fmt(v.amount,buy)}:trade?{
+    ...(approval?{[t('Allowance','Aprovação')]:fmt(v.amount,v.token===V.tokens[1]),[t('Spender','Autorizado')]:v.spender||C.pool}:trade?{
      [t('Pay','Pagar')]:fmt(v.input,buy),[t('Receive','Receber')]:fmt(v.output,!buy),
      [bound.title.textContent]:fmt(limit,true),[t('LP fee included','Taxa de LP incluída')]:fmt(v.fee,true),
      [t('Executor fee','Taxa do executor')]:'0'}:k==='prime'?{[t('Opening','Abertura')]:fmt(v.price,true)+'/WHYPE'}:{}),
@@ -210,7 +213,7 @@ function mount({section,t,state,exclusive,after}){
     [t('Estimated / maximum HYPE','HYPE estimado / máximo')]:[g.projected,g.ceiling].map(n=>E.formatEther(n)).join(' / '),
     Nonce:first.nonce,[t('Review by','Revisar até')]:new Date(expires).toISOString()
    }
-   const ok=await TxReview.ask({title:approval?t('Review market approval','Revisar aprovação do mercado'):titles[k],prepared:true,rows,
+   const ok=await TxReview.ask({title:prepare?titles[k]:approval?t('Review market approval','Revisar aprovação do mercado'):titles[k],prepared:true,rows,
     notice:approval?t('Approval only. It remains until used or revoked.','Somente aprovação. Permanece até uso ou revogação.'):
      t('Reject gas increases. A revert can cost gas.','Recuse aumentos de gas. Reversões podem consumir gas.'),
     data:p.tx,visual:true,valid:()=>valid()&&Date.now()<expires,expires})

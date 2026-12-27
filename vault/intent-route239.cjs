@@ -47,7 +47,7 @@ function pricing(c,renew=false){
   if(r.until>frame.until||r.at<frame.at)throw Error('V5_FRAME')
   if(r.until<=Date.now()+500)throw Error('QUOTE_STALE')
   if(stable){
-   if(lastFee&&(frame.height<lastFee.frame.height||r.at<lastFee.frame.at))throw Error('QUOTE_STALE')
+   if(lastFee&&(frame.height<lastFee.frame.height||r.at<lastFee.frame.at||frame.height===lastFee.frame.height&&frame.hash!==lastFee.frame.hash))throw Error('QUOTE_STALE')
    if(r.until<=Date.now()+500||Number(frame.feed.time)*1000+15000<=Date.now()+500)throw Error('QUOTE_STALE')
    failures=0
   }
@@ -248,8 +248,8 @@ async function route(opts){
   const active=await pricing(c),k=+intent.buy
   const pool=require('../automation/live239/execution-price.cjs').quote(active.frame,intent.buy,BigInt(intent.size))
   if(stable){
-   const current=opts.latest?.()||opts.view
-   const book=require('./live-model.cjs').indicative(current,BigInt(intent.size),intent.buy)
+   const current=opts.latest?opts.latest():opts.view
+   const book=current&&require('./live-model.cjs').indicative(current,BigInt(intent.size),intent.buy)
    if(!current?.atomic||current.chain!==c.chain||current.market?.address!==c.amm||current.market.paused!==false||
     current.market.fee!==10n||require('./depth237a.cjs').stale(current)||!book?.fee||
     (!intent.buy&&(pool.value*10000n<book.value*9950n||pool.fee*10000n>book.fee*10050n+9999n))||
