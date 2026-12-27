@@ -1,0 +1,38 @@
+name: PROMMX 2310 public integration and timing
+on:
+  push:
+    branches: [feature/prommx-2.3.10-liquidity-swap-optimization]
+    paths: ['.github/workflows/site2310.yml', 'automation/live2310/live-browser.cjs', 'automation/live2310/activity.cjs', 'automation/live2310/latency.cjs']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          echo "Published Worker c56b77d2-1834-435d-b6fd-eabcaffd000b"
+          node automation/live2310/live-browser.cjs
+      - name: Read Activity from the preview
+        if: success() || failure()
+        run: NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/live2310/activity.cjs
+      - name: Public timing
+        if: success() || failure()
+        run: NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/live2310/latency.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PROMMX-2310-browser
+          path: |
+            browser2310
+            verified239
+          if-no-files-found: warn
