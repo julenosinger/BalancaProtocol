@@ -29,4 +29,5 @@ jobs:
       - run: |
           node --check worker/live239.mjs
           node --check automation/live239/engine.cjs
+          node automation/live239/acceptance-expiry.test.cjs
           node automation/live239/build.cjs

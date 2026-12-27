@@ -85,10 +85,19 @@ async function main(){
  const heads=await Promise.all(rpcs.map(x=>x.getBlockNumber())),h=Math.min(...heads)
  const chain=await paired(rpcs,r=>r.send('eth_chainId',[]))
  assert.equal(+chain,99901)
+ const finals=await Promise.all(rpcs.map(r=>r.getBlock('finalized')))
+ const lowest=Math.min(...finals.map(b=>b.number))
+ const final=await paired(rpcs,async r=>{
+  const b=await r.getBlock(lowest)
+  return {height:b.number,hash:b.hash,timestamp:b.timestamp}
+ })
+ emit('FINALITY',final)
  const hashes=new Set()
  for(const [j,addr] of p.addresses.entries()){
   const n=await paired(rpcs,r=>r.getTransactionCount(addr,h))
-  emit('NONCE',{addr,n,h});assert(n<=[2,2,1][j])
+  const auth=await paired(rpcs,r=>new E.Contract(c.router,iface,r).nonces(addr,{blockTag:h}))
+  const pending=await paired(rpcs,r=>r.getTransactionCount(addr,'pending'))
+  emit('NONCE',{addr,n,pending,h,auth});assert(n<=[2,2,1][j])
   for(let i=0;i<n;i++){
    const hash=await txHash(rpcs[1],addr,i,h)
    assert(!hashes.has(hash));hashes.add(hash)
