@@ -1,0 +1,28 @@
+name: PROMMX 239 audited on-chain balances
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/live239-activity.yml','automation/live239/confirm.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          cd automation/v5
+          forge build --use 0.8.30 src/IntentSettlement239.sol > "$RUNNER_TEMP/build.log"
+      - run: |
+          node automation/live239/confirm.cjs
