@@ -245,6 +245,12 @@ contract PublicLiquidity2311Test is LiquidityFixture2311 {
         _rejectCall(alice,abi.encodeCall(L.join,(1e15,70_000,1,ver,block.timestamp+901)));
         _rejectCall(alice,abi.encodeCall(L.join,(1e15,70_000,1e15+1,ver,block.timestamp)));
         _rejectCall(alice,abi.encodeCall(L.join,(1e18,70e6,1,ver,block.timestamp)));
+        (,,,,,,uint256 room,,,) = lp.state();
+        require(room == h.maxResidual() && room == 5e16);
+        _rejectCall(alice,abi.encodeCall(L.join,(6e16,4200000,1,ver,block.timestamp)));
+        _add(alice,5e16,3500000);
+        (,,,,,,room,,,) = lp.state();
+        require(room == 0 && !h.riskBreach());
     }
 
 }
@@ -292,7 +298,20 @@ contract PublicLiquidityRisk2311Test is LiquidityFixture2311 {
         _fresh();
         _add(carol,1e15,70_000);
         require(_earned(carol) == 0);
+        _add(alice,1e15,70_000);
+        require(_earned(alice) == 0 && lp.totalFees() == fees);
         solvent();
+    }
+
+    function testNoZeroValueRemainderAfterPartialExit() public {
+        _add(alice,1e15,70_000);
+        _add(bob,1e15,70_000);
+        _swap(true);
+        _wait();
+        _rejectCall(alice,abi.encodeCall(L.exit,(1e15-1,0,0,v.revision(),block.timestamp)));
+        _redeem(alice,1e15);
+        _redeem(bob,1e15);
+        require(lp.supply() == 0);
     }
 
     function testOneSidedPoolStillRedeemable() public {

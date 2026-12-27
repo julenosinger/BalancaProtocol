@@ -153,6 +153,13 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         (b,,,fees) = pool.ledger(usd);
     }
 
+    // With a flat external account, a join must not create a risk breach.
+    // Even if the threshold was crossed externally, exits remain available.
+    function _capacity(uint256 reserves) private view returns (uint256) {
+        uint256 ceiling = Math.min(mandate.maxResidual(),Math.min(pool.maxInventory(),pool.maxGrossExposure()));
+        return ceiling > reserves ? ceiling - reserves : 0;
+    }
+
     function state() external view returns (
         uint256 version, uint256 issued, uint256 reserves0, uint256 reserves1, uint256 fees,
         uint256 count, uint256 capacity0, uint256 capacity1, bool canJoin, bool canExit
@@ -162,7 +169,7 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         issued = supply;
         count = providers;
         (reserves0,reserves1,fees) = _amounts();
-        capacity0 = Math.min(pool.maxInventory(),pool.maxGrossExposure()) - reserves0;
+        capacity0 = _capacity(reserves0);
         capacity1 = MAX - reserves1;
         bool free = _free();
         canExit = free && issued != 0;
@@ -242,7 +249,7 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         }
         require(amount0 >= MIN_BASE && amount1 > 0 && amount0 <= max0 && amount1 <= max1
             && shares > 0 && shares <= MAX - supply, "join size");
-        require(amount0 <= Math.min(pool.maxInventory(),pool.maxGrossExposure()) - x
+        require(amount0 <= _capacity(x)
             && amount1 <= MAX - y, "capacity");
     }
 
@@ -254,6 +261,13 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         (amount0,amount1) = _principal(shares);
         (uint256 next,) = _index();
         (fee,) = _credit(p,next);
+        // A partial burn may never leave an immediately non-redeemable remainder.
+        uint256 left = p.units - shares;
+        if (left != 0) {
+            (uint256 x,uint256 y,) = _amounts();
+            require(left * (x - amount0) >= supply - shares
+                 || left * (y - amount1) >= supply - shares, "dust remainder");
+        }
     }
 
     function _window(uint256 version,uint256 deadline) private view {
@@ -319,7 +333,7 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         Account storage p = accounts[msg.sender];
         require(block.timestamp >= p.unlockedAt, "holding period");
         (uint256 a,uint256 b,uint256 fee) = previewExit(msg.sender,shares);
-        require((a > 0 || b > 0) && a >= min0 && b >= min1, "minimum assets");
+        require((a > 0 || b > 0 || (shares == p.units && fee > 0)) && a >= min0 && b >= min1, "minimum assets");
         _update(p);
         require(p.credit == fee && fee <= MAX, "fee");
         p.credit = 0;
@@ -332,6 +346,9 @@ contract PublicLiquidity2311 is ReentrancyGuard {
         if (p.units == 0) {
             providers--;
             p.unlockedAt = 0;
+            // Forgo any sub-micro remainder on full exit. Never credit it
+            // to a different cohort, including a later fresh position.
+            p.remainder = 0;
         }
         // V5 withdraw is whenNotPaused. No transaction can interleave these
         // steps. The revision guard also reverts reentrant market activity.
