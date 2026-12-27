@@ -44,7 +44,12 @@ async function run(){
   const trial=new Miniflare({compatibilityDate:'2026-07-01',modules:true,script:mock,bindings:{...bindings,MODE:'LIVE',...(manifest?{ACCEPTED_MANIFEST:manifest}:{})},durableObjects:{LANE:{className:'SettlementLane',useSQLite:true}}})
   try{
    const r=await trial.dispatchFetch('https://private.invalid/diagnostic')
-   strict.equal((await r.json()).enabled,false)
+   strict.equal(r.status,404)
+   // The production facade exposes no diagnostics. Exercise both financial
+   // routes and verify that neither is admitted without the matching proof.
+   const failed=await trial.dispatchFetch('https://private.invalid/intent',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({intent:{owner:key.address},signature:'0x'})})
+   strict.equal(failed.status,409)
+   strict.equal((await failed.json()).error,'DISABLED')
    strict.equal((await trial.dispatchFetch('https://private.invalid/intent/fees')).status,503)
    console.log('PASS_LIVE absent, zero or unmatched manifest cannot authorize swaps')
   }finally{await trial.dispose()}
