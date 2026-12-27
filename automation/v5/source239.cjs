@@ -11,11 +11,21 @@ function sourceIssue(t,spec,account){
     (x!=null&&(x.chain!==spec.hyper.chain||x.index!==spec.index||!/^0x[0-9a-f]{64}$/.test(x.hash)||/^0x0+$/.test(x.hash)))||
     [err.context,err.external].some(k=>fatal.has(k)))return 'SOURCE_IDENTITY'
  if(account&&((x&&x.account!==account)||(t.account&&t.account.user!==account)||(t.orders&&t.orders.user!==account)))return 'UNVERIFIED_ACCOUNT'
+ if(account&&[err.account,err.orders].some(k=>fatal.has(k)||k==='UNVERIFIED_ACCOUNT'))return 'UNVERIFIED_ACCOUNT'
  if(['REORG','BYTECODE_MISMATCH','STALE_SOURCE','INVALID_PRICE'].includes(err.external))return err.external
  if(['SOURCE_OR_VALIDATION_FAILED','RESPONSE_TOO_LARGE','INVALID_CONTEXT'].includes(err.context))return 'INVALID_CONTEXT'
  if(transport.has(err.context))return err.context
  if(!ctx||err.context)return 'CONTEXT_UNAVAILABLE'
  if(!x||err.external)return transport.has(err.external)?err.external:'HYPER_RPC_UNAVAILABLE'
+ // A failed read can carry an older cached row. Its user alone proves nothing.
+ if(account){
+  for(const key of ['account','orders']){
+   const why=err[key]
+   if(transport.has(why))return why
+   if(why==='BACKWARDS_BLOCK')return 'STALE_ACCOUNT'
+   if(!t[key]||why)return key==='account'?'ACCOUNT_UNAVAILABLE':'ORDERS_UNAVAILABLE'
+  }
+ }
  return null
 }
 // All observation requests must finish before the caller can release the session.
