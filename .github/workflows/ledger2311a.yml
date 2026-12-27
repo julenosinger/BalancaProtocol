@@ -1,0 +1,28 @@
+name: PROMMX 2311A canonical receipts and gas
+on:
+  push:
+    branches: [feature/prommx-2.3.11a-operational-completion]
+    paths: ['.github/workflows/ledger2311a.yml','automation/live2311/*ledger*.cjs']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          node automation/live2311/final-ledger.cjs
+          cat final-ledger.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ledger2311a
+          path: final-ledger.json
+          if-no-files-found: error

@@ -1,14 +1,29 @@
 'use strict'
+// Independent public RPC audit. Signed requests, private storage and writes are out of scope.
 const E=require('../../vault/node_modules/ethers')
 const {isDeepStrictEqual}=require('node:util')
-const {erc,iface}=require('../../vault/intent239.cjs')
-const {inventory,check}=require('./cost-policy.cjs')
+const {erc,iface,encode,predict}=require('../../vault/intent239.cjs')
+const {check,settleCaps,auxCaps}=require('./cost-policy.cjs')
+const {reconcile,schedule}=require('./ledger2311a.cjs')
+const {verifyEvents}=require('../settlement239/relay.cjs')
 const c=require('../live239/release.json')
+const amm=require('../v5/compiler232.json').AtomicAMM.abi
+const execute=new E.Interface([{type:'function',name:'execute',stateMutability:'nonpayable',outputs:[{type:'bytes32'}],
+ inputs:[...JSON.parse(iface.getFunction('validate').format('json')).inputs,...amm.find(x=>x.type==='function'&&x.name==='swapAtomic').inputs]}])
+const wrap=new E.Interface(['function withdraw(uint256)'])
+const known=[
+ ...require('../../reports/prommx-2310/evidence.json').historical.map(x=>[x.block,x.hash]),
+ [32412105,'0xc7d9a1f3a9c2da358f58599b99551adf51579ec2af7918de2b60ac92de558e3b'],
+ [32466093,'0x46cf78478d5d2932e677408ae81d6d85fd0108fbaa68e9b1648356c75a549df1'],
+ [32470612,'0xe0e02bf4837c5b43b5464aef88f1ad3e72bdcf9b96db53d3342bea3e75e9a374'],
+ [32471215,'0x874671728d527d7871d085cb0f4b3f64e62cd0e1ccaeb83beea1e77e5a3f602c'],
+ [32476984,'0x586943cb52e03a43357ac407e3f09ac6e40981a0243f92eb6be78874dda4fa2f']
+]
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const providers=['https://rpc.elysium.kinetiq.xyz','https://elysium.drpc.org']
 let seq=0
 async function read(url,method,params=[]){
- check(['eth_chainId','eth_getBalance','eth_call','eth_getTransactionByHash','eth_getTransactionCount','eth_getTransactionReceipt','eth_getBlockByNumber'].includes(method),'RPC_METHOD')
+ check(['eth_chainId','eth_gasPrice','eth_getBalance','eth_call','eth_getTransactionByHash','eth_getTransactionCount','eth_getTransactionReceipt','eth_getBlockByNumber'].includes(method),'RPC_METHOD')
  for(let n=0;n<3;n++){
   const id=++seq
   try{
@@ -37,70 +52,96 @@ async function account(u,n){
 }
 const digest=x=>E.getAddress(x)
 async function addition(u,n,nonce){
- const b=await read(u,'eth_getBlockByNumber',[E.toQuantity(n),true])
- const matches=b.transactions.filter(t=>digest(t.from)===c.executor&&Number(t.nonce)===nonce)
- check(matches.length===1,'TX_COUNT')
- const t=matches[0]
+ const b=await read(u,'eth_getBlockByNumber',[E.toQuantity(n),!known[nonce]])
+ const t=known[nonce]?await read(u,'eth_getTransactionByHash',[known[nonce][1]]):
+  b.transactions.find(x=>digest(x.from)===c.executor&&Number(x.nonce)===nonce)
+ check(t&&digest(t.from)===c.executor&&Number(t.nonce)===nonce&&Number(t.blockNumber)===n,'TX_COUNT')
  const receipt=await read(u,'eth_getTransactionReceipt',[t.hash])
+ const atIndex=b.transactions[Number(receipt.transactionIndex)]
  check(receipt.status==='0x1'&&receipt.blockHash===b.hash&&t.blockHash===b.hash&&t.hash===receipt.transactionHash&&
-   digest(t.to)===c.router&&digest(receipt.to)===c.router&&digest(receipt.from)===c.executor&&BigInt(t.value)===0n&&
-   Number(t.chainId)===99901&&Number(b.number)===n&&b.transactions[Number(receipt.transactionIndex)].hash===t.hash,'IDENTITY')
- const events=(contract,abi,name)=>receipt.logs.filter(e=>digest(e.address)===contract&&e.topics[0]===abi.getEvent(name).topicHash).map(e=>{
-  check(!e.removed&&e.transactionHash===t.hash&&e.blockHash===b.hash,'LOG')
-  return abi.parseLog(e).args
- })
- const settled=events(c.router,iface,'Settled'),s=settled[0]
- check(settled.length===1&&s.executor===c.executor&&s.executorFee>0n&&s.received>0n,'SETTLED')
- const flows=c.tokens.map(token=>events(token,erc,'Transfer'))
- const change=(xs,who)=>xs.reduce((n,t)=>n+(t.to===who?t.value:0n)-(t.from===who?t.value:0n),0n)
- const buy=change(flows[1],s.owner)<0n
- check(change(flows[+buy],s.owner)===-s.spent&&change(flows[+!buy],s.owner)===s.received&&
-  change(flows[+buy],c.executor)===s.executorFee&&change(flows[+!buy],c.executor)===0n,'ASSET_DELTAS')
- const gas=BigInt(receipt.gasUsed),price=BigInt(receipt.effectiveGasPrice)
- check(gas<=BigInt(t.gas)&&BigInt(t.gas)<=1420000n&&price<=507000000n,'GAS')
- return {hash:t.hash,block:n,blockHash:b.hash,nonce,buy,spent:String(s.spent),received:String(s.received),
-  poolFee:String(s.poolFee),fee:String(s.executorFee),gas:String(gas),price:String(price),cost:String(price*gas),confirmed:true}
-}
-async function run(){
- const baseline=require(process.argv[2])
- const cid=await pair(u=>read(u,'eth_chainId',[]));check(Number(cid)===99901,'CHAIN')
- const f=Math.min(...await Promise.all(providers.map(async u=>Number((await read(u,'eth_getBlockByNumber',['finalized',false])).number))))
- const n=Math.min(...await Promise.all(providers.map(async u=>Number((await read(u,'eth_getBlockByNumber',['latest',false])).number))))-5
- check(n>baseline.auditBlock&&n>=f,'STALE_RPC')
- const finalized={number:f,hash:await pair(async u=>(await read(u,'eth_getBlockByNumber',[E.toQuantity(f),false])).hash),balance:await pair(u=>account(u,f))}
- const anchor=await pair(async u=>(await read(u,'eth_getBlockByNumber',[E.toQuantity(n),false])).hash)
- const included=await pair(u=>account(u,n)),pending=await pair(u=>at(u,'pending'))
- console.log('HEAD2311',JSON.stringify({n,anchor,finalized,included,pending,priorBlock:baseline.auditBlock}))
- const rows=baseline.confirmedHistory.slice()
- check(rows.length===3&&Number(included.nonce)-rows.length<=6,'RANGE')
- const changes=[]
- for(let nonce=rows.length;nonce<Number(included.nonce);nonce++){
-  let lo=Number(baseline.auditBlock),hi=n
-  check(await pair(u=>at(u,lo))<=nonce,'EARLY')
-  while(hi-lo>1){
-   const m=Math.floor((lo+hi)/2)
-   if(await at(providers[1],m)>nonce)hi=m;else lo=m
-   await delay(160)
-  }
-  const prev=await pair(u=>at(u,hi-1)),next=await pair(u=>at(u,hi))
-  console.log('SPAN2311',JSON.stringify({nonce,hi,prev,next}))
-  check(prev<=nonce&&next>nonce,'NONCE_SPAN')
-  const row=await pair(u=>addition(u,hi,nonce))
-  console.log('ADDITION2311',JSON.stringify(row))
-  row.stage=hi<=f?'FINALIZED':'INCLUDED'
-  changes.push(row);rows.push(row)
+   t.hash===(known[nonce]?.[1]??atIndex.hash)&&digest(t.to)===digest(receipt.to)&&digest(receipt.from)===c.executor&&BigInt(t.value)===0n&&
+   Number(t.chainId)===99901&&Number(b.number)===n&&(atIndex.hash??atIndex)===t.hash,'IDENTITY')
+ const to=digest(t.to),settlement=to===c.router
+ const {capPrice,capUnits}=settlement?settleCaps:auxCaps
+ const gas=BigInt(receipt.gasUsed),price=BigInt(receipt.effectiveGasPrice),limit=BigInt(t.gas),maxFee=BigInt(t.maxFeePerGas)
+ check(Number(t.type)===2&&gas>0n&&gas<=limit&&limit<=capUnits&&price>0n&&price<=maxFee&&maxFee<=capPrice,'GAS')
+ const row={hash:t.hash,block:n,blockHash:b.hash,nonce,gas:String(gas),price:String(price),cost:String(price*gas),
+  limit:String(limit),maxFee:String(maxFee),priority:String(BigInt(t.maxPriorityFeePerGas)),ceiling:String(limit*maxFee)}
+ for(const e of receipt.logs)check(!e.removed&&e.transactionHash===t.hash&&e.blockHash===b.hash,'LOG')
+ if(settlement){
+  const [intent,,order,source,,proofs]=execute.decodeFunctionData('execute',t.input)
+  const i=Object.fromEntries(Object.entries(intent.toObject()).map(([k,v])=>[k,typeof v==='bigint'?String(v):v]))
+  const id=encode(c,i).digest
+  check(order.buy===i.buy&&order.trader===i.trader&&order.size===intent.size&&order.nonce===intent.marketNonce&&
+    order.maxIn+intent.executorFee<=intent.maxIn&&order.minOut>=intent.minOut&&order.deadline<=intent.expires&&
+    intent.validAfter<=BigInt(b.timestamp)&&BigInt(b.timestamp)<intent.expires&&BigInt(b.timestamp)<=order.deadline&&
+    source.sourceChain===999n&&source.asset===159n&&proofs.length===4&&new Set(proofs).size===4,'EXECUTION_LIMITS')
+  const r=verifyEvents(c,i,id,{...receipt,from:c.executor})
+  return {...row,kind:i.owner===c.executor?'batch':'settle',buy:i.buy,spent:r.paid,received:r.received,poolFee:r.poolFee,fee:r.executorFee}
  }
- check(Number(included.nonce)===pending,'PENDING_AHEAD')
- check(await pair(async u=>(await read(u,'eth_getBlockByNumber',[E.toQuantity(n),false])).hash)===anchor,'REORG')
- const complete=changes.every(r=>r.stage==='FINALIZED')
- const ledger=inventory(rows.filter(r=>r.block<=f),finalized.balance,finalized.balance.nonce)
- const observed=inventory(rows,included,String(pending))
- check(observed.nonce>=ledger.nonce,'INCLUSION')
- // Always separate the inclusion snapshot from finalized inventory.
- for(const row of changes)if(row.stage==='INCLUDED')row.confirmed=false
- const report={chain:99901,finalized,includedBlock:n,anchor,included,pending,changes,complete,observedCapacity:String(observed.capacity),
-  capacity:complete?String(ledger.capacity):null,afterReserve:complete?String(ledger.afterBatchReserve):null,batchGap:complete?String(ledger.shortfall):null}
- console.log('FINAL_LEDGER2311',JSON.stringify(report))
- require('node:fs').writeFileSync('final-ledger.json',JSON.stringify(report,null,2))
+ const events=(token,name)=>receipt.logs.filter(e=>digest(e.address)===token&&e.topics[0]===erc.getEvent(name).topicHash).map(e=>erc.parseLog(e).args)
+ if(to===c.tokens[0]){
+  const [amount]=wrap.decodeFunctionData('withdraw',t.input)
+  const burns=events(to,'Transfer')
+  check(t.input===wrap.encodeFunctionData('withdraw',[amount])&&burns.length===1&&burns[0].from===c.executor&&
+   burns[0].to===E.ZeroAddress&&burns[0].value===amount,'UNWRAP_BURN')
+  if(nonce===6)check(amount===1370642757000000n&&price*gas===23996898000000n,'KNOWN_UNWRAP')
+  return {...row,kind:'unwrap',amount:String(amount),net:String(amount-price*gas)}
+ }
+ check(to===c.tokens[1],'UNSUPPORTED_TRANSACTION')
+ const [who,amount]=erc.decodeFunctionData('approve',t.input)
+ const approvals=events(to,'Approval')
+ check(who===predict(c.router,c.implementation,c.executor)&&t.input===erc.encodeFunctionData('approve',[who,amount])&&
+   approvals.length===1&&approvals[0].owner===c.executor&&approvals[0].spender===who&&approvals[0].value===amount,'APPROVAL')
+ return {...row,kind:'approve',amount:String(amount)}
+}
+const json=x=>JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v,2)
+const header=async n=>pair(async u=>{
+ const b=await read(u,'eth_getBlockByNumber',[E.toQuantity(n),false])
+ check(Number(b.number)===n&&E.isHexString(b.hash,32),'BLOCK')
+ return b.hash
+})
+async function run(){
+ check(Number(await pair(u=>read(u,'eth_chainId')))===99901,'CHAIN')
+ const height=async tag=>Math.min(...await Promise.all(providers.map(async u=>Number((await read(u,'eth_getBlockByNumber',[tag,false])).number))))
+ const f=await height('finalized'),n=await height('latest')
+ check(n>=known.at(-1)[0]&&n>=f,'STALE_RPC')
+ const finalized={number:f,hash:await header(f),balance:await pair(u=>account(u,f))}
+ const anchor=await header(n),included=await pair(u=>account(u,n)),pending=await pair(u=>at(u,'pending'))
+ console.log('HEAD2311A',JSON.stringify({n,anchor,finalized,included,pending}))
+ const changes=[]
+ check(+included.nonce>=known.length&&+included.nonce<=known.length+24,'RANGE')
+ for(let nonce=0;nonce<+included.nonce;nonce++){
+  let hi=known[nonce]?.[0]??n
+  if(!known[nonce]){
+   let lo=changes.at(-1).block-1
+   while(hi-lo>1){
+    const m=Math.floor((lo+hi)/2)
+    if(await at(providers[1],m)>nonce)hi=m;else lo=m
+    await delay(160)
+   }
+   check(await pair(u=>at(u,hi-1))<=nonce&&await pair(u=>at(u,hi))>nonce,'NONCE_SPAN')
+  }
+  const row=await pair(u=>addition(u,hi,nonce))
+  row.confirmed=hi<=f
+  row.stage=row.confirmed?'FINALIZED':'INCLUDED'
+  changes.push(row)
+  console.log('ADDITION2311A',JSON.stringify(row))
+  await delay(220)
+ }
+ check(await header(n)===anchor&&await header(f)===finalized.hash,'REORG')
+ const ledger=reconcile(changes.filter(r=>r.confirmed),finalized.balance,finalized.balance.nonce)
+ // Compare the included account separately. Never credit unsettled tokens.
+ const provisional=reconcile(changes.map(r=>({...r,confirmed:true})),included,included.nonce)
+ const complete=changes.every(r=>r.confirmed)&&String(pending)===included.nonce
+ const gasPrices=await Promise.all(providers.map(async u=>String(BigInt(await read(u,'eth_gasPrice')))))
+ let illustrative
+ if(complete)try{illustrative=schedule(ledger,gasPrices.map(BigInt).reduce((a,b)=>a>b?a:b))}
+ catch(e){illustrative={blocked:e.message}}
+ const report={chain:99901,providers,finalized,includedBlock:n,anchor,included,pending,changes,complete,ledger,
+  includedNative:provisional.native,gasPrices,illustrative,executable:false,privateQueue:'NOT_QUERIED',authorizedSpend:null,
+  capacity:complete?String(ledger.afterReserve):null}
+ console.log('LEDGER2311A',json({...report,changes:changes.length}))
+ require('node:fs').writeFileSync('final-ledger.json',json(report))
 }
 run().catch(e=>{console.error(/^[A-Z0-9_]+$/.test(e.message)?e.message:'READ_FAILED');process.exitCode=1})
