@@ -1,0 +1,26 @@
+name: PROMMX 239 included public transaction evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/receipt239.yml','automation/live239/receipt-evidence239.cjs']
+permissions:
+  contents: read
+jobs:
+  confirm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - run: node automation/live239/receipt-evidence239.cjs 0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25 0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8
+      - run: cat settlements239.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 99901-included-receipts
+          path: settlements239.json
+          if-no-files-found: error
