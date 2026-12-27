@@ -16,11 +16,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Rebuild the audited reference from its own source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: f57c497e27a02638d9fed9cc146960094445b98e
+          path: baseline239
       - run: |
           node --check worker/live239.mjs
           sha256sum worker/live239.mjs
           npm ci --prefix vault --no-audit --no-fund
-          node worker/build.cjs > before-preview.js
+          npm ci --prefix baseline239/vault --no-audit --no-fund
+          (cd baseline239 && node worker/build.cjs) > before-preview.js
           PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
           sha256sum vault/forge-reader.js
           PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > after-preview.js
