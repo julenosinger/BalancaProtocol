@@ -17,6 +17,14 @@ jobs:
         with:
           node-version: 24
       - uses: foundry-rs/foundry-toolchain@v1
+      - name: Check public registration signals without a wallet
+        run: |
+          node --input-type=module <<'READ'
+          const r=await fetch('https://prommx-237-preview.julenosinger.workers.dev/api/v5/margin?network=mainnet',{redirect:'error',signal:AbortSignal.timeout(21000)})
+          const m=await r.json()
+          const {chain,verified,registered,infoRole,userExists,issue,error}=m
+          console.log('MARGIN239',JSON.stringify({status:r.status,chain,verified,registered,infoRole,userExists,issue,error}))
+          READ
       - name: Inventory versioned test suites
         run: |
           git ls-files | grep -E '(^\.github/workflows/|\.test\.cjs$|foundry.toml$|/package.json$|\.spec\.[jt]s$)' | sort
