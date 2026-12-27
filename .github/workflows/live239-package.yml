@@ -1,0 +1,77 @@
+name: PROMMX 239 validated release package
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/live239-package.yml','worker/live239.mjs','vault/*239*.cjs','vault/dashboard.cjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          node --check worker/live239.mjs
+          sha256sum worker/live239.mjs
+          npm ci --prefix vault --no-audit --no-fund
+          node worker/build.cjs > before-preview.js
+          PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          sha256sum vault/forge-reader.js
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > after-preview.js
+          node --check --input-type=module < after-preview.js
+          cp after-preview.js worker/candidate.mjs
+          node --input-type=module <<'VERIFY'
+          import site from './worker/live239.mjs'
+          import assert from 'node:assert/strict'
+          const base='https://prommx-swap.julenosinger.workers.dev'
+          const get=(path,init,origin=base)=>site.fetch(new Request(origin+path,init),{}, {})
+          const page=await get('/?v5=99901')
+          assert.equal(page.status,200)
+          const html=await page.text()
+          assert(html.includes('deskAmount')&&html.includes('deskReceive')&&html.includes('txReview'))
+          const js=await (await get('/vault/forge-reader.js')).text()
+          assert(js.includes('0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633')&&js.includes('/intent/fees'))
+          assert(!js.includes('EXECUTOR_239_GAS_KEY'))
+          for(const route of ['/intent/diagnostic','/intent/start','/intent/health','/intent/?key=1','/intent/fees?quote=abc'])
+            assert.equal((await get(route)).status,404)
+          assert.equal((await get('/intent',{method:'POST',body:'{}'})).status,403)
+          assert.equal((await get('/',{},'https://example.invalid')).status,404)
+          console.log('PUBLIC_GATE_OK',html.length,js.length)
+          VERIFY
+          node <<'BUILD'
+          'use strict'
+          const fs=require('node:fs'),{createHash}=require('node:crypto'),z=require('node:zlib')
+          const digest=s=>createHash('sha256').update(s).digest('hex')
+          function diff(old,s){
+           const dict=new Map(),parts=[]
+           let last=0
+           for(let i=0;i<old.length-16;i+=6)dict.set(old.slice(i,i+16),i)
+           for(let i=0;i<s.length-16;i++){
+            let j=dict.get(s.slice(i,i+16))
+            if(j==null)continue
+            let end=i+16
+            while(end<s.length&&old[j+end-i]===s[end])end++
+            while(i>last&&j>0&&old[j-1]===s[i-1]){i--;j--}
+            if(i>last)parts.push(s.slice(last,i))
+            parts.push([j,end-i])
+            last=end;i=end-1
+           }
+           if(last<s.length)parts.push(s.slice(last))
+           if(parts.map(p=>typeof p==='string'?p:old.slice(p[0],p[0]+p[1])).join('')!==s)throw Error('delta round trip failed')
+           return Buffer.from(JSON.stringify(parts))
+          }
+          for(const name of ['preview']){
+           const [a,b]=['before','after'].map(f=>fs.readFileSync(f+'-'+name+'.js','utf8'))
+           if(name==='preview'&&digest(a)!=='826cb5dcc3ad0037adeb27def9ccc4b6015432659bb45585bb008d2d4c89b231')throw Error('old build mismatch '+digest(a))
+           const bytes=diff(a,b)
+           const data=(name==='preview'?z.gzipSync(bytes,{level:9}):bytes).toString('base64')
+           console.log('ASSET',name,digest(a),digest(b),data.length,b.length)
+           if(data.length<700000)for(let i=0;i<data.length;i+=3800)console.log('PART',name,i,data.slice(i,i+3800))
+          }
+          BUILD
