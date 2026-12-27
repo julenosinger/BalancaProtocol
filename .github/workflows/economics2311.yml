@@ -1,0 +1,39 @@
+name: PROMMX 2311 public economics and precompile evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['automation/live2311/admission.cjs','automation/live2311/economics*.cjs','automation/live2311/cost-policy.cjs','automation/live2311/anchor.cjs','.github/workflows/economics2311.yml']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - run: node --test --test-reporter=tap automation/live2311/economics.test.cjs
+      - name: Check protected Mainnet contracts, risk, balances and a past purchase
+        run: node automation/live2310/check.cjs
+      - name: Compare executable and conditional fees on the same snapshot
+        run: |
+          node automation/live2311/economics.cjs check2310.json
+          cat costs2311.md
+      - name: Verify public ArbSys on both networks using eth_call
+        if: success() || failure()
+        run: node automation/live2311/anchor.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Economics-2311
+          path: |
+            economics2311.json
+            costs2311.md
+            arbsys2311.json
+            check2310.json
+          if-no-files-found: error
