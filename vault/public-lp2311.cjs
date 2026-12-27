@@ -202,7 +202,18 @@ function mount({t,pairs,state,exclusive,after}){
     else details.push(pair(BigInt(x.amount0),BigInt(x.amount1)),fmt(BigInt(x.shares))+t(' shares',' cotas'),t('Fees ','Taxas ')+amount(BigInt(x.fee),1))
    }
    if(data?.included)details.push('#'+BigInt(data.block),new Date(data.time).toISOString())
-   if(data?.cost)details.push('Gas '+Fees.asHype(data.cost))
+   if(data?.gas){
+    const g=data.gas
+    details.push(t('Gas estimated / used / signed limit ','Gas estimado / consumido / limite assinado ')+[g.estimated,g.gasUsed,g.gasLimit].join(' / '),
+     t('Effective price ','Preço efetivo ')+fmt(g.effectiveWei,9)+' gwei',
+     t('Signed price cap ','Preço máximo assinado ')+fmt(g.capWei,9)+' gwei',
+     t('Reviewed ceiling ','Teto revisado ')+Fees.asHype(g.reviewed),
+     t('Requested ceiling ','Teto solicitado ')+Fees.asHype(g.ceiling),
+     t('Estimate ','Estimativa ')+Fees.asHype(g.projected),
+     t('Gas paid ','Gas pago ')+Fees.asHype(g.chargedWei),
+     t('Difference ','Diferença ')+Fees.asHype(g.deltaWei))
+    if(g.deviation)details.push(t('Signed fees exceed requested limits. Check the wallet.','Taxas assinadas acima dos limites solicitados. Confira a carteira.'))
+   }else if(data?.included)details.push(t('Gas cost unverified','Custo de gas sem comprovação'))
    const label={join:t('Deposit','Depósito'),exit:t('Withdrawal','Retirada'),approve:t('Approval','Aprovação')}[row.kind]
    el(line,'span',null,[label,status,...details].join(' · '))
    if(row.hash){
@@ -298,7 +309,16 @@ function mount({t,pairs,state,exclusive,after}){
     p.name==='join'?t('Review atomic deposit','Revisar depósito atômico'):t('Review withdrawal','Revisar resgate'),prepared:true,
     rows:{[t('Network','Rede')]:'Elysium · 99901',[t('Wallet','Carteira')]:account,[t('Controller','Controlador')]:C.controller,
      [t('Destination','Destino')]:p.tx.to,...(p.name==='approve'?{[t('Allowance','Aprovação')]:amount(p.args[1],p.asset)}:{}),
-     ...bounds(model,v),...Fees.display(p.fees),Nonce:p.nonce,
+     ...bounds(model,v),
+     [t('Fee model','Modelo de taxa')]:p.fees.model,
+     [t('Gas estimate / limit','Estimativa / limite de gas')]:p.fees.estimated+' / '+p.fees.quote.limit,
+     [t('Gas price / cap','Preço / teto de gas')]:fmt(p.fees.priceWei,9)+' / '+fmt(p.fees.priceCap,9)+' gwei',
+     ...(!p.fees.quote.legacy?{[t('Priority cap','Teto de prioridade')]:fmt(p.fees.quote.priority,9)+' gwei'}:{}),
+     [t('Estimated network fee','Taxa estimada de rede')]:Fees.asHype(p.fees.expectedWei),
+     [t('Maximum network fee','Taxa máxima de rede')]:Fees.asHype(p.fees.worstWei),
+     [t('Estimate block','Bloco da estimativa')]:'#'+p.fees.quote.block,
+     [t('Wallet','Carteira')+' · '+t('gas limits','limites de gas')]:t('Reject increases in the extension. You pay actual gas even on revert.','Recuse aumentos na extensão. O gas consumido é cobrado mesmo em reversão.'),
+     Nonce:p.nonce,
      ...(p.name!=='approve'?{[t('Deadline','Prazo')]:new Date(Number(deadline)*1000).toISOString()}:{})},
     notice:p.name==='approve'?t('This approval does not deposit funds and does not expire. Check the receipt before continuing.','A aprovação não deposita ativos e não expira. Confira o recibo antes de continuar.'):
      p.name==='join'?t('One atomic transaction. All your shares will be locked for one hour.','Uma transação atômica. Todas as suas cotas ficam bloqueadas por uma hora.'):
@@ -306,10 +326,9 @@ function mount({t,pairs,state,exclusive,after}){
     data:p.tx,visual:true,valid,expires:Number(deadline)*1000-20000})
    if(!ok)return
    const [q,accounts,chain]=await Promise.all([prepare(),wallet.request({method:'eth_accounts'}),wallet.request({method:'eth_chainId'})])
-   check(q.nonce===p.nonce&&BigInt(chain)===99901n&&E.getAddress(accounts?.[0])===owner&&q.balance>=BigInt(p.fees.worstWei),'CHANGED')
-   Fees.within(p.fees,q.fees)
+   check(BigInt(chain)===99901n&&E.getAddress(accounts?.[0])===owner,'CHANGED')
    guard()
-   const hash=await M.submit({wallet,valid,j:store,p,handoff:TxReview.handoff})
+   const hash=await M.submit({wallet,valid,j:store,review:p,p:q,handoff:TxReview.handoff})
    TxReview.finish(t('Submitted · check Activity for inclusion. ','Enviada · confira a inclusão em Atividade. ')+hash)
   }
   await exclusive(async()=>{
@@ -320,7 +339,12 @@ function mount({t,pairs,state,exclusive,after}){
      check(l,'PENDING')
      await navigator.locks.request(manual.key,{ifAvailable:true},async m=>{check(m,'PENDING');await run()})
     })
-   }catch(e){TxReview.failure(e)}
+   }catch(e){
+    const why={GAS_REVIEW:t('Network fees changed. Check the new limits before signing.','As taxas de rede mudaram. Confira os novos limites antes de assinar.'),
+     GAS_BALANCE:t('Insufficient HYPE for the maximum network fee.','Saldo HYPE insuficiente para a taxa máxima de rede.'),
+     GAS_BLOCK:t('Fee block changed. Refresh before reviewing.','Bloco de taxas mudou. Atualize antes de revisar.')}
+    TxReview.failure(Object.hasOwn(why,e.message)?Error(why[e.message]):e)
+   }
    finally{busy=false;last=0}
   })
   await refresh()

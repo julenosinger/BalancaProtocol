@@ -284,7 +284,9 @@ function mount(checkQuote){
   put('deskRiskText',!s?'Unverified':s.summary.paused?'Paused':s.guard.riskBreach?'Review limits':exposure?'See Risk':'Unconfirmed')
  }
  const amount=()=>parseUnits($('deskAmount').value.trim().replace(',','.'),current.dp)
+ let expiry2311
  function indicate(){
+  clearTimeout(expiry2311)
   const x=projection,s=x.market,br=document.documentElement.lang==='pt-BR'
   let q,invalid=false,n,net
   const input=$('deskAmount').value.trim().replace(',','.')
@@ -299,6 +301,17 @@ function mount(checkQuote){
    q=net?.pool?{...net.book,...net.pool}:MarketView.indicative(x,n,buy)??require('./valuation237.cjs').valuation(x,n,buy)
   }catch{invalid=true}
   put('deskReceive',q?buy&&x.atomic?formatUnits(n,18):display(q.value,6,6):dash)
+  if(typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311&&net?.until){
+   const side=buy
+   expiry2311=setTimeout(()=>{
+    if(projection!==x||buy!==side||$('deskAmount').value.trim().replace(',','.')!==input)return
+    put('deskReceive',dash)
+    $('deskReceive').removeAttribute('title')
+    $('deskCosts').replaceChildren()
+    put('liveQuoteStatus',br?'Cotação vencida. Atualize antes de revisar.':'Quote expired. Refresh before reviewing.')
+    if(!document.hidden&&$('homeTab').getAttribute('aria-pressed')==='true'&&document.activeElement===$('deskAmount'))indicate()
+   },Math.max(0,net.until-Date.now()-495))
+  }
   const b=MarketView.valid(x.book?.time,Date.now())?x.book:null,ref=q?.markOnly?q.price:buy?b?.ask:b?.bid
   const fee=s?.fee!=null?display(s.fee,2,2)+'%':dash
   const available=s?display(buy?s.base.available:s.quote.available,buy?18:6):dash

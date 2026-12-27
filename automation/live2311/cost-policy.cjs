@@ -3,7 +3,10 @@
 // stored order, payout authority or relay. Integer amounts are wei and USDC6.
 const v5=require('../live239/execution-price.cjs')
 const c=require('../live239/release.json')
-const cap=1420000n*507000000n,unwrap=60000000000000n
+// Financial ceilings only. Never use them as an RPC price or a gas estimate.
+const settleCaps=Object.freeze({capUnits:1420000n,capPrice:507000000n})
+const auxCaps=Object.freeze({capUnits:BigInt(c.approvalGasCap),capPrice:BigInt(c.approvalPriceCap)})
+const cap=settleCaps.capUnits*settleCaps.capPrice,unwrap=auxCaps.capUnits*auxCaps.capPrice
 const batch=320000n,floor=3800000000000000n,recycle=840000000000000n
 const unit=10n**18n,initial=4000000000000000n,net=floor-recycle
 const budgets=[50000n,100000n,250000n,500000n,1000000n,5000000n,10000000n]
@@ -36,7 +39,7 @@ function offer(r,now){
 // donation, available LP capital or unrealized trade may increase the credit.
 // A new settlement or recycling event must first be independently reconciled.
 function inventory(rows,balance,pending){
- const unique=new Set(),slots=[false,true].map(buy=>({buy,fees:0n,cost:0n,peak:0n,count:0}))
+ const unique=new Set(),slots=[false,true].map(buy=>({buy,fees:0n,cost:0n,peak:0n,peakPrice:0n,count:0}))
  check(rows.length>0,'NO_HISTORY')
  let total=0n
  for(const r of rows){
@@ -44,8 +47,8 @@ function inventory(rows,balance,pending){
    /^0x[a-f0-9]{64}$/.test(r.hash)&&!unique.has(r.hash),'HISTORY')
   unique.add(r.hash)
   const d=slots[+r.buy],gas=dec(r.gas,true),cost=dec(r.cost,true),fee=dec(r.fee,true)
-  check(gas<=1420000n&&cost%gas===0n&&cost<=gas*507000000n&&fee<=BigInt(c.executorFeeCaps[+r.buy]),'HISTORY_LIMITS')
-  d.count++;d.fees+=fee;d.cost+=cost;d.peak=max(d.peak,gas);total+=cost
+  check(gas<=settleCaps.capUnits&&cost%gas===0n&&cost<=gas*settleCaps.capPrice&&fee<=BigInt(c.executorFeeCaps[+r.buy]),'HISTORY_LIMITS')
+  d.count++;d.fees+=fee;d.cost+=cost;d.peak=max(d.peak,gas);d.peakPrice=max(d.peakPrice,cost/gas);total+=cost
  }
  const native=dec(balance.native),nonce=dec(balance.nonce)
  check(nonce===BigInt(rows.length)&&nonce===dec(pending),'NONCE')
@@ -65,16 +68,16 @@ function scenario(ledger,r,buy,now){
  check(d?.buy===buy&&d.count>0,'NO_HISTORY')
  const allowance=buy?recycle:unwrap
  check(ledger.native>=cap+allowance,'NO_NATIVE_COVERAGE')
- const backing=n=>buy?ceil(n*batch,net):n+unwrap
+ const backing=n=>buy?BigInt(ceil(BigInt(n)*batch,net)):BigInt(n)+unwrap
  const paid=backing(d.cost)
  check(paid<=d.fees,'PRIOR_DEFICIT')
- const surplus=d.fees-paid
- // Estimate from the higher of prior gas at the full permitted gas price
+ const surplus=BigInt(d.fees)-paid
+ // Indicative only, before calldata exists. Use observed gas and receipt prices
  // and the current cost forecast calibrated by actual / estimated gas.
  // For sparse history use the full worst-case floor against all earned fees.
- const high=d.peak*507000000n
+ const high=BigInt(d.peak)*BigInt(d.peakPrice)
  const calibrated=max(high,min(gas,ceil(high*108n,100n)))
- const amortized=backing(calibrated),worst=backing(d.cost+cap)-d.fees
+ const amortized=backing(calibrated),worst=backing(BigInt(d.cost)+cap)-BigInt(d.fees)
  const guarded=max(amortized,worst)
  const underwritten=guarded<=fee&&guarded<=BigInt(c.executorFeeCaps[+buy])
  let output=null,possible=false
@@ -93,7 +96,7 @@ function scenario(ledger,r,buy,now){
 function desired(frame,budget,fee){
  if(budget<=fee)return 0n
  const mid=(BigInt(frame.feed.mark)+BigInt(frame.feed.oracle))/2n
- const n=(budget-fee)*10000n/10010n
+ const n=(BigInt(budget)-BigInt(fee))*10000n/10010n
  return n>1n?n*unit/ceil(mid*10500n,10000n):0n
 }
 function compare(r,remaining,now,versionFees,alternative){
@@ -115,12 +118,47 @@ function compare(r,remaining,now,versionFees,alternative){
    detail={net:q.value-q.fee,poolFee:q.fee,amm:q.value,received:n,maximum:min(budget,q.maximum+active)}
   }
   for(const [i,fee] of versionFees.entries()){
-   const debit=detail?detail.amm+fee:null
-   const bps=debit?(fee*10000n+debit/2n)/debit:null
+   const debit=detail?BigInt(detail.amm)+BigInt(fee):null
+   const bps=debit?(BigInt(fee)*10000n+debit/2n)/debit:null
    rows.push({version:versions[i],budget,sizeRequested:n,status:status==='INDICATIVE'&&5n*fee>debit?'HIGH_FEE':status,
     fee,gas,detail,debit,bps,conditionalDebit:i===2&&detail&&alternative!=null?detail.amm+alternative:null})
   }
  }
  return {available,rows}
 }
-module.exports={cap,unwrap,batch,floor,recycle,initial,net,budgets,fmt,dec,check,offer,inventory,scenario,compare,desired}
+// Dual-RPC estimate for an already validated, fully formed transaction. Never
+// substitute history, the unit cap or a stale offer if estimation is refused.
+async function gasCheck({rpc,tx,kind,remaining,readGas}){
+ const ancillary=['approve','unwrap','batchUnwrap'].includes(kind)
+ const budget=kind==='settlement'?cap:kind==='unwrap'?unwrap:remaining
+ const caps=ancillary?auxCaps:settleCaps
+ check(['settlement','approve','batchBuy','batchUnwrap','unwrap'].includes(kind),'GAS_SCOPE')
+ check(typeof budget==='bigint'&&budget>0n&&budget<=(kind==='settlement'?cap:recycle),'GAS_CAP')
+ check(Array.isArray(rpc)&&rpc.length===2&&rpc[0]!==rpc[1]&&rpc.every(x=>typeof x==='function'),'TWO_READS')
+ const target=kind==='settlement'?c.router:kind==='batchBuy'?c.amm:kind==='approve'?c.tokens[1]:c.tokens[0]
+ check(tx?.from===c.executor&&tx.to===target&&/^0x(?:[0-9a-fA-F]{2}){4,}$/.test(tx.data)&&
+  (tx.value==null||tx.value==='0x0')&&Object.keys(tx).every(k=>['to','from','data','value'].includes(k)),'GAS_SCOPE')
+ const quoteGas=readGas??require('../../vault/gas2311.cjs').quote
+ const gas=await quoteGas({chain:c.chain,tx:{...tx},rpc,...caps,capWei:min(budget,caps.capUnits*caps.capPrice)})
+ check(gas?.chain===c.chain&&typeof gas.legacy==='boolean'&&/^0x[0-9a-f]{64}$/.test(gas.hash)&&
+  BigInt(gas.hash)>0n&&dec(gas.block,true)>0n,'GAS_ANCHOR')
+ const estimate=dec(gas.estimate,true),limit=dec(gas.limit,true),price=dec(gas.price,true)
+ const maxFee=dec(gas.maxFee,true),priority=dec(gas.priority),projected=dec(gas.projected,true),ceiling=dec(gas.ceiling,true)
+ check(limit===ceil(estimate*115n,100n)&&limit<=caps.capUnits&&price<=maxFee&&priority<=price&&
+  maxFee<=caps.capPrice&&projected===estimate*price&&ceiling===limit*maxFee&&ceiling<=budget,'GAS_CAP')
+ return {estimate,price,limit,maxFee,priority,ceiling,projected,block:gas.block,hash:gas.hash,legacy:gas.legacy}
+}
+// A signed fee is immutable. An increase requires fresh consent. A forecast
+// below it is not reimbursed by inventing a post-settlement transfer.
+function gasCoverage(ledger,buy,priced,fee){
+ const prior=ledger.slots[+buy],signed=dec(fee,true)
+ check(prior?.buy===buy&&prior.count>0&&signed<=BigInt(c.executorFeeCaps[+buy]),'FEE_CAP')
+ check(ledger.native>=priced.ceiling+recycle+unwrap,'NO_NATIVE_COVERAGE')
+ const backing=n=>buy?BigInt(ceil(BigInt(n)*batch,net)):BigInt(n)+unwrap
+ check(prior.fees>=backing(prior.cost),'PRIOR_DEFICIT')
+ const stress=backing(BigInt(prior.cost)+BigInt(priced.ceiling))-BigInt(prior.fees)
+ const projectedFee=backing(priced.projected),required=max(projectedFee,stress)
+ check(required<=signed,'NEW_CONSENT_REQUIRED')
+ return {required,projectedFee,stress,signed,conditionalExcess:signed-required,live:false}
+}
+module.exports={gasCheck,gasCoverage,settleCaps,auxCaps,cap,unwrap,batch,floor,recycle,initial,net,budgets,fmt,dec,check,offer,inventory,scenario,compare,desired}

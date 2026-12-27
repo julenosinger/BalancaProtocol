@@ -101,26 +101,36 @@ test('2311 LP both contract previews must equal the client, including fee credit
   await a.rejects(P.preview([rpc(1n),rpc(1n)],s,v),/PREVIEW/)
  }
 })
+// Deterministic block and call fixtures, with optional RPCs intentionally unsupported.
+function responder(s,override={},track=[]) {
+ return async(method,args=[])=>{
+  track.push({method,args})
+  const data={eth_call:'0x',eth_chainId:'0x'+chain.toString(16),eth_estimateGas:'0x493e0',
+   eth_gasPrice:'0x1dcd6500',eth_getBalance:'0xde0b6b3a7640000',eth_getTransactionCount:'0x1',
+   eth_getBlockByNumber:{number:s.tag,hash:s.hash,baseFeePerGas:'0x1dcd6500'},...override}
+  if(!Object.hasOwn(data,method))throw Error('unsupported')
+  return data[method]
+ }
+}
+const simulate=(s,p,override={},track=[])=>P.simulate([responder(s,override,track),responder(s,override,track)],s,p)
 test('2311 LP simulated double RPC caps gas, checks pending and refuses forked blocks',async()=>{
  const s=state(),p=ticket(s)
- const responder=(override={})=>async m=>({eth_call:'0x',eth_estimateGas:'0x493e0',eth_gasPrice:'0x1dcd6500',eth_getBalance:'0xde0b6b3a7640000',
-  eth_getTransactionCount:'0x1',eth_getBlockByNumber:{hash:s.hash,baseFeePerGas:'0x1dcd6500'},...override})[m]
- const sim=await P.simulate([responder(),responder()],s,p)
+ const sim=await simulate(s,p)
  a.equal(sim.nonce,'0x1');a(BigInt(sim.fees.worstWei)>BigInt(sim.fees.expectedWei))
  for(const bad of [{eth_call:'0xff'},{eth_getTransactionCount:'0x3'},{eth_getBalance:'0x0'},{eth_getBlockByNumber:{hash:digest(8)}}]){
-  await a.rejects(P.simulate([responder(),responder(bad)],s,p))
+  await a.rejects(P.simulate([responder(s),responder(s,bad)],s,p))
  }
 })
 test('2311 LP refusing an ambiguous handoff across restarts, one dispatch only, owner isolation',async()=>{
- const open=journal(),j=open(),wallet={},p={...ticket(),nonce:'0x1',fees:{fields:{gas:'0x20'}}}
+ const open=journal(),j=open(),wallet={},s=state(),p=await simulate(s,ticket(s))
  let sends=0
  const handoff=async(w,o)=>{
   sends++
   a.equal(w,wallet);a.equal(o.method,'eth_sendTransaction')
-  a.deepEqual(o.params[0],{...p.tx,nonce:'0x1',gas:'0x20',chainId:'0x'+chain.toString(16)})
+  a.deepEqual(o.params[0],{...require('../../vault/gas2311.cjs').apply(p.tx,p.fees.quote),nonce:'0x1',chainId:'0x'+chain.toString(16)})
   a(j.pending());throw Error('simulated interruption')
  }
- const request={wallet,valid:()=>true,j,p,handoff}
+ const request={wallet,valid:()=>true,j,review:p,p,handoff}
  await a.rejects(P.submit({...request,valid:()=>false}),/CHANGED/)
  await a.rejects(P.submit(request),/interruption/)
  a.equal(open().pending().hash,null)
@@ -157,4 +167,68 @@ test('2311 LP synthetic receipt requires owner, both transfer deltas, unique eve
   }
   await a.rejects(P.receipt([raw,raw],row,digest(112)),/match/)
  }
+})
+
+test('2311 LP exact approvals, joins and exits refresh pricing and stop before the wallet on higher limits',async()=>{
+ for(const action of ['WHYPE','USDC','join','exit']){
+  const s=state({allowance:action==='WHYPE'?[0n,Q]:action==='USDC'?[W,0n]:[W,Q]})
+  const tx=ticket(s,action==='exit'?P.exit(s,50):P.join(s,W,Q))
+  const track=[],review=await simulate(s,tx,{},track)
+  a.equal(review.name,['WHYPE','USDC'].includes(action)?'approve':action)
+  const {quote}=review.fees
+  a.equal(quote.chain,chain)
+  a.equal(BigInt(quote.limit),BigInt(review.fees.fields.gas))
+  a.equal(quote.ceiling,review.fees.worstWei)
+  const estimates=track.filter(x=>x.method==='eth_estimateGas')
+  a.equal(estimates.length,2)
+  for(const {args:[call]} of estimates)for(const key of ['to','from','data'])a.equal(call[key],tx.tx[key])
+  const fresh=await simulate(s,tx)
+  const higher=await simulate(s,tx,{eth_estimateGas:'0x927c0'})
+  const j=journal()()
+  let sends=0
+  const request={wallet:{},valid:()=>true,j,review,handoff:async(_,r)=>{
+   sends++
+   const [x]=r.params
+   a.equal(x.nonce,review.nonce)
+   a.equal(x.to,review.tx.to)
+   a.equal(x.data,review.tx.data)
+   a.equal(BigInt(x.gas),BigInt(fresh.fees.quote.limit))
+   a.equal(BigInt(x.maxFeePerGas||x.gasPrice),BigInt(fresh.fees.quote.maxFee))
+   return digest(83)
+  }}
+  await a.rejects(P.submit({...request,p:higher}),/GAS_REVIEW/)
+  for(const q of [{balance:1n},{nonce:'0x2'},{version:20n},{time:0n},{tx:{...tx.tx,to:addr(1)}}]){
+   await a.rejects(P.submit({...request,p:{...fresh,...q}}))
+  }
+  a.equal(sends,0);a(!j.pending())
+  await P.submit({...request,p:fresh})
+  a.equal(sends,1)
+  a.deepEqual(j.pending().fees.review,quote)
+ }
+})
+test('2311 LP receipt reconciles paid gas separately from review, and withholds uncorroborated costs',async t=>{
+ const s=state({allowance:[0n,Q]})
+ const q=await simulate(s,ticket(s)),p=P.recheck(q,await simulate(s,ticket(s)))
+ const j=journal()(),hash=digest(146),blockHash=digest(147),blockNumber='0x50'
+ const row={...j.reserve(p),hash}
+ const tx={...p.tx,hash,nonce:p.nonce,chainId:'0x'+chain.toString(16),input:p.tx.data,blockNumber,blockHash}
+ const event={address:p.tx.to,...P.abi.encodeEventLog('Approval',[account,controller,W]),transactionHash:hash,blockHash}
+ const rpc=async(m,a)=>({eth_chainId:tx.chainId,eth_getTransactionByHash:tx,
+  eth_getTransactionReceipt:{...tx,logs:[event],status:'0x1',transactionIndex:'0x0',transactionHash:hash},
+  eth_getBlockByNumber:{hash:blockHash,number:a?.[0]==='finalized'?blockNumber:a?.[0],transactions:[hash],timestamp:'0x50'}})[m]
+ const Fees=require('../../vault/fees234.cjs')
+ const unverified=await P.receipt([rpc,rpc],row)
+ a.equal(unverified.cost,null)
+ // Signature and fee-envelope checks have their own suite. Isolate their result here.
+ const evidence={gasUsed:'50000',gasLimit:'65000',effectiveWei:'500000000',capWei:'550000000',chargedWei:'25000000000000',deviation:false}
+ const signature=t.mock.method(Fees,'verify',async()=>evidence)
+ const result=await P.receipt([rpc,rpc],row)
+ a.equal(result.gas.gasUsed,evidence.gasUsed)
+ a.equal(result.gas.reviewed,p.fees.review.ceiling)
+ a.equal(result.cost,evidence.chargedWei)
+ a.equal(BigInt(result.gas.deltaWei),BigInt(result.cost)-BigInt(p.fees.expectedWei))
+ a.equal(result.event.amount,String(W))
+ signature.mock.mockImplementationOnce(async()=>({...evidence,gasLimit:'66000'}))
+ const mismatch=await P.receipt([rpc,rpc],row)
+ a.equal(mismatch.gas,null);a.equal(mismatch.cost,null)
 })

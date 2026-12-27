@@ -103,7 +103,7 @@ function display(x,input,buy,redraw,pt=false){
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(record)
   else record()
  }
- return {size,pool,book,difference,costs,label:costs.feeText}
+ return {size,pool,book,difference,costs,label:costs.feeText,until:prices.until}
 }
 function available(chain){return releases[chain]}
 function diagnostic({chain,view,order,owner,valid,ui,pt}){
@@ -194,6 +194,13 @@ async function route(opts){
  const ctx=connect(opts,priced)
  if(warm?.c===c)ctx.warm={...warm,c:priced}
  warm=null
+ if(parallel)ctx.recheck=async intent=>{
+  const active=await pricing(c),k=+intent.buy
+  const pool=require('../automation/live239/execution-price.cjs').quote(active.frame,intent.buy,BigInt(intent.size))
+  if(!opts.valid()||active.executorFees[k]!==String(intent.executorFee)||pool.fee>BigInt(intent.maxPoolFee)||
+     (intent.buy?pool.value+BigInt(intent.executorFee)>BigInt(intent.maxIn):pool.value<BigInt(intent.minOut)))
+   throw Error(opts.pt?'A cotação mudou. Revise os limites.':'Quote changed. Review the limits again.')
+ }
  ctx.metrics=history
  ctx.reviewStart=reviewStart
  try{

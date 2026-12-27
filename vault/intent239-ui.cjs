@@ -368,7 +368,8 @@ async function perform(ctx,quote,ui,pt=false){
    data:payload,label:t('Sign intent','Assinar intenção')})
   if(!ok)return
   const intentAction=performance.now()
-  await account()
+  await Promise.all([account(),ctx.recheck?.(i)])
+  check(valid(),'ACCOUNT')
   check(Date.now()+25000<Number(i.expires)*1000,'EXPIRED')
   if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
   elapsed('intentRequest',intentAction)

@@ -54,7 +54,7 @@ jobs:
         run: |
           set -eo pipefail
           node --test automation/test/gas2311.test.cjs
-          node automation/live2311/estimate-creation.cjs | tee abi2311/creation-gas2311.json
+          node automation/live2311/estimate-creation.cjs --simulate-sequence | tee abi2311/creation-gas2311.json
       - uses: actions/upload-artifact@v4
         with:
           name: LP-abi-bytecode

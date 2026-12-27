@@ -3,7 +3,7 @@
 const E=require('ethers'),V=require('../automation/live239/release.json'),C=require('./public-lp2311.json')
 const pins=require('../automation/v5/tokens23.cjs').resolve(99901)
 const {address:multi,codeHash}=require('../automation/group.cjs')
-const Fees=require('./fees234.cjs'),L=require('./operation-log.cjs')
+const Fees=require('./fees234.cjs'),Gas=require('./gas2311.cjs'),L=require('./operation-log.cjs')
 const check=(ok,reason)=>{if(!ok)throw Error(reason)}
 const min=(a,b)=>a<b?a:b,ceil=(a,b)=>(a+b-1n)/b,U=10n**18n,M=2n**128n-1n
 const abi=new E.Interface([
@@ -132,7 +132,9 @@ async function snapshot(rs,account,c=C){
   const get=i=>out[i][0],time=BigInt(h.timestamp)
   check([BigInt(c.bootstrapPrice),get(3),get(4),3600n,99901n,time,base,usd,pool,mandate,base,usd,controller,mandate,proofs,pool,pool,pins.usdc,18n,6n]
    .every((v,i)=>v===get(i+2)),'BINDINGS')
-  const s={...out[0].toObject(),user:out[1].toObject(),account,controller,bootstrapPrice:get(2),totalFees:get(3),paid:get(4),
+  const [version,supply,b,q,fees,providers,capB,capQ,canJoin,canExit]=out[0]
+  const s={version,supply,b,q,fees,providers,capB,capQ,canJoin,canExit,
+   user:out[1].toObject(),account,controller,bootstrapPrice:get(2),totalFees:get(3),paid:get(4),
    free:[get(22),get(23)],paused:get(24),wallet:account?[get(25),get(26)]:null,allowance:account?[get(27),get(28)]:null,tag,time,hash:h.hash}
   fresh(s)
   check(s.user.shares<=s.supply&&s.user.assets0<=s.b&&s.user.assets1<=s.q&&s.paid+s.fees===s.totalFees&&s.free[0]<=s.b&&s.free[1]<=s.q&&
@@ -146,22 +148,42 @@ async function preview(rs,s,v){
   join?[v.amount0,v.amount1]:[s.account,v.shares],s.tag)))
  check(encode(actual)===encode(join?wanted:[v.amount0,v.amount1,v.fee]),'PREVIEW')
 }
+function projected(q,s){
+ check(q.chain===99901&&L.validHash(q.hash)&&BigInt(q.block)>=BigInt(s.tag)&&
+  (BigInt(q.block)!==BigInt(s.tag)||q.hash===s.hash),'GAS_BLOCK')
+ check(BigInt(q.limit)>=BigInt(q.estimate)&&BigInt(q.price)>0n&&BigInt(q.maxFee)>=BigInt(q.price)&&
+  BigInt(q.estimate)*BigInt(q.price)===BigInt(q.projected)&&BigInt(q.limit)*BigInt(q.maxFee)===BigInt(q.ceiling),'GAS_QUOTE')
+ const fields=q.legacy?{gas:E.toQuantity(q.limit),gasPrice:E.toQuantity(q.maxFee)}:
+  {gas:E.toQuantity(q.limit),maxFeePerGas:E.toQuantity(q.maxFee),maxPriorityFeePerGas:E.toQuantity(q.priority)}
+ return {model:q.legacy?'Legacy':'EIP-1559',fields,estimated:q.estimate,expectedWei:q.projected,
+  worstWei:q.ceiling,priceWei:q.price,priceCap:q.maxFee,quote:q}
+}
 async function simulate(rs,s,p){
  fresh(s)
- const x=await Promise.all(rs.map(async raw=>{
-  const [output,gas,price,balance,nonce,confirmed,h]=await Promise.all([
-   raw('eth_call',[p.tx,'latest']),raw('eth_estimateGas',[p.tx]),raw('eth_gasPrice'),raw('eth_getBalance',[s.account,'latest']),
+ check(rs.length===2&&p.tx.value==='0x0'&&p.tx.from===s.account&&p.version===s.version,'SCOPE')
+ const [q,x]=await Promise.all([Gas.quote({chain:99901,rpc:rs,tx:p.tx}),Promise.all(rs.map(async raw=>{
+  const [output,balance,nonce,confirmed,h]=await Promise.all([
+   raw('eth_call',[p.tx,'latest']),raw('eth_getBalance',[s.account,'latest']),
    raw('eth_getTransactionCount',[s.account,'pending']),raw('eth_getTransactionCount',[s.account,'latest']),header(raw,s.tag)])
   check(h.hash===s.hash&&nonce===confirmed,'PENDING')
   check(output==='0x'||p.name==='approve'&&abi.decodeFunctionResult('approve',output)[0],'SIMULATION')
-  return {output,nonce,gas,price,balance,h}
- }))
- check(x.length===2&&x[0].output===x[1].output&&x[0].nonce===x[1].nonce,'RPC_MISMATCH')
- const max=k=>x.map(q=>BigInt(q[k])).reduce((a,b)=>a>b?a:b)
- const balance=min(...x.map(q=>BigInt(q.balance)))
- const fees=Fees.estimate(E.toQuantity(max('gas')),E.toQuantity(max('price')),x[0].h,E.toQuantity(balance),'0x0')
+  return {output,nonce,balance}
+ }))])
+ check(x[0].output===x[1].output&&x[0].nonce===x[1].nonce,'RPC_MISMATCH')
+ const balance=min(...x.map(r=>BigInt(r.balance))),fees=projected(q,s)
+ check(balance>=BigInt(fees.worstWei),'GAS_BALANCE')
  fresh(s)
- return {...p,fees,nonce:x[0].nonce,balance}
+ return {...p,fees,nonce:x[0].nonce,balance,time:s.time}
+}
+// Reviewed maxima belong to one exact action, nonce and account.
+// Only the freshly simulated and bounded fee fields reach the provider.
+function recheck(review,p){
+ fresh(p)
+ check(review.nonce===p.nonce&&review.name===p.name&&review.version===p.version&&
+  encode(review.tx)===encode(p.tx)&&review.deadline===p.deadline&&p.time+20n<p.deadline,'CHANGED')
+ Gas.within(review.fees.quote,p.fees.quote)
+ check(p.balance>=BigInt(p.fees.worstWei),'GAS_BALANCE')
+ return {...p,fees:{...p.fees,review:review.fees.quote}}
 }
 function journal(storage,c,account){
  const key=['lp2311',c.chain,c.controller,account].join('/')
@@ -181,11 +203,14 @@ function journal(storage,c,account){
  }
  return {rows,pending,save,reserve,reject:r=>put(rows().filter(a=>a.nonce!==r.nonce||a.hash))}
 }
-async function submit({wallet,valid,j,p,handoff}){
+async function submit({wallet,valid,j,review,p:latest,handoff}){
  check(valid()&&!j.pending(),'CHANGED')
+ const p=recheck(review,latest)
+ const tx=Gas.apply(p.tx,p.fees.quote)
+ check(['from','to','value','data'].every(k=>tx[k]===p.tx[k]),'SCOPE')
  const r=j.reserve(p)
  try{
-  const h=await handoff(wallet,{method:'eth_sendTransaction',params:[{...p.tx,...p.fees.fields,chainId:E.toQuantity(99901),nonce:p.nonce}]})
+  const h=await handoff(wallet,{method:'eth_sendTransaction',params:[{...tx,chainId:E.toQuantity(99901),nonce:p.nonce}]})
   check(L.validHash(h),'UNKNOWN')
   j.save({...r,hash:h})
   return h
@@ -232,13 +257,21 @@ async function receipt(rs,row,hash=row.hash){
   check(h.hash===r.blockHash&&same(h.transactions[Number(r.transactionIndex)],hash),'REORG')
   const event=r.status==='0x1'?receiptEvent({...row,hash},r):null
   const cost=await Fees.verify(raw,{...row,hash},tx,r,h).catch(()=>null)
+  const gas=cost&&{
+   ...cost,estimated:row.fees.estimated,projected:row.fees.expectedWei,ceiling:row.fees.worstWei,
+   reviewed:row.fees.review?.ceiling||row.fees.worstWei,
+   deltaWei:String(BigInt(cost.chargedWei)-BigInt(row.fees.expectedWei)),
+   deviation:cost.deviation||BigInt(cost.chargedWei)>BigInt(row.fees.worstWei)||
+    BigInt(tx.maxPriorityFeePerGas||0)>BigInt(row.fees.fields.maxPriorityFeePerGas||0)
+  }
   const final=!!f&&BigInt(f.number)>=BigInt(r.blockNumber)&&L.validHash(f.hash)&&(await header(raw,f.number)).hash===f.hash
   check((await header(raw,r.blockNumber)).hash===r.blockHash,'REORG')
-  return {event,block:h.number,blockHash:h.hash,time:Number(h.timestamp)*1000,reverted:r.status==='0x0',final,cost:cost?.chargedWei||null}
+  return {event,block:h.number,blockHash:h.hash,time:Number(h.timestamp)*1000,reverted:r.status==='0x0',final,gas}
  }))
  const [a,b]=proof
- if(!a&&!b)return {...row,hash,included:false,finalized:false,block:null,event:null,cost:null}
+ if(!a&&!b)return {...row,hash,included:false,finalized:false,block:null,event:null,gas:null,cost:null}
  check(a&&b&&a.blockHash===b.blockHash&&a.block===b.block&&a.reverted===b.reverted&&a.time===b.time&&encode(a.event)===encode(b.event),'RPC_MISMATCH')
- return {...row,...a,hash,cost:a.cost===b.cost?a.cost:null,included:true,finalized:a.final&&b.final}
+ const gas=encode(a.gas)===encode(b.gas)?a.gas:null
+ return {...row,...a,hash,gas,cost:gas?.chargedWei||null,included:true,finalized:a.final&&b.final}
 }
-module.exports={C,V,abi,check,enabled,input,join,maximum,exit,plan,encode,readers,snapshot,preview,simulate,journal,submit,receiptEvent,receipt}
+module.exports={C,V,abi,check,enabled,input,join,maximum,exit,plan,encode,readers,snapshot,preview,simulate,recheck,journal,submit,receiptEvent,receipt}

@@ -35,20 +35,24 @@ async function test(){
    if(f.name==='previewExit')return P.abi.encodeFunctionResult(f.name,[f.args[1],70000n*f.args[1]/U,user.earned])
    return '0x'
   }
-  return {eth_estimateGas:'0x493e0',eth_gasPrice:'0x1dcd6500',eth_getBalance:'0xde0b6b3a7640000',
-   eth_getTransactionCount:'0x'+T.messages.length.toString(16),eth_getBlockByNumber:{hash:s.hash,baseFeePerGas:'0x1dcd6500'}}[method]
+  if(['eth_maxPriorityFeePerGas','eth_feeHistory'].includes(method))throw Error('Unsupported')
+  return {eth_chainId:'0x'+(99901).toString(16),eth_estimateGas:'0x493e0',eth_gasPrice:'0x1dcd6500',eth_getBalance:'0xde0b6b3a7640000',
+   eth_getTransactionCount:'0x'+T.messages.length.toString(16),eth_getBlockByNumber:{number:s.tag,hash:s.hash,baseFeePerGas:'0x1dcd6500'}}[method]
  }
- P.readers=()=>[fake,fake]
+ P.readers=()=>[fake,(method,args)=>fake(method,args)]
  P.C.controller=controller
  P.enabled=()=>true
  P.snapshot=async()=>{T.reads++;s.time=BigInt(Math.floor(Date.now()/1000));return structuredClone(s)}
  P.receipt=async(rs,row)=>({...row,included:true,finalized:true,block:'0x21',time:Date.now(),
-  event:row.kind==='approve'?null:row.v})
+  event:row.kind==='approve'?null:row.v,gas:{estimated:row.fees.estimated,gasUsed:'250000',gasLimit:row.fees.quote.limit,
+   effectiveWei:'500000000',capWei:row.fees.priceCap,reviewed:row.fees.review.ceiling,ceiling:row.fees.worstWei,
+   chargedWei:'125000000000000',projected:row.fees.expectedWei,deltaWei:String(125000000000000n-BigInt(row.fees.expectedWei))}})
  window.ethereum={request:async({method,params})=>{
   if(method==='eth_accounts')return [owner]
   if(method==='eth_chainId')return '0x'+(99901).toString(16)
   if(method!=='eth_sendTransaction')throw Error('Unexpected request')
   const tx=params[0],f=P.abi.parseTransaction(tx)
+  if(!tx.gas||!tx.maxFeePerGas||!tx.maxPriorityFeePerGas||BigInt(tx.gas)<300000n)throw Error('MISSING_GAS')
   if(tx.from!==owner||tx.value!=='0x0')throw Error('WRONG_ACCOUNT')
   if(f.name==='approve'){
    if(f.args[0]!==controller||![U,70000n].includes(f.args[1]))throw Error('WRONG_APPROVAL')
@@ -100,6 +104,7 @@ async function test(){
   a.deepEqual(await page.evaluate(()=>window.test.messages),[])
   const step=async(i)=>{
    await page.click('#lpReview2311:enabled')
+   await page.waitForFunction(()=>document.getElementById('txReview').textContent.includes('Maximum network fee'))
    await page.click('#txConfirm:visible')
    await page.waitForFunction(n=>window.test.messages.length===n&&document.getElementById('txCancel').textContent==='Close',i)
    await page.click('#txCancel')
@@ -118,6 +123,7 @@ async function test(){
   await step(4)
   await page.click('#eventsTab')
   await page.waitForFunction(()=>document.getElementById('lpActivity2311').textContent.includes('Withdrawal'))
+  await page.waitForFunction(()=>document.getElementById('lpActivity2311').textContent.includes('Gas paid 0.000125 HYPE'))
   a.deepEqual(await page.evaluate(()=>window.test.messages),['approve','approve','join','exit'])
   a.deepEqual(errors,[]);a.deepEqual(external,[])
   console.log('LP2311 SYNTHETIC cancel, both exact approvals, joint deposit, locked exit, released 50%, fee credit, Activity passed')

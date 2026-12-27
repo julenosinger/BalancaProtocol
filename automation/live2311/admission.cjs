@@ -3,7 +3,9 @@
 // cannot consume an intent or contact a wallet. Every row is a test scenario.
 // No production service imports this file. Supply a fresh test SQLite file.
 const {DatabaseSync}=require('node:sqlite')
-const {offer,inventory,scenario,check,dec,cap,recycle,unwrap,batch,floor}=require('./cost-policy.cjs')
+const {offer,inventory,scenario,check,dec,cap,recycle,unwrap,batch,floor,gasCheck,gasCoverage}=require('./cost-policy.cjs')
+const E=require('../../vault/node_modules/ethers')
+const c=require('../live239/release.json')
 const v5=require('../live239/execution-price.cjs')
 const hash=s=>typeof s==='string'&&/^0x[0-9a-f]{64}$/.test(s)&&BigInt(s)>0n
 function admitted(r,buy,fee,now){
@@ -28,6 +30,80 @@ function reservation(state,order,now){
  }
  return {id:order.id,nonce:order.nonce,buy:order.buy,fee:order.fee,amount:order.size,
   native:balance.native,whype:balance.whype,usdc:balance.usdc,until:quote.until,anchor:frame.hash}
+}
+// The caller already validated intent, bounds and proofs and passes the
+// commitment to that exact calldata. This accounting model never stores it.
+function committed(tx,digest){
+ check(hash(digest)&&E.isHexString(tx?.data,true)&&E.keccak256(tx.data)===digest,'CHANGED_TRANSACTION')
+}
+function recent(gas,frame){
+ check(BigInt(gas.block)>=BigInt(frame.height)&&
+   (BigInt(gas.block)>BigInt(frame.height)||gas.hash===frame.hash),'GAS_REORG')
+}
+async function preflight({state,order,tx,rpc,clock=Date.now,readGas}){
+ const held=reservation(state,order,clock()),digest=order.calldataHash
+ committed(tx,digest)
+ const gas=await gasCheck({rpc,tx,kind:'settlement',readGas})
+ committed(tx,digest)
+ check(order.calldataHash===digest,'CHANGED_TRANSACTION')
+ const current=reservation(state,order,clock())
+ check(JSON.stringify(held)===JSON.stringify(current),'CHANGED_ORDER')
+ recent(gas,state.quote.frame)
+ const ledger=inventory(state.history,state.balance,state.pending)
+ return {gas,coverage:gasCoverage(ledger,held.buy,gas,held.fee),live:false}
+}
+// A batch is assessed one step at a time. Charge the whole batch only once.
+// Prior steps must have finalized, with independent actual receipt accounting.
+// The ledger is the reconciled pre-batch checkpoint, never an unearned fee.
+async function recycleCheck({state,kind,prior=[],tx,rpc,clock=Date.now,readGas,limit}){
+ const ledger=inventory(state.history,state.balance,state.pending)
+ const stages=kind==='unwrap'?['unwrap']:['approve','batchBuy','batchUnwrap']
+ check(prior.length<stages.length&&stages[prior.length]===kind,'RECYCLE_ORDER')
+ const known=new Set(state.history.map(x=>x.hash))
+ let spent=0n
+ for(const [i,item] of prior.entries()){
+  check(item?.kind===stages[i]&&hash(item.hash)&&!known.has(item.hash)&&item.finalized===true&&
+    item.success===true&&dec(item.nonce)===ledger.nonce+BigInt(i),'RECYCLE_RECEIPT')
+  known.add(item.hash)
+  const cost=dec(item.cost,true)
+  check(cost<=(i===0?unwrap:cap),'GAS_CAP')
+  spent+=cost
+ }
+ const standAlone=kind==='unwrap',remaining=(standAlone?unwrap:recycle)-spent
+ check(remaining>0n&&ledger.native>=cap+remaining+spent,'NO_NATIVE_COVERAGE')
+ const amount=dec(limit.amount,true)
+ if(standAlone){
+  check(amount===ledger.slots[0].fees&&amount>unwrap,'UNWRAP_FEES')
+ }else{
+  check(ledger.shortfall===0n,'UNFUNDED_BATCH')
+  check(amount===batch,'BATCH_AMOUNT')
+ }
+ if(kind==='approve'){
+  const abi=new E.Interface(['function approve(address,uint256)'])
+  check(tx.data===abi.encodeFunctionData('approve',[c.amm,batch]),'APPROVAL')
+ }else if(kind==='batchBuy'){
+  // A private approval checker binds the exact validated V5 calldata.
+  committed(tx,limit.calldataHash)
+  check(limit.trader===c.executor&&limit.buy===true&&dec(limit.minimum,true)>=floor&&
+   dec(limit.maximum,true)<=batch,'BATCH_LIMITS')
+ }else{
+  const qty=standAlone?amount:dec(prior[1].received,true)
+  if(!standAlone)check(qty>=floor&&dec(prior[1].paid,true)<=batch,'BATCH_RECEIPT')
+  const abi=new E.Interface(['function withdraw(uint256)'])
+  check(tx.data===abi.encodeFunctionData('withdraw',[qty]),'UNWRAP')
+ }
+ const gas=await gasCheck({rpc,tx,kind,remaining,readGas})
+ if(kind==='approve'||kind==='batchBuy'){
+  const now=clock(),frame=state.quote.frame
+  offer(state.quote,now)
+  recent(gas,frame)
+  const qty=kind==='approve'?floor:dec(limit.minimum,true)
+  const maximum=kind==='approve'?batch:dec(limit.maximum,true)
+  check(v5.fundedSize(frame,maximum,qty,now)>=qty,'BATCH_LIQUIDITY')
+ }
+ const reserveTail=kind==='approve'?cap+unwrap:kind==='batchBuy'?unwrap:0n
+ check(gas.ceiling+reserveTail<=remaining,'GAS_CAP')
+ return {kind,spent,remaining,gas,after:remaining-gas.ceiling,live:false}
 }
 function openModel(file){
  const db=new DatabaseSync(file)
@@ -83,4 +159,4 @@ function openModel(file){
  }
  return {get,hold,markUnknown,reconcile,close:()=>db.close()}
 }
-module.exports={openModel,reservation,admitted}
+module.exports={openModel,reservation,admitted,preflight,recycleCheck}
