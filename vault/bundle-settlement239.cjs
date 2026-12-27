@@ -18,9 +18,12 @@ function integrate(source){
      return
     }
 `)
- source=insert(source,"  if(tab==='eventsTab'&&box.childElementCount){",`  if(selection==='V5'&&tab==='eventsTab')
+ source=insert(source,"  if(tab==='eventsTab'&&box.childElementCount){",`  if(selection==='V5'&&tab==='eventsTab'){
+   const requestRun=run,account=from,chain=network.chain
    require('./intent-route239.cjs').activity(box,network,from,pt,TxReview,
-    ()=>selection==='V5'&&tab==='eventsTab'&&!busy&&!updating,async()=>{lastPoll=0;await after();history()})
+    ()=>requestRun===run&&account===from&&chain===network?.chain&&selection==='V5'&&tab==='eventsTab'&&!busy&&!updating,
+    async()=>{lastPoll=0;await after();history()})
+  }
 `)
  return insert(source,"   const who=account||(quote",`   if(v5){
     if(auto)return

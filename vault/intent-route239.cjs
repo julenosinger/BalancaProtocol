@@ -163,7 +163,11 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
       E.formatUnits(e.received,buy?18:6)+(buy?' WHYPE · ':' USDC · ')
      a.href='https://elysium.kinetiq.xyz/tx/'+hint.hash
      a.textContent=hint.hash.slice(0,10)+' ↗';a.rel='noopener noreferrer';a.target='_blank'
-     d.append(a);box.append(d);seen.add(e.authorization)
+     d.append(a)
+     // The host hides a fresh browser's empty history before either RPC
+     // returns. Reveal only verified entries from the same active context.
+     if(!isCurrent()||!box.isConnected)return
+     box.append(d);box.hidden=false;seen.add(e.authorization)
     }
    }finally{sources.forEach(p=>p.destroy())}
   }
