@@ -32,15 +32,6 @@ export default {async fetch(req,env,ctx){
  if(u.origin!=='https://prommx-239-funding.julenosinger.workers.dev'||req.method!=='GET'||u.search)return new Response(null,{status:404})
  if(u.pathname==='/')return new Response(html,{headers:{...headers,'content-type':'text/html; charset=utf-8'}})
  if(u.pathname==='/receipts.json')return Response.json(items.map(({final,...x})=>x),{headers})
- if(u.pathname==='/settlements.json'&&env.EVIDENCE){
-  const r=await env.EVIDENCE.fetch('https://private.invalid/diagnostic')
-  if(!r.ok)return responseError()
-  const j=await r.json()
-  const strip=x=>({hash:x?.hash,status:x?.stage,block:x?.block,gasCost:x?.gasCost,
-   timings:x?.timings,paid:x?.paid,received:x?.received,final:x?.final,reason:x?.reason,blockHash:x?.blockHash})
-  return Response.json({chain:99901,probe:j.probe,enabled:j.enabled,mode:j.mode,stop:j.stop?.reason,last:j.last?.reason,passed:j.passed?.manifest,
-    actions:j.actions.map(([id,a])=>[id,strip(a)]),orders:j.orders.map(o=>strip(o.result)),at:j.at},{headers})
- }
  if(u.pathname==='/finality.json'){
   const cached=await caches.default.match(req)
   if(cached)return cached
@@ -51,4 +42,4 @@ export default {async fetch(req,env,ctx){
  }
  return new Response(null,{status:404})
 }}
-function responseError(){return Response.json({error:'UNAVAILABLE'},{status:503,headers})}
+

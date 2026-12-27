@@ -10,6 +10,7 @@ export default {
   return lane(env).fetch(req)
  },
  async scheduled(_controller,env,ctx){
+  if(env.MODE==='CHECK'&&env.PROBE==='1')ctx.waitUntil(lane(env).fetch('https://private.invalid/preflight',{method:'POST'}))
   if(env.MODE==='ACCEPTANCE')ctx.waitUntil(lane(env).fetch('https://private.invalid/start',{method:'POST'}))
  }
 }
@@ -43,15 +44,13 @@ export class SettlementLane extends DurableObject{
   if(!ok(request))return new Response(null,{status:404})
   const u=new URL(request.url),path=u.pathname,m=request.method
   if(u.search)return response({},400)
-  if(m==='GET'&&path==='/diagnostic'){
-   const j=this.core.diagnostic()
-   if(this.env.MODE==='CHECK'&&this.env.PROBE==='1'){
-    if(this.checked?.expires>Date.now())return response({...j,probe:this.checked.probe})
-    this.checking??=this.core.checkRuntime().catch(e=>({error:svc.safeCode(e),code:e?.code,reason:e?.shortMessage?.slice(0,74)})).finally(()=>{this.checking=null})
-    this.checked={probe:await this.checking,expires:Date.now()+20000}
-    return response({...j,probe:this.checked.probe})
-   }
-   return response(j)
+  if(m==='GET'&&path==='/diagnostic'&&this.env.MODE==='CHECK'&&!this.env.PROBE)return response(this.core.diagnostic())
+  if(m==='POST'&&path==='/preflight'&&this.env.MODE==='CHECK'&&this.env.PROBE==='1'){
+   const now=Date.now()
+   const row=await this.core.checkRuntime().then(x=>({at:Date.now(),height:x.height,final:x.final,duration:Date.now()-now,ok:true}))
+    .catch(e=>({at:Date.now(),error:svc.safeCode(e),code:typeof e?.code==='string'?e.code.slice(0,36):null,duration:Date.now()-now,ok:false}))
+   this.ctx.storage.sql.exec('INSERT OR REPLACE INTO journal(k,body) VALUES(?,?)','preflight',JSON.stringify(row))
+   return response({ok:row.ok})
   }
   if(m==='POST'&&path==='/start'&&this.env.MODE==='ACCEPTANCE'){
    await this.schedule(50)

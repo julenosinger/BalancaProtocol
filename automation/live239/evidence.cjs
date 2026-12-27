@@ -8,7 +8,7 @@ const rows=require('./funding-record.json')
 const out=(tag,x)=>console.log('RESULT',tag,JSON.stringify(x,(_,v)=>typeof v==='bigint'?String(v):v))
 async function main(){
  const ask=path=>fetch(root+path,{redirect:'error',signal:AbortSignal.timeout(29000)})
- const [page,rec,fin,state]=await Promise.all(['/','/receipts.json','/finality.json','/settlements.json'].map(ask))
+ const [page,rec,fin]=await Promise.all(['/','/receipts.json','/finality.json'].map(ask))
  strict.equal(page.status,200)
  const html=await page.text()
  strict(!html.includes('<script')&&!html.includes('eth_send')&&rows.every(x=>html.includes(x.hash)))
@@ -16,7 +16,7 @@ async function main(){
  const got=await rec.json()
  strict.deepEqual(got,rows)
  out('DELIVERED',got.map(x=>[x.nonce,x.hash]))
- if(state.ok)out('ACCEPTANCE',await state.json())
+
  const f=await fin.json()
  out('EDGE',f)
  const providers=[...c.rpc,'https://elysium.drpc.org'].map(url=>new E.JsonRpcProvider(url,99901,{cacheTimeout:-1,staticNetwork:true,batchMaxCount:1}))
