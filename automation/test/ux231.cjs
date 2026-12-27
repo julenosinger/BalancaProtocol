@@ -14,7 +14,7 @@ fs.writeFileSync(appFile,execFileSync(process.execPath,['worker/build.cjs'],{max
 const signers=['reporter','verifier','witness','reconciler']
 async function run(){
  const app=(await import(pathToFileURL(appFile))).default
- const browser=await chromium.launch({executablePath:process.env.CHROME})
+ const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--disable-gpu','--disable-partial-raster','--disable-threaded-animation','--disable-threaded-scrolling','--run-all-compositor-stages-before-draw','--num-raster-threads=1']})
  const results=[]
  try{
   for(const width of [390,768,1440,1920]){
@@ -50,7 +50,8 @@ async function run(){
      else await page.evaluate(m=>document.querySelector('input[name=theme][value='+m+']').click(),mode)
      assert.equal(await page.evaluate(()=>document.body.classList.contains('light')),mode!=='Dark')
      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),[label,mode,width].join(' '))
-     await page.locator(selector).screenshot({path:path.join(out,[label,width,mode].join('-')+'.png'),animations:'disabled'})
+     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
+     await page.locator(selector).screenshot({path:path.join(out,[label,width,mode].join('-')+'.png'),animations:'disabled',caret:'hide'})
      results.push({width,label,mode})
     }
    }

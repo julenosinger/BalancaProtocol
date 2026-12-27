@@ -31,6 +31,7 @@ jobs:
           python -m pip install pillow
       - run: |
           set -euo pipefail
+          cp automation/test/ux231.cjs reference/automation/test/ux231.cjs
           for tree in reference .; do
             (
               cd "$tree"
@@ -69,6 +70,7 @@ jobs:
           path: |
             captures/*.png
             captures/*.json
+            reference/captures/*.png
       - name: Sessions and replay in Chrome
         if: success() || failure()
         run: |
