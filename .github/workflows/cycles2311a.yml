@@ -34,4 +34,7 @@ jobs:
           if-no-files-found: error
       - name: Public service isolation
         if: success() || failure()
-        run: node --test automation/live2311/*2311a.test.cjs
+        run: |
+          node automation/live2311/stage-executor.cjs --build "$RUNNER_TEMP/policy2311a.mjs"
+          node --check "$RUNNER_TEMP/policy2311a.mjs"
+          node --test automation/live2311/*2311a.test.cjs automation/test/executor2311a.test.cjs

@@ -221,7 +221,15 @@ contract SignerRecovery2311ATest is Fixture2311A {
         review.schedule(0,next,deadline,votes);
         vm.expectRevert();
         review.applyReplacement();
-        vm.warp(block.timestamp + 48 hours);
+        (, , uint64 ready, ) = review.pending();
+        vm.warp(ready);
+        // A new call frame reads the post-warp timestamp for exit and proof
+        // deadlines. via-IR may reuse TIMESTAMP within the original frame.
+        this.finishRecovery(next);
+    }
+
+    function finishRecovery(address next) external {
+        require(msg.sender == address(this));
         review.applyReplacement();
         require(v.paused() && h.witness() == next && lp.witness() == next && !h.marginFresh());
         require(v.treasury() == address(lp) && h.operator() == address(0) && v.proposedTreasury() == address(0));
