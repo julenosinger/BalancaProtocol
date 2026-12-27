@@ -1,0 +1,18 @@
+name: PROMMX 2311A read-only compatibility inventory
+on:
+  push:
+    branches: [feature/prommx-2.3.11a-operational-completion]
+    paths: ['.github/workflows/inventory2311a.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          git ls-files | grep -E '(live2311|2311\.yml|live239|atomic|vault/[^/]+\.cjs|preflight|market23|/v5/src/)' | sort
+          git grep -nE 'deskReview|liveQuoteStatus|deskCosts' -- '*.cjs' '*.html' '*.css' | cut -c1-220 | head -160
+          git grep -n -i 'swapAtomic' -- '*.cjs' | cut -c1-220 | head -60
