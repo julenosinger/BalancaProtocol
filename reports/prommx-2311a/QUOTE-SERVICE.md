@@ -1,0 +1,27 @@
+# Serviço de cotações da 2.3.11A
+
+## Causa comprovada e limites da evidência
+
+O módulo index.js do executor compartilhado, lido na Cloudflare, continha 4.871 caracteres e SHA-256 `6e515af67de58185119afaa0cf8f541822d2c6b63789f376037d82c9f05209bc`. O trecho de admissão medido tem SHA-256 `d9b60d3878e9f29084bc05c8a8da4bd2a8e3cd6129afbce9d01a1ddfc2369c67`. O Worker em uso verifica a revisão do estado e devolve o quadro de mercado. Esses controles diferem da cópia antiga em automation/live239/executor.mjs e engine.cjs. A simples reconstrução desses dois arquivos antigos não reproduz o serviço implantado.
+
+O limite de cinco requisições simultâneas é verificado e incrementado antes do compartilhamento de uma única oferta pendente. Cinco leitores de tarifas podem ocupar todas as vagas enquanto aguardam uma única consulta. Um POST que chegue nesse momento recebe HTTP 429 antes de entrar na fila. A rotina em automation/live2311/quote2311a.test.cjs reproduz essa sequência com o trecho lido e um adaptador local. Não há envio a uma rede. Os navegadores e versões anteriores competem pelo mesmo recurso quando usam o mesmo executor. O limite separado de 60 POSTs por minuto permanece intacto.
+
+O Worker também devolve HTTP 409 se a revisão mudar durante a leitura. As validações de saldo, mercado, fontes e preços fornecem outros motivos válidos de recusa. O quadro depende de duas fontes de estado da rede, mercado externo e leituras de saldo. As leituras de preços e dados das corretoras podem expirar antes do prazo nominal da tarifa. O limite de requisições e a dependência dessas fontes explicam mecanismos possíveis de falha. Para atribuir cada 409, 429 ou 503 do ensaio anterior, seria necessário correlacionar os registros de requisição e os tempos por origem. O código, sozinho, não prova saturação de um RPC nem duração de partida a frio.
+
+## Alterações no ponto de entrada isolado
+
+O Worker worker/parallel2311a.mjs aceita apenas a origem do preview 2311a. O navegador inicia a leitura anônima. A abertura do documento não dispara outra consulta ao executor. Status e preços compartilham um único quadro público em cada isolate, sem dados de carteira, assinaturas ou recursos de I/O compartilhados entre contextos. A descoberta de preços integra a rota existente do V5. Não redireciona capital para a nova pool.
+
+A renovação é admitida quando restam menos de 1.500 ms, o limite encontrado no serviço em operação. O prazo entregue ao cliente respeita também a idade da observação externa. Uma leitura nova com tempo regressivo, altura inferior ou hash incompatível no mesmo bloco falha. Uma operação escrita invalida o quadro antes da transmissão e ao concluir, inclusive em caso de erro. Uma resposta anterior não pode repovoar o cache durante a mudança. Os limites de tempo do navegador, os controles do executor e a autorização independente de cada assinatura permanecem necessários.
+
+Há no máximo duas tentativas por ciclo de leitura com um orçamento de 6.100 ms. O segundo GET exige causa transitória identificada, prazo suficiente e ausência de espera indicada pelo servidor. O atraso mínimo é 175 ms em 409 e 500 ms em 503, com dispersão de até 149 ms. HTTP 429 não gera repetição imediata. O intervalo entre ciclos cresce até 12 s, mais a dispersão, e respeita um Retry-After maior. Conflitos de identidade, veto de cobertura e erros desconhecidos não são repetidos automaticamente nesse ciclo. POST nunca é repetido pelo Worker.
+
+X-Quote-Source identifica o caminho (memória, espera por outra leitura, origem, recuperação ou recusa). X-Quote-Attempts informa quantas consultas ao executor aquele pedido iniciou. X-Quote-Until expressa o prazo em milissegundos. Esses cabeçalhos permitem comparar as tentativas HTTP, distinguindo-as de uma cotação completa na interface. As leituras em memória de um isolate não estão disponíveis em outros isolates, regiões ou versões. Medir em produção exige registrar também tentativas sem cotação e status HTTP de erro.
+
+## Correção separada para o serviço compartilhado
+
+A função stage de automation/live2311/read-lane2311a.cjs é uma transformação offline do index.js em uso. Antes de aplicá-la, conferir o hash integral do módulo acima e as demais dependências da versão ativa. A função verifica o trecho esperado da revisão e recusa versões desconhecidas e aplicações repetidas. A transformação inclui só a admissão de leitura. Faz uma consulta por oferta e contabiliza um único trabalho no limite global de cinco, com até 32 leitores em espera. Os controles de identidade existentes, a revisão antes e depois da leitura e as recusas da fila continuam valendo. A pausa por limitação da fonte abrange leitores de instâncias diferentes quando compartilham o mesmo Durable Object.
+
+Esta transformação não foi ativada neste trabalho. A alteração do executor requer avaliação separada em ambiente isolado com o conjunto completo de módulos e autorização do proprietário. Ela não cria outro assinador. Não trocar o Worker, o namespace, a identidade da instância ou o banco. Para recuperação, retornar a versão anterior no mesmo serviço, mantendo o armazenamento e conferindo compromissos e nonces antes de admitir novas intenções. Não retransmitir pedidos ambíguos.
+
+A correção de navegador e a versão pública podem ser desativadas removendo o tráfego para o preview isolado. As três origens anteriores permanecem independentes. Fechar o preview não cancela ordens assinadas. Conferir sempre os seus estados na Activity e no executor.
