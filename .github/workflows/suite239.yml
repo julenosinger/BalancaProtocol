@@ -2,7 +2,7 @@ name: PROMMX 239 full public regression and browser history
 on:
   push:
     branches: [feature/prommx-2.3.9-live-mainnet]
-    paths: ['.github/workflows/suite239.yml']
+    paths: ['.github/workflows/suite239.yml', 'automation/v5/failure235.cjs', 'automation/test/rollover239.test.cjs']
 permissions:
   contents: read
 jobs:
