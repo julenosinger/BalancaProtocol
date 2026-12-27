@@ -24,7 +24,7 @@ select,input{flex:1;max-width:100%}button{cursor:pointer;font-weight:600}button:
 <dt>Contrato</dt><dd>${p.address}</dd><dt>Trader239</dt><dd>${p.implementation}</dd>
 <dt>AMM V5</dt><dd>${p.pool}</dd><dt>Hash de criação</dt><dd>${p.creationHash}</dd>
 <dt>Valor e nonce</dt><dd>0 HYPE · nonce 20</dd><dt>Gas utilizado</dt><dd>3.243.400 × 0,5012 gwei</dd>
-<dt>Custo efetivo</dt><dd><strong>0,001625592 HYPE</strong></dd></dl>
+<dt>Custo efetivo</dt><dd><strong>0,00162559208 HYPE</strong></dd></dl>
 <hr><h2>A transação assinada teve três campos diferentes</h2>
 <p>O limite de gas passou de 3.760.862 para 4.905.467. A taxa máxima passou de 1 para 0,7161 gwei e a prioridade de 0 para 0,001 gwei.</p>
 <dl><dt>Máximo assinado</dt><dd>0,0035128049187 HYPE</dd><dt>Teto original</dt><dd>0,003760862 HYPE</dd></dl>
