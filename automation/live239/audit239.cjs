@@ -14,6 +14,9 @@ async function run(){
   return {number:f.number,hash:f.hash,time:f.timestamp}
  })
  emit('headers',{b,final})
+ const priorExpiry=1798380372
+ emit('expiry',{chain:99901,priorExpiry,expiredAtHead:b.time>priorExpiry,expiredAtFinal:final.time>priorExpiry,
+    finalHeight:final.number,finalTime:final.time,lag:b.time-final.time})
  assert(final.time>1798339001&&final.number<=b.number)
  emit('pinned',await net.pinCode(rpcs,b))
  for(const [j,a] of p.addresses.entries()){
