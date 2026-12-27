@@ -61,6 +61,29 @@ node automation/live2311/ceremony.cjs --local-fixture > UNDEPLOYED-FIXTURE.json
 
 O último comando produz endereços sintéticos para verificar o empacotamento. Não utilizar esses valores na carteira. Para uma compilação autorizável, fornecer ao mesmo gerador o caminho do JSON público aprovado no lugar da opção de fixture.
 
+## Gas dinâmico da cerimônia
+
+O comando abaixo consulta somente RPCs públicos depois da compilação fixada. Não recebe chaves nem aceita uma carteira do usuário. O cálculo usa endereços sintéticos, sem sobrescrever saldo, código ou estado. Separar leituras rejeitadas e valores obtidos de um único provedor das observações pareadas.
+
+```sh
+node automation/live2311/estimate-creation.cjs --simulate-sequence > creation-gas2311.json
+```
+
+No [ensaio de 27 de dezembro de 2026](https://github.com/julenosinger/BalancaProtocol/actions/runs/52161529972/job/161295355101), PublicNode e dRPC coincidiram no bloco Mainnet 32.461.163. O cálculo utilizou 500.050.000 wei por gas nesse bloco e prioridade de zero. Adicionou 15% ao limite de unidades, com arredondamento para cima, sem somar a margem ao consumo observado.
+
+| Criação sintética isolada | Estimativa | Limite calculado | Projeção em HYPE | Máximo calculado em HYPE |
+|---|---:|---:|---:|---:|
+| PublicLiquidity2311 | 3.871.450 | 4.452.168 | 0,0019359185725 | 0,0022263066084 |
+| AtomicAMM e AtomicProofs | 8.262.842 | 9.502.269 | 0,0041318341421 | 0,00475160961345 |
+
+A Testnet reportou 3.875.847 para o controlador em duas URLs no bloco 38.620.186. Na segunda consulta, a URL de Conduit respondeu HTTP 429. O valor de 8.271.987 para o AMM teve somente uma leitura nessa amostra. O utilitário agora espaça as consultas independentes e aguarda solicitações pendentes antes de registrar a falha. Duas URLs que convergem no mesmo operador não demonstram independência de infraestrutura.
+
+Essas duas criações foram estimadas separadamente. O cálculo não cobre `AtomicMandate`, `activate`, a sincronização inicial de risco, operações de participantes ou criação de uma conta externa. O construtor do mandato lê proprietários e ativos do novo mercado. A ativação depende de todos os contratos. A opção `--simulate-sequence` tenta uma sequência efêmera via [eth_simulateV1](https://geth.ethereum.org/docs/interacting-with-geth/rpc/ns-eth#eth_simulatev1) apenas quando suportada. Ela confere o bloco de origem, a ordem dos nonces sintéticos, o tamanho dos códigos e o evento `Activated`. Os dados dessa simulação não constituem cotação, saldo validado ou recibo. Em particular, não existe orçamento global aprovado.
+
+O [ensaio local](https://github.com/julenosinger/BalancaProtocol/actions/runs/52161127939/job/161294078034) registrou 3.871.349 unidades internas no controlador, 8.203.930 no mercado, 3.838.935 no mandato e 487.044 em `activate`. O teste confere os limites de tamanho, a relação de autoridade, o mandato e as provas. Não inclui o custo total de uma transação na rede. A suíte específica desse ensaio passou em 18 testes, incluindo 1.024 casos de fuzz e 6.144 chamadas de invariantes em 128 sequências sem reversão. A simulação de identificadores de rede usa tokens e ArbSys locais.
+
+Na cerimônia real, obter base fee, histórico, prioridade sugerida e estimativas contemporâneas de duas fontes, verificar o hash comum, as quantidades e o saldo. A tarifa deve ser escrita na proposta de carteira junto com a rede, nonce, limite, hash dos dados e teto expressamente autorizado. Divergência ou aumento além dos limites exige interromper a proposta. A implantação continua condicionada a essas verificações em cada etapa.
+
 ## Falha e recuperação
 
 Se houver divergência, impedir novas entradas no cliente e considerar a pausa somente da nova instância pelo guardian autorizado. Conferir código, saldos e débitos em dois provedores. Conferir a posição e a janela de saída na cadeia. Não repetir aprovações suficientes ou uma operação de resultado incerto. Uma contribuição cuja segunda transferência falha reverte por inteiro, mantendo eventuais aprovações separadas.

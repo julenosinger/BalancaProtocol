@@ -69,20 +69,31 @@ async function reconcile(url){
 }
 async function readQuote(){
  const url='https://prommx-2310-preview.julenosinger.workers.dev/intent/fees'
- for(let i=0;i<2;i++){
+ for(let i=0;i<3;i++){
   try{
    const res=await fetch(url,{method:'GET',cache:'no-store',signal:AbortSignal.timeout(12000),redirect:'error'})
-   if(!res.ok){await res.body?.cancel();throw Error('PUBLIC_FEE_'+res.status)}
+   if(!res.ok){
+    const problem=await res.json().catch(()=>null)
+    const label=String(problem?.error||'UNAVAILABLE')
+    console.log('READ_OFFER2311',i+1,res.status,/^[A-Z_]{1,44}$/.test(label)?label:'UNAVAILABLE')
+    if(['INCONSISTENT','COVERAGE'].includes(label))throw Error(label)
+    throw Error('PUBLIC_FEE_'+res.status)
+   }
    const q=await res.json()
    offer(q,Date.now())
    const hash=await pair(async url=>(await read(url,'eth_getBlockByNumber',[E.toQuantity(q.frame.height),false])).hash)
    check(hash===q.frame.hash,'FRAME_ANCHOR')
    offer(q,Date.now())
+   const worker=fs.readFileSync('worker/parallel2311.mjs','utf8').replace("import app from './candidate.mjs'","const app=null")
+   const {default:w}=await import('data:text/javascript;base64,'+Buffer.from(worker).toString('base64'))
+   const resp=await w.fetch(new Request('https://prommx-2311-preview.julenosinger.workers.dev/intent/fees'),{EXECUTOR:{fetch:async()=>Response.json(q)}})
+   check(resp.ok,'PUBLIC_FRAME_INCOMPATIBLE')
+   console.log('READ_OFFER2311',i+1,resp.status,q.frame.height)
    return q
   }catch(e){
    const recoverable=/^(PUBLIC_FEE_(409|429|502|503|504)|OFFER_WINDOW|V5_FRAME|V5_FEED|PUBLIC_RPC_READ)$/.test(e.message)||e.name==='TimeoutError'
-   if(i||!recoverable)throw e
-   await delay(2700)
+   if(i===2||!recoverable)throw e
+   await delay(i===0?3100:9300)
   }
  }
 }
