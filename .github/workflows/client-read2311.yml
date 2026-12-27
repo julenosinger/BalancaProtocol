@@ -1,0 +1,49 @@
+name: PROMMX 2311 published client read and screenshots
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['.github/workflows/client-read2311.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node <<'NODE'
+          // Additional path. Keep the concurrent probe and all its assertions.
+          // This sample uses the browser's own preload for the fee frame.
+          const fs=require('node:fs')
+          const s=fs.readFileSync('automation/live2311/live-browser.cjs','utf8')
+          const needle="const flags=await page.evaluate(async()=>Promise.all(['/api/intent/status','/intent/fees'].map(async path=>{const r=await fetch(path,{cache:'no-store'});return r.json()})))"
+          const before='await page.goto(origin+'
+          if(!s.includes(needle)||!s.includes(before))throw Error('Browser harness changed')
+          const test=s.replace(before,`const frame=page.waitForResponse(r=>r.url()===origin+'/intent/fees'&&r.request().method()==='GET').then(r=>r.json()).catch(()=>null)
+              page.on('response',r=>{
+                if(r.status()<400||!r.url().startsWith('https://'))return
+                const u=new URL(r.url())
+                console.log('SOURCE2311',u.hostname,u.pathname.startsWith('/api/v5/')?u.pathname:'/',r.status())
+              })
+              `+before).replace(needle,`const fee=await frame
+              assert(fee&&fee.chain===99901&&fee.until>Date.now(),'No current browser frame')
+              const flags=[await page.evaluate(async()=>(await fetch('/api/intent/status',{cache:'no-store'})).json()),fee]`)
+          fs.writeFileSync('automation/live2311/client-read-sample.cjs',test)
+          NODE
+          sleep 45
+          node automation/live2311/client-read-sample.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PROMMX-2311-browser-read
+          path: browser2311
+          if-no-files-found: error
