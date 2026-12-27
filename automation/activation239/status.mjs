@@ -1,7 +1,13 @@
 // Immutable transaction observed through both public endpoints, no signing.
-import {JsonRpcProvider,keccak256,Contract} from '../../vault/node_modules/ethers/lib.esm/index.js'
+import {JsonRpcProvider,keccak256,Contract,getAddress} from '../../vault/node_modules/ethers/lib.esm/index.js'
 import {check,p,a,same,verifyTx,envelope} from './envelope.mjs'
 const hash='0x1261fa46326b1e589a8f63c2a988e38ca8662b5af3b8dff69776d2397e7cc397'
+import identity from './executor-99901.json' with {type:'json'}
+import runtime from '../v5/runtime234.cjs'
+const market=runtime.plans().mainnet
+const gas=getAddress(identity.address)
+check(identity.chain===99901&&identity.router===p.address&&!Object.values(market.roles).filter(v=>typeof v==='string').map(v=>v.toLowerCase()).includes(gas.toLowerCase())&&
+ ![p.pool,p.address,p.implementation,a.mandate,a.proofs,...a.tokens,p.from].includes(gas),'ISOLATION')
 const urls=['https://elysium-rpc.publicnode.com','https://rpc.elysium.kinetiq.xyz']
 const clients=urls.map(url=>new JsonRpcProvider(url,p.chain,{batchMaxCount:1,cacheTimeout:-1}))
 const raw=(rpc,m,...args)=>rpc.send(m,args)
@@ -42,6 +48,12 @@ async function inspect(rpc,index){
  check(same(await router.pool(opts),p.pool)&&same(await router.implementation(opts),p.implementation)&&
    same(await trader.factory(opts),p.address)&&same(await trader.pool(opts),p.pool),'LINKS')
  const current=await snapshot(head.number)
+ const code=await rpc.getCode(gas,head.number)
+ const balance=await rpc.getBalance(gas,head.number)
+ const nonce=await rpc.getTransactionCount(gas,head.number)
+ const pending=await rpc.getTransactionCount(gas,'pending')
+ check(code==='0x','GAS_IDENTITY')
+ console.log('EXECUTOR_READ239',kind,row({address:gas,chain:99901,balance,nonce,pending,height:head.number,code:false}))
  check((await rpc.getBlock(head.number)).hash===head.hash,'REORG')
  console.log('LINKED239',kind,head.number,row(current))
  let historical=false
@@ -75,6 +87,7 @@ try{
  check(results.every(x=>x.status==='fulfilled'),'CHECKS')
  const [x,y]=results.map(r=>r.value)
  check(row(x.report)===row(y.report)&&row(x.current)===row(y.current),'DISAGREEMENT')
+ check(x.final&&y.final,'FINALITY')
  console.log('CREATION_RECEIPT239',hash,row(x.report),x.final&&y.final?'FINALIZED':'AWAITING_FINALITY')
  console.log('AUTHORIZATION_FIELDS_MATCH=false AUTOMATIC_RELEASE=false')
 }finally{clients.forEach(c=>c.destroy())}

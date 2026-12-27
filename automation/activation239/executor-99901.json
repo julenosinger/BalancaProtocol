@@ -1,0 +1,10 @@
+{
+  "chain": 99901,
+  "router": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+  "address": "0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66",
+  "codeSha256": "997d69d1b04ad0a0f3bf2d168cad7fbbd1afe467a06a078605cb2e2d774c9062",
+  "mode": "identity-only",
+  "maySign": false,
+  "public": false,
+  "automaticFunding": false
+}

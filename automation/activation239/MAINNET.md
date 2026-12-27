@@ -69,6 +69,17 @@ A preparação antecipada usa somente informações públicas. Uma leitura reapr
 
 Os indicadores locais da interface podem ser consultados por `window.prommxSwapLatency()` no build 239. O relatório do executor usa `node automation/activation239/metrics.cjs CAMINHO_DO_BANCO` em modo de leitura. Não retorna assinaturas nem dados das ordens.
 
-## Operação
+## Finalidade e executor
 
-No momento desta coleta a criação estava incluída. O marcador de finalidade deve alcançar o bloco 32.100.020 na Kinetiq e no PublicNode antes de provisionar a identidade do executor. A rota pública de swaps permanece fechada. A implantação não concede permissão de financiamento, gasto de gas do executor ou negociação em nome do usuário.
+Às 21h27 de Brasília, o último bloco finalizado ainda era 32.093.044. Às 21h32 as duas fontes já informavam 32.109.197, acima do bloco de criação 32.100.020. A [verificação dupla do recibo](https://github.com/julenosinger/BalancaProtocol/actions/runs/52029237582/job/160880248754) confirmou novamente a inclusão, os códigos e os saldos. O intervalo até a observação foi de cerca de 36 minutos. O instante exato da mudança de finalidade entre as duas consultas é desconhecido.
+
+A [página do recibo](https://prommx-239-deploy-mainnet.julenosinger.workers.dev/) substituiu o formulário de criação. O teste em navegador confirmou que a página encerrou o acesso à carteira.
+
+O pagador de gas dedicado da rede 99901 é `0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66`. O [módulo de identidade](https://github.com/julenosinger/BalancaProtocol/actions/runs/52032198262) responde 404 por HTTP e não possui API de assinatura. A conferência do serviço privado mostrou dois vínculos de configuração, sem subdomínio, prévia ou agendamento ativo. Nenhum dado de acesso entra no pacote. A criação da identidade não financiou o endereço e não concedeu funções do V5.
+
+### Pendências para a operação pública
+
+- Definir a origem de gas independente da Treasury, a política de remuneração do executor e os limites por ordem e de exposição acumulada. Não utilizar saldo, margem ou reservas do pool para essa finalidade.
+- Autorizar separadamente a operação financeira do pagador de gas e o lançamento da rota de execução. As taxas de laboratório não são parâmetros econômicos da Mainnet.
+- Ligar o serviço de fila persistente ao assinador restrito e ao quórum contínuo. A assinatura deve ser exclusiva de execute no contrato acima, com duas simulações, limites e proteção contra reenvio. Habilitar a rota de 99901 somente depois de validar a configuração e a cobertura do gas.
+- Medir novamente o caminho completo após a primeira ordem econômica válida. A conta do titular controla a aprovação de seu token e a assinatura da intenção. Não há uma autorização para negociar em nome do titular nesta implantação.
