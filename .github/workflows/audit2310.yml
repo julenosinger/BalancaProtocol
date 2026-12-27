@@ -1,0 +1,26 @@
+name: PROMMX 2310 paired read audit
+on:
+  push:
+    branches: [feature/prommx-2.3.10-liquidity-swap-optimization]
+    paths: ['.github/workflows/audit2310.yml', 'automation/live2310/check.cjs']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/live2310/check.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mainnet-2310-verified-state
+          path: check2310.json
+          if-no-files-found: error
