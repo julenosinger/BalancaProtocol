@@ -20,7 +20,6 @@ jobs:
           npm ci --prefix vault --no-audit --no-fund
           npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
           export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
-          echo "Published Worker c56b77d2-1834-435d-b6fd-eabcaffd000b"
           node automation/live2310/live-browser.cjs
       - name: Read Activity from the preview
         if: success() || failure()
@@ -28,6 +27,9 @@ jobs:
       - name: Public timing
         if: success() || failure()
         run: NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/live2310/latency.cjs
+      - name: Wallet scope and cancelled reviews
+        if: success() || failure()
+        run: NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/live2310/adapter.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -35,4 +37,5 @@ jobs:
           path: |
             browser2310
             verified239
+            adapter2310
           if-no-files-found: warn
