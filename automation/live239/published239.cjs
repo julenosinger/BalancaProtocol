@@ -18,8 +18,13 @@ async function run(){
    page.on('pageerror',e=>errors.push(e.name))
    await page.goto(c.origin+'/',{waitUntil:'domcontentloaded',timeout:30000})
    assert.equal(new URL(page.url()).origin,c.origin)
-   assert.equal(new URL(page.url()).hash,'#mainnet/trading')
-   await page.waitForSelector('#deskAmount:visible',{timeout:20000})
+   assert.equal(new URL(page.url()).hash,'#mainnet/overview')
+   await page.waitForSelector('#deskAmount:visible',{timeout:20000}).catch(async error=>{
+    console.log('LANDING_239',(await page.locator('body').innerText()).slice(0,380).replace(/\n/g,' '),errors)
+    await page.screenshot({path:'verified239/landing-'+width+'.png',fullPage:true})
+    throw error
+   })
+   assert.equal(await page.locator('#deskWorkspace[data-atomic] #deskAmount').count(),1)
    await page.waitForTimeout(2500)
    await page.screenshot({path:'verified239/swap-'+width+'.png',fullPage:true})
    const view=await page.evaluate(()=>({
