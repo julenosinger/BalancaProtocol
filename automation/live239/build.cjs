@@ -32,6 +32,7 @@ async function run(){
   const j=await response.json()
   strict.equal(j.chain,99901)
   strict.equal(j.mode,'CHECK')
+  strict.equal(j.enabled,false)
   strict.equal(j.passed,null)
   strict.equal(j.actions.length,0)
   strict(!JSON.stringify(j).includes(key.privateKey))
@@ -39,6 +40,15 @@ async function run(){
   strict.equal((await mf.dispatchFetch('https://outside.invalid/diagnostic')).status,404)
   console.log('PASS_LIVE SQLite single lane, no unsigned or external access')
  }finally{await mf.dispose()}
+ for(const manifest of [undefined,E.ZeroHash,E.id('not evidence')]){
+  const trial=new Miniflare({compatibilityDate:'2026-07-01',modules:true,script:mock,bindings:{...bindings,MODE:'LIVE',...(manifest?{ACCEPTED_MANIFEST:manifest}:{})},durableObjects:{LANE:{className:'SettlementLane',useSQLite:true}}})
+  try{
+   const r=await trial.dispatchFetch('https://private.invalid/diagnostic')
+   strict.equal((await r.json()).enabled,false)
+   strict.equal((await trial.dispatchFetch('https://private.invalid/intent/fees')).status,503)
+   console.log('PASS_LIVE absent, zero or unmatched manifest cannot authorize swaps')
+  }finally{await trial.dispose()}
+ }
  const m=new Miniflare({compatibilityDate:'2026-07-01',modules:true,script:val,bindings})
  try{
   for(const method of ['GET','POST','OPTIONS'])strict.equal((await m.dispatchFetch('https://untrusted.invalid/',{method})).status,404)

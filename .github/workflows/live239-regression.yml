@@ -2,7 +2,7 @@ name: PROMMX live 239 release regressions
 on:
   push:
     branches: [feature/prommx-2.3.9-live-mainnet]
-    paths: ['.github/workflows/live239-regression.yml','automation/live239/*.cjs','automation/settlement239/relay.cjs','vault/*239*.cjs','worker/live239.mjs']
+    paths: ['.github/workflows/live239-regression.yml','automation/live239/engine.cjs','automation/live239/network.cjs','automation/live239/policy*.cjs','automation/settlement239/relay.cjs','vault/*239*.cjs','worker/live239.mjs']
 permissions:
   contents: read
 jobs:

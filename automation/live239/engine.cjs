@@ -19,10 +19,10 @@ function storage(sql){
 function network(){
  // Two distinct operators. Limit batch size and never share a block tag
  // across unauthenticated chains or use the wallet as the quorum.
- return [c.rpc[0],'https://elysium.drpc.org'].map(url=>{
+ return c.rpc.map(url=>{
   const req=new E.FetchRequest(url)
   req.timeout=6500
-  return new E.JsonRpcProvider(req,99901,{cacheTimeout:-1,batchMaxCount:8,batchStallTime:5,staticNetwork:true})
+  return new E.JsonRpcProvider(req,99901,{cacheTimeout:-1,batchMaxCount:url===c.rpc[1]?1:8,batchStallTime:5,staticNetwork:true})
  })
 }
 function make(sql,env,rpcs=network()){
@@ -38,7 +38,11 @@ function make(sql,env,rpcs=network()){
  const live=env.MODE==='LIVE',test=env.MODE==='ACCEPTANCE'
  const signer=new E.Wallet(env.EXECUTOR_239_GAS_KEY)
  check(c.executor===signer.address&&env.EXECUTOR_239_ADDRESS===c.executor,'GAS_ACCOUNT')
- const active=()=>!get('stop')&&((test&&!get('passed'))||(live&&get('passed')?.manifest===env.ACCEPTED_MANIFEST))
+ const verified=()=>{
+  const pass=get('passed'),expected=env.ACCEPTED_MANIFEST
+  return !!pass&&E.isHexString(expected,32)&&expected!==E.ZeroHash&&pass.manifest===expected
+ }
+ const active=()=>!get('stop')&&((test&&!get('passed'))||(live&&verified()))
  const recent=()=>run("SELECT id,stage,hash,packet,details FROM queue WHERE stage='FINALIZED' ORDER BY rowid")
   .map(x=>{const {intent:i}=JSON.parse(x.packet);return {...JSON.parse(x.details),id:x.id,hash:x.hash,owner:i.owner,buy:i.buy,recycle:i.owner===c.executor,stage:x.stage}})
  const revenue=()=>fee.ledger(recent(),run("SELECT body FROM journal WHERE k LIKE 'withdraw/%'").map(r=>JSON.parse(r.body)).filter(x=>x.final))
@@ -54,7 +58,7 @@ function make(sql,env,rpcs=network()){
   // First-fill gas includes the personal adapter and a cold V5 checkpoint.
   // On real receipts update the sample, retaining a margin for state variance.
   const samples=recent().filter(r=>r.buy===buy&&!r.recycle).slice(-24).map(r=>BigInt(r.gas))
-  const units=samples.length?samples.reduce(fee.max):(buy?740000n:990000n)
+  const units=samples.length?fee.max(samples.reduce(fee.max),buy?725000n:745000n):(buy?740000n:990000n)
   return fee.min(1200000n,fee.ceil(units*108n,100n))
  }
  async function offer(){
@@ -299,20 +303,21 @@ function make(sql,env,rpcs=network()){
  function diagnostic(){
   const actions=run("SELECT k,body FROM journal WHERE k LIKE 'setup/%' OR k LIKE 'result/%' OR k LIKE 'batch/%' OR k LIKE 'withdraw/%'")
    .map(r=>[r.k,JSON.parse(r.body)])
-  return {mode:env.MODE,at:time(),chain:99901,last:get('last'),stop:get('stop'),funding:get('funding'),actions,
+  return {mode:env.MODE,enabled:active(),at:time(),chain:99901,last:get('last'),stop:get('stop'),funding:get('funding'),actions,
    passed:get('passed'),health:relay.health(),orders:p.addresses.slice(1).map(w=>get('order/'+w)).filter(Boolean)
     .map(x=>({consent:x.consent,order:x.intent,simulation:get('sim/'+x.digest),result:relay.status(x.digest)}))}
  }
  function delay(){
+  if(get('stop'))return tasks().some(x=>['UNCERTAIN','PENDING'].includes(x.stage))?15000:null
   if(tasks().some(x=>x.stage!=='INCLUDED'))return 1100
-  if(get('stop'))return null
   if(test&&!get('passed'))return !get('funding')?25000:tasks().length===2?18000:1900
-  if(live)return tasks().length||get('recycle')||get('recycleApproval')?9500:30000
+  if(live&&verified())return tasks().length||get('recycle')||get('recycleApproval')?9500:30000
   return null
  }
  return {active,advance,diagnostic,history,delay,offer,status:relay.status,
   async add(packet){
-   check(active()&&live&&!running&&!get('recycle')&&!get('recycleApproval'),'DISABLED')
+   check(active()&&live&&!get('recycle')&&!get('recycleApproval')&&
+    !one("SELECT k FROM journal WHERE k LIKE 'withdraw/%' AND json_extract(body,'$.final')=0"),'DISABLED')
    check(Object.keys(packet).sort().join(',')==='intent,signature'&&packet.intent.owner!==c.executor,'ORDER')
    return relay.add(packet)
   }}
