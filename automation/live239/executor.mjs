@@ -45,6 +45,7 @@ export class SettlementLane extends DurableObject{
   const u=new URL(request.url),path=u.pathname,m=request.method
   if(u.search)return response({},400)
   if(m==='GET'&&path==='/diagnostic'&&this.env.MODE==='CHECK'&&!this.env.PROBE)return response(this.core.diagnostic())
+  if(path==='/diagnostic')return new Response(null,{status:404})
   if(m==='POST'&&path==='/preflight'&&this.env.MODE==='CHECK'&&this.env.PROBE==='1'){
    const now=Date.now()
    const row=await this.core.checkRuntime().then(x=>({at:Date.now(),height:x.height,final:x.final,duration:Date.now()-now,ok:true}))
