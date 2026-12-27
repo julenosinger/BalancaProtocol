@@ -272,11 +272,15 @@ function mount({t,pairs,state,exclusive,after}){
    await navigator.locks.request(I.key(V,owner),{ifAvailable:true},async l=>{
     check(l&&id===epoch&&store.pending()?.nonce===row.nonce,'CHANGED')
     const data=await M.receipt(rs,row,hash)
-    check(id===epoch&&data.included,'PENDING')
-    verified.set(hash,data);store.save(data)
-    if(!data.reverted&&row.kind!=='approve')clear()
-    TxReview.finish(t('Inclusion verified','Inclusão verificada'))
-    await after();await refresh()
+    check(id===epoch&&store.pending()?.nonce===row.nonce,'CHANGED')
+    // For a missing hash, receipt() requires both RPCs to return the exact
+    // original transaction. Save its identity even before inclusion.
+    store.save(data);verified.set(hash,data)
+    if(data.included&&!data.reverted&&row.kind!=='approve')clear()
+    TxReview.finish(data.included?t('Inclusion verified','Inclusão verificada'):
+     t('Hash verified. Tracking inclusion in Activity.','Hash verificado. Acompanhe a inclusão em Atividade.'))
+    if(data.included)await after()
+    await refresh()
    })
   }catch(e){TxReview.failure(e)}
  }

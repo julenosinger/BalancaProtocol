@@ -84,6 +84,38 @@ O [ensaio local](https://github.com/julenosinger/BalancaProtocol/actions/runs/52
 
 Na cerimônia real, obter base fee, histórico, prioridade sugerida e estimativas contemporâneas de duas fontes, verificar o hash comum, as quantidades e o saldo. A tarifa deve ser escrita na proposta de carteira junto com a rede, nonce, limite, hash dos dados e teto expressamente autorizado. Divergência ou aumento além dos limites exige interromper a proposta. A implantação continua condicionada a essas verificações em cada etapa.
 
+## Reprodução com o intervalo entre coletas
+
+A [segunda execução](https://github.com/julenosinger/BalancaProtocol/actions/runs/52161817186/job/161296272247) substituiu a leitura unilateral por leituras pareadas também para o AMM de Testnet. Os endpoints concordaram sobre cada bloco observado. As taxas atuais devem ser recalculadas. O preço observado na Mainnet caiu de 500.050.000 para 500.000.000 wei por gas entre as duas medições.
+
+| Rede e chamada | Bloco de cotação | Unidades estimadas | Limite estimado | Máximo em HYPE na amostra |
+|---|---:|---:|---:|---:|
+| Mainnet · controlador | 32.461.986 | 3.871.462 | 4.452.182 | 0,002226091 |
+| Mainnet · mercado | 32.461.993 | 8.262.867 | 9.502.298 | 0,004751149 |
+| Testnet · controlador | 38.620.472 | 3.875.847 | 4.457.225 | 0,0004457225 |
+| Testnet · mercado | 38.620.475 | 8.271.987 | 9.512.786 | 0,0009512786 |
+
+A sequência de simulação também passou pelos quatro passos em dois endpoints por rede. Os blocos de origem foram 32.462.000 e 32.462.001 em Mainnet e 38.620.478 em Testnet. Nenhum passo gerou transação ou recibo público. Os valores abaixo são unidades de gas da simulação, sem cotação de envio.
+
+| Rede | Controlador | Mercado | Mandato | Ativação |
+|---|---:|---:|---:|---:|
+| Mainnet | 3.839.730 | 8.196.458 | 3.807.852 | 478.802 |
+| Testnet | 3.839.764 | 8.196.446 | 3.807.852 | 478.814 |
+
+## Verificação da rota de negociação da nova pool
+
+[direct-preflight.cjs](../../automation/live2311/direct-preflight.cjs) prepara a verificação independente para uma implantação futura, sem poder de envio. O procedimento fica separado da liquidação 239. A aplicação não pode escolher o mercado, os papéis e os hashes com base na mensagem de um participante.
+
+- O ambiente autorizado fornece `deployment.input` com dados públicos de criação, `deployment.manifestHash` conferido com a cerimônia e `deployment.runtimes` com hashes Keccak dos códigos reais de `controller`, `market`, `mandate`, `proofs` e `inert`. Os hashes do modelo sem imutáveis resolvidas não servem. O verificador recusa as identidades da fixture. A revisão precisa conferir os papéis e o estado da instância após ativação.
+- Usar duas funções RPC independentes de leitura, `(method,params) => result`. O verificador recebe `verify({deployment,order,data,rpc})`. O serviço autorizado de coleta deve fornecer o calldata privado do novo domínio, com duas provas de posição em `reconcileAtomic` ou quatro provas em `swapAtomic`. Testar sem registrar ou publicar esses dados.
+- A revisão independente fixa `order.chain`, `market`, `controller`, `proofs`, `operation`, `trader`, `buy` booleano e `payloadHash`. Informar como strings decimais exatas `size`, `maxIn`, `minOut`, `version`, `sequence`, `nonce`, `deadline`, `capWei`, `capPrice` e `capUnits`. A revisão deve estabelecer limites econômicos antes da verificação. A compra fixa a saída em WHYPE. A venda fixa a entrada em WHYPE. Uma reconciliação tem os três valores zerados.
+- O verificador confere domínio e dados canônicos, conta segregada sem posição, evidências diferentes, margem, âncoras, simulação integral e resposta esperada no bloco comum das duas fontes, código e saldo para gas. A simulação de mercado aciona as verificações reais de assinatura da instância, incluindo o domínio EIP-712 e a leitura de ArbSys. A janela deve deixar ao menos cinco segundos para inclusão no bloco observado. A validade é pontual e precisa ser reconferida antes de qualquer pedido à carteira.
+- `PREFLIGHT_ONLY` informa que a chamada passou nas fontes indicadas. Não autoriza execução ou alteração de saldo. O titular teria de aprovar os tokens para esse novo mercado, validar o custo e assinar a chamada. Essa rota direta não usa o capital nem as autorizações do executor 239. A ativação exige perfil privado específico dos quatro participantes, monitoramento e revisão de risco. Os testes Node da fronteira RPC usam respostas locais, enquanto os testes Foundry exercitam as verificações do contrato em um ambiente local.
+
+```sh
+node --test automation/live2311/ceremony.test.cjs automation/live2311/direct-preflight.test.cjs
+```
+
 ## Falha e recuperação
 
 Se houver divergência, impedir novas entradas no cliente e considerar a pausa somente da nova instância pelo guardian autorizado. Conferir código, saldos e débitos em dois provedores. Conferir a posição e a janela de saída na cadeia. Não repetir aprovações suficientes ou uma operação de resultado incerto. Uma contribuição cuja segunda transferência falha reverte por inteiro, mantendo eventuais aprovações separadas.

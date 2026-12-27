@@ -48,7 +48,7 @@ jobs:
           test -s ../../abi2311/rehearsal.txt
       - name: Check offline manifests for both networks
         run: |
-          node --test automation/live2311/ceremony.test.cjs
+          node --test automation/live2311/ceremony.test.cjs automation/live2311/direct-preflight.test.cjs
           node automation/live2311/ceremony.cjs --local-fixture > abi2311/UNDEPLOYED-FIXTURE.json
       - name: RPC fee survey with synthetic unsigned constructor arguments only
         run: |

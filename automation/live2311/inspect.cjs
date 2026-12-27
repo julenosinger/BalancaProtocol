@@ -81,5 +81,9 @@ const origin='https://prommx-2311-preview.julenosinger.workers.dev'
   env.EXECUTOR.fetch=async()=>Response.json(value)
   a.equal((await get('/intent/fees')).status,409)
  }
+ await reset()
+ env.EXECUTOR.fetch=async()=>Response.json({error:'RPC_THROTTLED',secretMarker:'never'},{status:409})
+ a.deepEqual(await get('/intent/fees').then(x=>x.json()),{error:'THROTTLED'})
+ a.equal((await get('/intent/fees')).status,429)
  console.log('RETRY2311 PASS read-only, single POST, 429, conflict, recovery')
 })().catch(e=>{console.error(e.message.slice(0,180),e.stack.split('\n').find(l=>l.includes('inspect.cjs')));process.exitCode=1})

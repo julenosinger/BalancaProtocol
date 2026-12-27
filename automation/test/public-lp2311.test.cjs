@@ -232,3 +232,35 @@ test('2311 LP receipt reconciles paid gas separately from review, and withholds 
  const mismatch=await P.receipt([rpc,rpc],row)
  a.equal(mismatch.gas,null);a.equal(mismatch.cost,null)
 })
+test('2311 LP tab closed after approval dispatch recovers a pending hash once, then waits for the exact event',async()=>{
+ const open=journal(),s=state({allowance:[0n,Q]}),p=await simulate(s,ticket(s))
+ const hash=digest(158),blockHash=digest(159),blockNumber='0x50'
+ let broadcasts=0
+ await a.rejects(P.submit({wallet:{},valid:()=>true,j:open(),review:p,p,handoff:async()=>{
+  broadcasts++
+  throw Error('tab closed before response')
+ }}))
+ const row=open().pending()
+ a.equal(row.kind,'approve');a.equal(row.hash,null)
+ const tx={...p.tx,hash,nonce:p.nonce,chainId:'0x'+chain.toString(16),input:p.tx.data}
+ let mined=false,logs=[]
+ const raw=(pending=tx)=>async(m,args)=>({eth_chainId:tx.chainId,
+  eth_getTransactionByHash:mined?{...tx,blockHash,blockNumber}:pending,
+  eth_getTransactionReceipt:mined?{...tx,blockHash,blockNumber,transactionIndex:'0x0',transactionHash:hash,logs,status:'0x1'}:null,
+  eth_getBlockByNumber:{hash:blockHash,number:args?.[0]==='finalized'?blockNumber:args?.[0],transactions:[hash],timestamp:'0x50'}})[m]
+ for(const other of [null,{...tx,to:controller},{...tx,nonce:'0x3'},{...tx,input:'0x00'}]){
+  await a.rejects(P.receipt([raw(),raw(other)],row,hash))
+ }
+ const recovered=await P.receipt([raw(),raw()],row,hash)
+ a(!recovered.included&&!recovered.finalized)
+ open().save(recovered)
+ a.equal(open().pending().hash,hash)
+ await a.rejects(P.submit({wallet:{},valid:()=>true,j:open(),review:p,p,handoff:async()=>{broadcasts++}}),/CHANGED/)
+ mined=true
+ await a.rejects(P.receipt([raw(),raw()],open().pending()),/APPROVAL/)
+ logs=[{address:tx.to,...P.abi.encodeEventLog('Approval',[account,controller,W]),transactionHash:hash,blockHash}]
+ const checked=await P.receipt([raw(),raw()],open().pending())
+ open().save(checked)
+ a(checked.included&&checked.finalized);a.equal(checked.event.amount,String(W))
+ a.equal(open().rows().length,1);a(!open().pending());a.equal(broadcasts,1)
+})

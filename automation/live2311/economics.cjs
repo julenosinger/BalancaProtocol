@@ -136,6 +136,8 @@ async function run(){
  const balances=a.executor.balance
  let ledger,reason
  try{ledger=inventory(result,balances,pending)}catch(e){reason=e.message}
+ // Do not send a public quote into the burst used to reconcile the two archives.
+ await delay(14000)
  const q=await readQuote(),now=Date.now(),f=q.frame,m=a.identity.market
  check(f.state.target===m.target&&dec(f.state.whype)<=dec(a.identity.reserves[0].reserves)&&
   dec(f.state.usdc)<=dec(a.identity.reserves[1].reserves),'RESERVE_CHANGE')

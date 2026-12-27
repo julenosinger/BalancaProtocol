@@ -22,7 +22,8 @@ async function failure(result,quote){
  if(quote){
   const value=await result.json().catch(()=>null)
   const reason=String(value?.error||'')
-  if(/THROTTLE|RATE_LIMIT|BUSY/.test(reason))error='BUSY'
+  if(/THROTTLE|RATE_LIMIT/.test(reason))error='THROTTLED'
+  else if(/BUSY/.test(reason))error='BUSY'
   else if(/DEFICIT|INSOLVENT|NO_GAS|LOW_BALANCE|FUNDING|GAS_CAP/.test(reason))error='COVERAGE'
   else if(/TIMEOUT/.test(reason))error='TIMEOUT'
   else if(/STALE|EXPIRED|STATE_CHANGED/.test(reason))error='STALE'
@@ -85,7 +86,7 @@ async function quote(env){
   const r=await readFees(env)
   if(!r.ok){
    const error=await failure(r,true)
-   if(id===lease)retryAfter=Date.now()+(r.status===429?2200:450)
+   if(id===lease)retryAfter=Date.now()+([409,429].includes(r.status)?2200:450)
    return error
   }
   const value=sanitize(await r.json())

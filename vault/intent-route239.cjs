@@ -31,7 +31,7 @@ function pricing(c){
   lastFee={frame,gasEstimateWei:feeView.estimates(r.gasEstimateWei),executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
   return lastFee
  }).catch(error=>{
-  if(error?.message==='QUOTE_BUSY')blockedUntil=performance.now()+2200
+  if(['QUOTE_BUSY','QUOTE_THROTTLED'].includes(error?.message))blockedUntil=performance.now()+2200
   throw error
  }).finally(()=>{inflight=null})
  return inflight
@@ -54,6 +54,7 @@ function display(x,input,buy,redraw,pt=false){
   if(sample.failed){
    quoteClock=null
    const cause=sample.failed
+   if(cause==='THROTTLED')return {overBudget:pt?'O provedor limitou as leituras. Aguarde antes de atualizar.':'The provider limited reads. Wait before refreshing.'}
    if(cause==='COVERAGE')return {overBudget:pt?'Gas do executor insuficiente. Nenhuma assinatura necessária.':'Insufficient executor gas coverage. No signature needed.'}
    return {overBudget:(pt?'Cotação indisponível. Atualize o mercado. ':'Quote unavailable. Refresh the market. ')+cause}
   }
@@ -67,7 +68,7 @@ function display(x,input,buy,redraw,pt=false){
      history.record({priceFailure:performance.now()-sample.start})
      // One deferred repaint of the current indicative amount only. No
      // automatic review, wallet method, expired offer or signed POST here.
-     if(e?.message==='QUOTE_BUSY'&&!sample.deferred&&!document.hidden){
+     if(['QUOTE_BUSY','QUOTE_THROTTLED'].includes(e?.message)&&!sample.deferred&&!document.hidden){
       sample.deferred=true
       setTimeout(()=>{
        if(quoteClock!==sample)return
@@ -76,7 +77,7 @@ function display(x,input,buy,redraw,pt=false){
       },Math.ceil(Math.max(0,blockedUntil-performance.now()))+75)
       return
      }
-     sample.failed=/^QUOTE_(BUSY|TIMEOUT|STALE|INCONSISTENT|NO_MARKET|COVERAGE)$/.test(e?.message)?e.message.slice(6):'UNAVAILABLE'
+     sample.failed=/^QUOTE_(THROTTLED|BUSY|TIMEOUT|STALE|INCONSISTENT|NO_MARKET|COVERAGE)$/.test(e?.message)?e.message.slice(6):'UNAVAILABLE'
      sample.redraw()
      if(quoteClock===sample)quoteClock=null
     }
