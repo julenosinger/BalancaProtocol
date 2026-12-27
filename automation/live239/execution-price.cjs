@@ -18,6 +18,13 @@ function validate(frame,now){
   +f.time*1000<=now+1500&&now-Number(f.time)*1000<15000,'V5_FEED')
  return frame
 }
+// Price move, excluding pool/executor charges, signed relative to the V5 mid.
+function impact(q){
+ const delta=q.price-q.mid
+ const sign=delta<0n?'-':delta>0n?'+':''
+ const value=((delta<0n?-delta:delta)*10000n+q.mid/2n)/q.mid
+ return sign+String(value/100n)+'.'+String(value%100n).padStart(2,'0')+'%'
+}
 function quote(frame,buy,n,now=Date.now()){
  validate(frame,now)
  check(typeof buy==='boolean'&&typeof n==='bigint'&&n>0n,'SIZE')
@@ -26,7 +33,7 @@ function quote(frame,buy,n,now=Date.now()){
  const value=buy?x.input:x.output,unit=10000n,slip=BigInt(c.slippageBps)
  check(slip===50n&&value>0n,'SLIPPAGE')
  // Round in favour of the owner even at a one-micro-USDC boundary.
- return {value,fee:x.fee,gross:buy?value-x.fee:value+x.fee,price:x.price*10n**12n,edge:x.edge,
+ return {value,fee:x.fee,gross:buy?value-x.fee:value+x.fee,price:x.price*10n**12n,mid:x.mid*10n**12n,edge:x.edge,
   minimum:buy?n:ceil(value*(unit-slip),unit),maximum:buy?value*(unit+slip)/unit:n,
   maxPoolFee:ceil(x.fee*(unit+slip),unit)}
 }
@@ -57,4 +64,4 @@ function protect(pool,book,buy){
  check((buy?result.value<=result.maximum:result.value>=result.minimum)&&result.fee<=result.maxPoolFee,'V5_BOOK_LIMIT')
  return result
 }
-module.exports={validate,quote,fundedSize,protect,bookCap}
+module.exports={validate,quote,fundedSize,protect,bookCap,impact}

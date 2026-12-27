@@ -3,7 +3,7 @@
 const targets={balances:2000,indicative:1000,review:2000,approvalRequest:2000,intentRequest:2000,proofs:5000,dispatch:2000}
 function summary(rows){
  const out={}
- for(const key of [...Object.keys(targets),'consentToProofs','queue','rpcAcceptance','inclusion','finality','consentToInclusion','reviewToInclusion','consentToFinality','total']){
+ for(const key of [...Object.keys(targets),'indicativeCold','indicativeWarm','priceFailure','intentWallet','approvalWallet','relayAcceptance','consentToProofs','queue','rpcAcceptance','inclusion','finality','consentToInclusion','reviewToInclusion','consentToFinality','total']){
   const values=rows.map(x=>x[key]).filter(n=>Number.isFinite(n)&&n>=0).sort((a,b)=>a-b)
   const at=q=>values.length?values[Math.ceil(q*values.length)-1]:null
   const target=targets[key]

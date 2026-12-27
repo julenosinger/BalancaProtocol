@@ -15,19 +15,21 @@ const word=x=>{
 async function snapshot(registry,c,owner,signal,clock=Date.now,provider='wallet'){
  ensure(registry.get(c.key)===c&&c.family==='Elysium'&&[99901,99801].includes(c.chain),'Wrong wallet network.')
  const who=getAddress(owner),market=record(c.chain).history[0].to
+ const profile=typeof PROMMX_LIVE239!=='undefined'&&PROMMX_LIVE239&&c.chain===99901?require('../automation/live239/release.json'):null
+ const spender=profile?require('./intent239.cjs').predict(profile.router,profile.implementation,who):market
  const raw=registry.rpc(c,signal,undefined,provider),b=await registry.block(c,raw)
  const read=(to,data)=>raw('eth_call',[{to,data},b.tag]).then(word)
  const token=async(to,dp)=>{
   const [decimals,balance,allowance]=await Promise.all([read(to,'0x313ce567'),
    read(to,erc.encodeFunctionData('balanceOf',[who])),
-   read(to,erc.encodeFunctionData('allowance',[who,market])).catch(()=>null)])
+   read(to,erc.encodeFunctionData('allowance',[who,spender])).catch(()=>null)])
   ensure(decimals===dp,'Wrong token decimals.')
   return {balance,allowance}
  }
  const both=async()=>{
   if(registry.groupWallet){
    const entries=[c.wrapped,c.usdc].flatMap(to=>[[to,'0x313ce567'],[to,erc.encodeFunctionData('balanceOf',[who])],
-    [to,erc.encodeFunctionData('allowance',[who,market])]])
+    [to,erc.encodeFunctionData('allowance',[who,spender])]])
    const data=await require('../worker/aggregate.mjs').aggregate(raw,b,entries)
    const values=data.map(word)
    ensure(values[0]===18n&&values[3]===6n,'Wrong token decimals.')

@@ -22,10 +22,11 @@ function integrate(source){
    const requestRun=run,account=from,chain=network.chain
    require('./intent-route239.cjs').activity(box,network,from,pt,TxReview,
     ()=>requestRun===run&&account===from&&chain===network?.chain&&selection==='V5'&&tab==='eventsTab'&&!busy&&!updating,
-    async()=>{lastPoll=0;await after();history()})
+    async row=>{if(requestRun!==run||account!==from||chain!==network?.chain||selection!=='V5'||tab!=='eventsTab')return;lastPoll=0;if(row?.id)funds.reset();await after();history()})
   }
 `)
  return insert(source,"   const who=account||(quote",`   if(v5){
+    const reviewStart=performance.now()
     if(auto)return
     if(require('./intent-route239.cjs').available(c.chain)){
      ensure(!log().pending()&&provider?.request&&navigator.locks&&account,'Wallet or pending operation')
@@ -36,8 +37,8 @@ function integrate(source){
     ensure(view?.chain===c.chain&&view.atomic,t('Waiting for verified market data.','Aguardando dados verificados do mercado.'))
     started=true
     await require('./intent-route239.cjs').route({
-     chain:c.chain,view,order:input(),owner:account,provider,valid,ui:TxReview,pt,
-     notify:message=>put(target,message),refresh:async()=>{lastPoll=0;invalidate();funds.edited();await after();history()}
+     reviewStart,chain:c.chain,view,order:input(),owner:account,provider,valid,ui:TxReview,pt,
+     notify:message=>put(target,message),refresh:async row=>{if(!valid())return;lastPoll=0;invalidate();if(row?.id)funds.reset();else funds.edited();await after();history()}
     })
     return
    }

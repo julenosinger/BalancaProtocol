@@ -22,10 +22,23 @@ function estimate(c,order,view){
  const size=buy?require('./payment236.cjs').input(E.formatUnits(budget,6),true,view).size:budget
  const q=require('./live-model.cjs').indicative(view,size,buy)
  check(q&&!q.markOnly&&q.value>0n&&q.fee>0n,'DEPTH')
- const limit=(q.value*(10000n+bps)+9999n)/10000n
+ if(c.frame){
+  check(bps===50n,'SLIPPAGE')
+  const model=require('../automation/live239/execution-price.cjs')
+  const pool=model.quote(c.frame,buy,BigInt(size)),verified=model.protect(pool,{
+   value:q.value,minimum:buy?size:(q.value*9950n+9999n)/10000n,maximum:buy?q.value*10050n/10000n:size,
+   maxPoolFee:(q.fee*10050n+9999n)/10000n
+  },buy)
+  const cap=verified.maximum<budget?verified.maximum:budget
+  check(!buy||verified.value<=cap,'BUDGET')
+  return {buy,budget:cap+fee,size,minOut:verified.minimum,maxPoolFee:verified.maxPoolFee,slippageBps:bps,
+   poolFee:verified.fee,priceImpact:model.impact(verified),
+   reference:verified.value,book:verified.external,difference:verified.value-verified.external}
+ }
+ const limit=q.value*(10000n+bps)/10000n
  const cap=buy&&limit<budget?limit:budget
  check(!buy||q.value<=cap,'BUDGET')
- return {buy,budget:cap+fee,size,minOut:buy?size:q.value*(10000n-bps)/10000n,
+ return {buy,budget:cap+fee,size,minOut:buy?size:(q.value*(10000n-bps)+9999n)/10000n,
   maxPoolFee:(q.fee*(10000n+bps)+9999n)/10000n,slippageBps:bps}
 }
 async function statusAt(rpc,c,owner,buy){
@@ -126,13 +139,14 @@ async function discover(ctx,row){
   row.hash=a.rows[0][0];row.stage='PENDING'
  }else if(row.id&&a.time>=Number(i.expires)&&a.nonce===i.nonce)row.stage='EXPIRED'
  else row.cursor=stop+1
+ if(!valid())return row
  save(row)
  if(a.rows[0].length&&row.hash&&row.stage==='PENDING')return track(ctx,row)
  if(!pending(row))await ctx.refresh(row)
  return row
 }
 async function track(ctx,row){
- const {c,providers,remote,valid,save}=ctx
+ const {c,providers,remote,valid,save}=ctx,previous=row.stage
  if(row.stage==='ATTEMPT_REVERTED'||(row.cancelHash&&row.stage!=='PENDING'))return discover(ctx,row)
  if(!row.hash&&row.id){
   const result=await remote.status(row.id).catch(()=>null)
@@ -147,6 +161,7 @@ async function track(ctx,row){
    return row
   }
   check(hash(result.hash),'HASH')
+  if(!valid())return row
   row.hash=result.hash;row.stage='PENDING';save(row)
  }
  if(!row.hash)return discover(ctx,row)
@@ -154,11 +169,15 @@ async function track(ctx,row){
  if(!valid())return row
  if(!done){
   if(['APPROVAL_INCLUDED','INCLUDED'].includes(row.stage)){
-   row.stage='PENDING';delete row.block;save(row)
+   row.stage='PENDING'
+   for(const k of ['block','blockHash','paid','received','trade','gas'])delete row[k]
+   save(row)
+   if(valid())await ctx.refresh(row)
   }
   return row
  }
  const {r,t}=done,i=row.intent
+ if(c.canonicalInclusion)check(i.owner===ctx.owner&&t.hash===row.hash&&r.from===t.from,'OWNER')
  if(!row.id){
   check(i.owner===ctx.owner&&i.trader===predict(c.router,c.implementation,i.owner)&&i.tokenIn===c.tokens[+i.buy],'APPROVAL_OWNER')
   const direct=t.from===i.owner&&t.to===i.tokenIn&&t.value===0n&&t.data===erc.encodeFunctionData('approve',[i.trader,row.amount])
@@ -171,12 +190,19 @@ async function track(ctx,row){
  }else{
   check(t.to===c.router&&t.value===0n&&encode(c,i).digest===row.id,'TRANSACTION')
   if(r.status===1){
-   const logs=r.logs.filter(l=>l.address===c.router).map(l=>iface.parseLog(l)).filter(l=>l?.name==='Settled')
+   const logs=r.logs.filter(l=>l.address===c.router&&!l.removed).map(l=>iface.parseLog(l)).filter(l=>l?.name==='Settled')
    check(logs.length===1,'EVENT')
    const v=logs[0].args
    check(v.authorization===row.id&&v.owner===i.owner&&v.trader===i.trader&&v.executor===r.from&&
     v.nonce===BigInt(i.nonce)&&v.spent<=BigInt(i.maxIn)&&v.received>=BigInt(i.minOut)&&
     v.poolFee<=BigInt(i.maxPoolFee)&&v.executorFee===BigInt(i.executorFee),'LIMITS')
+   if(c.canonicalInclusion){
+    const delta=(token,who)=>r.logs.filter(l=>!l.removed&&l.address===token)
+     .map(l=>erc.parseLog(l)).filter(e=>e?.name==='Transfer')
+     .reduce((n,{args:a})=>n+(a.to===who?a.value:0n)-(a.from===who?a.value:0n),0n)
+    check(v.spent>0n&&v.received>0n&&delta(i.tokenIn,i.owner)===-v.spent&&delta(i.tokenOut,i.owner)===v.received,'TRANSFER')
+    if(r.from!==i.owner)check(delta(i.tokenIn,r.from)===v.executorFee,'EXECUTOR_CREDIT')
+   }
    Object.assign(row,{paid:label(v.spent,i.buy),received:label(v.received,!i.buy),trade:v.id})
   }
  }
@@ -184,7 +210,7 @@ async function track(ctx,row){
  row.stage=r.status===1?(done.final?(row.id?'FINALIZED':'APPROVED'):(row.id?'INCLUDED':'APPROVAL_INCLUDED')):(row.id?'ATTEMPT_REVERTED':'REVERTED')
  row.blockHash=r.blockHash
  row.gas=String(r.fee);row.block=r.blockNumber;save(row)
- if(row.stage!=='APPROVAL_INCLUDED')await ctx.refresh(row)
+ if(valid()&&previous!==row.stage&&row.stage!=='APPROVAL_INCLUDED')await ctx.refresh(row)
  return row
 }
 function session({c,provider,owner,providers,remote,store,valid,refresh}){
@@ -199,7 +225,7 @@ function session({c,provider,owner,providers,remote,store,valid,refresh}){
 const pending=r=>r&&!['FINALIZED','REVERTED','APPROVED','REJECTED','CANCELLED','EXPIRED'].includes(r.stage)
 async function perform(ctx,quote,ui,pt=false){
  const {c,provider,owner,providers,valid,k,save,remote}=ctx
- const started=performance.now()
+ const started=ctx.reviewStart??performance.now()
  let reviewed=false
  const elapsed=(key,from)=>ctx.metrics?.record({[key]:performance.now()-from})
  function review(args){
@@ -256,7 +282,8 @@ async function perform(ctx,quote,ui,pt=false){
    const row={uid:crypto.randomUUID(),startBlock:next.block,intent:i,amount,stage:'APPROVAL_REQUESTED',at:Date.now()}
    save(row)
    elapsed('approvalRequest',approvalAction)
-   try{row.hash=await ui.handoff(provider,{method:'eth_sendTransaction',params:[tx]})}
+   const prompt=performance.now()
+   try{row.hash=await ui.handoff(provider,{method:'eth_sendTransaction',params:[tx]});elapsed('approvalWallet',prompt)}
    catch(e){if(+e.code===4001){row.stage='REJECTED';save(row)}throw e}
    row.stage='APPROVAL_PENDING';save(row)
    if(!['APPROVED','APPROVAL_INCLUDED'].includes((await follow(row)).stage))return row
@@ -278,7 +305,14 @@ async function perform(ctx,quote,ui,pt=false){
    expires:Math.min(Date.now()+180000,Number(i.expires)*1000-30000),
    rows:{[t('Network','Rede')]:c.chain,[t('You pay at most','Pagamento máximo')]:label(i.maxIn,i.buy),
     [t('Minimum received','Recebimento mínimo')]:label(i.minOut,!i.buy),WHYPE:E.formatEther(i.size),
-    Slippage:String(quote.slippageBps)+' bps',[t('Maximum pool fee','Taxa máxima da pool')]:label(i.maxPoolFee,true),
+    ...(quote.reference?{
+     [t('Pool fee','Taxa da pool')]:label(quote.poolFee,true),
+     [t('Price impact vs V5 mid','Impacto sobre a média V5')]:quote.priceImpact,
+     [t('V5 quote with pool fee','Cotação V5 com taxa da pool')]:label(quote.reference,true),
+     [t('External book with same fee','Livro externo com a mesma taxa')]:label(quote.book,true),
+     [t('V5 minus book','Diferença entre V5 e livro')]:label(quote.difference,true)
+    }:{}),
+    [t('Slippage','Deslizamento')]:String(quote.slippageBps)+' bps',[t('Maximum pool fee','Taxa máxima da pool')]:label(i.maxPoolFee,true),
     [t('Executor fee · included','Taxa do executor · incluída')]:label(i.executorFee,i.buy),
     Gas:t('Executor pays settlement gas','Executor paga o gas da liquidação'),
     [t('Recipient','Destinatário')]:owner,AMM:i.market,[t('Personal adapter','Adaptador pessoal')]:i.trader,
@@ -290,14 +324,17 @@ async function perform(ctx,quote,ui,pt=false){
   await account()
   check(Date.now()+25000<Number(i.expires)*1000,'EXPIRED')
   elapsed('intentRequest',intentAction)
+  const prompt=performance.now()
   const signature=await ui.handoff(provider,{method:'eth_signTypedData_v4',params:[owner,JSON.stringify(payload)]})
   const consent=performance.now()
+  elapsed('intentWallet',prompt)
   const packet={intent:i,signature}
   const [verified]=await Promise.all([verifyNow(c,packet,providers),account()])
   check(verified===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
   const row={uid:crypto.randomUUID(),startBlock:s.block,intent:i,consent:Date.now()-Math.round(performance.now()-consent),stage:'AUTHORIZED',at:Date.now(),id:digest}
   save(row)
-  try{await remote.add(packet)}
+  const delivery=performance.now()
+  try{await remote.add(packet);elapsed('relayAcceptance',delivery)}
   catch{
    row.stage='DELIVERY_UNCERTAIN'
    save(row)

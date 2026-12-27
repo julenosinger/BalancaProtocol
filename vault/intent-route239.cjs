@@ -19,7 +19,9 @@ function pricing(c){
      !Number.isSafeInteger(r.until)||r.until>r.at+12000||r.until<=Date.now()||
      !Array.isArray(r.executorFees)||r.executorFees.length!==2||!r.executorFees.every((v,k)=>
      typeof v==='string'&&/^[1-9][0-9]{0,20}$/.test(v)&&BigInt(v)<=BigInt(c.executorFeeCaps[k])))throw Error('FEE_POLICY')
-  lastFee={executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
+  const frame=require('../automation/live239/execution-price.cjs').validate(r.frame,Date.now())
+  if(r.until>frame.until||r.at<frame.at)throw Error('V5_FRAME')
+  lastFee={frame,executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
   return lastFee
  }).finally(()=>{inflight=null})
  return inflight
@@ -28,17 +30,41 @@ function anticipate(chain){
  const c=available(chain)
  if(c&&!document.hidden)pricing(c).catch(()=>{})
 }
+let quoteClock
 function display(x,input,buy,redraw){
  const c=available(x.chain)
  if(!c)return null
- const prices=schedule(c)
- if(!prices){pricing(c).then(redraw).catch(()=>{});return {waiting:true}}
- const start=performance.now(),fee=BigInt(prices.executorFees[+buy]),dp=buy?6:18
+ const prices=schedule(c),id=[x.chain,buy,input].join('/')
+ if(!quoteClock||quoteClock.id!==id)quoteClock={id,start:performance.now(),cold:!prices}
+ const sample=quoteClock
+ if(!prices){
+  if(!sample.queued){
+   sample.queued=true
+   pricing(c).then(()=>{if(quoteClock===sample){sample.queued=false;redraw()}}).catch(()=>{
+    if(quoteClock===sample){history.record({priceFailure:performance.now()-sample.start});quoteClock=null}
+   })
+  }
+  return {waiting:true}
+ }
+ const fee=BigInt(prices.executorFees[+buy]),dp=buy?6:18
  const budget=E.parseUnits(input,dp)
  if(budget<=fee)throw Error('BUDGET')
  const size=require('./payment236.cjs').input(E.formatUnits(budget-fee,dp),buy,x).size
- history.record({indicative:performance.now()-start})
- return {size,label:E.formatUnits(fee,dp)+(buy?' USDC':' WHYPE')}
+ const pool=require('../automation/live239/execution-price.cjs').quote(prices.frame,buy,size)
+ const book=require('./live-model.cjs').indicative(x,size,buy)
+ if(!book||!book.value||!book.fee)throw Error('DEPTH')
+ const difference=pool.value-book.value
+ if(!sample.finished){
+  sample.finished=true
+  const record=()=>{
+   if(quoteClock!==sample)return
+   const ms=performance.now()-sample.start
+   history.record({indicative:ms,[sample.cold?'indicativeCold':'indicativeWarm']:ms})
+  }
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(record)
+  else record()
+ }
+ return {size,pool,book,difference,label:E.formatUnits(fee,dp)+(buy?' USDC':' WHYPE')}
 }
 function available(chain){return releases[chain]}
 function diagnostic({chain,view,order,owner,valid,ui,pt}){
@@ -109,12 +135,15 @@ async function route(opts){
  if(!c)return diagnostic(opts)
  if(!opts.owner||!opts.valid())throw Error('ACCOUNT')
  const client=require('./intent239-ui.cjs')
+ const reviewStart=opts.reviewStart??performance.now()
  const prices=await pricing(c)
  const priced={...c,...prices}
+ if(!prices.frame)throw Error('V5_FRAME')
  const ctx=connect(opts,priced)
  if(warm?.c===c)ctx.warm={...warm,c:priced}
  warm=null
  ctx.metrics=history
+ ctx.reviewStart=reviewStart
  try{
   const run=()=>client.perform(ctx,client.estimate(priced,opts.order,opts.view),opts.ui,opts.pt)
   const result=await navigator.locks.request(ctx.k,{ifAvailable:true},l=>{
@@ -128,11 +157,40 @@ async function route(opts){
   }
  }finally{ctx.providers.forEach(p=>p.destroy())}
 }
+const watches=new Map()
+function watch(id,run){
+ const old=watches.get(id)
+ if(old){old.run=run;return}
+ const job={run,delay:1000}
+ watches.set(id,job)
+ async function poll(){
+  const fn=job.run
+  let keep=true
+  try{keep=await fn()}catch{}
+  if(!keep&&job.run===fn){watches.delete(id);return}
+  job.delay=Math.min(job.delay*2,20000)
+  setTimeout(poll,job.delay)
+ }
+ setTimeout(poll,job.delay)
+}
 function activity(box,c,owner,pt,ui,isCurrent,refresh){
  const profile=available(c.chain)
  if(!profile)return
  const {key,cancel,track,pending,finalReceipt}=require('./intent239-ui.cjs')
- const local=JSON.parse(localStorage.getItem(key(profile,owner))||'[]')
+ let local=[]
+ try{
+  const saved=JSON.parse(localStorage.getItem(key(profile,owner))||'[]')
+  const codec=require('./intent239.cjs')
+  if(Array.isArray(saved))local=saved.filter(x=>{
+   try{
+    if(!Number.isSafeInteger(x?.at)||!Number.isFinite(new Date(x.at).valueOf())||typeof x.uid!=='string'||
+       typeof x.stage!=='string'||x.intent?.owner!==owner||x.intent.market!==profile.amm)return false
+    const id=codec.encode(profile,x.intent).digest
+    return x.id?x.id===id:x.amount==='0'||x.amount===x.intent.maxIn
+   }catch{return false}
+  })
+ }catch{}
+ // A corrupt entry must not suppress canonical history. Never mutate the execution journal here.
  // Remote results supply only candidate tx hashes. Rebuild every displayed
  // entry on two finalized canonical chains, including in a fresh browser.
  if(owner&&E.isAddress(owner)){
@@ -176,8 +234,27 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
  for(const x of local){
   if(x.intent?.owner!==owner||x.intent.market!==profile.amm)continue
   const line=document.createElement('div')
-  line.textContent=[new Date(x.at).toISOString(),x.id?'Swap':pt?'Aprovação':'Approval',x.stage,x.paid,x.received].filter(Boolean).join(' · ')
+  const name={PENDING:['Pending','Pendente'],INCLUDED:['Included','Incluída'],FINALIZED:['Finalized','Finalizada'],
+   REVERTED:['Failed','Falhou'],ATTEMPT_REVERTED:['Attempt failed','Tentativa falhou'],CANCELLED:['Cancelled','Cancelada'],
+   EXPIRED:['Expired','Expirada'],APPROVED:['Approved','Aprovada'],APPROVAL_INCLUDED:['Included','Incluída']}
+  line.textContent=[new Date(x.at).toISOString(),x.id?'Swap':pt?'Aprovação':'Approval',name[x.stage]?.[+!!pt]||x.stage,x.paid,x.received].filter(Boolean).join(' · ')
   if(pending(x)){
+   if(navigator.locks&&x.uid)watch(key(profile,owner)+'/'+x.uid,async()=>{
+    const valid=()=>isCurrent()&&box.isConnected&&box.contains(line)
+    if(!valid())return false
+    if(document.hidden)return true
+    return navigator.locks.request(key(profile,owner),{ifAvailable:true},async lock=>{
+     if(!lock||!valid())return valid()
+     const ctx=connect({owner,valid,refresh:async()=>{}},profile)
+     try{
+      const current=ctx.records().find(r=>r.uid===x.uid)
+      if(!pending(current)){if(valid())await refresh();return false}
+      const result=await track(ctx,current)
+      if(valid()&&(result.stage!==x.stage||result.hash!==x.hash||result.reason!==x.reason))await refresh(result)
+      return valid()&&pending(result)
+     }finally{ctx.providers.forEach(p=>p.destroy())}
+    })
+   })
    const manage=async operation=>{
     const provider=window.ethereum
     const valid=()=>isCurrent()&&provider===window.ethereum&&box.contains(line)

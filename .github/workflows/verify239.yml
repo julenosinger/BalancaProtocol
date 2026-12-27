@@ -31,13 +31,22 @@ jobs:
       - name: Full V5 Foundry and invariants
         if: success() || failure()
         run: cd automation/v5 && forge test --use 0.8.30 -vv
+      - name: Check the public contract interface and pinned browser dependency
+        if: success() || failure()
+        run: |
+          git hash-object vault/node_modules/ethers/dist/ethers.min.js
+          node <<'ABI'
+          const {abi}=require('./automation/v5/out/IntentSettlement239.sol/IntentSettlement239.json')
+          const compact=abi.filter(x=>['execute','validate','pool','implementation','nonces'].includes(x.name))
+          for(const f of compact){
+           const parts=JSON.stringify(f).match(/.{1,1200}/g)
+           for(const [i,v] of parts.entries())console.log('PUBLIC_ABI',f.name,i,parts.length,v)
+          }
+          ABI
       - name: All versioned Node suites
         if: success() || failure()
         run: |
           git ls-files -z '*.test.cjs' '*.test.js' '*.test.mjs' | xargs -0 node --test --test-reporter=tap --test-concurrency=2
-      - name: Public market proof availability, two samples without user signatures
-        if: github.event.head_commit.message == 'Test source refusal classification, drain concurrent reads and reserve the full sale liquidity'
-        run: node automation/live239/proof-check.cjs
       - name: Browser activity
         if: success() || failure()
         run: node automation/live239/activity.browser.cjs
@@ -47,3 +56,20 @@ jobs:
           PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
           PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/live.mjs"
           node --check "$RUNNER_TEMP/live.mjs"
+      - name: UX and screenshot coverage
+        if: success() || failure()
+        env:
+          CHROME: /usr/bin/google-chrome
+          PROMMX_SETTLEMENT_BUILD: '239'
+        run: node automation/test/ux231.cjs "$RUNNER_TEMP/checks239"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: UI-239-local
+          path: |
+            ${{ runner.temp }}/checks239/*.png
+            ${{ runner.temp }}/checks239/checks.json
+          if-no-files-found: warn
+      - name: Isolated participation checks
+        if: success() || failure()
+        run: cd automation/participation235 && forge test --use 0.8.30
