@@ -1,5 +1,7 @@
 # Evidências de 2.3.9
 
+**Histórico anterior à inclusão de ERC-1271.** A implantação na rede 99901 usa os artefatos de [automation/activation239](../../automation/activation239/MAINNET.md). Os antigos arquivos de criação nesta pasta não correspondem ao contrato implantado.
+
 Os dez relatórios estão na raiz. A pasta evidence/prommx239 contém as medições e os arquivos abaixo. Os arquivos de código e workflows reproduzem os componentes alterados e dependem do restante do repositório na branch de entrega.
 
 | Arquivo ou grupo | Conteúdo |

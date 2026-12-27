@@ -17,7 +17,7 @@ async function get(path){
 }
 async function run(){
  const [page,client,off]=await Promise.all([get('/'),get('/deploy.js'),fetch(origin+'/check')])
- assert.equal(page.digest,'47f3ce07bc664a7425a719bae8632f13765caccc50cb679928eba3645bd59abf')
+ assert.equal(page.digest,'afe5f2acd4d02d87a62d5146791dd7c9c8f8a98d6d9d6987cbcb1e1dd24411b3')
  assert.equal(client.digest,'4e536f1934d357a05abfd77a33bbd344c7138ee2364098695168d7b3fc1ee6af')
  assert.equal(off.status,404)
  assert(!client.text.includes('eth_sendTransaction')&&!client.text.includes('eth_requestAccounts')&&!client.text.includes('eth_sign'))
