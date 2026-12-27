@@ -42,13 +42,23 @@ function display(x,input,buy,redraw,pt=false){
  if(!quoteClock||quoteClock.id!==id)quoteClock={id,start:performance.now(),cold:!prices}
  const sample=quoteClock
  if(!prices){
+  if(sample.failed){
+   quoteClock=null
+   const cause=sample.failed
+   return {overBudget:(pt?'Cotação indisponível. Atualize o mercado. ':'Quote unavailable. Refresh the market. ')+cause}
+  }
   // A new projection can arrive while the same amount is loading.
   // Use its redraw closure instead of one bound to a stale projection.
   sample.redraw=redraw
   if(!sample.queued){
    sample.queued=true
-   pricing(c).then(()=>{if(quoteClock===sample){sample.queued=false;sample.redraw()}}).catch(()=>{
-    if(quoteClock===sample){history.record({priceFailure:performance.now()-sample.start});quoteClock=null}
+   pricing(c).then(()=>{if(quoteClock===sample){sample.queued=false;sample.redraw()}}).catch(e=>{
+    if(quoteClock===sample){
+     history.record({priceFailure:performance.now()-sample.start})
+     sample.failed=/^QUOTE_(BUSY|TIMEOUT|STALE|INCONSISTENT|NO_MARKET)$/.test(e?.message)?e.message.slice(6):'UNAVAILABLE'
+     sample.redraw()
+     if(quoteClock===sample)quoteClock=null
+    }
    })
   }
   return {waiting:true}
@@ -113,6 +123,10 @@ async function transport(c,url,body){
  const result=await fetch((c.relayOrigin||c.origin)+url,{method:body?'POST':'GET',redirect:'error',credentials:'omit',cache:'no-store',
   signal:AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
  if(result.status===404&&!body)return null
+ if(!result.ok&&url==='/intent/fees'&&!body){
+  const reason=await result.json().catch(()=>null)
+  throw Error('QUOTE_'+String(reason?.error||'UNAVAILABLE'))
+ }
  if(!result.ok)throw Error('RELAY_'+result.status)
  return result.json()
 }

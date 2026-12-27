@@ -5,6 +5,32 @@ const reads=new Set(['/api/v5/live','/api/v5/pool','/api/v5/history','/api/v5/re
  '/api/v5/margin','/api/v5/mandate-log','/api/v5/funding','/api/v5/native','/api/v5/guardian-receipt',
  '/api/v5/fee-receipt','/api/live','/api/market','/api/protocol','/api/protocol/health','/api/wallet'])
 const headers={'Cache-Control':'no-store','Content-Type':'application/json','X-Content-Type-Options':'nosniff'}
+// Only unsigned fee discovery is safe to repeat. Conflicts can occur on a
+// revision boundary. A second conflict stays an error and never enables trading.
+async function readFees(env){
+ const read=()=>env.EXECUTOR.fetch('https://private.invalid/intent/fees')
+ const first=await read()
+ if(first.status!==409)return first
+ const issue=await first.json().catch(()=>null)
+ // Refuse identity, integrity, limit and rate errors immediately.
+ if(/IDENTITY|DIVERG|MISMATCH|THROTTLE|LIMIT|BUSY|CAP|DISABLED|SIGNATURE|INVALID/.test(String(issue?.error||'')))
+  return Response.json({error:issue.error},{status:409})
+ await new Promise(resolve=>setTimeout(resolve,175))
+ return read()
+}
+async function failure(result,quote){
+ let error=result.status===429?'BUSY':'UNAVAILABLE'
+ if(quote){
+  const value=await result.json().catch(()=>null)
+  const reason=String(value?.error||'')
+  if(/THROTTLE|RATE_LIMIT/.test(reason))error='BUSY'
+  else if(/TIMEOUT/.test(reason))error='TIMEOUT'
+  else if(/STALE|EXPIRED|STATE_CHANGED/.test(reason))error='STALE'
+  else if(/IDENTITY|DIVERG|MISMATCH/.test(reason))error='INCONSISTENT'
+  else if(/CONTEXT|CANDLE|MARKET|DEPTH/.test(reason))error='NO_MARKET'
+ }
+ return Response.json({error},{status:result.status,headers})
+}
 export default {
  async fetch(req,env,ctx){
   const u=new URL(req.url)
@@ -25,11 +51,12 @@ export default {
    if(!(read||write)||u.search)return new Response(null,{status:404})
    if(write&&(req.headers.get('origin')!==u.origin||req.headers.get('content-type')!=='application/json'||
      !(Number(req.headers.get('content-length'))>0&&Number(req.headers.get('content-length'))<=12288)))return new Response(null,{status:403})
-   const result=await env.EXECUTOR.fetch('https://private.invalid'+u.pathname,write?{
+   const fees=read&&u.pathname==='/intent/fees'
+   const result=fees?await readFees(env):await env.EXECUTOR.fetch('https://private.invalid'+u.pathname,write?{
       method:'POST',headers:{'Content-Type':'application/json'},body:await req.arrayBuffer()}:undefined)
    // Return only fields consumed by the client. The private ledger,
    // exceptions, forecasts and server timings never cross this boundary.
-   if(!result.ok)return Response.json({error:result.status===429?'BUSY':'UNAVAILABLE'},{status:result.status,headers})
+   if(!result.ok)return failure(result,fees)
    const value=await result.json()
    if(u.pathname==='/intent/fees'){
     const {chain,router,at,until,executorFees,frame}=value
@@ -55,7 +82,8 @@ export default {
   if(!['GET','HEAD'].includes(req.method))return Response.json({error:'REVIEW_ONLY'},{status:405,headers})
   if(u.pathname==='/api/intent/status')
    {
-    const f=await env.EXECUTOR.fetch('https://private.invalid/intent/fees')
+    const f=await readFees(env)
+    await f.body?.cancel()
     return Response.json({phase:'2.3.10',chains:[99901],execution:f.ok,approval:f.ok,relayer:f.ok,deployments:['0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633']},{headers})
    }
   if(u.pathname.startsWith('/api/')){
