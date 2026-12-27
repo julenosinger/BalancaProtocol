@@ -1,0 +1,34 @@
+name: PROMMX 2311 verify observed swaps and separate actual WHYPE conversions
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['.github/workflows/receipts2311.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17998062956'
+          run-id: '52166688673'
+          path: ${{ runner.temp }}/inclusion
+          merge-multiple: true
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node reports/prommx-2311/reconcile.cjs "$RUNNER_TEMP/inclusion/final-ledger.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2311-canonical-receipts
+          path: receipts.json
+          if-no-files-found: error
