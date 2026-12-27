@@ -36,7 +36,11 @@ async function check(buy){
  if(phase>44000)await new Promise(r=>setTimeout(r,61500-phase))
  const trader=predict(c.router,c.implementation,p.addresses[1+Number(buy)])
  const start=Date.now()
- const [tape,ledger,ch]=await Promise.all([net.book(source),state(),candles('mainnet').catch(()=>null)])
+ const [tape,ledger,ch]=await Promise.all([net.book(source).catch(async e=>{
+  if(e.message!=='STALE_READING')throw e
+  await new Promise(r=>setTimeout(r,4200))
+  return net.book(source)
+ }),state(),candles('mainnet').catch(()=>null)])
  assert.equal(tape.context.index,159);assert.equal(tape.context.szDecimals,2)
  const q=fee.limit(tape,buy,BigInt(p.trade),Date.now())
  const indicative=propose(tape,ch,profiles.mainnet,BigInt(p.trade))
@@ -57,11 +61,11 @@ async function check(buy){
  const economic=predicted&&BigInt(order)*10000n>=(predicted*9950n)&&BigInt(order)*10000n<=(predicted*10050n)
  console.log('RESULT CHECK',JSON.stringify({buy,read:read-start,ms:elapsed,ok:result,
   book:String(q.value),bound:String(buy?q.maximum:q.minimum),order:String(order),
-  independentQuote:predicted?String(predicted):null,withinIndicative:!!economic,edge:String(exact.edge),
+  quoteCost:String(exact.fee),feeCap:String(q.maxPoolFee),independentQuote:predicted?String(predicted):null,withinIndicative:!!economic,edge:String(exact.edge),
   mirrored:exact.input===BigInt(v.order.maxIn)&&exact.output===BigInt(v.order.minOut),
   nonce:String(v.order.nonce),source:Number(v.pair.sourceChain),asset:Number(v.pair.asset),grant:v.publicGrant===tied,
   identity:v.order.trader===trader,priceGuard:BigInt(v.order.minOut)>=q.minimum&&BigInt(v.order.maxIn)<=q.maximum}))
  return result
 }
-async function main(){const a=await check(false),b=await check(true);if(!a||!b)process.exitCode=1}
+async function main(){const b=await check(true);await new Promise(r=>setTimeout(r,6000));const a=await check(false);if(!a||!b)process.exitCode=1}
 main().catch(e=>{console.log('RESULT STOP',/^[A-Z_]{2,40}$/.test(e.message)?e.message:'PUBLIC_READ',String(e.code||'UNKNOWN').slice(0,30),e.stack?.split('\n').filter(l=>l.includes('/read-check.cjs')).slice(0,2));process.exitCode=1}).finally(()=>rpcs.forEach(p=>p.destroy()))
