@@ -22,6 +22,7 @@ jobs:
           const {buildSync}=require('./vault/node_modules/esbuild')
           const {createHash}=require('node:crypto')
           const {computeAddress}=require('./vault/node_modules/ethers')
+          async function run(){
           for(const key of ['id','worker']){
            const spec=key==='id'?{stdin:{contents:"export {computeAddress} from 'ethers'",resolveDir:process.cwd()+'/vault'},format:'iife',globalName:'GasPublic'}:
              {entryPoints:['automation/activation239/identity.mjs'],format:'esm',external:['cloudflare:workers']}
@@ -31,8 +32,22 @@ jobs:
             const check=new Function(code+';return GasPublic.computeAddress')()
             if(check(sample)!==computeAddress(sample))throw Error('public address derivation')
            }
+           if(key==='worker'){
+            const src=code.replace(/import\{WorkerEntrypoint as (\w+)\}from"cloudflare:workers";/,'class $1{};')
+            const {default:Worker}=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'))
+            const worker=new Worker()
+            for(const method of ['GET','POST','OPTIONS'])if((await worker.fetch(new Request('https://example.test/',{method}))).status!==404)throw Error('HTTP')
+            const sample='0x'+'12'.repeat(32)
+            worker.env={EXECUTOR_239_ADDRESS:computeAddress(sample),EXECUTOR_239_GAS_KEY:sample}
+            const record=await worker.identity()
+            if(record.maySign||record.enabled||record.chain!==99901||record.address!==worker.env.EXECUTOR_239_ADDRESS||
+               Object.getOwnPropertyNames(Worker.prototype).sort().join(',')!=='constructor,fetch,identity')throw Error('scope')
+            console.log('IDENTITY239 No HTTP, no signing, public address matches')
+           }
            const data=Buffer.from(code).toString('base64')
            console.log('PUBLIC_MODULE',key,createHash('sha256').update(code).digest('hex'),data.length)
            for(let i=0;i<data.length;i+=3400)console.log('MODULE239',key,i,data.slice(i,i+3400))
           }
+          }
+          run().catch(e=>{console.error(e.message.slice(0,140));process.exitCode=1})
           JS
