@@ -1,5 +1,7 @@
 'use strict'
-// Public evidence with a read-only EIP-1193 address adapter, not a live extension or signature.
+// Historical pre-registration UI case. Synthetic margin observation only.
+// margin-registered239.browser.cjs separately checks the live Mainnet response.
+// The EIP-1193 adapter only exposes an address and chain, never a signature.
 const fs=require('node:fs'),assert=require('node:assert/strict'),{chromium}=require('playwright')
 const {scope}=require('../activation21/route237.cjs')
 const origin='https://prommx-237-preview.julenosinger.workers.dev'
@@ -20,11 +22,27 @@ fs.mkdirSync(dir,{recursive:true})
      window.denied.push(method);throw Error('No wallet operations')
     }}
    },{treasury:r.treasury,chain:r.chain})
+   const historical=new URL('/api/v5/margin?network='+network,origin)
+   let reads=0
+   await p.route(historical.href,async route=>{
+    assert.equal(route.request().method(),'GET')
+    const stamp=Date.now()
+    reads++
+    await route.fulfill({status:200,headers:{'cache-control':'no-store'},json:{
+     account:r.user,plan:r.plan,chain:r.chain,hyper:r.source,
+     stamp,at:stamp,l1At:stamp,source:'Fixture · pre-registration',
+     verified:true,registered:false,userExists:false,infoRole:false,mode:'disabled',
+     free:'0',equity:'0',used:'0',maintenance:'0',perp:'0',spotFree:'0',
+     operatorAgent:false,issue:'ACCOUNT_NOT_REGISTERED'
+    }})
+   })
    await p.goto(origin+'/?v5='+r.chain+'#'+network+'/liquidity',{waitUntil:'domcontentloaded'})
    await p.waitForFunction(()=>document.getElementById('hmMetrics').textContent.includes('USDC'))
    await p.locator('#hmAdd').click()
    await p.locator('#hmAmount').fill('10,00')
    await p.waitForFunction(()=>document.querySelector('#hmMessage').textContent.includes('not registered'))
+   assert(reads>0,'The historical fixture must supply the margin response')
+   assert.equal((await p.locator('#hmInfo dt').filter({hasText:/^Account Status$/}).locator('xpath=following-sibling::dd[1]').textContent()).trim(),'Not registered')
    assert((await p.textContent('#hmInfo')).includes(r.user))
    assert(await p.isDisabled('#hmReview'))
    assert(await p.isHidden('#hmClaim'))
@@ -34,7 +52,7 @@ fs.mkdirSync(dir,{recursive:true})
    await p.waitForFunction(()=>!document.querySelector('#hmDialog').open&&document.querySelector('#hmAdd').hidden)
    const methods=await p.evaluate(()=>window.denied)
    assert(!methods.some(x=>/sign|send|requestaccounts/i.test(x)))
-   console.log(network,message,'wrong account closed the review, no funds requested')
+   console.log(network,'fixture pre-registration',message,'wrong account closed the review, no funds requested')
    await p.close()
   }
  }finally{await browser.close()}

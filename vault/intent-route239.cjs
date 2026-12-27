@@ -2,6 +2,7 @@
 // Only fixed, audited releases may select a financial path. There is no URL,
 // browser storage, wallet RPC or relayer override for the approved deployment.
 const E=require('ethers')
+const feeView=require('./fees2310.cjs')
 const live=typeof PROMMX_LIVE239!=='undefined'&&PROMMX_LIVE239
 const releases=Object.freeze(live?{99901:Object.freeze({...require('../automation/live239/release.json'),canonicalInclusion:true})}:{})
 let lastFee,inflight
@@ -21,7 +22,7 @@ function pricing(c){
      typeof v==='string'&&/^[1-9][0-9]{0,20}$/.test(v)&&BigInt(v)<=BigInt(c.executorFeeCaps[k])))throw Error('FEE_POLICY')
   const frame=require('../automation/live239/execution-price.cjs').validate(r.frame,Date.now())
   if(r.until>frame.until||r.at<frame.at)throw Error('V5_FRAME')
-  lastFee={frame,executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
+  lastFee={frame,gasEstimateWei:feeView.estimates(r.gasEstimateWei),executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
   return lastFee
  }).finally(()=>{inflight=null})
  return inflight
@@ -30,30 +31,37 @@ function anticipate(chain){
  const c=available(chain)
  if(c&&!document.hidden)pricing(c).catch(()=>{})
 }
+// Start the anonymous fee request as soon as this release is loaded.
+if(live&&globalThis.document&&globalThis.location?.origin===releases[99901].origin&&
+   location.search==='?v5=99901'&&location.hash==='#mainnet/overview')anticipate(99901)
 let quoteClock
-function display(x,input,buy,redraw){
+function display(x,input,buy,redraw,pt=false){
  const c=available(x.chain)
  if(!c)return null
  const prices=schedule(c),id=[x.chain,buy,input].join('/')
  if(!quoteClock||quoteClock.id!==id)quoteClock={id,start:performance.now(),cold:!prices}
  const sample=quoteClock
  if(!prices){
+  // A new projection can arrive while the same amount is loading.
+  // Use its redraw closure instead of one bound to a stale projection.
+  sample.redraw=redraw
   if(!sample.queued){
    sample.queued=true
-   pricing(c).then(()=>{if(quoteClock===sample){sample.queued=false;redraw()}}).catch(()=>{
+   pricing(c).then(()=>{if(quoteClock===sample){sample.queued=false;sample.redraw()}}).catch(()=>{
     if(quoteClock===sample){history.record({priceFailure:performance.now()-sample.start});quoteClock=null}
    })
   }
   return {waiting:true}
  }
  const fee=BigInt(prices.executorFees[+buy]),dp=buy?6:18
- const budget=E.parseUnits(input,dp)
- if(budget<=fee)throw Error('BUDGET')
+ const budget=E.parseUnits(input.replace(',','.'),dp)
+ if(budget<=fee)return {overBudget:feeView.tooSmall(buy,fee,pt),label:E.formatUnits(fee,dp)+(buy?' USDC':' WHYPE')}
  const size=require('./payment236.cjs').input(E.formatUnits(budget-fee,dp),buy,x).size
  const pool=require('../automation/live239/execution-price.cjs').quote(prices.frame,buy,size)
  const book=require('./live-model.cjs').indicative(x,size,buy)
  if(!book||!book.value||!book.fee)throw Error('DEPTH')
  const difference=pool.value-book.value
+ const costs=feeView.breakdown({buy,size,fee,reference:pool.value,estimate:prices.gasEstimateWei?.[+buy]},pt)
  if(!sample.finished){
   sample.finished=true
   const record=()=>{
@@ -64,7 +72,7 @@ function display(x,input,buy,redraw){
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(record)
   else record()
  }
- return {size,pool,book,difference,label:E.formatUnits(fee,dp)+(buy?' USDC':' WHYPE')}
+ return {size,pool,book,difference,costs,label:costs.feeText}
 }
 function available(chain){return releases[chain]}
 function diagnostic({chain,view,order,owner,valid,ui,pt}){
@@ -136,7 +144,13 @@ async function route(opts){
  if(!opts.owner||!opts.valid())throw Error('ACCOUNT')
  const client=require('./intent239-ui.cjs')
  const reviewStart=opts.reviewStart??performance.now()
+ // On a cold review overlap the independent public state and fee reads.
+ // openingState still checks block number, hash, chain, account and side.
+ if(!schedule(c)&&globalThis.location?.origin===c.origin)prepare(opts.chain,opts.owner,opts.order.buy,opts.provider)
  const prices=await pricing(c)
+ if(!opts.valid())throw Error('ACCOUNT')
+ const fee=BigInt(prices.executorFees[+opts.order.buy])
+ if(opts.order.budget<=fee)throw Error(feeView.tooSmall(opts.order.buy,fee,opts.pt))
  const priced={...c,...prices}
  if(!prices.frame)throw Error('V5_FRAME')
  const ctx=connect(opts,priced)
@@ -204,7 +218,7 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
     for(const hint of rows.slice(-50).reverse()){
      if(!isCurrent()||!box.isConnected)return
      if(!E.isHexString(hint.hash,32)||seen.has(hint.id))continue
-     const entry=await finalReceipt(profile,sources,hint.hash)
+     const entry=await finalReceipt(profile,sources,hint.hash).catch(()=>null)
      if(!entry||!isCurrent()||entry.t.to!==profile.router||entry.r.status!==1||entry.t.value!==0n)continue
      const {iface,predict,erc}=require('./intent239.cjs')
      const logs=entry.r.logs.filter(l=>l.address===profile.router&&!l.removed).map(l=>iface.parseLog(l)).filter(l=>l?.name==='Settled')
@@ -214,7 +228,13 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
      const delta=token=>entry.r.logs.filter(l=>l.address===token&&!l.removed).map(l=>erc.parseLog(l)).filter(l=>l?.name==='Transfer')
       .reduce((n,{args:a})=>n+(a.to===dest?a.value:0n)-(a.from===dest?a.value:0n),0n)
      const changes=profile.tokens.map(delta),buy=changes[1]<0n
-     if(changes[+buy]!==-e.spent||changes[+!buy]!==e.received)continue
+     if(e.spent<=0n||e.received<=0n||changes[+buy]!==-e.spent||changes[+!buy]!==e.received)continue
+     if(e.executor!==dest&&e.executorFee>0n){
+      const credit=entry.r.logs.filter(l=>l.address===profile.tokens[+buy]&&!l.removed)
+       .map(l=>erc.parseLog(l)).filter(l=>l?.name==='Transfer')
+       .reduce((n,{args:t})=>n+(t.to===e.executor?t.value:0n)-(t.from===e.executor?t.value:0n),0n)
+      if(credit!==e.executorFee)continue
+     }
      if(!isCurrent()||!box.isConnected||box.querySelector('a[href$="'+hint.hash+'"]'))continue
      const a=document.createElement('a'),d=document.createElement('div')
      d.textContent='Swap · '+(pt?'Finalizado':'Finalized')+' · '+E.formatUnits(e.spent,buy?6:18)+(buy?' USDC → ':' WHYPE → ')+
@@ -222,6 +242,10 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
      a.href='https://elysium.kinetiq.xyz/tx/'+hint.hash
      a.textContent=hint.hash.slice(0,10)+' ↗';a.rel='noopener noreferrer';a.target='_blank'
      d.append(a)
+     const detail=feeView.receiptText({id:hint.id,buy,poolFee:String(e.poolFee),executorFee:String(e.executorFee),
+      block:entry.r.blockNumber,blockTime:entry.blockTime,gas:String(entry.r.fee)},pt)
+     if(detail)d.append(' · '+detail)
+     d.title=dest
      // The host hides a fresh browser's empty history before either RPC
      // returns. Reveal only verified entries from the same active context.
      if(!isCurrent()||!box.isConnected)return
@@ -238,6 +262,11 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
    REVERTED:['Failed','Falhou'],ATTEMPT_REVERTED:['Attempt failed','Tentativa falhou'],CANCELLED:['Cancelled','Cancelada'],
    EXPIRED:['Expired','Expirada'],APPROVED:['Approved','Aprovada'],APPROVAL_INCLUDED:['Included','Incluída']}
   line.textContent=[new Date(x.at).toISOString(),x.id?'Swap':pt?'Aprovação':'Approval',name[x.stage]?.[+!!pt]||x.stage,x.paid,x.received].filter(Boolean).join(' · ')
+  line.title=owner
+  if(['INCLUDED','FINALIZED','APPROVAL_INCLUDED','APPROVED','ATTEMPT_REVERTED','REVERTED'].includes(x.stage)&&E.isHexString(x.hash,32)){
+   const detail=feeView.receiptText({...x,buy:x.intent.buy},pt)
+   if(detail)line.append(' · '+detail)
+  }
   if(pending(x)){
    if(navigator.locks&&x.uid)watch(key(profile,owner)+'/'+x.uid,async()=>{
     const valid=()=>isCurrent()&&box.isConnected&&box.contains(line)

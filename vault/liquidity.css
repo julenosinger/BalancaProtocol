@@ -102,3 +102,25 @@
 #lpProofs .lp-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
 #lpProofs :is(input,select){display:block;min-width:0;width:100%;margin-top:6px}
 #lpProofs [hidden],#lpProofs[hidden]{display:none}
+
+/* Two independent V5 reserve deposits. No selectors shared with Swap. */
+#capitalPair{position:relative}
+#capitalPair .capital-token{border-radius:16px;background:var(--bg);padding:15px 16px 12px;border:1px solid var(--line)}
+#capitalPair .capital-token:focus-within{border-color:var(--green)}
+#capitalPair .capital-top,#capitalPair .capital-bottom{display:flex;align-items:center;gap:10px}
+#capitalPair .capital-top label{flex:none;display:flex;align-items:center;gap:8px;color:var(--ink);font-size:16px;font-weight:600}
+#capitalPair svg{display:block;width:32px;height:32px;flex:0 0 32px}
+#capitalPair .capital-top input{flex:1;width:0;min-width:0;max-width:100%;padding:0;margin:0;text-align:right;font-size:clamp(21px,2.2vw,32px);font-weight:500;background:transparent;border:0;box-shadow:none;outline:0;color:var(--ink);font-variant-numeric:tabular-nums}
+#capitalPair .capital-top input[readonly]{color:var(--dim)}
+#capitalPair .capital-bottom{flex-wrap:wrap;margin-top:10px;gap:5px 9px}
+#capitalPair .capital-bottom small{font-size:13px}
+#capitalPair .capital-bottom small:first-child{margin-right:auto}
+#capitalPair .capital-bottom button{padding:5px 9px;color:var(--green);border:0;background:var(--soft);border-radius:8px;font-size:12px;white-space:nowrap;min-height:30px}
+#capitalPair .capital-plus{display:grid;place-items:center;position:relative;font-size:19px;width:30px;height:30px;border-radius:50%;margin:-11px auto;background:var(--card);color:var(--dim);border:1px solid var(--line)}
+#capitalSummary,#capitalHint{font-size:13px;line-height:1.5;margin-top:9px;color:var(--dim)}
+#capitalHint:not(:empty){color:var(--green)}
+#capitalHint[data-issue="true"]{color:var(--red)}
+#lpForm[data-pair] #lpMethodNote{font-size:13px}
+#lpForm[data-pair] #lpHint{font-size:14px}
+#lpForm[data-pair] #lpProjected h3{margin-bottom:4px}
+@media(max-width:480px){#capitalPair .capital-token{padding:12px 10px}#capitalPair .capital-top label{font-size:14px;gap:6px}#capitalPair svg{width:26px;height:26px;flex-basis:26px}}

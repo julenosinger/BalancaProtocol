@@ -98,7 +98,18 @@ async function open(registry,c,signal,manifest,progress=()=>{}){
   return s
  }catch(e){session.close();throw e}
 }
+// Memoize only identical, independently verified V5 block snapshots.
+// Never share across RPC sessions, fallback/latest reads or accounts.
+const pinnedReads=new WeakMap()
 async function wallet(s,side,owner,allowanceNeeded=true){
+ if(!s.plan||s.c?.chain!==99901||!/^0x[0-9a-f]{64}$/i.test(s.b?.hash)||!/^0x[0-9a-f]+$/i.test(s.b?.tag)||!s[side])return loadWallet(s,side,owner,allowanceNeeded)
+ let cache=pinnedReads.get(s)
+ if(!cache){cache=new Map();pinnedReads.set(s,cache)}
+ const key=[s.b.hash,s.b.tag,s.a.address,side,s[side].token,getAddress(owner),allowanceNeeded].join(':')
+ if(!cache.has(key))cache.set(key,loadWallet(s,side,owner,allowanceNeeded).catch(e=>{cache.delete(key);throw e}))
+ return {...await cache.get(key)}
+}
+async function loadWallet(s,side,owner,allowanceNeeded){
  const from=getAddress(owner),v=s[side]
  ensure(from!==ZeroAddress&&['base','quote'].includes(side),'Choose an asset and connect your wallet.')
  const cached=s.pinnedFunds

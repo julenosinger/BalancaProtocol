@@ -285,15 +285,15 @@ function mount(checkQuote){
  }
  const amount=()=>parseUnits($('deskAmount').value.trim().replace(',','.'),current.dp)
  function indicate(){
-  const x=projection,s=x.market
+  const x=projection,s=x.market,br=document.documentElement.lang==='pt-BR'
   let q,invalid=false,n,net
   const input=$('deskAmount').value.trim().replace(',','.')
   if(input)try{
    if(!/^\d+(?:\.\d{1,18})?$/.test(input)||input.length>70)throw Error()
    if(x.atomic)net=require('./intent-route239.cjs').display(x,input,buy,()=>{
     if(projection===x&&$('deskAmount').value.trim().replace(',','.')===input)indicate()
-   })
-   if(net?.waiting)throw Error('FEE')
+   },br)
+   if(net?.waiting||net?.overBudget)throw Error('FEE')
    n=net?.size??(x.atomic?require('./payment236.cjs').input(input,buy,x).size:parseUnits(input,18))
    if(n<=0n)throw Error()
    q=net?.pool?{...net.book,...net.pool}:MarketView.indicative(x,n,buy)??require('./valuation237.cjs').valuation(x,n,buy)
@@ -309,19 +309,25 @@ function mount(checkQuote){
    ['Max swap',s?.cap!=null?display(s.cap,18)+' WHYPE':dash],
    [q&&!q.markOnly?'Slip / impact':'Mark / oracle',q&&!q.markOnly?String(q.slippage)+' bps / '+price(q.impact):price(x.mark)+' / '+price(x.oracle)]]
   if(net?.pool){
-   const br=document.documentElement.lang==='pt-BR'
+   rows[1]=[br?'Para o AMM':'To AMM',net.costs.tradedText]
+   rows[2][0]=br?'Taxa da pool':'Pool fee'
    rows[0]=[br?'Preço V5':'V5 price',price(net.pool.price)]
    rows[rows.length-1]=[br?'Deslizamento / impacto':'Slippage / impact','0.50% / '+require('../automation/live239/execution-price.cjs').impact(net.pool)]
    rows.push([br?'Livro externo com taxa':'External book with fee',formatUnits(net.book.value,6)+' USDC'])
    rows.push([br?'Diferença V5 e livro':'V5 minus book',(net.difference>0n?'+':'')+formatUnits(net.difference,6)+' USDC'])
   }
-  if(net?.label)rows.splice(2,0,[document.documentElement.lang==='pt-BR'?'Executor incluído':'Executor included',net.label])
+  if(net?.label)rows.splice(2,0,[br?'Executor incluído':'Executor included',
+   net.label+(net.costs?' · '+net.costs.percentage:'')])
+  if(net?.costs){
+   rows.push([br?'Gas est. do executor':'Est. executor gas',net.costs.gasText])
+   rows.push([br?'Débito total est.':'Est. total debit',net.costs.totalText])
+  }
   for(const [name,v] of rows){
    const dt=document.createElement('dt'),dd=document.createElement('dd')
    dt.textContent=name;dd.textContent=v;cost.append(dt,dd)
   }
   const reason=!s?'No verified pool':s.paused?'Paused':s.cap!=null&&n>s.cap?'Above cap':x.atomic?'Check V5 quote':'Check V4 quote'
-  if(x.atomic&&buy&&q){
+  if(x.atomic&&buy&&q&&!net?.costs){
    const dt=document.createElement('dt'),dd=document.createElement('dd')
    dt.textContent='USDC budget';dd.textContent='Only the signed input is spent'
    cost.append(dt,dd)
@@ -335,8 +341,9 @@ function mount(checkQuote){
   }
   put('deskRiskText',warning)
   const source=net?.pool?'V5 · WHYPE/USDC':q?.markOnly?'Indicative mark only · insufficient depth · '+x.quality:!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
-  put('liveQuoteStatus',net?.waiting?(document.documentElement.lang==='pt-BR'?'Aguardando taxa verificada do executor':'Waiting for verified executor fee'):invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?require('./depth237a.cjs').issue(x,n,buy):
-   source+' · '+warning+(x.atomic?'':' · No gas estimate'))
+  const costWarning=net?.costs?.warning
+  put('liveQuoteStatus',net?.overBudget||costWarning&&costWarning+' · '+warning|| (net?.waiting?(document.documentElement.lang==='pt-BR'?'Aguardando taxa verificada do executor':'Waiting for verified executor fee'):invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?require('./depth237a.cjs').issue(x,n,buy):
+   source+' · '+warning+(x.atomic?'':' · No gas estimate')))
   $('deskReceive').title=net?.pool?'V5 · '+formatUnits(net.pool.value,6)+' USDC':q?.markOnly?'Mark valuation only. Depth unavailable. Not executable.':q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
  }
  function preview(){

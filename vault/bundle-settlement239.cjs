@@ -59,6 +59,13 @@ async function compile(){
  await build({entryPoints:[path.join(__dirname,'forge-ui.cjs')],bundle:true,platform:'browser',format:'iife',
   target:'es2022',define:{PROMMX_LIVE239:JSON.stringify(process.env.PROMMX_LIVE239==='99901')},minify:true,legalComments:'inline',outfile:path.join(__dirname,'forge-reader.js'),
   plugins:[{name:'settlement239',setup(app){
+   if(process.env.PROMMX_PARALLEL2310==='99901'){
+    app.onLoad({filter:/[/\\]live239[/\\]release\.json$/},args=>{
+     const v=JSON.parse(fs.readFileSync(args.path,'utf8'))
+     if(v.chain!==99901||v.origin!=='https://prommx-swap.julenosinger.workers.dev')throw Error('Unexpected release')
+     return {contents:JSON.stringify({...v,origin:'https://prommx-2310-preview.julenosinger.workers.dev',gasCap:'1420000',gasPriceCap:'507000000'}),loader:'json'}
+    })
+   }
    app.onLoad({filter:/[/\\]forge-ui\.cjs$/},args=>({
     contents:insert(fs.readFileSync(args.path,'utf8'),"   const V=require('./market234.cjs')",
      "   require('./intent-route239.cjs').anticipate(c.chain)\\n".replace('\\n','\n')),loader:'js'

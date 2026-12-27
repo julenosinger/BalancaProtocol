@@ -38,6 +38,16 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
  const t=(en,br)=>pt?br:en
  const flow=Flow.create(state=>{$('deskSwapPreview').dataset.swapState=$('swapPreview').dataset.swapState=state})
  window.prommxSwapDiagnostics=flow.diagnostics
+ let wallets=null
+ const MainPair=require('./paired2310.cjs')
+ const mainPair=()=>selection==='V5'&&network?.chain===99901
+ const paired=require('./paired-ui2310.cjs').mount({calculate,put,pairs,t,state:()=>{
+  let pending=false
+  if(from&&network&&action==='deposit'&&mainPair()){
+   try{pending=!!log()?.pending()}catch{pending=true}
+  }
+  return {s,from,wallets,action,main:mainPair(),busy:busy||updating,checking,pending,snap:selected}
+ }})
  const intentKey=()=>Flow.scope(network,from,tab,$('forgeDirection').value,$('forgeSize').value,run)
  let lastRead,waiting,continuation
  function invalidate(){
@@ -119,9 +129,16 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   if(!from||!network)return
   let rows
   try{rows=log().list()}catch{return}
+  const displayed=new Set()
   for(const row of rows.slice(0,tab==='eventsTab'?30:4)){
    const value=require('./activity237b.cjs').wallet(network,from,row)
    if(value===null)continue
+   if(mainPair()&&row.amm&&row.amm.toLowerCase()!==require('../automation/live239/release.json').amm.toLowerCase())continue
+   if(L.validHash(row.hash)){
+    const unique=row.hash.toLowerCase()
+    if(displayed.has(unique))continue
+    displayed.add(unique)
+   }
    const line=document.createElement('div'),text=document.createElement('span')
    const target=row.amm===s?.a.address||row.amm===context().view?.market?.address
    const scope=selection==='V5'||row.atomic||row.version===5?(row.atomic||row.version===5||target&&selection==='V5'?'V5 · ':'Other market · '):''
@@ -156,6 +173,10 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    Object.assign(obs,{price:core.mark,position:core.position,time:core.observedAt,source:'Hyperliquid Info',
     quality:H.withinBand(core.oracle,core.mark)?'Info only':'Mark / oracle > 1%'})
   }
+  if(paired.draw(obs)){
+   $('lpMethodRow').hidden=false;$('lpTarget').hidden=true;$('lpMethodNote').hidden=false
+   return
+  }
   const method=$('lpMethod').value,gap=P.target(snap),dual=add&&method==='dual',target=add&&method==='target'
   $('lpMethodRow').hidden=!add
   $('lpMethodNote').hidden=!dual&&!target
@@ -188,6 +209,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   if(!action)return
   const add=action==='deposit',v=s?.[side()]
   projectForm(add)
+  if(paired.active())return
   $('lpWrapPanel').hidden=!(side()==='base'&&from&&(s?.plan||from===s?.treasury))
   $('lpUnwrap').disabled=busy||checking||updating||!w||!w.balance
   $('lpWrap').disabled=busy||checking||updating||$('lpWrapPanel').hidden
@@ -290,6 +312,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   calculate()
  }
  function reset(){
+  paired.reset();wallets=null
   grants.clear()
   controller.abort();controller=new AbortController();run++
   s=w=action=selected=null;edited=checking=dirty=updating=false;lastPoll=backoff=0;notice=''
@@ -326,7 +349,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   if(!active()||busy||updating||checking||document.hidden)return
   const observed=context().view?.market
   // A stale monitor snapshot must not require wallet connection or interaction.
-  if(selection==='V5'&&!from)return // shared public ledger, no second RPC fanout
+  if(selection==='V5'&&!from&&!(paired.active()&&!MainPair.valid(selected)))return // shared public ledger, no second RPC fanout
   if(selection!=='V5'&&!from&&(!observed||selection||Date.now()-(s?.b.time??observed.stamp)<20000))return
   if(!selection&&!selected&&network.key!=='testnet')return
   if(!force&&Date.now()-lastPoll<Math.min(60000,(from?12000:20000)*2**backoff))return
@@ -334,11 +357,14 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   checking=true;calculate()
   try{
    const next=await read(network,signal)
-   const [balance,native]=from?await Promise.all([O.wallet(next,token,from,!withdrawOnly).catch(()=>null),
-    next.call('eth_getBalance',[from,next.b.tag]).then(BigInt).catch(()=>null)]):[null,null]
+   const both=mainPair()&&!withdrawOnly
+   const [balance,native,second]=from?await Promise.all([O.wallet(next,token,from,!withdrawOnly).catch(()=>null),
+    next.call('eth_getBalance',[from,next.b.tag]).then(BigInt).catch(()=>null),
+    both?O.wallet(next,MainPair.other(token),from).catch(()=>null):null]):[null,null,null]
    next.native=native
    if(id!==run)return
    ensure(!s||next.b.height>=s.b.height,'Older checkpoint.')
+   wallets=balance&&second&&both?{[token]:balance,[MainPair.other(token)]:second}:null
    s=next;w=token===side()&&!(withdrawOnly&&action==='deposit')?balance:null;backoff=0
    await update(next,signal).catch(()=>{})
    if(id!==run)return
@@ -346,7 +372,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    if(from&&!balance)notice='Balance unavailable · checking again shortly.'
   }catch(e){
    if(id!==run)return
-   backoff++;w=null;notice='Read delayed · '+e.message+' · retrying automatically.'
+   backoff++;wallets=w=null;notice='Read delayed · '+e.message+' · retrying automatically.'
   }finally{
    if(id===run){
     lastPoll=Date.now();checking=false;paint()
@@ -380,13 +406,19 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   if(next==='deposit'&&w?.allowance===null){w=null;lastPoll=0}
   $('lpMethod').value='single';$('lpUnwrapAmount').value=''
   $('lpWrapPanel').open=false;$('lpWrapAmount').value=''
+  paired.reset()
   action=next
+  if(mainPair()&&next==='deposit'){
+   $('lpMethod').value='dual'
+   $('lpToken').value='base';w=wallets?.base||null
+   if(!wallets)lastPoll=0
+  }
   $('lpForm').hidden=!next
   $('lpAdd').setAttribute('aria-expanded',String(next==='deposit'))
   $('lpRemove').setAttribute('aria-expanded',String(next==='withdraw'))
   put('lpTitle',next==='withdraw'?'Remove Liquidity':'Add Liquidity')
   $('lpAmount').value=''
-  if(next){paint();poll();$('lpAmount').focus()}
+  if(next){paint();poll();if(paired.active())paired.focus();else $('lpAmount').focus()}
  }
  $('lpAdd').onclick=()=>showForm('deposit')
  $('lpRemove').onclick=()=>showForm('withdraw')
@@ -394,7 +426,13 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
  $('lpConnect').onclick=()=>$($('accountMenu').classList.contains('wrong')?'switchChain':'connect').click()
  $('lpToken').onchange=()=>{w=null;$('lpAmount').value='';calculate();poll(true)}
  $('lpAmount').oninput=calculate
- $('lpMethod').onchange=calculate
+ $('lpMethod').onchange=()=>{
+  if(mainPair()){
+   paired.reset();$('lpToken').value='base';$('lpAmount').value='';w=wallets?.base||null
+   if(!w)poll(true)
+  }
+  calculate()
+ }
  $('lpTarget').onclick=()=>{
   const n=P.target(selected)
   if(!n)return
@@ -418,7 +456,8 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    })
    if(id!==run)return
    j.put(check);history()
-   if(current.included&&!check.included){notice='Inclusion lost · recover the receipt before signing.';dirty=true;w=null}
+   if(paired.active()&&check.included&&check.reverted)paired.included(check)
+   if(current.included&&!check.included){wallets=null;notice='Inclusion lost · recover the receipt before signing.';dirty=true;w=null}
    if(!current.included&&check.included){
     if(!check.reverted){
      if(check.kind==='swap'||check.kind==='approve')cancelQuote(true)
@@ -434,12 +473,13 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      if(check.kind==='swap'&&waiting?.hash===hash){waiting=null;flow.move('SWAP_CONFIRMED')}
      if(check.kind==='setLimits')edited=false
      if(['wrap','unwrap'].includes(check.kind)){$('lpWrapPanel').open=false;$('lpWrapAmount').value=$('lpUnwrapAmount').value=''}
-     if(check.kind==='deposit'&&$('lpMethod').value==='dual'&&action==='deposit'){
+     if(check.kind==='deposit'&&paired.active())paired.included(check)
+     else if(check.kind==='deposit'&&$('lpMethod').value==='dual'&&action==='deposit'){
       $('lpToken').value=side()==='base'?'quote':'base'
       $('lpMethod').value='single'
      }
      if(['withdraw','deposit'].includes(check.kind))$('lpAmount').value=''
-     w=null;lastPoll=0;dirty=check.kind!=='approve'
+     wallets=w=null;lastPoll=0;dirty=check.kind!=='approve'
      window.dispatchEvent(new Event('balanca-refresh-data'))
     }
     notice=L.status(check)
@@ -530,7 +570,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   execute('sendSwap',true,false,next)
   return true
  }
- async function execute(mode,again=false,auto=false,confirmed=null){
+ async function execute(mode,again=false,auto=false,confirmed=null,depositReview=null){
   const c=network,id=run,account=from,provider=window.ethereum
   const swap=['forgeQuote','approveSwap','sendSwap'].includes(mode),v5=swap&&selection==='V5'
   let quote=mode==='forgeQuote'
@@ -555,7 +595,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   const ticket=swap?panel.reveal(home,v5&&!!atomicQuote):null
   const signal=quote||v5?AbortSignal.any([controller.signal,panel.signal()]):controller.signal
   const retry=(delay=12000)=>{if(panel.current(ticket))schedule(Math.max(delay,3000-Date.now()+lastQuote))}
-  const valid=()=>(!swap||panel.current(ticket))&&id===run&&account===from&&network===c&&provider===window.ethereum&&!signal.aborted
+  const valid=()=>(!depositReview||paired.current(depositReview)&&tab==='readTab')&&(!swap||panel.current(ticket))&&id===run&&account===from&&network===c&&provider===window.ethereum&&!signal.aborted
   if(!lock(true)){notice='Verification in progress. Please wait.';put(target,notice);if(quote)retry(2000);return}
   let started=false,renew=false,proposal,pinned
   const job=v5?{valid,review:!auto&&account&&(home||!quote)?mode:null}:null
@@ -796,7 +836,20 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
     plan=await O[mode](fresh,account,O.amount($(mode==='wrap'?'lpWrapAmount':'lpUnwrapAmount').value,18))
    }else if(['deposit','withdraw','approve'].includes(mode)){
     const n=O.amount($('lpAmount').value,fresh[side()].dp)
-    plan=await O.reserve(fresh,account,side(),action,n,mode==='approve')
+    if(depositReview){
+     const q=depositReview
+     ensure(paired.current(q)&&q.side===side()&&n===q.values[q.side]&&action==='deposit','Pair changed.')
+     await MainPair.verify(fresh,account,q)
+     ensure(valid(),'Review changed.')
+     plan=await O.reserve(fresh,account,q.side,'deposit',n,mode==='approve')
+     plan.detail={...plan.detail,
+      [t('Deposit plan','Plano de depósito')]:fmt(q.values.base)+' WHYPE + '+fmt(q.values.quote,6)+' USDC',
+      [t('Current step','Etapa atual')]:q.step+'/2 · '+MainPair.token[q.side]+(mode==='approve'?t(' · approval only',' · somente autorização'):''),
+      [t('Separate transfers','Transferências separadas')]:q.first?t('WHYPE already included','WHYPE já incluído')+' · '+q.first.hash:t('USDC requires a separate confirmation. WHYPE remains deposited if cancelled.','USDC exige outra confirmação. WHYPE permanece depositado se cancelar.')}
+    }else{
+     ensure(!paired.active(),'Select a new paired review.')
+     plan=await O.reserve(fresh,account,side(),action,n,mode==='approve')
+    }
    }else{
     const args=mode==='setLimits'?inputs.map(k=>{
      const v=$(k).value.trim().replace(',','.')
@@ -945,6 +998,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
      lease:row.kind==='approve'&&atomicQuote?.proof?{order:{deadline:atomicQuote.proof.order.deadline},expires:atomicQuote.proof.expires}:null,
      reset:row.kind==='approve'&&O.erc.decodeFunctionData('approve',row.tx.data)[1]===0n}
    }
+   if(depositReview)paired.sent(row,depositReview)
    history();put(target,'Transaction pending · '+row.hash)
    let result
    for(let i=0;i<4&&valid();i++){
@@ -979,7 +1033,7 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
    const advanced=v5&&continuation&&resumeReview()
    if(!advanced){
     const current=valid()
-    if(current&&renew)await execute(mode,true)
+    if(current&&renew)await execute(mode,true,false,null,depositReview)
     else{
      if(current)tick()
      // An edit invalidates the old ticket but must still release the quote controls.
@@ -989,6 +1043,13 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   }
  }
  $('lpSubmit').onclick=()=>{
+  if(paired.active()){
+   const q=paired.start()
+   if(!q)return
+   const mode=wallets[q.side].allowance<q.values[q.side]?'approve':'deposit'
+   execute(mode,false,false,null,q)
+   return
+  }
   if(!s||!w||!action)return
   const n=O.amount($('lpAmount').value,s[side()].dp)
   execute(O.preview(s,side(),action,w,n).approval?'approve':action)

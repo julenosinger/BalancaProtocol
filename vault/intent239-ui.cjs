@@ -1,5 +1,6 @@
 'use strict'
 const E=require('ethers')
+const feeView=require('./fees2310.cjs')
 const {check,verifyNow,feeFor,terms,encode,erc,iface,predict}=require('./intent239.cjs')
 const abi=new E.Interface(['function paused() view returns(bool)','function nonces(address) view returns(uint256)'])
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
@@ -41,9 +42,9 @@ function estimate(c,order,view){
  return {buy,budget:cap+fee,size,minOut:buy?size:(q.value*(10000n-bps)+9999n)/10000n,
   maxPoolFee:(q.fee*(10000n+bps)+9999n)/10000n,slippageBps:bps}
 }
-async function statusAt(rpc,c,owner,buy){
+async function statusAt(rpc,c,owner,buy,anchor){
  const trader=predict(c.router,c.implementation,owner),token=c.tokens[+buy]
- const b=await rpc.getBlock('latest'),opts={blockTag:b.number}
+ const b=anchor??await rpc.getBlock('latest'),opts={blockTag:b.number}
  check(Math.abs(Date.now()-b.timestamp*1000)<15000,'STALE_BLOCK')
  const f=new E.Contract(c.router,iface,rpc),a=new E.Contract(c.amm,abi,rpc),t=new E.Contract(token,erc,rpc)
  const [chain,code,impl,market,address,nonce,marketNonce,paused,balance,allowance,dp,gas]=await Promise.all([
@@ -66,6 +67,9 @@ async function openingState(ctx,buy){
    const [head,n]=await Promise.all([rpc.getBlock('latest'),rpc.send('eth_chainId',[])])
    check(Number(n)===c.chain,'CHAIN')
    if(cached.anchor&&head?.number===cached.block&&head.hash===cached.anchor&&head.timestamp===cached.timestamp)return cached
+   // Reuse the head we just obtained for a fresh read. The exact block
+   // is pinned and rechecked in statusAt, including the chain and hash.
+   if(head?.hash)return statusAt(rpc,c,owner,buy,head)
   }
  }
  return statusAt(rpc,c,owner,buy)
@@ -79,11 +83,12 @@ async function finalReceipt(c,providers,txHash,canonical=false){
   const [b,f,t]=await Promise.all([p.getBlock(r.blockNumber),p.getBlock('finalized'),p.getTransaction(txHash)])
   check(r.hash===txHash&&b?.hash===r.blockHash&&b.transactions[r.index]===txHash&&t?.blockHash===b.hash&&t.chainId===BigInt(c.chain),'REORG')
   if(!f||(!canonical&&f.number<b.number))return null
-  return {r,t,final:f.number>=b.number}
+  return {r,t,final:f.number>=b.number,blockTime:b.timestamp}
  }))
  if(!rows.every(Boolean))return null
  const [a,b]=rows
  check(a.r.blockHash===b.r.blockHash&&a.r.status===b.r.status&&a.t.data===b.t.data&&
+  a.blockTime===b.blockTime&&a.r.gasUsed===b.r.gasUsed&&a.r.fee===b.r.fee&&
   JSON.stringify(a.r.logs)===JSON.stringify(b.r.logs),'DISAGREEMENT')
  return {...a,final:a.final&&b.final}
 }
@@ -170,7 +175,7 @@ async function track(ctx,row){
  if(!done){
   if(['APPROVAL_INCLUDED','INCLUDED'].includes(row.stage)){
    row.stage='PENDING'
-   for(const k of ['block','blockHash','paid','received','trade','gas'])delete row[k]
+   for(const k of ['block','blockHash','blockTime','paid','received','trade','gas','poolFee','executorFee'])delete row[k]
    save(row)
    if(valid())await ctx.refresh(row)
   }
@@ -203,12 +208,13 @@ async function track(ctx,row){
     check(v.spent>0n&&v.received>0n&&delta(i.tokenIn,i.owner)===-v.spent&&delta(i.tokenOut,i.owner)===v.received,'TRANSFER')
     if(r.from!==i.owner)check(delta(i.tokenIn,r.from)===v.executorFee,'EXECUTOR_CREDIT')
    }
-   Object.assign(row,{paid:label(v.spent,i.buy),received:label(v.received,!i.buy),trade:v.id})
+   Object.assign(row,{paid:label(v.spent,i.buy),received:label(v.received,!i.buy),trade:v.id,
+    poolFee:String(v.poolFee),executorFee:String(v.executorFee)})
   }
  }
  if(!done.final&&r.status!==1)return row
  row.stage=r.status===1?(done.final?(row.id?'FINALIZED':'APPROVED'):(row.id?'INCLUDED':'APPROVAL_INCLUDED')):(row.id?'ATTEMPT_REVERTED':'REVERTED')
- row.blockHash=r.blockHash
+ row.blockHash=r.blockHash;row.blockTime=done.blockTime
  row.gas=String(r.fee);row.block=r.blockNumber;save(row)
  if(valid()&&previous!==row.stage&&row.stage!=='APPROVAL_INCLUDED')await ctx.refresh(row)
  return row
@@ -260,6 +266,17 @@ async function perform(ctx,quote,ui,pt=false){
   let s=await snapshot(true)
   if(c.canonicalInclusion)check(ctx.records().every(r=>r.stage!=='INCLUDED'||BigInt(r.intent.nonce)<s.nonce),'NONCE_CHANGED')
   check(s.balance>=quote.budget,'BALANCE')
+  // The estimates shown here are descriptive only. The signed intent is
+  // still built below from terms() and the original verified V5 limits.
+  const costs=quote.reference?feeView.breakdown({buy:quote.buy,size:quote.size,reference:quote.reference,
+   fee:feeFor(c,quote.buy),estimate:c.gasEstimateWei?.[+quote.buy]},pt):null
+  const details=costs?{
+   [t('To AMM','Para o AMM')]:costs.tradedText,
+   [t('Estimated total debit','Débito total estimado')]:costs.totalText,
+   [t('Executor share of debit','Executor sobre o débito')]:costs.percentage,
+   [t('Est. gas paid by executor','Gas estimado do executor')]:costs.gasText
+  }:{}
+  const warn=costs?.warning?costs.warning+' ':''
   for(let step=0;step<2&&s.allowance<quote.budget;step++){
    const i=terms(c,owner,quote,s),amount=s.allowance===0n?i.maxIn:'0'
    const tx={from:owner,to:i.tokenIn,data:erc.encodeFunctionData('approve',[s.trader,amount]),value:'0x0'}
@@ -272,8 +289,9 @@ async function perform(ctx,quote,ui,pt=false){
    const ask=await review({title:t('Review token approval','Revisar autorização'),valid,visual:true,expires:Date.now()+180000,
     rows:{[t('Network','Rede')]:c.chain,Token:i.tokenIn,[t('Spender · personal adapter','Destino · adaptador pessoal')]:i.trader,
      [t('Approval','Autorização')]:label(amount,i.buy),[t('Current allowance','Autorização atual')]:label(s.allowance,i.buy),
-     [t('Maximum gas cost','Custo máximo de gas')]:E.formatEther(cost)+' HYPE'},data:tx,
-    notice:t('This adapter is separate from the AMM. An approval is not a swap.','Este adaptador é separado do AMM. A aprovação não liquida o swap.')})
+     ...details,...(costs?{[t('Swap executor fee · included','Taxa do executor do swap · incluída')]:costs.feeText}:{}),
+     [t('Maximum approval gas cost','Gas máximo da aprovação')]:E.formatEther(cost)+' HYPE'},data:tx,
+    notice:warn+t('This adapter is separate from the AMM. An approval is not a swap.','Este adaptador é separado do AMM. A aprovação não liquida o swap.')})
    if(!ask)return
    const approvalAction=performance.now()
    const next=await snapshot()
@@ -298,13 +316,14 @@ async function perform(ctx,quote,ui,pt=false){
   check(s.allowance>=quote.budget&&s.balance>=quote.budget,'FUNDING')
   const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)
   if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
-  const intentNotice=t('Your signature permits settlement until expiry or on-chain cancellation. Proofs follow consent.',
+  const intentNotice=warn+t('Your signature permits settlement until expiry or on-chain cancellation. Proofs follow consent.',
     'Sua assinatura permite a liquidação até expirar ou ser cancelada na rede. As provas vêm depois do consentimento.')
   const ok=await review({actionState:()=>({mode:'direct',label:t('Sign intent','Assinar intenção'),
    clock:t('Economic review','Revisão econômica'),notice:intentNotice}),title:t('Review swap intent','Revisar intenção de swap'),visual:true,valid,
    expires:Math.min(Date.now()+180000,Number(i.expires)*1000-30000),
    rows:{[t('Network','Rede')]:c.chain,[t('You pay at most','Pagamento máximo')]:label(i.maxIn,i.buy),
     [t('Minimum received','Recebimento mínimo')]:label(i.minOut,!i.buy),WHYPE:E.formatEther(i.size),
+    ...details,
     ...(quote.reference?{
      [t('Pool fee','Taxa da pool')]:label(quote.poolFee,true),
      [t('Price impact vs V5 mid','Impacto sobre a média V5')]:quote.priceImpact,
@@ -314,7 +333,7 @@ async function perform(ctx,quote,ui,pt=false){
     }:{}),
     [t('Slippage','Deslizamento')]:String(quote.slippageBps)+' bps',[t('Maximum pool fee','Taxa máxima da pool')]:label(i.maxPoolFee,true),
     [t('Executor fee · included','Taxa do executor · incluída')]:label(i.executorFee,i.buy),
-    Gas:t('Executor pays settlement gas','Executor paga o gas da liquidação'),
+    Gas:t('Executor pays settlement gas. No extra debit.','O executor paga o gas da liquidação. Sem débito adicional.'),
     [t('Recipient','Destinatário')]:owner,AMM:i.market,[t('Personal adapter','Adaptador pessoal')]:i.trader,
     [t('Verifier','Verificador')]:c.router,Nonce:i.nonce,[t('Expires','Expira')]:new Date(+i.expires*1000).toISOString()},
    notice:intentNotice,

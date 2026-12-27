@@ -1,0 +1,26 @@
+'use strict'
+const path=require('node:path'),fs=require('node:fs')
+const tool=n=>require(path.resolve(process.argv[2],'node_modules',n))
+const ts=tool('typescript'),{ESLint}=tool('eslint')
+const files=['vault/paired2310.cjs','vault/paired-ui2310.cjs','vault/fees2310.cjs','vault/liquidity-ui.cjs','vault/operations.cjs','vault/operation-log.cjs','vault/intent239-ui.cjs','vault/intent-route239.cjs','vault/dashboard.cjs','vault/bundle-settlement239.cjs','worker/parallel2310.mjs','automation/live2310/check.cjs','automation/live2310/delta.cjs','automation/live2310/inspect.cjs','automation/test/fees2310.test.cjs','automation/test/paired2310.test.cjs','automation/test/margin-state2310.test.cjs','automation/test/margin237.browser.cjs']
+;(async()=>{
+ const cli=new ESLint({overrideConfigFile:true,overrideConfig:[{files:['**/*.cjs','**/*.mjs'],rules:{
+ 'no-dupe-keys':'error','no-dupe-args':'error','no-unreachable':'error','no-unsafe-finally':'error',
+ 'no-fallthrough':'error','no-constant-binary-expression':'error','no-self-assign':'error','no-async-promise-executor':'error'
+ }}]})
+ const results=await cli.lintFiles(files)
+ for(const r of results)for(const x of r.messages)console.log('LINT2310',path.basename(r.filePath),x.line,x.message)
+ if(results.some(r=>r.errorCount))process.exitCode=1
+ const roots=['vault/paired2310.cjs','vault/fees2310.cjs'].map(n=>path.resolve(n))
+ const program=ts.createProgram(roots,{allowJs:true,checkJs:true,resolveJsonModule:true,noEmit:true,skipLibCheck:true,
+  target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.Node16,moduleResolution:ts.ModuleResolutionKind.Node16,
+  typeRoots:[path.join(process.argv[2],'node_modules/@types')]})
+ for(const src of roots){
+  const unit=program.getSourceFile(src)
+  if(!unit)throw Error('Missing module '+src)
+  const issues=[...program.getSyntacticDiagnostics(unit),...program.getSemanticDiagnostics(unit)]
+  for(const d of issues)console.log('TYPE2310',path.basename(src),unit.getLineAndCharacterOfPosition(d.start).line+1,ts.flattenDiagnosticMessageText(d.messageText,' '))
+  if(issues.length)process.exitCode=1
+ }
+ console.log('STATIC2310',files.length,roots.length)
+})().catch(e=>{console.error(e.message);process.exitCode=1})

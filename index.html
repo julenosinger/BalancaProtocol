@@ -511,11 +511,37 @@ body[data-env="testnet"]{--accent:var(--blue)}
      <select id="lpMethod"><option value="single">Single Asset</option><option value="dual">Dual Asset · separate</option><option value="target">Target Balance</option></select>
     </div>
     <p id="lpMethodNote" hidden></p><button type="button" id="lpTarget" hidden>Use target gap</button>
+    <div id="capitalPair" hidden>
+     <div class="capital-token">
+      <div class="capital-top"><label for="capitalBase"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="12" fill="#092824"/>
+<path d="M20.9994 11.9374C21.0158 13.3707 20.7065 14.7403 20.099 16.0488C19.2315 17.9121 17.1518 19.4356 15.2526 17.8139C13.7037 16.4921 13.4163 13.8086 11.0958 13.4158C8.02535 13.0548 7.95146 16.5079 5.94557 16.8981C3.70981 17.3388 2.9682 13.6918 3.00104 12.0356C3.03388 10.3793 3.48814 8.05158 5.4311 8.05158C7.66686 8.05158 7.81737 11.3349 10.6552 11.157C13.4656 10.9712 13.5149 7.55523 15.3511 6.09275C16.9355 4.82933 18.7992 5.75566 19.7323 7.27654C20.5971 8.68328 20.9775 10.3342 20.9967 11.9374H20.9994Z" fill="#50D2C1"/>
+</svg> WHYPE</label>
+       <input id="capitalBase" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" spellcheck="false" aria-describedby="capitalBaseBalance capitalHint"></div>
+      <div class="capital-bottom"><small id="capitalBaseUsd">—</small><small id="capitalBaseBalance">Balance —</small>
+       <button type="button" id="capitalBaseMax" aria-label="MAX WHYPE" disabled>MAX</button></div>
+     </div>
+     <span class="capital-plus" aria-hidden="true">+</span>
+     <div class="capital-token">
+      <div class="capital-top"><label for="capitalQuote"><svg aria-hidden="true" width="32" height="32" viewBox="3 3 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M12 21C16.9706 21 21 16.9706 21 12C21 7.02943 16.9706 3 12 3C7.02943 3 3 7.02943 3 12C3 16.9706 7.02943 21 12 21Z" fill="#0B53BF"/>
+<path d="M13.6201 5.45V6.60874C15.9319 7.30624 17.625 9.45495 17.625 12.003C17.625 14.5511 15.9319 16.6999 13.6201 17.3973V18.5561C16.5675 17.8361 18.75 15.1755 18.75 12.003C18.75 8.83059 16.5675 6.16999 13.6201 5.45Z" fill="white"/>
+<path d="M6.37499 12.003C6.37499 9.45495 8.06809 7.30624 10.3799 6.60874V5.45C7.43247 6.16999 5.25 8.83059 5.25 12.003C5.25 15.1755 7.43247 17.8361 10.3799 18.5561V17.3973C8.06809 16.7055 6.37499 14.5511 6.37499 12.003Z" fill="white"/>
+<path d="M14.4188 13.2575C14.4188 10.9569 10.8132 11.9019 10.8132 10.6306C10.8132 10.175 11.1788 9.8825 11.8763 9.8825C12.7088 9.8825 12.9957 10.2875 13.0857 10.8331H14.2331C14.1308 9.80916 13.5431 9.16262 12.5626 8.97002V8.06565H11.4376V8.93774C10.3634 9.07454 9.6882 9.70009 9.6882 10.6306C9.6882 12.9425 13.2994 12.0762 13.2994 13.325C13.2994 13.7974 12.8438 14.1124 12.0732 14.1124C11.0663 14.1124 10.7344 13.6681 10.6107 13.055H9.49133C9.56385 14.1765 10.2554 14.8784 11.4376 15.0536V15.9405H12.5626V15.0654C13.7163 14.9164 14.4188 14.2452 14.4188 13.2575Z" fill="white"/>
+</svg> USDC</label>
+       <input id="capitalQuote" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" spellcheck="false" aria-describedby="capitalQuoteBalance capitalHint"></div>
+      <div class="capital-bottom"><small id="capitalQuoteUsd">—</small><small id="capitalQuoteBalance">Balance —</small>
+       <button type="button" id="capitalQuoteMax" aria-label="MAX USDC" disabled>MAX</button></div>
+     </div>
+     <div id="capitalHint" role="status"></div>
+     <div id="capitalSummary" aria-live="polite"></div>
+    </div>
+    <div id="capitalSingle">
     <div class="lp-split"><label for="lpAmount">Amount</label><small id="lpBalance">Wallet balance —</small></div>
     <div class="lp-input"><select id="lpToken" aria-label="Reserve token"><option value="base">WHYPE</option><option value="quote">USDC</option></select>
      <input id="lpAmount" inputmode="decimal" placeholder="0.00" autocomplete="off"><button id="lpMax" type="button">MAX</button></div>
     <div class="lp-split"><small id="lpAllowance">Allowance —</small><small id="lpMaxAmount"></small></div>
     <div id="lpConversion" aria-live="polite"><strong id="lpEquivalent"></strong><small id="lpRate"></small></div>
+    </div>
     <p id="lpHint" role="status"></p>
     <button id="lpSubmit" class="primary" disabled>Review deposit</button>
     <details id="lpWrapPanel" hidden>

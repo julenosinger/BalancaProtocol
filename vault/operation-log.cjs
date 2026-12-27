@@ -120,6 +120,14 @@ async function receipt(raw,row,hash=row.hash){
    abi.decodeFunctionResult(k,await raw('eth_call',[{to:row.amm,data:abi.encodeFunctionData(k)},r.blockNumber]))[0]))
   ensure(values.every((v,i)=>v===args[i]),'Reference state differs at inclusion.')
  }else ensure(reverted||event(next,r),row.atomic?'V5 checkpoint, swap or atomic trade event missing.':'Expected V4 or ERC-20 event missing. Inspect the receipt.')
+ if(!reverted&&row.version===5&&row.chain===99901&&['withdraw','deposit'].includes(row.kind)){
+  const [token,qty]=abi.decodeFunctionData(row.kind,row.tx.data)
+  const [source,target]=row.kind==='deposit'?[row.tx.from,row.amm]:[row.amm,row.tx.from]
+  const paid=r.logs.filter(l=>same(l.address,token)&&!l.removed&&same(l.transactionHash,row.hash)&&same(l.blockHash,r.blockHash))
+   .map(l=>wrapper.parseLog(l)).filter(e=>e?.name==='Transfer'&&same(e.args[0],source)&&same(e.args[1],target)&&e.args[2]===qty)
+  ensure(paid.length===1&&same(row.tx.to,row.amm),'Cannot verify the reserve transfer. Inspect Activity before signing.')
+  next.reserveTransfer={token,amount:String(qty)}
+ }
  if(!reverted&&row.kind==='reconcileAtomic'){
   const at=async(to,i,name,args=[])=>i.decodeFunctionResult(name,await raw('eth_call',[{to,data:i.encodeFunctionData(name,args)},r.blockNumber]))[0]
   const [nonce,seq,revision,contract]=await Promise.all([at(row.amm,abi,'nonces',[row.tx.from]),
