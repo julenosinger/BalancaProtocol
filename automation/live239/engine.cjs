@@ -42,7 +42,39 @@ function make(sql,env,rpcs=network()){
   const pass=get('passed'),expected=env.ACCEPTED_MANIFEST
   return !!pass&&E.isHexString(expected,32)&&expected!==E.ZeroHash&&pass.manifest===expected
  }
- const active=()=>!get('stop')&&((test&&!get('passed'))||(live&&verified()))
+ // Enable a separate acceptance record only for an explicitly named, expired,
+ // never transmitted intent. The first stop and the old order remain immutable.
+ const recovery=()=>get('retired-sale')
+ const stopKey=()=>recovery()?'stop/second':'stop'
+ const orderKey=owner=>owner===p.addresses[1]&&recovery()?'replacement/'+owner:'order/'+owner
+ const retiring=()=>test&&!!env.RETIRE_ID&&!recovery()&&!get('retirement-denied')
+ async function retire(){
+  try{
+   const gate=require('./acceptance-expiry.cjs')
+   const old=get('order/'+p.addresses[1])
+   check(old&&encode(c,old.intent).digest===old.digest&&get('funding')&&!get('passed'),'OLD_ORDER')
+   const inspect=()=>gate.eligible({approval:env.RETIRE_ID,old,stop:get('stop'),alreadyUsed:!!recovery(),
+    row:one("SELECT q.id,q.owner,q.nonce,q.stage,q.hash,q.tries,json_extract(q.details,'$.reason') AS reason,t.proofStart,t.proofEnd,t.sent,t.ack,t.included,t.final FROM queue q JOIN timings239 t ON t.id=q.id WHERE q.id=?",old.digest),
+    orderCount:one('SELECT count(1) AS n FROM queue').n,prepared:!!get('sim/'+old.digest),
+    hasSecond:!!get('order/'+p.addresses[2])||!!get('replacement/'+p.addresses[1])||!!get('stop/second'),
+    setupRecords:['wrap','approve-sell','approve-buy'].map(s=>get('setup/'+s))})
+   inspect()
+   const final=await gate.proven(rpcs,+old.intent.expires)
+   if(!final){
+    put('retirement-progress',{at:time(),reason:'FINALITY_PENDING'})
+    return
+   }
+   await tape()
+   inspect()
+   keep('retired-sale',{digest:old.digest,expires:old.intent.expires,at:time(),final})
+  }catch(e){
+   const reason=safeCode(e)
+   put('retirement-progress',{at:time(),reason})
+   if(!['STATE_CHANGED','STALE_BLOCK','STALE_READING','SOURCE_UNAVAILABLE'].includes(reason))
+    keep('retirement-denied',{reason,at:time()})
+  }
+ }
+ const active=()=>!get(stopKey())&&(!test||(!recovery()&&!env.RETIRE_ID)||recovery()?.digest===env.RETIRE_ID)&&((test&&!get('passed'))||(live&&verified()))
  const recent=()=>run("SELECT id,stage,hash,packet,details FROM queue WHERE stage='FINALIZED' ORDER BY rowid")
   .map(x=>{const {intent:i}=JSON.parse(x.packet);return {...JSON.parse(x.details),id:x.id,hash:x.hash,owner:i.owner,buy:i.buy,recycle:i.owner===c.executor,stage:x.stage}})
  const revenue=()=>fee.ledger(recent(),run("SELECT body FROM journal WHERE k LIKE 'withdraw/%'").map(r=>JSON.parse(r.body)).filter(x=>x.final))
@@ -73,12 +105,20 @@ function make(sql,env,rpcs=network()){
  }
  const control=i=>i.owner===c.executor&&i.buy&&i.executorFee==='0'&&live&&get('recycle')?.digest===encode(c,i).digest
  const admitted=i=>active()&&(control(i)||(
-  (live||get('order/'+i.owner)?.digest===encode(c,i).digest)&&
+  (live||get(orderKey(i.owner))?.digest===encode(c,i).digest)&&
   BigInt(i.executorFee)>0n&&BigInt(i.executorFee)<=BigInt(c.executorFeeCaps[+i.buy])&&
   !!one('SELECT k FROM offers WHERE '+(i.buy?'buy':'sell')+'=? AND expires>=? LIMIT 1',i.executorFee,time())))
  let prepared=null
  const relay=create({storage:db,file:'durable',primary,audit,abi,config:{...c,finalityPoll:20000},signer,tip:fee.gas,
-  admit:admitted,proof:q=>net.proof(env.SOURCE,q),
+  admit:admitted,proof:async q=>{
+   const response=await net.proof(env.SOURCE,q)
+   if(response.error){
+    const allowed=require('../v5/failure235.cjs').code(response.error)
+    put('proof-status',{at:time(),reason:allowed||'PROOF_REFUSED'})
+    if(allowed==='SOURCE_IDENTITY'||allowed==='UNVERIFIED_ACCOUNT')throw Error(allowed)
+   }else check(response.publicGrant==='0x3d92c690eabcdfdad8f1eeb2f8df56aadf982a0b27d0cae757058b9ba597a0b0','SCOPE_CHANGED')
+   return response
+  },
   price:async(i,ceiling,h)=>{
    check(active()&&admitted(i),'DISABLED')
    if(control(i))check(revenue().usdc>=fee.BATCH,'FEE_DEFICIT')
@@ -194,10 +234,11 @@ function make(sql,env,rpcs=network()){
    ['approve-buy',{kind:'approve',owner:buyer,nonce:0,amount:p.buyMax,client:env.BUY}],
    ['approve-sell',{kind:'approve',owner:seller,nonce:1,amount:p.wrap,client:env.SELL}]
   ]){
+   if(recovery())check(!!get('setup/'+step[0])?.hash,'SETUP_CHANGED')
    if(!await auxiliary('setup/'+step[0],step[1])&&!get('setup/'+step[0])?.included)return
   }
   for(const [j,owner] of [seller,buyer].entries()){
-   const buy=!!j,tag='order/'+owner,prior=get(tag)
+   const buy=!!j,tag=orderKey(owner),prior=get(tag)
    if(prior){
     const x=relay.status(prior.digest)
     check(x&&!['REVERTED','REFUSED','CANCELLED','EXPIRED'].includes(x.stage),'ACCEPTANCE_FAILED')
@@ -225,6 +266,12 @@ function make(sql,env,rpcs=network()){
     s.amounts[j][0]>=budget&&s.amounts[j][1]>=budget&&(buy||bounds.minimum>=BigInt(p.sellMin)),'ACCEPTANCE_LIMIT')
    const intent=terms({...c,executorFees:q.executorFees},owner,{buy,size:p.trade,budget,minOut:bounds.minimum,maxPoolFee:bounds.maxPoolFee},
      {paused:false,nonce:0,marketNonce:0,timestamp:b.time})
+   // Persist before calling the wallet. A crash after this point cannot
+   // result in another signature request for either test order.
+   if(recovery()){
+    check(get('setup/wrap')?.final&&get('setup/approve-sell')?.final&&get('setup/approve-buy')?.final,'SETUP_FINALITY')
+    keep('reserved/'+owner,{id:encode(c,intent).digest,at:time()})
+   }
    const signature=await (buy?env.BUY:env.SELL).authorize(intent,t)
    const digest=encode(c,intent).digest
    keep(tag,{digest,consent:time(),intent,before:s})
@@ -294,19 +341,20 @@ function make(sql,env,rpcs=network()){
    // A reserved transaction is reconciled even after the circuit breaker trips.
    const prior=tasks()
    if(prior.length){
-    if(get('stop')&&!prior.some(x=>x.stage==='UNCERTAIN'||x.stage==='PENDING'))return
+    if(get(stopKey())&&!prior.some(x=>x.stage==='UNCERTAIN'||x.stage==='PENDING'))return
     const x=await relay.tick()
-    if(x?.stage==='REVERTED'||x?.stage==='INCLUDED'&&!x.done)put('stop',{reason:'REVERTED',at:time()})
+    if(x?.stage==='REVERTED'||x?.stage==='INCLUDED'&&!x.done)put(stopKey(),{reason:'REVERTED',at:time()})
     if(tasks().some(x=>x.stage!=='INCLUDED'))return
    }
+   if(retiring()){await retire();return}
    if(!active())return
    if(test)await acceptance()
    else if(live)await maintenance()
-   if(!get('stop')&&tasks().some(x=>x.stage==='QUEUED'))await relay.tick()
+   if(!get(stopKey())&&tasks().some(x=>x.stage==='QUEUED'))await relay.tick()
   }catch(e){
    const reason=safeCode(e)
    put('last',{reason,at:time()})
-   if(!['STATE_CHANGED','STALE_BLOCK','STALE_READING','SOURCE_UNAVAILABLE','FUNDING_NOT_FINAL','EXPIRED_PROOF'].includes(reason))put('stop',{reason,at:time()})
+   if(!['STATE_CHANGED','STALE_BLOCK','STALE_READING','SOURCE_UNAVAILABLE','FUNDING_NOT_FINAL','EXPIRED_PROOF'].includes(reason))put(stopKey(),{reason,at:time()})
   }finally{running=false}
  }
  function history(owner){
@@ -315,12 +363,13 @@ function make(sql,env,rpcs=network()){
  function diagnostic(){
   const actions=run("SELECT k,body FROM journal WHERE k LIKE 'setup/%' OR k LIKE 'result/%' OR k LIKE 'batch/%' OR k LIKE 'withdraw/%'")
    .map(r=>[r.k,JSON.parse(r.body)])
-  return {mode:env.MODE,enabled:active(),at:time(),chain:99901,last:get('last'),stop:get('stop'),funding:get('funding'),actions,
-   passed:get('passed'),health:relay.health(),orders:p.addresses.slice(1).map(w=>get('order/'+w)).filter(Boolean)
+  return {mode:env.MODE,enabled:active(),at:time(),chain:99901,last:get('last'),stop:get(stopKey()),funding:get('funding'),actions,
+   passed:get('passed'),health:relay.health(),orders:p.addresses.slice(1).map(w=>get(orderKey(w))).filter(Boolean)
     .map(x=>({consent:x.consent,order:x.intent,simulation:get('sim/'+x.digest),result:relay.status(x.digest)}))}
  }
  function delay(){
-  if(get('stop'))return tasks().some(x=>['UNCERTAIN','PENDING'].includes(x.stage))?15000:null
+  if(retiring())return 40000
+  if(get(stopKey()))return tasks().some(x=>['UNCERTAIN','PENDING'].includes(x.stage))?15000:null
   if(tasks().some(x=>x.stage!=='INCLUDED'))return 1100
   if(test&&!get('passed'))return !get('funding')?25000:tasks().length===2?18000:1900
   if(live&&verified())return tasks().length||get('recycle')||get('recycleApproval')?9500:
