@@ -16,7 +16,7 @@ async function state(){
  return net.paired(rpcs,async r=>{
   const a=new E.Contract(c.amm,['function economicExposure() view returns(uint256)','function target() view returns(uint128)','function maxSize() view returns(uint128)'],r)
   const o={blockTag:b.number}
-  const [economicExposure,target,maxSize,code]=await Promise.all([a.economicExposure(o),a.target(o),a.maxSize(o),r.getCode(c.amm,b.number)])
+  const [economicExposure,target,maxSize,code]=await Promise.all([a.economicExposure(o),a.getFunction('target')(o),a.maxSize(o),r.getCode(c.amm,b.number)])
   assert.equal(E.keccak256(code),c.expected.amm)
   assert.equal((await r.getBlock(b.number)).hash,b.hash)
   return {economicExposure,target,maxSize}
@@ -64,4 +64,4 @@ async function check(buy){
  return result
 }
 async function main(){const a=await check(false),b=await check(true);if(!a||!b)process.exitCode=1}
-main().catch(e=>{console.log('RESULT STOP',/^[A-Z_]{2,40}$/.test(e.message)?e.message:'PUBLIC_READ');process.exitCode=1}).finally(()=>rpcs.forEach(p=>p.destroy()))
+main().catch(e=>{console.log('RESULT STOP',/^[A-Z_]{2,40}$/.test(e.message)?e.message:'PUBLIC_READ',String(e.code||'UNKNOWN').slice(0,30),e.stack?.split('\n').filter(l=>l.includes('/read-check.cjs')).slice(0,2));process.exitCode=1}).finally(()=>rpcs.forEach(p=>p.destroy()))
