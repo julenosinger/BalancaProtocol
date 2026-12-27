@@ -1,0 +1,19 @@
+name: PROMMX 239 isolated source check
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['automation/live239/inspect-source.mjs','.github/workflows/live239-source.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          node --check automation/live239/inspect-source.mjs
+          if grep -E 'eth_send|[Pp]rivate[Kk]ey|EXECUTOR_239_GAS_KEY|signTransaction|signTypedData|calldata|api/v5/reconcile' automation/live239/inspect-source.mjs; then exit 1; fi
+          sha256sum automation/live239/inspect-source.mjs
