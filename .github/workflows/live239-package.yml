@@ -32,6 +32,9 @@ jobs:
           sha256sum vault/forge-reader.js
           PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > after-preview.js
           node --check --input-type=module < after-preview.js
+          sha256sum after-preview.js
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > second-build.js
+          cmp after-preview.js second-build.js
           cp after-preview.js worker/candidate.mjs
           node --input-type=module <<'VERIFY'
           import site from './worker/live239.mjs'
