@@ -1,0 +1,75 @@
+name: PROMMX 2311 paced checks of legacy public data sources
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['.github/workflows/legacy-public2311.yml']
+permissions:
+  contents: read
+jobs:
+  original-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CHROME: /usr/bin/google-chrome
+      PROMMX_PREVIEW: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3c972dd82b8c3155b9f3e040afbe15910be6c8cf
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = 3c972dd82b8c3155b9f3e040afbe15910be6c8cf
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+      - name: Same assertions, record read failures by origin and path only
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/count.cjs" <<'JS'
+          const {chromium}=require('playwright')
+          const start=chromium.launch.bind(chromium)
+          chromium.launch=async (...args)=>{
+            const browser=await start(...args)
+            const open=browser.newPage.bind(browser)
+            browser.newPage=async(...options)=>{
+              const page=await open(...options)
+              page.on('response',r=>{
+                if(r.status()<400||!r.url().startsWith('https://'))return
+                const u=new URL(r.url())
+                console.error('SOURCE2311',u.hostname,/^\/api\/[a-z/0-9-]+$/.test(u.pathname)?u.pathname:'/',r.status())
+              })
+              return page
+            }
+            return browser
+          }
+          JS
+          public_check() {
+            local name="$1"
+            shift
+            if timeout 200 node -r "$RUNNER_TEMP/count.cjs" "automation/test/$name.browser.cjs" "$@" > "$RUNNER_TEMP/$name.log" 2>&1; then
+              echo "PASS_239 $name"
+            else
+              echo "FAIL_239 $name"
+              failed=1
+            fi
+            grep -E '^SOURCE2311' "$RUNNER_TEMP/$name.log" | sort | uniq -c | tail -20 || true
+            awk 'length < 1400 && !/data:image|base64|SHOT239|FRAME /{print}' "$RUNNER_TEMP/$name.log" | tail -34
+          }
+          failed=0
+          public_check preview239
+          sleep 12
+          public_check margin-registered239 "$RUNNER_TEMP/registered"
+          public_check margin237 "$RUNNER_TEMP/margin"
+          public_check swap-cards
+          public_check balance238
+          sleep 12
+          public_check fee-proof --published
+          public_check ui-b
+          LANG_UI=pt public_check ui-b
+          sleep 12
+          public_check markets238
+          exit "$failed"
