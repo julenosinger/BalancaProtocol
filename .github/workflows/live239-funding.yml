@@ -57,8 +57,36 @@ jobs:
             })
             page.on('pageerror',e=>console.log('PAGE_ERROR',e.message.slice(0,160)))
             page.on('requestfailed',req=>console.log('CORS',new URL(req.url()).host,req.failure().errorText))
+            await page.addInitScript(addr=>{
+             window.mock={network:'0x1',owner:'0x'+'21'.repeat(20),nonce:12,attempts:0}
+             const callbacks={}
+             const w={isRabby:true,on:(event,fn)=>{callbacks[event]=fn},request:async ({method,params})=>{
+              const t=window.mock
+              if(method==='eth_requestAccounts'||method==='eth_accounts')return [t.owner]
+              if(method==='eth_chainId')return t.network
+              if(method==='eth_getTransactionCount')return '0x'+t.nonce.toString(16)
+              if(method==='wallet_switchEthereumChain'){t.network=params[0].chainId;callbacks.chainChanged(t.network);return null}
+              if(method==='wallet_requestPermissions'){t.owner=addr;callbacks.accountsChanged([addr]);return []}
+              if(method==='eth_sendTransaction')t.attempts++
+              throw Error('no wallet transaction in this test')
+             }}
+             window.ethereum=w
+             window.addEventListener('eip6963:requestProvider',()=>window.dispatchEvent(new CustomEvent('eip6963:announceProvider',{detail:{provider:w,info:{name:'Test'}}})))
+            },f.from)
             await page.goto(url+'/')
-            console.log('BROWSER_DUAL_CHECK',await page.evaluate(()=>inspectBoth([])))
+            await page.click('#connect')
+            await page.waitForSelector('#switch:visible')
+            await page.click('#switch')
+            await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('conta ativa'))
+            await page.click('#select')
+            await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Nonce esperado'))
+            if(!await page.isDisabled('#send'))throw Error('nonce gate')
+            await page.evaluate(()=>{window.mock.nonce=5})
+            await page.click('#connect')
+            await page.waitForSelector('#send:enabled',{timeout:44000})
+            if(await page.evaluate(()=>window.mock.attempts))throw Error('unexpected wallet request')
+            console.log('BROWSER_SCOPES verified wrong chain, account, nonce, correct reconnection, no sends')
+            console.log('BROWSER_DUAL_CHECK',await page.textContent('#source'))
             if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('layout')
            }finally{await browser.close()}
            console.log('CLIENT_SHA',createHash('sha256').update(script).digest('hex'))

@@ -118,17 +118,43 @@ async function inspectBoth(hashes){
 function screen(f,envelope,inspectBoth){
  const el=id=>document.getElementById(id),status=s=>el('status').textContent=s
  const wallets=[],k='prommx-239/fund/'+f.from+'/'+f.first,save=a=>localStorage.setItem(k,JSON.stringify(a))
- let active,version=0,working=false
- const changes=()=>{version++;active=null;el('send').disabled=true;status('Confira a conta e a rede.')}
+ let active,version=0,working=false,visibleStep=null
+ const selected=()=>wallets[Number(el('choice').value)]
+ const changes=()=>{version++;visibleStep=null;el('send').disabled=true;if(!working)status('A seleção da carteira foi atualizada. Confira a conexão.')}
+ const scope=async(w,step)=>{
+  const id=version
+  const [chain,users]=await Promise.all(['eth_chainId','eth_accounts'].map(method=>w.request({method})))
+  const net=Number(chain),account=users?.[0]||''
+  el('account').textContent=account||'Desconectada'
+  el('chain').textContent=Number.isSafeInteger(net)?String(net):'Indisponível'
+  el('expected').textContent=String(f.first+step)
+  el('current').textContent='Aguardando conta e rede'
+  el('switch').hidden=net===f.chain
+  el('select').hidden=account.toLowerCase()===f.from.toLowerCase()
+  if(net!==f.chain)throw Error('Rede atual '+net+'. Use o botão para selecionar Elysium Mainnet 99901 na extensão.')
+  if(account.toLowerCase()!==f.from.toLowerCase())throw Error('A conta ativa é '+(account||'desconectada')+'. Selecione '+f.from+' na extensão.')
+  const [current,pending]=await Promise.all(['latest','pending'].map(tag=>w.request({method:'eth_getTransactionCount',params:[f.from,tag]})))
+  el('current').textContent=Number(current)+' confirmado · '+Number(pending)+' pendente'
+  if(Number(current)!==f.first+step||Number(pending)!==f.first+step)
+   throw Error('Nonce esperado '+(f.first+step)+'. A extensão indicou '+Number(current)+' confirmado e '+Number(pending)+' pendente. Confira o histórico. Se já enviou, recupere o hash sem repetir.')
+  if(w!==selected()||w!==active)throw Error('Extensão selecionada mudou. Conecte novamente.')
+  return id===version
+ }
+ async function stable(w,step){
+  if(!await scope(w,step)){
+   await new Promise(done=>setTimeout(done,250))
+   if(!await scope(w,step))throw Error('A extensão está alternando contas ou redes. Aguarde a seleção estabilizar.')
+  }
+ }
  const seen=()=>JSON.parse(localStorage.getItem(k)||'[]')
  function add(w,name){
   if(!w?.request||wallets.includes(w))return
   const o=document.createElement('option')
   o.textContent=(name||'Carteira EVM').slice(0,70);o.value=wallets.length
   wallets.push(w);el('choice').append(o)
-  for(const event of ['accountsChanged','chainChanged','disconnect'])w.on?.(event,changes)
+  for(const event of ['accountsChanged','chainChanged','disconnect'])w.on?.(event,()=>{if(w===selected()){if(event==='disconnect')active=null;changes()}})
  }
- el('choice').onchange=changes
+ el('choice').onchange=()=>{active=null;changes()}
  window.addEventListener('eip6963:announceProvider',e=>add(e.detail?.provider,e.detail?.info?.name))
  window.dispatchEvent(new Event('eip6963:requestProvider'))
  for(const w of window.ethereum?.providers||[window.ethereum])add(w,w?.isRabby?'Rabby':w?.isMetaMask?'MetaMask':'Carteira')
@@ -148,14 +174,14 @@ function screen(f,envelope,inspectBoth){
  }
  async function inspect(){
   if(location.origin!==f.url||!active)throw Error('Conecte a extensão na origem indicada.')
-  const a=seen(),step=a.length,id=version,w=active
+  const a=seen(),step=a.length,w=active
   if(step>4||a.some(h=>!/^0x[0-9a-f]{64}$/i.test(h)))throw Error('Confirme o hash pendente. Nunca repita o envio.')
+  await stable(w,step)
+  status('Conta e rede corretas. Conferindo os dois RPCs…')
   const data=await inspectBoth(a)
   if(data.step!==step||data.chain!==99901||Math.abs(Date.now()-data.at)>20000)throw Error('Verificação indisponível ou pendente. '+(data.reason||'')+' Confira de novo sem reenviar.')
-  const rpc=(method,params=[])=>w.request({method,params})
-  const [net,users,nonce]=await Promise.all([rpc('eth_chainId'),rpc('eth_accounts'),rpc('eth_getTransactionCount',[f.from,'pending'])])
-  if(+net!==f.chain||users[0]?.toLowerCase()!==f.from.toLowerCase()||+nonce!==f.first+step||w!==active||id!==version)
-   throw Error('Conta, rede ou nonce divergente. Confira a extensão.')
+  await stable(w,step)
+  el('source').textContent='Bloco '+data.height+' · nonce '+(f.first+step)+' confirmado nos dois RPCs'
   if(step===4){status('Quatro recibos verificados nas duas fontes. Envie os hashes ao agente.');return step}
   el('send').textContent='Conferir na extensão · '+f.labels[step]
   status('Bloco '+data.height+' · próximo nonce '+(f.first+step)+'. Confira o destino, o valor e o gas na extensão.')
@@ -166,6 +192,13 @@ function screen(f,envelope,inspectBoth){
   working=true;el('send').disabled=el('connect').disabled=true;status('Conferindo conta e rede…')
   try{await navigator.locks.request(k,{ifAvailable:true},async lock=>{
    if(!lock)throw Error('Outra aba está processando o financiamento.')
+   if(action==='switch'||action==='select'){
+    const w=selected()
+    if(!w)throw Error('Selecione uma extensão.')
+    if(action==='switch')await w.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x1863d'}]})
+    else await w.request({method:'wallet_requestPermissions',params:[{eth_accounts:{}}]})
+    active=w
+   }
    if(action==='connect'){
     const w=wallets[Number(el('choice').value)]
     if(!w)throw Error('Abra no navegador com a carteira instalada.')
@@ -179,9 +212,11 @@ function screen(f,envelope,inspectBoth){
     if((await inspectBoth(v)).step!==v.length)throw Error('Os hashes ainda não foram confirmados pelas duas fontes.')
     save(v);paint()
    }
+   const prepared=visibleStep
    const step=await inspect()
    if(step===4)return
-   if(action!=='send'){el('send').disabled=false;return}
+   if(action!=='send'){visibleStep=step;el('send').disabled=false;return}
+   if(prepared!==step||visibleStep!==step)throw Error('A seleção mudou. Confira de novo sem reenviar.')
    const a=seen()
    if(a.length!==step)throw Error('Etapa alterada.')
    const tx=envelope(f,step)
@@ -197,11 +232,11 @@ function screen(f,envelope,inspectBoth){
    status('Envio registrado. Aguardando inclusão nas duas fontes…')
    await new Promise(resolve=>setTimeout(resolve,2200))
    const next=await inspect()
-   el('send').disabled=next>=4
+   visibleStep=next;el('send').disabled=next>=4
   })}catch(e){status(String(e.message||'Falha').slice(0,260))}
   finally{paint();working=false;el('connect').disabled=false}
  }
- for(const mode of ['connect','send','recover'])el(mode).onclick=()=>operate(mode)
+ for(const mode of ['connect','send','recover','switch','select'])el(mode).onclick=()=>operate(mode)
  paint()
 }
 screen(f,envelope,inspectBoth)
