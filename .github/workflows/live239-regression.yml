@@ -28,7 +28,10 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 --no-audit --no-fund
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
           node automation/v5/derive.cjs
-          node --test automation/test/settlement239.test.cjs automation/activation239/latency.test.cjs
+          node --test automation/live239/policy.test.cjs automation/test/settlement239.test.cjs automation/activation239/latency.test.cjs
+          PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/live.mjs"
+          node --check "$RUNNER_TEMP/live.mjs"
           cd automation/v5
           forge build --use 0.8.30 src/IntentSettlement239.sol test/Atomic.t.sol test/Arb239.sol test/ContractWallet239.t.sol > "$RUNNER_TEMP/build.log"
       - run: |

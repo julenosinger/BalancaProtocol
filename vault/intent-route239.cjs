@@ -2,7 +2,40 @@
 // Only fixed, audited releases may select a financial path. There is no URL,
 // browser storage, wallet RPC or relayer override for the approved deployment.
 const E=require('ethers')
-const releases=Object.freeze({})
+const live=typeof PROMMX_LIVE239!=='undefined'&&PROMMX_LIVE239
+const releases=Object.freeze(live?{99901:Object.freeze({...require('../automation/live239/release.json'),canonicalInclusion:true})}:{})
+let lastFee,inflight
+function schedule(c){
+ if(!c||globalThis.location?.origin!==c.origin)return null
+ return lastFee?.until>Date.now()+500?lastFee:null
+}
+function pricing(c){
+ const fresh=schedule(c)
+ if(fresh)return Promise.resolve(fresh)
+ if(inflight)return inflight
+ if(globalThis.location?.origin!==c.origin)return Promise.reject(Error('ORIGIN'))
+ inflight=transport(c,'/intent/fees').then(r=>{
+  if(!r||r.chain!==c.chain||r.router!==c.router||r.at>Date.now()+1500||!Number.isSafeInteger(r.at)||
+     !Number.isSafeInteger(r.until)||r.until>r.at+12000||r.until<=Date.now()||
+     !Array.isArray(r.executorFees)||r.executorFees.length!==2||!r.executorFees.every((v,k)=>
+     typeof v==='string'&&/^[1-9][0-9]{0,20}$/.test(v)&&BigInt(v)<=BigInt(c.executorFeeCaps[k])))throw Error('FEE_POLICY')
+  lastFee={executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
+  return lastFee
+ }).finally(()=>{inflight=null})
+ return inflight
+}
+function display(x,input,buy,redraw){
+ const c=available(x.chain)
+ if(!c)return null
+ const prices=schedule(c)
+ if(!prices){pricing(c).then(redraw).catch(()=>{});return {waiting:true}}
+ const start=performance.now(),fee=BigInt(prices.executorFees[+buy]),dp=buy?6:18
+ const budget=E.parseUnits(input,dp)
+ if(budget<=fee)throw Error('BUDGET')
+ const size=require('./payment236.cjs').input(E.formatUnits(budget-fee,dp),buy,x).size
+ history.record({indicative:performance.now()-start})
+ return {size,label:E.formatUnits(fee,dp)+(buy?' USDC':' WHYPE')}
+}
 function available(chain){return releases[chain]}
 function diagnostic({chain,view,order,owner,valid,ui,pt}){
  const t=(en,br)=>pt?br:en
@@ -55,6 +88,7 @@ function reader(url,c){
 function prepare(chain,owner,buy,provider){
  const c=available(chain)
  if(!c||!owner||!provider||typeof buy!=='boolean')return
+ pricing(c).catch(()=>{})
  if(warm&&warm.c===c&&warm.owner===owner&&warm.buy===buy&&warm.provider===provider&&performance.now()-warm.start<1300)return
  const rpc=reader(c.rpc[0],c)
  const read=require('./intent239-ui.cjs').statusAt(rpc,c,owner,buy).catch(()=>null).finally(()=>rpc.destroy())
@@ -71,11 +105,14 @@ async function route(opts){
  if(!c)return diagnostic(opts)
  if(!opts.owner||!opts.valid())throw Error('ACCOUNT')
  const client=require('./intent239-ui.cjs')
- const ctx=connect(opts,c)
- ctx.warm=warm;warm=null
+ const prices=await pricing(c)
+ const priced={...c,...prices}
+ const ctx=connect(opts,priced)
+ if(warm?.c===c)ctx.warm={...warm,c:priced}
+ warm=null
  ctx.metrics=history
  try{
-  const run=()=>client.perform(ctx,client.estimate(c,opts.order,opts.view),opts.ui,opts.pt)
+  const run=()=>client.perform(ctx,client.estimate(priced,opts.order,opts.view),opts.ui,opts.pt)
   const result=await navigator.locks.request(ctx.k,{ifAvailable:true},l=>{
    if(!l)throw Error('BUSY')
    return run()
@@ -119,7 +156,7 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
     line.append(' ',b)
    }
    button('check',pt?'Conferir na rede':'Check on-chain')
-   if(x.id&&!x.cancelHash)button('cancel',pt?'Revisar cancelamento':'Review cancellation')
+   if(x.id&&!x.cancelHash&&x.stage!=='INCLUDED')button('cancel',pt?'Revisar cancelamento':'Review cancellation')
   }
   for(const hash of [x.hash,x.cancelHash].filter(h=>E.isHexString(h,32))){
    const a=document.createElement('a')
@@ -129,4 +166,4 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
   box.append(line)
  }
 }
-module.exports={available,diagnostic,route,activity,prepare,history}
+module.exports={display,available,diagnostic,route,activity,prepare,history}

@@ -4,6 +4,12 @@ const {check,verifyNow,feeFor,terms,encode,erc,iface,predict}=require('./intent2
 const abi=new E.Interface(['function paused() view returns(bool)','function nonces(address) view returns(uint256)'])
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const busy=new Set()
+async function feeData(rpc,c){
+ if(!c.canonicalInclusion)return rpc.getFeeData()
+ const h=await rpc.getBlock('latest')
+ check(h.baseFeePerGas>0n&&h.baseFeePerGas+1000000n<=BigInt(c.approvalPriceCap),'GAS')
+ return {maxFeePerGas:BigInt(c.approvalPriceCap),maxPriorityFeePerGas:1000000n}
+}
 const key=(c,owner)=>['prommx239',c.chain,c.router,owner].join('/')
 const hash=x=>E.isHexString(x,32)&&x!==E.ZeroHash
 function label(n,usdc){return E.formatUnits(n,usdc?6:18)+(usdc?' USDC':' WHYPE')}
@@ -51,7 +57,7 @@ async function openingState(ctx,buy){
  }
  return statusAt(rpc,c,owner,buy)
 }
-async function finalReceipt(c,providers,txHash){
+async function finalReceipt(c,providers,txHash,canonical=false){
  check(providers.length===2&&providers[0]!==providers[1]&&hash(txHash),'RPC')
  const rows=await Promise.all(providers.map(async p=>{
   const [chain,r]=await Promise.all([p.send('eth_chainId',[]),p.getTransactionReceipt(txHash)])
@@ -59,14 +65,14 @@ async function finalReceipt(c,providers,txHash){
   if(!r)return null
   const [b,f,t]=await Promise.all([p.getBlock(r.blockNumber),p.getBlock('finalized'),p.getTransaction(txHash)])
   check(r.hash===txHash&&b?.hash===r.blockHash&&b.transactions[r.index]===txHash&&t?.blockHash===b.hash&&t.chainId===BigInt(c.chain),'REORG')
-  if(!f||f.number<b.number)return null
-  return {r,t}
+  if(!f||(!canonical&&f.number<b.number))return null
+  return {r,t,final:f.number>=b.number}
  }))
  if(!rows.every(Boolean))return null
  const [a,b]=rows
  check(a.r.blockHash===b.r.blockHash&&a.r.status===b.r.status&&a.t.data===b.t.data&&
   JSON.stringify(a.r.logs)===JSON.stringify(b.r.logs),'DISAGREEMENT')
- return a
+ return {...a,final:a.final&&b.final}
 }
 // A contract wallet may bundle an approval or a cancellation. Trust only
 // the canonical event emitted by the pinned token/router for that owner.
@@ -144,8 +150,14 @@ async function track(ctx,row){
   row.hash=result.hash;row.stage='PENDING';save(row)
  }
  if(!row.hash)return discover(ctx,row)
- const done=await finalReceipt(c,providers,row.hash)
- if(!done||!valid())return row
+ const done=await finalReceipt(c,providers,row.hash,c.canonicalInclusion===true)
+ if(!valid())return row
+ if(!done){
+  if(['APPROVAL_INCLUDED','INCLUDED'].includes(row.stage)){
+   row.stage='PENDING';delete row.block;save(row)
+  }
+  return row
+ }
  const {r,t}=done,i=row.intent
  if(!row.id){
   check(i.owner===ctx.owner&&i.trader===predict(c.router,c.implementation,i.owner)&&i.tokenIn===c.tokens[+i.buy],'APPROVAL_OWNER')
@@ -168,9 +180,11 @@ async function track(ctx,row){
    Object.assign(row,{paid:label(v.spent,i.buy),received:label(v.received,!i.buy),trade:v.id})
   }
  }
- row.stage=r.status===1?(row.id?'FINALIZED':'APPROVED'):(row.id?'ATTEMPT_REVERTED':'REVERTED')
+ if(!done.final&&r.status!==1)return row
+ row.stage=r.status===1?(done.final?(row.id?'FINALIZED':'APPROVED'):(row.id?'INCLUDED':'APPROVAL_INCLUDED')):(row.id?'ATTEMPT_REVERTED':'REVERTED')
+ row.blockHash=r.blockHash
  row.gas=String(r.fee);row.block=r.blockNumber;save(row)
- await ctx.refresh(row)
+ if(row.stage!=='APPROVAL_INCLUDED')await ctx.refresh(row)
  return row
 }
 function session({c,provider,owner,providers,remote,store,valid,refresh}){
@@ -207,7 +221,7 @@ async function perform(ctx,quote,ui,pt=false){
  const follow=async row=>{
   for(let n=0;valid()&&n<240;n++){
    await track(ctx,row)
-   if(!pending(row)||row.reason)return row
+   if(!pending(row)||row.reason||['APPROVAL_INCLUDED','INCLUDED'].includes(row.stage))return row
    ui.stage(row.stage+' · '+(row.hash||row.id||''))
    await wait(n<6?650:n<15?1400:row.hash?6500:3500)
   }
@@ -215,14 +229,15 @@ async function perform(ctx,quote,ui,pt=false){
  }
  check(!busy.has(k),'BUSY');busy.add(k)
  try{
-  const prior=ctx.records().find(pending)
+  const prior=ctx.records().find(x=>pending(x)&&!['APPROVAL_INCLUDED','INCLUDED'].includes(x.stage))
   if(prior)return await track(ctx,prior)
   let s=await snapshot(true)
+  if(c.canonicalInclusion)check(ctx.records().every(r=>r.stage!=='INCLUDED'||BigInt(r.intent.nonce)<s.nonce),'NONCE_CHANGED')
   check(s.balance>=quote.budget,'BALANCE')
   for(let step=0;step<2&&s.allowance<quote.budget;step++){
    const i=terms(c,owner,quote,s),amount=s.allowance===0n?i.maxIn:'0'
    const tx={from:owner,to:i.tokenIn,data:erc.encodeFunctionData('approve',[s.trader,amount]),value:'0x0'}
-   const rpc=providers[0], [out,estimate,fees]=await Promise.all([rpc.call(tx),rpc.estimateGas(tx),rpc.getFeeData()])
+   const rpc=providers[0], [out,estimate,fees]=await Promise.all([rpc.call(tx),rpc.estimateGas(tx),feeData(rpc,c)])
    check(erc.decodeFunctionResult('approve',out)[0]&&fees.maxFeePerGas>0n&&fees.maxPriorityFeePerGas!=null,'APPROVAL_SIMULATION')
    const gas=(estimate*115n+99n)/100n,cost=gas*fees.maxFeePerGas
    check(s.gas>=cost&&gas<=BigInt(c.approvalGasCap)&&fees.maxFeePerGas<=BigInt(c.approvalPriceCap),'GAS')
@@ -244,13 +259,18 @@ async function perform(ctx,quote,ui,pt=false){
    try{row.hash=await ui.handoff(provider,{method:'eth_sendTransaction',params:[tx]})}
    catch(e){if(+e.code===4001){row.stage='REJECTED';save(row)}throw e}
    row.stage='APPROVAL_PENDING';save(row)
-   if((await follow(row)).stage!=='APPROVED')return row
+   if(!['APPROVED','APPROVAL_INCLUDED'].includes((await follow(row)).stage))return row
    ui.close()
    s=await snapshot()
+   if(row.stage==='APPROVAL_INCLUDED'){
+    const [other,...blocks]=await Promise.all([statusAt(providers[1],c,owner,quote.buy),...providers.map(p=>p.getBlock(row.block))])
+    check(other.allowance===s.allowance&&s.block>=row.block&&other.block>=row.block&&blocks.every(b=>b?.hash===row.blockHash),'ALLOWANCE_CHANGED')
+   }
    check(amount==='0'?s.allowance===0n:s.allowance>=quote.budget,'ALLOWANCE_CHANGED')
   }
   check(s.allowance>=quote.budget&&s.balance>=quote.budget,'FUNDING')
   const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)
+  if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
   const intentNotice=t('Your signature permits settlement until expiry or on-chain cancellation. Proofs follow consent.',
     'Sua assinatura permite a liquidação até expirar ou ser cancelada na rede. As provas vêm depois do consentimento.')
   const ok=await review({actionState:()=>({mode:'direct',label:t('Sign intent','Assinar intenção'),
@@ -275,7 +295,7 @@ async function perform(ctx,quote,ui,pt=false){
   const packet={intent:i,signature}
   const [verified]=await Promise.all([verifyNow(c,packet,providers),account()])
   check(verified===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
-  const row={uid:crypto.randomUUID(),startBlock:s.block,intent:i,stage:'AUTHORIZED',at:Date.now(),id:digest}
+  const row={uid:crypto.randomUUID(),startBlock:s.block,intent:i,consent:Date.now()-Math.round(performance.now()-consent),stage:'AUTHORIZED',at:Date.now(),id:digest}
   save(row)
   try{await remote.add(packet)}
   catch{
@@ -284,6 +304,10 @@ async function perform(ctx,quote,ui,pt=false){
    return await track(ctx,row)
   }
   const result=await follow(row)
+  if(result?.stage==='INCLUDED'){
+   elapsed('consentToInclusion',consent)
+   elapsed('reviewToInclusion',started)
+  }
   if(result?.stage==='FINALIZED'){
    elapsed('consentToFinality',consent)
    elapsed('total',started)
@@ -303,7 +327,7 @@ async function cancel(ctx,row,ui,pt=false){
  }
  await validate()
  const tx={from:owner,to:c.router,data:iface.encodeFunctionData('cancel',[i.nonce]),value:'0x0',chainId:E.toQuantity(c.chain)}
- const [estimate,fees,balance]=await Promise.all([rpc.estimateGas(tx),rpc.getFeeData(),rpc.getBalance(owner)])
+ const [estimate,fees,balance]=await Promise.all([rpc.estimateGas(tx),feeData(rpc,c),rpc.getBalance(owner)])
  const limit=(estimate*115n+99n)/100n,cost=limit*fees.maxFeePerGas
  check(fees.maxFeePerGas>0n&&fees.maxPriorityFeePerGas!=null&&limit<=BigInt(c.approvalGasCap)&&
   fees.maxFeePerGas<=BigInt(c.approvalPriceCap)&&cost<=balance,'GAS')

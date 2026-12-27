@@ -1,7 +1,7 @@
 'use strict'
 // Run one writer per chain, router and dedicated gas account. The transaction
 // signer is an injected capability separate from the four proof services.
-const {DatabaseSync}=require('node:sqlite')
+
 const E=require('../../vault/node_modules/ethers')
 const {encode,verify,iface,erc,check,feeFor}=require('../../vault/intent239.cjs')
 const V5=new E.Interface(require('../v5/compiler232.json').AtomicAMM.abi)
@@ -21,15 +21,17 @@ function verifyEvents(c,i,id,receipt){
  const e=single(c.router,iface,'Settled'),s=single(c.amm,V5,'Swap'),a=single(c.amm,V5,'AtomicTrade')
  check(e.authorization===id&&e.id===a.id&&s[0]===a.id&&e.owner===i.owner&&e.nonce===BigInt(i.nonce)&&
   e.trader===i.trader&&s[1]===i.trader&&s[2]===i.buy&&s[3]===BigInt(i.size)&&e.executor===receipt.from,'FILL')
+ const feeNet=events(i.tokenIn,erc,'Transfer').reduce((n,l)=>n+(l.to===receipt.from?l.value:0n)-(l.from===receipt.from?l.value:0n),0n)
+ if(receipt.from!==i.owner)check(feeNet===e.executorFee,'EXECUTOR_CREDIT')
  check(e.spent<=BigInt(i.maxIn)&&e.received>=BigInt(i.minOut)&&e.poolFee<=BigInt(i.maxPoolFee)&&
   e.executorFee===BigInt(i.executorFee)&&s[4].fee===e.poolFee&&s[4].input+e.executorFee===e.spent&&s[4].output===e.received,'AMOUNTS')
  const net=token=>events(token,erc,'Transfer').reduce((n,l)=>n+(l.to===i.owner?l.value:0n)-(l.from===i.owner?l.value:0n),0n)
  check(net(i.tokenIn)===-e.spent&&net(i.tokenOut)===e.received,'TRANSFER')
  return {trade:e.id,paid:String(e.spent),received:String(e.received),poolFee:String(e.poolFee),executorFee:String(e.executorFee)}
 }
-function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.now,log=()=>{}}){
+function create({file,config:c,primary,audit,signer,proof,abi,price,storage,admit,tip,protect,clock=Date.now,log=()=>{}}){
  check(primary!==audit&&file&&typeof price==='function'&&signer.address&&BigInt(c.gasCap)>0n&&BigInt(c.gasPriceCap)>0n,'CONFIG')
- const db=new DatabaseSync(file)
+ const db=storage||new (require('node:sqlite').DatabaseSync)(file)
  db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS queue(id TEXT PRIMARY KEY,network TEXT,owner TEXT,nonce TEXT,packet TEXT,stage TEXT,hash TEXT,tries INTEGER,due INTEGER,details TEXT, UNIQUE(network,owner,nonce));')
  const network=[c.chain,c.router,signer.address].join('/')
  const row=id=>db.prepare('SELECT * FROM queue WHERE network=? AND id=?').get(network,id)
@@ -58,7 +60,8 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
  const router=new E.Contract(c.router,abi,primary)
  const mandate=new E.Contract(c.mandate,['function lastObservation() view returns(uint256)'],primary)
  const ready=async(i,signature,id,preparing=false)=>{
-  const head=await primary.getBlock('latest')
+  const heads=await Promise.all([primary,audit].map(p=>p.getBlock('latest')))
+  const head=heads[0].number<=heads[1].number?heads[0]:heads[1]
   check(head&&Math.abs(clock()-head.timestamp*1000)<15000,'STALE_BLOCK')
   const blockTag=head.number
   const [networkId,code,implementation,market,confirmed,impl,otherId,canonical,verified,mirror,mirrorImpl,source,ownerCode,otherCode,prev,otherPrev]=await Promise.all([
@@ -88,7 +91,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   if(row(id))return status(id)
   const now=Math.floor(received/1000)
   check(Number(i.validAfter)<=now&&now<Number(i.expires),'EXPIRED')
-  check(typeof signature==='string'&&i.executorFee===String(feeFor(c,i.buy)),'FEE_POLICY')
+  check(typeof signature==='string'&&(admit?await admit(i):i.executorFee===String(feeFor(c,i.buy))),'FEE_POLICY')
   check(db.prepare("SELECT count(*) n FROM queue WHERE network=? AND stage IN ('QUEUED','PREPARING','PENDING','UNCERTAIN','INCLUDED')").get(network).n<64,'CAPACITY')
   await ready(i,signature,id)
   // Retire only a previous unbroadcast nonce after the chain has passed
@@ -136,7 +139,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
   if(!left||!right){
    // Keep the receipt non-final. Only a canonical inclusion on BOTH sources
    // releases the sending lane. Keep polling finality without a second send.
-   update(x.id,'INCLUDED',{block:a.block,blockHash:a.blockHash},3500)
+   update(x.id,'INCLUDED',a,c.finalityPoll||3500)
    return status(x.id)
   }
   mark(x.id,'final')
@@ -152,10 +155,12 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    // order while the latest closed observation predates authorization.
    mark(x.id,'started')
    const addr=signer.address
-   const [{head,previous},balance,nonce,pending,fees,altNonce,altPending]=await Promise.all([
+   const [{head,previous},balance,nonce,pending,feeData,altNonce,altPending,altBalance]=await Promise.all([
     ready(i,signature,x.id,true),primary.getBalance(addr),primary.getTransactionCount(addr,'latest'),
-    primary.getTransactionCount(addr,'pending'),primary.getFeeData(),
-    audit.getTransactionCount(addr,'latest'),audit.getTransactionCount(addr,'pending')])
+    primary.getTransactionCount(addr,'pending'),tip?null:primary.getFeeData(),
+    audit.getTransactionCount(addr,'latest'),audit.getTransactionCount(addr,'pending'),tip?audit.getBalance(addr):null])
+   const fees=tip?tip(head.baseFeePerGas):feeData
+   if(tip)check(altBalance===balance,'STATE_CHANGED')
    check(nonce===altNonce&&pending===altPending,'STATE_CHANGED')
    check(nonce===pending,'GAS_ACCOUNT_PENDING')
    check(fees.maxFeePerGas>0n&&fees.maxFeePerGas<=BigInt(c.gasPriceCap)&&fees.maxPriorityFeePerGas!=null,'GAS_PRICE')
@@ -193,6 +198,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    const [out,estimate,second]=await Promise.all([primary.call(call),primary.estimateGas(call),audit.call(call)])
    check(second===out,'STATE_CHANGED')
    const gasLimit=(estimate*115n+99n)/100n
+   if(protect)await protect({intent:i,id:x.id,estimate,gasLimit,head,fees,evidence:b,call,balance})
    check(E.isHexString(out,32)&&gasLimit<=BigInt(c.gasCap),'SIMULATION')
    const tx=E.Transaction.from({type:2,chainId:c.chain,nonce,gasLimit,maxFeePerGas:fees.maxFeePerGas,
     maxPriorityFeePerGas:fees.maxPriorityFeePerGas,to:c.router,data,value:0n})
@@ -204,7 +210,7 @@ function create({file,config:c,primary,audit,signer,proof,abi,price,clock=Date.n
    check(timeLeft()&&clock()+3000<Number(i.expires)*1000,'EXPIRED_PROOF')
    // Persist BEFORE handing bytes to the provider. Never re-submit a reserved
    // transaction, even if the process dies before the RPC returns.
-   update(x.id,'UNCERTAIN',{nonce,proofMs:clock()-t,ms:clock()-start},0,signed.hash)
+   update(x.id,'UNCERTAIN',{nonce,proofMs:measured-t,ms:clock()-start},0,signed.hash)
    mark(x.id,'sent')
    const hash=await primary.send('eth_sendRawTransaction',[raw])
    mark(x.id,'ack')

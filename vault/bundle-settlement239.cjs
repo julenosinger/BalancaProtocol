@@ -24,6 +24,11 @@ function integrate(source){
 `)
  return insert(source,"   const who=account||(quote",`   if(v5){
     if(auto)return
+    if(require('./intent-route239.cjs').available(c.chain)){
+     ensure(!log().pending()&&provider?.request&&navigator.locks&&account,'Wallet or pending operation')
+     if(Depth.stale(context().view))await refreshDepth()
+     ensure(valid(),'Selection changed.')
+    }
     const view=context().view
     ensure(view?.chain===c.chain&&view.atomic,t('Waiting for verified market data.','Aguardando dados verificados do mercado.'))
     started=true
@@ -48,7 +53,7 @@ function review(source){
 }
 async function compile(){
  await build({entryPoints:[path.join(__dirname,'forge-ui.cjs')],bundle:true,platform:'browser',format:'iife',
-  target:'es2022',minify:true,legalComments:'inline',outfile:path.join(__dirname,'forge-reader.js'),
+  target:'es2022',define:{PROMMX_LIVE239:JSON.stringify(process.env.PROMMX_LIVE239==='99901')},minify:true,legalComments:'inline',outfile:path.join(__dirname,'forge-reader.js'),
   plugins:[{name:'settlement239',setup(app){
    app.onLoad({filter:/[/\\]liquidity-ui\.cjs$/},args=>({
     contents:integrate(fs.readFileSync(args.path,'utf8')),loader:'js'

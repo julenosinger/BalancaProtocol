@@ -286,11 +286,15 @@ function mount(checkQuote){
  const amount=()=>parseUnits($('deskAmount').value.trim().replace(',','.'),current.dp)
  function indicate(){
   const x=projection,s=x.market
-  let q,invalid=false,n
+  let q,invalid=false,n,net
   const input=$('deskAmount').value.trim().replace(',','.')
   if(input)try{
    if(!/^\d+(?:\.\d{1,18})?$/.test(input)||input.length>70)throw Error()
-   n=x.atomic?require('./payment236.cjs').input(input,buy,x).size:parseUnits(input,18)
+   if(x.atomic)net=require('./intent-route239.cjs').display(x,input,buy,()=>{
+    if(projection===x&&$('deskAmount').value.trim().replace(',','.')===input)indicate()
+   })
+   if(net?.waiting)throw Error('FEE')
+   n=net?.size??(x.atomic?require('./payment236.cjs').input(input,buy,x).size:parseUnits(input,18))
    if(n<=0n)throw Error()
    q=MarketView.indicative(x,n,buy)??require('./valuation237.cjs').valuation(x,n,buy)
   }catch{invalid=true}
@@ -304,6 +308,7 @@ function mount(checkQuote){
    ['Pool fee',q?.fee!=null?display(q.fee,6,6)+' USDC':fee],['Available '+(buy?'WHYPE':'USDC'),available],
    ['Max swap',s?.cap!=null?display(s.cap,18)+' WHYPE':dash],
    [q&&!q.markOnly?'Slip / impact':'Mark / oracle',q&&!q.markOnly?String(q.slippage)+' bps / '+price(q.impact):price(x.mark)+' / '+price(x.oracle)]]
+  if(net?.label)rows.splice(2,0,[document.documentElement.lang==='pt-BR'?'Executor incluído':'Executor included',net.label])
   for(const [name,v] of rows){
    const dt=document.createElement('dt'),dd=document.createElement('dd')
    dt.textContent=name;dd.textContent=v;cost.append(dt,dd)
@@ -323,7 +328,7 @@ function mount(checkQuote){
   }
   put('deskRiskText',warning)
   const source=q?.markOnly?'Indicative mark only · insufficient depth · '+x.quality:!q?'Indicative':q.fee!=null?'Indicative · L2 + fee':'Indicative · L2 only'
-  put('liveQuoteStatus',invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?require('./depth237a.cjs').issue(x,n,buy):
+  put('liveQuoteStatus',net?.waiting?(document.documentElement.lang==='pt-BR'?'Aguardando taxa verificada do executor':'Waiting for verified executor fee'):invalid?x.atomic&&buy?'Enter a USDC budget (6 decimals). Waiting for a fresh V5 price and fee.':'Enter a positive WHYPE amount.':input&&!q?require('./depth237a.cjs').issue(x,n,buy):
    source+' · '+warning+(x.atomic?'':' · No gas estimate'))
   $('deskReceive').title=q?.markOnly?'Mark valuation only. Depth unavailable. Not executable.':q?'Hyperliquid perpetual depth, separate from AMM reserves. VWAP '+display(q.price,18,6)+' USD. Not executable.':'No executable quote'
  }
