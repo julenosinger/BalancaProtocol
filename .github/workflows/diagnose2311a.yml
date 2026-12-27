@@ -1,0 +1,30 @@
+name: PROMMX 2311A published read evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.11a-operational-completion]
+    paths: ['.github/workflows/diagnose2311a.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '18003751253'
+          run-id: '52176864308'
+          path: ${{ runner.temp }}/observed
+      - name: Distinguish cancelled requests, backoff, and upstream failures in the prior measurement
+        run: |
+          python3 - <<'PY'
+          import json,pathlib,os,collections
+          file=next((pathlib.Path(os.environ['RUNNER_TEMP'])/'observed').rglob('read-metrics.json'))
+          data=json.loads(file.read_text())
+          assert data['stats']['scope']=='PUBLISHED' and len(data['quotes'])==120
+          print('FEES',collections.Counter((r['status'],r.get('error'),r.get('source')) for r in data['fees']))
+          for i in range(24):
+            print('GROUP',i,[r.get('ms',r.get('reason')) for r in data['quotes'] if r['i']==i],[(r['status'],r.get('error'),r.get('source')) for r in data['fees'] if r['i']==i])
+          PY
