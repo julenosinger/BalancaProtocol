@@ -4,23 +4,29 @@
 
 O código parte de 8eeab8deebdcdbc98313e0864af6bb4fe9e04cf8 na branch feature/prommx-2.3.10-liquidity-swap-optimization. A última referência publicada informada foi 83dd983bc100b6064ded06291a7297933f27a78f. A reprodução do bundle a partir do código de referência confirmou o SHA-256 público da 2.3.10. A 2.3.9 continua em 291a4b11dbf1f0cf8f474b04deb93fc16c4eeb5f. O snapshot público está em [protected.json](protected.json). O procedimento [RECOVERY.md](RECOVERY.md) não exige nenhuma mudança administrativa nos serviços anteriores.
 
-A [compilação independente](https://github.com/julenosinger/BalancaProtocol/actions/runs/52164373140) e a [suíte integrada](https://github.com/julenosinger/BalancaProtocol/actions/runs/52164373139) produziram o mesmo módulo público. O ajuste em bd62734dad7a3ab1699ab17225c005e85dc6678b antecipa a estimativa de venda enquanto o livro externo é conferido. A estimativa não alimenta uma assinatura. O SHA-256 de candidate.mjs é b8644ae76e2c15662512fabe81ce2fd8ed9b483a4e8f3ff8c3eda4758b9b6d24. O do ponto de entrada é 4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3. A construção usa npm ci, Node 24, Foundry v1.11.0 e Solidity 0.8.30. Os arquivos de workflow versionam a sequência exata.
+A [compilação independente](https://github.com/julenosinger/BalancaProtocol/actions/runs/52166827225) e a [suíte integrada de código](https://github.com/julenosinger/BalancaProtocol/actions/runs/52166827240/job/161312399213) produziram o mesmo módulo público. O ajuste em bd62734dad7a3ab1699ab17225c005e85dc6678b antecipa a estimativa de venda enquanto o livro externo é conferido. A estimativa não alimenta uma assinatura. A revisão 3c972dd82b8c3155b9f3e040afbe15910be6c8cf conserva o indicador provisório para vendas enquanto aguarda profundidade externa. Recalcula o valor somente dentro da validade da tarifa e remove os detalhes executáveis durante a espera. O SHA-256 de candidate.mjs é e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0. O do ponto de entrada é 4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3. A construção usa npm ci, Node 24, Foundry v1.11.0 e Solidity 0.8.30. Os arquivos de workflow versionam a sequência exata.
 
 ## Resultados
 
 | Critério | Referência | Suíte integrada |
 |---|---:|---:|
-| Node | 1.299 | 1.344 aprovados, 0 ignorados |
+| Node | 1.299 | 1.345 aprovados, 0 ignorados |
 | Foundry | 147 | 153 V5 e 12 de participação |
 | Exemplos de fuzz | 2.048 | 2.560 |
 | Chamadas de invariantes | 4.096 | 6.144 |
 | Comparação binária das capturas históricas | 60 | 60 idênticas |
 
-A execução ampliada [dos contratos LP](https://github.com/julenosinger/BalancaProtocol/actions/runs/52162286182) usou ainda dois testes de 512 exemplos e uma invariante de 128 × 48 chamadas sem reversão. Não somar como testes distintos dos já listados. A verificação estática passou para 49 arquivos, com análise de tipos de cinco módulos. O replay V4 consultou o bloco 37512000. As comparações históricas não certificam por si sós a nova tela.
+A execução ampliada [dos contratos LP](https://github.com/julenosinger/BalancaProtocol/actions/runs/52162286182) usou ainda dois testes de 512 exemplos e uma invariante de 128 × 48 chamadas sem reversão. Não somar como testes distintos dos já listados. A verificação estática passou para 52 arquivos, com análise de tipos de cinco módulos. O replay V4 consultou o bloco 37512000. As comparações históricas não certificam por si sós a nova tela.
 
 O navegador de teste LP executou cancelamento, duas aprovações exatas, depósito, carência, retirada de 50%, crédito de taxas e Activity em ambiente simulado. As imagens sintéticas são identificadas no pacote. As provas do novo domínio ainda dependem de perfis reais. A validação de leituras e carteiras disponíveis no GitHub não substitui uma assinatura em extensão nem comprova liquidação.
 
 A [baseline reexecutada](https://github.com/julenosinger/BalancaProtocol/actions/runs/52159857377) teve um timeout de 70 segundos no teste histórico markets238 enquanto esperava o indicador de pausa da Testnet. O caso margin237 passou. Houve também uma divergência transitória do preço efetivo entre fontes na etapa seis de fee-proof em uma execução intermediária. O teste protege a validação de recibos e permanece intacto. Uma [execução anterior dos mesmos nove testes](https://github.com/julenosinger/BalancaProtocol/actions/runs/52160981561/job/161293605049) passou integralmente. Os erros de compilação do acumulador de invariantes, tipagem do modelo e ordem do script de revisão foram corrigidos sem remover asserções.
+
+### Verificações de serviços históricos no mesmo commit
+
+O job de código, contratos e comparação de imagens passou. O workflow combinado 52166827240 ficou vermelho devido à etapa de serviços históricos. Na [primeira tentativa](https://github.com/julenosinger/BalancaProtocol/actions/runs/52166827240/job/161313444213), o preview239 retornou Unavailable na Mainnet e fee-proof recebeu HTTP 409 ao conferir o preço efetivo do sexto recibo da Testnet no adaptador MetaMask. Rabby já havia comprovado os oito. Na [segunda tentativa](https://github.com/julenosinger/BalancaProtocol/actions/runs/52166827240/job/161315718599), as duas conferências dos oito recibos passaram, mas o cadastro não retornou os campos exigidos, o preview continuou indisponível e o indicador de cotação do markets238 excedeu 70 segundos. A fixture de margin237 continuou válida.
+
+A [execução separada](https://github.com/julenosinger/BalancaProtocol/actions/runs/52168535863) fixou o checkout em 3c972dd82b8c3155b9f3e040afbe15910be6c8cf e preservou os nove testes, timeouts e asserções. Foram espaçadas consultas de serviços e registrado o status de respostas HTTP do navegador sem modificar os retornos. Passaram 9 de 9 em conjunto. Mesmo nessa passagem ocorreram duas respostas 404 em /api/v5/pilot na 239-preview e três 503 em /api/v5/pool na 237-preview. Os resultados mostram intermitência. Eles não estabelecem a causa de cada recusa nem descartam risco de recorrência. Os dois serviços legados permaneceram sem alteração.
 
 ## Cotações e provas
 

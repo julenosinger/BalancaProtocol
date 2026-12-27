@@ -1,0 +1,158 @@
+{
+  "source": "3c972dd82b8c3155b9f3e040afbe15910be6c8cf",
+  "domain": "https://prommx-2311-preview.julenosinger.workers.dev/",
+  "chain": 99901,
+  "versions": [
+    {
+      "client": "7b2024d34fa1a497e19b299f73f6b0f75e4982e2f5b0ec438729c667a11bf30c",
+      "entry": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3",
+      "name": "prommx-2311-preview",
+      "version": "4cbb3fc7-1da1-491f-9dc6-5a28416d2518",
+      "deployment": "472bf08a-c233-4e96-b186-3076f452a26a",
+      "at": "2026-12-27T19:59:21.046707Z",
+      "enabled": true,
+      "readback": true
+    },
+    {
+      "client": "b8644ae76e2c15662512fabe81ce2fd8ed9b483a4e8f3ff8c3eda4758b9b6d24",
+      "entry": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3",
+      "name": "prommx-2311-preview",
+      "version": "550b041f-9613-406a-8fee-a6785a1c41f7",
+      "deployment": "d1e2711c-fa69-47c3-af52-5f7566ca4408",
+      "at": "2026-12-27T20:14:46.475109Z",
+      "enabled": true,
+      "readback": true
+    },
+    {
+      "client": "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0",
+      "entry": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3",
+      "name": "prommx-2311-preview",
+      "version": "4c0b0d22-788c-4fb5-81e2-794fd547f299",
+      "deployment": "fd0001db-15ba-437a-ac82-11134ed78e51",
+      "at": "2026-12-27T20:47:01.250317Z",
+      "enabled": true,
+      "readback": true
+    }
+  ],
+  "bindings": [
+    "PUBLIC_READ",
+    "EXECUTOR"
+  ],
+  "protectedRefs": {
+    "feature/prommx-2.3.10-liquidity-swap-optimization": "8eeab8deebdcdbc98313e0864af6bb4fe9e04cf8",
+    "feature/prommx-2.3.9-live-mainnet": "291a4b11dbf1f0cf8f474b04deb93fc16c4eeb5f",
+    "main": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc",
+    "83dd983bc100b6064ded06291a7297933f27a78f": "83dd983bc100b6064ded06291a7297933f27a78f"
+  },
+  "unchangedServices": 12,
+  "moduleHashes": [
+    {
+      "name": "prommx-swap",
+      "hash": [
+        [
+          "candidate.mjs",
+          "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1"
+        ],
+        [
+          "index.js",
+          "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4"
+        ]
+      ]
+    },
+    {
+      "name": "prommx-2310-preview",
+      "hash": [
+        [
+          "candidate.mjs",
+          "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe"
+        ],
+        [
+          "index.js",
+          "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6"
+        ]
+      ]
+    },
+    {
+      "name": "prommx-2311-preview",
+      "hash": [
+        [
+          "candidate.mjs",
+          "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0"
+        ],
+        [
+          "index.js",
+          "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3"
+        ]
+      ]
+    }
+  ],
+  "sources": [
+    [
+      52159857377,
+      17996460972,
+      "baseline"
+    ],
+    [
+      52162286182,
+      17996459162,
+      "contract"
+    ],
+    [
+      52162638413,
+      17997001719,
+      "economics"
+    ],
+    [
+      52163786512,
+      17997606966,
+      "activity"
+    ],
+    [
+      52163484427,
+      17997506719,
+      "browser-first"
+    ],
+    [
+      52165389814,
+      17998636931,
+      "browser-intermediate"
+    ],
+    [
+      52166060110,
+      17998637716,
+      "trace"
+    ],
+    [
+      52166688673,
+      17998062956,
+      "ledger"
+    ],
+    [
+      52166827240,
+      17998573887,
+      "lp-synthetic"
+    ],
+    [
+      52166827240,
+      17999240659,
+      "regression"
+    ],
+    [
+      52169239917,
+      17999362798,
+      "browser-final"
+    ],
+    [
+      52169572234,
+      18000286180,
+      "browser-client"
+    ],
+    [
+      52169696981,
+      18000380976,
+      "canonical"
+    ]
+  ],
+  "liquidityManifestActive": false,
+  "transactionsByAgent": 0
+}

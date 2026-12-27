@@ -28,3 +28,21 @@ Na primeira execução, os três recibos foram encontrados e a consulta de tarif
 | [Compra do proprietário](https://elysium.kinetiq.xyz/tx/0xc7d9a1f3a9c2da358f58599b99551adf51579ec2af7918de2b60ac92de558e3b) | 0,059775 USDC | 0,00008347813220248 WHYPE | 751007 / 1107982 | 0,000376254507 |
 
 Nos três casos o preço efetivo foi 0,501 gwei. Os limites de gas registrados não são estimativas de consumo. Nenhum tempo ou hash histórico foi usado para atribuir uma execução financeira à 2.3.11.
+
+## Segunda publicação e diagnóstico
+
+Na revisão bd62734, a [primeira passagem](https://github.com/julenosinger/BalancaProtocol/actions/runs/52165389814) parava no instante em que sumia o marcador de estimativa provisória. Em 120 edições, 99 já estavam completas naquele instante. Em 22 de 24 primeiras edições apareceu um valor numérico, com p50 de 42 ms, p95 de 3.139 ms e p99 de 5.329 ms. Havia apenas 7 cotações completas dentre essas primeiras edições no ponto de interrupção do teste. Houve 14 erros em 43 respostas HTTP de tarifa no ensaio de tempo. As leituras de saldos passaram em 24 de 24 com p95 de 379 ms. O formulário V5 registrou p95 entre 0,5 e 0,6 ms em três larguras. As revisões com adaptadores Rabby e MetaMask duraram 745 e 740 ms e foram canceladas. A consulta de tarifa posterior aos três históricos falhou novamente com HTTP 409.
+
+O [rastreamento por quadro](https://github.com/julenosinger/BalancaProtocol/actions/runs/52166060110) passou a esperar que o campo ainda tivesse a mesma entrada, um preço numérico, o detalhamento do débito e uma tarifa dentro da validade. O limite foi de oito segundos. A leitura voltou a usar os dados públicos reais, com 12 contextos novos e 60 edições. O intervalo de 420 ms entre edições rápidas e o mesmo contexto entre elas favorecem as leituras em memória. Os resultados não representam 60 usuários independentes.
+
+| Métrica | Válidas / total | p50 ms | p95 ms | p99 ms |
+|---|---:|---:|---:|---:|
+| Leitura dos saldos | 12 / 12 | 347 | 750 | 750 |
+| Primeiro valor nas tentativas que completaram | 11 / 12 | 13 | 2179 | 2179 |
+| Primeira cotação com custos | 11 / 12 | 1767 | 2503 | 2503 |
+| Reuso sem nova resposta HTTP durante a edição | 46 / 46 | 1 | 1 | 11 |
+| Cotações com custos | 59 / 60 | 1 | 2179 | 2503 |
+
+Das 15 respostas de tarifa, duas retornaram THROTTLED. Nas nove vendas com estimativa provisória houve uma transição em que o campo continuava preenchido e a tela pedia um valor positivo. O valor definitivo coincidiu com a estimativa nas nove. A hidratação do mercado substituía a estimativa antes da chegada da profundidade. A exceção DEPTH acabava sendo exibida como entrada inválida. Também foi confirmado que a consulta independente de Activity encontrou os três registros únicos e que o serviço no endereço 2.3.11 informou execução, aprovação e executor habilitados.
+
+A revisão 3c972dd corrige essa transição. Uma estimativa antecipada exige uma venda no domínio Mainnet, quadro e tarifa válidos, tamanho válido e estado do mercado compatível. O estado provisório não contém débito de assinatura nem alimenta o construtor da ordem. A nova tela continua exigindo livro, limites e provas. A verificação do navegador após a correção está em [FINAL.md](FINAL.md).

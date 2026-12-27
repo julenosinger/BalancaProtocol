@@ -1,0 +1,189 @@
+name: PROMMX 2311 immutable source and evidence archive
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['.github/workflows/evidence2311.yml','reports/prommx-2311/FINAL.md']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Export public sources, receipts, reports and the exact app build
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/evidence"
+          mkdir -p "$out/reports" "$out/source"
+          git rev-parse HEAD > "$out/commit.txt"
+          git rev-parse 'HEAD^{tree}' > "$out/tree.txt"
+          git archive --format=tar HEAD automation/live2311 automation/v5 automation/participation235 automation/test/gas2311.test.cjs automation/test/pipeline2311.test.cjs automation/test/public-lp2311.test.cjs automation/test/sale2311.test.cjs vault worker/parallel2311.mjs worker/build.cjs index.html | tar -x -C "$out/source"
+          mkdir -p "$out/workflows"
+          cp .github/workflows/*2311.yml "$out/workflows/"
+          git ls-files -s > "$out/git-files.txt"
+          cp -r reports/prommx-2311/. "$out/reports/"
+          node -p 'JSON.stringify({node:process.version,code:"3c972dd82b8c3155b9f3e040afbe15910be6c8cf",suite:"52166827240"})' > "$out/build.json"
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/compiled.mjs"
+          echo "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0  $RUNNER_TEMP/compiled.mjs" | sha256sum -c -
+          echo "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3  worker/parallel2311.mjs" | sha256sum -c -
+          cp "$RUNNER_TEMP/compiled.mjs" "$out/candidate.mjs"
+          cp worker/parallel2311.mjs "$out/index.js"
+          echo "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0  candidate.mjs" > "$out/PUBLIC-MODULES.sha256"
+          echo "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3  index.js" >> "$out/PUBLIC-MODULES.sha256"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17996460972'
+          run-id: '52159857377'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17996459162'
+          run-id: '52162286182'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/contract
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17997001719'
+          run-id: '52162638413'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/economics
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17997606966'
+          run-id: '52163786512'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/activity
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17997506719'
+          run-id: '52163484427'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/browser-first
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17998636931'
+          run-id: '52165389814'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/browser-intermediate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17998637716'
+          run-id: '52166060110'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/trace
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17998062956'
+          run-id: '52166688673'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/ledger
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17998573887'
+          run-id: '52166827240'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/lp-synthetic
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17999240659'
+          run-id: '52166827240'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/regression
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17999362798'
+          run-id: '52169239917'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/browser-final
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '18000286180'
+          run-id: '52169572234'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/browser-client
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '18000380976'
+          run-id: '52169696981'
+          merge-multiple: true
+          path: ${{ runner.temp }}/evidence/canonical
+      - name: Validate exact historical PNGs, synthetic LP images, market and authorization boundaries
+        run: |
+          cd "$RUNNER_TEMP/evidence"
+          sha256sum -c PUBLIC-MODULES.sha256
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          def png(d):
+              return {x.name:x.read_bytes() for x in Path(d).rglob('*.png')}
+          a,b=png('baseline'),png('regression')
+          assert len(a)==len(b)==60 and a==b
+          assert len(png('lp-synthetic'))>=2
+          fixture=json.loads(next(Path('contract').rglob('UNDEPLOYED-FIXTURE.json')).read_text())
+          assert fixture['authorization'] is None and fixture['gasBudget'] is None
+          assert len(fixture['actions'])==4
+          assert json.loads(Path('source/vault/public-lp2311.json').read_text())['active'] is False
+          assert len(json.loads(next(Path('economics').rglob('economics2311.json')).read_text())['comparison']['rows'])==21
+          rows=json.loads(next(Path('activity').rglob('verified.json')).read_text())['results']
+          swaps=[s for s in rows if s.get('hash')]
+          assert len(swaps)==3 and len({x['hash'] for x in swaps})==3
+          assert all(x['found']==1 and x['matched'] and x['stage']=='FINALIZED' and x['links']==1 for x in swaps)
+          form=json.loads(next(Path('browser-first').rglob('live.json')).read_text())
+          assert sorted(f['width'] for f in form)==[390,768,1440]
+          mids=sorted(x['ms'] for f in form for x in f['observed']['data'])
+          assert len(mids)==300
+          print('Bilateral p50/p95/p99 on the V5 controls',mids[149],mids[284],mids[296])
+          sample=json.loads(next(Path('browser-first').rglob('public-quotes.json')).read_text())
+          assert len(sample['quotes'])==120
+          ledger=json.loads(next(Path('ledger').rglob('final-ledger.json')).read_text())
+          assert ledger['chain']==99901 and ledger['included']['nonce']=='6'
+          assert [x['nonce'] for x in ledger['changes']]==[3,4,5]
+          assert ledger['capacity'] is None and all(not x['confirmed'] for x in ledger['changes'])
+          assert sum(int(x['cost']) for x in ledger['changes'])==int(ledger['finalized']['balance']['native'])-int(ledger['included']['native'])
+          for key in ('trace','browser-final'):
+              result=json.loads(next(Path(key).rglob('public-quotes.json')).read_text())
+              assert len(result['quotes'])==60 and len(result['balances'])==12
+              print(key,result['summary'])
+          latest=json.loads(next(Path('canonical').rglob('receipts.json')).read_text())
+          assert latest['matched'] and latest['chain']==99901
+          assert all(x['stage']=='FINALIZED' for x in latest['changes'])
+          assert [x['hash'] for x in latest['changes']]==[x['hash'] for x in ledger['changes']]
+          assert latest['conversion']['action']=='WHYPE.withdraw' and latest['conversion']['stage']=='INCLUDED'
+          assert latest['conversion']['net']=='1346645859000000'
+          page=json.loads(next(Path('browser-client').rglob('live.json')).read_text())
+          assert sorted(x['width'] for x in page)==[390,768,1440]
+          assert sum(len(x['observed']['data']) for x in page)==300
+          print('60 unchanged, synthetic LP separated, 21 comparison rows, unsigned manifest verified')
+          PY
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum --quiet -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2.3.11-FINAL-EVIDENCES
+          path: ${{ runner.temp }}/evidence
+          retention-days: 30
+          if-no-files-found: error
