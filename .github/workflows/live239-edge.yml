@@ -2,7 +2,7 @@ name: PROMMX private 239 verification
 on:
   push:
     branches: [feature/prommx-2.3.9-live-mainnet]
-    paths: ['.github/workflows/live239-edge.yml','automation/live239/*','automation/settlement239/relay.cjs','worker/live239.mjs']
+    paths: ['.github/workflows/live239-edge.yml','automation/live239/build.cjs','automation/live239/engine.cjs','automation/live239/executor.mjs','automation/live239/network.cjs','automation/live239/policy.cjs','automation/live239/acceptance*','automation/live239/release.json','automation/settlement239/relay.cjs','worker/live239.mjs']
 permissions:
   contents: read
 jobs:
