@@ -46,5 +46,11 @@ const origin='https://prommx-2310-preview.julenosinger.workers.dev'
  env.EXECUTOR.fetch=async()=>++n===1?Response.json({error:'STATE_CHANGED'},{status:409}):Response.json({chain:99901,frame:{state:{},feed:{}}})
  a.equal((await get('/intent/fees')).status,200)
  a.equal(n,2)
+ a.equal((await get('/api/intent/status').then(r=>r.json())).execution,false)
+ for(const error of ['WRONG_CHAIN','UNKNOWN','REORG','INVALID_SIGNATURE']){
+  let attempts=0
+  env.EXECUTOR.fetch=async()=>{attempts++;return Response.json({error},{status:409})}
+  a.equal((await get('/intent/fees')).status,409);a.equal(attempts,1)
+ }
  console.log('RETRY2310 PASS read-only, single POST, 429, conflict, recovery')
 })().catch(e=>{console.error(e.message.slice(0,180),e.stack.split('\n').find(l=>l.includes('inspect.cjs')));process.exitCode=1})

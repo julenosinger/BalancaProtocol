@@ -320,7 +320,7 @@ async function perform(ctx,quote,ui,pt=false){
     'Sua assinatura permite a liquidação até expirar ou ser cancelada na rede. As provas vêm depois do consentimento.')
   const ok=await review({actionState:()=>({mode:'direct',label:t('Sign intent','Assinar intenção'),
    clock:t('Economic review','Revisão econômica'),notice:intentNotice}),title:t('Review swap intent','Revisar intenção de swap'),visual:true,valid,
-   expires:Math.min(Date.now()+180000,Number(i.expires)*1000-30000),
+   expires:Math.min(Date.now()+180000,Number(i.expires)*1000-30000,c.canonicalInclusion?c.feeExpiry:Infinity),
    rows:{[t('Network','Rede')]:c.chain,[t('You pay at most','Pagamento máximo')]:label(i.maxIn,i.buy),
     [t('Minimum received','Recebimento mínimo')]:label(i.minOut,!i.buy),WHYPE:E.formatEther(i.size),
     ...details,
@@ -342,6 +342,7 @@ async function perform(ctx,quote,ui,pt=false){
   const intentAction=performance.now()
   await account()
   check(Date.now()+25000<Number(i.expires)*1000,'EXPIRED')
+  if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
   elapsed('intentRequest',intentAction)
   const prompt=performance.now()
   const signature=await ui.handoff(provider,{method:'eth_signTypedData_v4',params:[owner,JSON.stringify(payload)]})
@@ -350,6 +351,7 @@ async function perform(ctx,quote,ui,pt=false){
   const packet={intent:i,signature}
   const [verified]=await Promise.all([verifyNow(c,packet,providers),account()])
   check(verified===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
+  if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
   const row={uid:crypto.randomUUID(),startBlock:s.block,intent:i,consent:Date.now()-Math.round(performance.now()-consent),stage:'AUTHORIZED',at:Date.now(),id:digest}
   save(row)
   const delivery=performance.now()

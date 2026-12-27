@@ -12,9 +12,8 @@ async function readFees(env){
  const first=await read()
  if(first.status!==409)return first
  const issue=await first.json().catch(()=>null)
- // Refuse identity, integrity, limit and rate errors immediately.
- if(/IDENTITY|DIVERG|MISMATCH|THROTTLE|LIMIT|BUSY|CAP|DISABLED|SIGNATURE|INVALID/.test(String(issue?.error||'')))
-  return Response.json({error:issue.error},{status:409})
+ const retry=['STATE_CHANGED','STALE_READING','MARKET_CONTEXT_UNAVAILABLE','MARKET_TIMEOUT','RPC_TIMEOUT','SOURCE_TIMEOUT','CANDLE_UNAVAILABLE']
+ if(!retry.includes(issue?.error))return Response.json({error:issue?.error||'UNAVAILABLE'},{status:409})
  await new Promise(resolve=>setTimeout(resolve,175))
  return read()
 }
@@ -83,8 +82,14 @@ export default {
   if(u.pathname==='/api/intent/status')
    {
     const f=await readFees(env)
-    await f.body?.cancel()
-    return Response.json({phase:'2.3.10',chains:[99901],execution:f.ok,approval:f.ok,relayer:f.ok,deployments:['0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633']},{headers})
+    const v=await f.json().catch(()=>null),now=Date.now()
+    const ready=!!(f.ok&&v?.chain===99901&&v.router==='0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633'&&
+     v.frame?.market==='0xC80648b76312C2F0D8867811e0a4488F6CA001F6'&&v.frame.chain===99901&&v.frame.plan==='0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68'&&
+     Number.isSafeInteger(v.at)&&Number.isSafeInteger(v.until)&&v.at<=now+1500&&v.until>now+500&&
+     v.until<=v.at+12000&&v.frame.until>=v.until&&v.frame.at<=v.at&&
+     Array.isArray(v.executorFees)&&v.executorFees.length===2&&v.executorFees.every((s,k)=>
+      typeof s==='string'&&/^[1-9][0-9]{0,20}$/.test(s)&&BigInt(s)<=[800000000000000n,80000n][k]))
+    return Response.json({phase:'2.3.10',chains:[99901],execution:ready,approval:ready,relayer:ready,deployments:['0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633']},{headers})
    }
   if(u.pathname.startsWith('/api/')){
    if(!reads.has(u.pathname)||u.search.length>768)return new Response(null,{status:404})

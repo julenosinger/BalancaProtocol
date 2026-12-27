@@ -22,6 +22,7 @@ function pricing(c){
      typeof v==='string'&&/^[1-9][0-9]{0,20}$/.test(v)&&BigInt(v)<=BigInt(c.executorFeeCaps[k])))throw Error('FEE_POLICY')
   const frame=require('../automation/live239/execution-price.cjs').validate(r.frame,Date.now())
   if(r.until>frame.until||r.at<frame.at)throw Error('V5_FRAME')
+  if(r.until<=Date.now()+500)throw Error('QUOTE_STALE')
   lastFee={frame,gasEstimateWei:feeView.estimates(r.gasEstimateWei),executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
   return lastFee
  }).finally(()=>{inflight=null})
@@ -52,7 +53,7 @@ function display(x,input,buy,redraw,pt=false){
   sample.redraw=redraw
   if(!sample.queued){
    sample.queued=true
-   pricing(c).then(()=>{if(quoteClock===sample){sample.queued=false;sample.redraw()}}).catch(e=>{
+   pricing(c).then(()=>{if(quoteClock===sample){sample.queued=false;if(!schedule(c))sample.failed='STALE';sample.redraw()}}).catch(e=>{
     if(quoteClock===sample){
      history.record({priceFailure:performance.now()-sample.start})
      sample.failed=/^QUOTE_(BUSY|TIMEOUT|STALE|INCONSISTENT|NO_MARKET)$/.test(e?.message)?e.message.slice(6):'UNAVAILABLE'
