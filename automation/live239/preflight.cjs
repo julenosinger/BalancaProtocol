@@ -19,6 +19,18 @@ async function main(){
   const usdCode=E.keccak256(await rpc.getCode(p.tokens[1],h))
   const gasPrice=BigInt(await raw('eth_gasPrice',[]))
   const from='0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d'
+  const txHash='0x00513538cd80900d0639c38d0d03bfdd4b83ae63fa187d9e4b217a6b3f95a54b'
+  const r=await rpc.getTransactionReceipt(txHash),t=await rpc.getTransaction(txHash)
+  assert.equal(t.chainId,99901n)
+  assert.equal(r.status,1)
+  const canonical=await rpc.getBlock(r.blockNumber)
+  assert.equal(canonical.hash,r.blockHash)
+  assert.equal(canonical.transactions[r.index],txHash)
+  const moves=r.logs.filter(l=>l.address===p.tokens[1]&&!l.removed).map(l=>erc.parseLog(l)).filter(l=>l?.name==='Transfer'&&l.args.to===from)
+  const amount=moves.reduce((sum,l)=>sum+l.args.value,0n)
+  const fin=await rpc.getBlock('finalized')
+  out('CREDIT239',{txHash,usdc:p.tokens[1],amount,to:from,number:r.blockNumber,block:r.blockHash,finalized:fin.number,final:fin.number>=r.blockNumber,gas:r.fee,source:t.from})
+  assert(amount>0n)
   const addresses=[from,...["0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66","0x6903eB5d8796f60554f8AD9cfD64C920F6230C57","0x003337e5FC6E292518Fe382F549ea3233e5Cc98a"]]
   const accounts=[]
   for(const owner of addresses){
