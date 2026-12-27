@@ -127,8 +127,45 @@ async function route(opts){
 function activity(box,c,owner,pt,ui,isCurrent,refresh){
  const profile=available(c.chain)
  if(!profile)return
- const {key,cancel,track,pending}=require('./intent239-ui.cjs')
- for(const x of JSON.parse(localStorage.getItem(key(profile,owner))||'[]')){
+ const {key,cancel,track,pending,finalReceipt}=require('./intent239-ui.cjs')
+ const local=JSON.parse(localStorage.getItem(key(profile,owner))||'[]')
+ // Remote results supply only candidate tx hashes. Rebuild every displayed
+ // entry on two finalized canonical chains, including in a fresh browser.
+ if(owner&&E.isAddress(owner)){
+  const dest=E.getAddress(owner)
+  const seen=new Set(local.map(x=>x.id).filter(Boolean))
+  const scan=async()=>{
+   const rows=await transport(profile,'/intent/activity/'+dest)
+   if(!isCurrent()||!Array.isArray(rows))return
+   const sources=profile.rpc.map(url=>reader(url,profile))
+   try{
+    for(const hint of rows.slice(-50).reverse()){
+     if(!isCurrent()||!box.isConnected)return
+     if(!E.isHexString(hint.hash,32)||seen.has(hint.id))continue
+     const entry=await finalReceipt(profile,sources,hint.hash)
+     if(!entry||!isCurrent()||entry.t.to!==profile.router||entry.r.status!==1||entry.t.value!==0n)continue
+     const {iface,predict,erc}=require('./intent239.cjs')
+     const logs=entry.r.logs.filter(l=>l.address===profile.router&&!l.removed).map(l=>iface.parseLog(l)).filter(l=>l?.name==='Settled')
+     if(logs.length!==1)continue
+     const e=logs[0].args
+     if(e.owner!==dest||e.executor!==entry.r.from||e.authorization!==hint.id||e.trader!==predict(profile.router,profile.implementation,dest))continue
+     const delta=token=>entry.r.logs.filter(l=>l.address===token&&!l.removed).map(l=>erc.parseLog(l)).filter(l=>l?.name==='Transfer')
+      .reduce((n,{args:a})=>n+(a.to===dest?a.value:0n)-(a.from===dest?a.value:0n),0n)
+     const changes=profile.tokens.map(delta),buy=changes[1]<0n
+     if(changes[+buy]!==-e.spent||changes[+!buy]!==e.received)continue
+     if(!isCurrent()||!box.isConnected||box.querySelector('a[href$="'+hint.hash+'"]'))continue
+     const a=document.createElement('a'),d=document.createElement('div')
+     d.textContent='Swap · '+(pt?'Finalizado':'Finalized')+' · '+E.formatUnits(e.spent,buy?6:18)+(buy?' USDC → ':' WHYPE → ')+
+      E.formatUnits(e.received,buy?18:6)+(buy?' WHYPE · ':' USDC · ')
+     a.href='https://elysium.kinetiq.xyz/tx/'+hint.hash
+     a.textContent=hint.hash.slice(0,10)+' ↗';a.rel='noopener noreferrer';a.target='_blank'
+     d.append(a);box.append(d);seen.add(e.authorization)
+    }
+   }finally{sources.forEach(p=>p.destroy())}
+  }
+  scan().catch(()=>{})
+ }
+ for(const x of local){
   if(x.intent?.owner!==owner||x.intent.market!==profile.amm)continue
   const line=document.createElement('div')
   line.textContent=[new Date(x.at).toISOString(),x.id?'Swap':pt?'Aprovação':'Approval',x.stage,x.paid,x.received].filter(Boolean).join(' · ')
