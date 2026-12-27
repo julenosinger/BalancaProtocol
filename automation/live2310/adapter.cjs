@@ -10,6 +10,12 @@ const out='adapter2310'
 fs.mkdirSync(out,{recursive:true})
 async function test(browser,id,width){
  const page=await browser.newPage({viewport:{width,height:900}})
+ page.on('response',async r=>{
+   if(r.url().endsWith('/intent/fees')){
+    const value=await r.json().catch(()=>({}))
+    console.log('OFFER2310',width,r.status(),value.error||'-',value.until?value.until-Date.now():'-')
+   }
+  })
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message.slice(0,140)))
  await page.addInitScript(({id,sell})=>{
@@ -32,8 +38,10 @@ async function test(browser,id,width){
  try{
   await page.goto(site+'/',{waitUntil:'domcontentloaded'})
   await page.waitForSelector('#deskAmount:visible')
+  const connectedAt=Date.now()
   await page.click('#connect')
   await page.waitForFunction(a=>document.getElementById('address').textContent===a,sell)
+  console.log('WALLET_SCOPE2310',id,Date.now()-connectedAt)
   await page.click('#deskDownArrow')
   await page.fill('#deskAmount','0.100000')
   await page.waitForFunction(()=>document.querySelector('#deskCosts').textContent.includes('Est. total debit'))
@@ -88,7 +96,7 @@ async function test(browser,id,width){
   a.deepEqual(errors,[])
   console.log('ADAPTER2310 scoped',id,'reconnected')
  }catch(e){
-  await page.screenshot({path:out+'/'+id+'-problem.png'}).catch(()=>{});console.log('ADAPTER2310 failed',id,e.message.slice(0,180),errors,await page.evaluate(()=>['address','txHeading','txBadge','txReview','deskCosts','deskReview','v4Message','lpBlock','lpNotice','capitalHint','walletState'].map(i=>document.getElementById(i)?.textContent.slice(0,160)).concat([document.querySelector('#txReview [role=status]')?.textContent?.slice(0,180)])))
+  await page.screenshot({path:out+'/'+id+'-problem.png'}).catch(()=>{});console.log('ADAPTER2310 failed',id,e.message.slice(0,180),errors,await page.evaluate(()=>['address','liveQuoteStatus','txHeading','txBadge','txReview','deskCosts','deskReview','v4Message','lpBlock','lpNotice','capitalHint','walletState'].map(i=>document.getElementById(i)?.textContent.slice(0,160)).concat([document.querySelector('#txReview [role=status]')?.textContent?.slice(0,180)])))
   throw e
  }finally{
   const attempted=await page.evaluate(()=>window.attempted||[]);await page.close()

@@ -50,6 +50,16 @@ async function run(){
   await page.goto(c.origin+'/?v5=99901#mainnet/activity',{waitUntil:'domcontentloaded'})
   const code=await build({plugins:[{name:'site',setup(app){app.onLoad({filter:/live239[/\\]release\.json$/},()=>({contents:JSON.stringify(c),loader:'json'}))}}],stdin:{resolveDir:process.cwd(),contents:"window.historyProbe239=require('./vault/intent-route239.cjs').activity"},define:{PROMMX_LIVE239:'true'},platform:'browser',format:'iife',bundle:true,write:false,minify:true})
   await page.evaluate(code.outputFiles[0].text)
+  const holder='0x24a6a82A5018ac9dBc67B4fa0E60D6591bE8E749',sample='0xc7d9a1f3a9c2da358f58599b99551adf51579ec2af7918de2b60ac92de558e3b'
+  const sampleId=await page.evaluate(async({holder,sample})=>{
+    const reply=await fetch('/intent/activity/'+holder,{cache:'no-store'})
+    if(!reply.ok)throw Error('history status '+reply.status)
+    const matches=(await reply.json()).filter(x=>x.hash===sample)
+    if(matches.length!==1)throw Error('reference history count '+matches.length)
+    return matches[0].id
+  },{holder,sample})
+  assert.match(sampleId,/^0x[0-9a-f]{64}$/)
+  expected.push([holder,sampleId,sample])
   for(const [owner,id,hash] of expected){
    const report=await page.evaluate(async({owner,id,hash})=>{
     const get=async p=>{const r=await fetch(p,{cache:'no-store'});if(!r.ok)throw Error('missing');return r.json()}
@@ -68,6 +78,9 @@ async function run(){
    assert.equal(report.found,1)
    assert(report.matched&&report.stage==='FINALIZED'&&report.links===1&&report.href==='https://elysium.kinetiq.xyz/tx/'+hash)
    assert.match(report.text,/Finalized/);assert.match(report.text,/Pool fee/);assert.match(report.text,/Executor gas/)
+   if(hash===sample){
+    for(const value of ['0.059775 USDC','0.00008347813220248 WHYPE','0.000006 USDC','0.0539 USDC','0.000376254507 HYPE'])assert(report.text.includes(value))
+   }
    results.push(report)
   }
   const status=await page.evaluate(async()=>{

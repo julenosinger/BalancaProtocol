@@ -12,6 +12,12 @@ async function run(){
  try{
   for(const width of [1440,768,390]){
    const page=await browser.newPage({viewport:{width,height:width===390?864:1000},locale:'pt-BR',colorScheme:'dark'})
+   page.on('response',async r=>{
+   if(r.url().endsWith('/intent/fees')){
+    const value=await r.json().catch(()=>({}))
+    console.log('OFFER2310',width,r.status(),value.error||'-',value.until?value.until-Date.now():'-')
+   }
+  })
    const errors=[]
    page.setDefaultTimeout(30000)
    page.on('pageerror',e=>errors.push(e.message.slice(0,148)))
@@ -20,7 +26,7 @@ async function run(){
     await page.waitForSelector('#deskAmount:visible')
     assert.equal(await page.getAttribute('html','lang'),'en')
     const flags=await page.evaluate(async()=>Promise.all(['/api/intent/status','/intent/fees'].map(async path=>{const r=await fetch(path,{cache:'no-store'});return r.json()})))
-    console.log('FLAGS2310',width,flags[0].phase,flags[0].execution,flags[1].chain,flags[1].gasEstimateWei)
+    console.log('FLAGS2310',width,flags[0].phase,flags[0].execution,flags[1].chain,flags[1].gasEstimateWei,flags[1].error)
     assert.equal(flags[0].phase,'2.3.10')
     assert(flags[0].execution&&flags[0].approval&&flags[0].relayer)
     assert.equal(flags[1].chain,99901)
@@ -96,6 +102,13 @@ async function run(){
     throw e
    }finally{await page.close()}
   }
+  const direct=await browser.newPage({viewport:{width:390,height:864}})
+  await direct.goto(origin+'/?v5=99901#mainnet/liquidity',{waitUntil:'domcontentloaded'})
+  await direct.click('#lpAdd')
+  await direct.waitForSelector('#capitalPair:visible')
+  assert.equal(await direct.inputValue('#netSelect'),'mainnet')
+  console.log('LINK2310',direct.url())
+  await direct.close()
   fs.writeFileSync(out+'/live.json',JSON.stringify(results,null,2))
  }finally{await browser.close()}
 }

@@ -8,9 +8,16 @@ async function run(){
  try{
   for(const width of [1440,390,768,1440,390,768]){
    const page=await browser.newPage({viewport:{width,height:920}})
+   page.on('response',async r=>{
+   if(r.url().endsWith('/intent/fees')){
+    const value=await r.json().catch(()=>({}))
+    console.log('OFFER2310',width,r.status(),value.error||'-',value.until?value.until-Date.now():'-')
+   }
+  })
    await page.goto(c.origin+'/',{waitUntil:'domcontentloaded'})
    await page.waitForSelector('#deskAmount:visible')
    for(const n of ['0.002','0.001','0.0015']){
+    const requestCount=await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.endsWith('/intent/fees')).length)
     const result=await page.evaluate(async amount=>{
      const input=document.querySelector('#deskAmount'),read=()=>document.querySelector('#deskReceive').textContent.trim()
      const before=read(),start=performance.now()
@@ -22,9 +29,10 @@ async function run(){
       if(x!==before&&/^\d/.test(x)&&Number.parseFloat(x.replace(',','.'))>0)
        return {ok:true,ms:Math.round(performance.now()-start),display:x.slice(0,44)}
      }
-     return {ok:false,ms:Math.round(performance.now()-start),reason:read().slice(0,74)}
+     return {ok:false,ms:Math.round(performance.now()-start),reason:document.getElementById('liveQuoteStatus').textContent.slice(0,100)}
     },n)
-    console.log('LIVE_QUOTE2310',JSON.stringify({width,cold:n==='0.002',n,...result}))
+    const finishCount=await page.evaluate(()=>performance.getEntriesByType('resource').filter(r=>r.name.endsWith('/intent/fees')).length)
+    console.log('LIVE_QUOTE2310',JSON.stringify({width,cold:n==='0.002',finishedReads:finishCount-requestCount,n,...result}))
     await page.waitForTimeout(420)
    }
    const z=await page.evaluate(async({tokens,rpc,owner})=>{
