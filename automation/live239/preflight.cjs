@@ -47,7 +47,7 @@ async function main(){
   const j=await r.json()
   if(name==='quorum')out('QUORUM239',{ok:r.ok,mode:j.mode,ready:j.ready,market:j.marketPolicy})
   if(name==='margin')out('MARGIN239',{ok:r.ok,free:j.free,used:j.used,account:j.account,agree:j.agree,keys:Object.keys(j).slice(0,25)})
-  if(name==='live')out('LIVE239',{ok:r.ok,keys:Object.keys(j),ref:j.reference,controls:j.controls,book:Object.keys(j.tape||{})})
+  if(name==='live')out('LIVE239',{ok:r.ok,keys:Object.keys(j),ref:j.reference,t:j.tape?.context,ext:j.tape?.external,bid:j.tape?.book?.bids[0],ask:j.tape?.book?.asks[0],planHash:j.planHash,errors:j.tape?.errors})
  }
  await Promise.all(['quorum','margin','live'].map(read))
 }

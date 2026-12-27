@@ -1,0 +1,54 @@
+name: PROMMX live 239 release regressions
+on:
+  push:
+    branches: [feature/prommx-2.3.9-live-mainnet]
+    paths: ['.github/workflows/live239-regression.yml','automation/live239/*.cjs','automation/settlement239/relay.cjs','vault/*239*.cjs','worker/live239.mjs']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        network: [mainnet]
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+          node --test automation/test/settlement239.test.cjs automation/activation239/latency.test.cjs
+          cd automation/v5
+          forge build --use 0.8.30 src/IntentSettlement239.sol test/Atomic.t.sol test/Arb239.sol test/ContractWallet239.t.sol > "$RUNNER_TEMP/build.log"
+      - run: |
+          set -euo pipefail
+          for network in ${{ matrix.network }}; do
+            chain=99801
+            if [ "$network" = mainnet ]; then chain=99901; fi
+            anvil --help | grep -i -A1 -E "timestamp|slots-in-an-epoch" || true
+            anvil --allow-equal-timestamps --silent --port 18691 --chain-id "$chain" &
+            anvil_pid=$!
+            trap 'kill "$anvil_pid" || true' EXIT
+            sleep 1
+            timeout 180 node automation/test/lab239.cjs "$network"
+            kill "$anvil_pid"
+            wait "$anvil_pid" || true
+            anvil --allow-equal-timestamps --silent --port 18691 --chain-id "$chain" &
+            anvil_pid=$!
+            sleep 1
+            timeout 310 node automation/test/intent239.browser.cjs "$network"
+            kill "$anvil_pid"
+            wait "$anvil_pid" || true
+            trap - EXIT
+          done

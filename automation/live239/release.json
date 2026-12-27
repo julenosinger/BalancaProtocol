@@ -1,0 +1,41 @@
+{
+  "chain": 99901,
+  "origin": "https://prommx-swap.julenosinger.workers.dev",
+  "rpc": [
+    "https://elysium-rpc.publicnode.com",
+    "https://rpc.elysium.kinetiq.xyz"
+  ],
+  "planHash": "0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68",
+  "router": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+  "implementation": "0x363E6ca5e9df57E9CD34F8A28BB2E60DB59A2797",
+  "codeHash": "0x3b4951e65030bcef28a76ca7064bfc37cb5d1252ca320b3c3fe4755708a4d524",
+  "implementationHash": "0x4cdc654fe92ebc6a999965b93031c0e9bf813c44be2932e09c30025b823e17c8",
+  "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+  "mandate": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+  "proofs": "0x80f295C45c05010b5AB7756827F47CFFd01e8743",
+  "expected": {
+    "amm": "0x033afaa6ac67e33d651b58e56bdc8853c4c4ab6fe2bde36b6ae3cbc6f215e875",
+    "mandate": "0x8a34e24aed274d4ded47ec05acdde69089150cb64db74b8fde430b1422964f83",
+    "proofs": "0x843bccb3c136416b9df9c3680e5592d6c8b48c5aab626d4027c5a61679ca04c8"
+  },
+  "tokens": [
+    "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+    "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+  ],
+  "executor": "0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66",
+  "maxSize": "5000000000000000",
+  "gasCap": "1200000",
+  "gasPriceCap": "600000000",
+  "approvalGasCap": "100000",
+  "approvalPriceCap": "600000000",
+  "slippageBps": 50,
+  "executorFeeCaps": [
+    "800000000000000",
+    "80000"
+  ],
+  "source": "https://prommx-237-preview.julenosinger.workers.dev",
+  "tokensHash": [
+    "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+    "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+  ]
+}
