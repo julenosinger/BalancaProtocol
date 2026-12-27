@@ -37,7 +37,7 @@ function integrate(source){
     ensure(view?.chain===c.chain&&view.atomic,t('Waiting for verified market data.','Aguardando dados verificados do mercado.'))
     started=true
     await require('./intent-route239.cjs').route({
-     reviewStart,chain:c.chain,view,order:input(),owner:account,provider,valid,ui:TxReview,pt,
+     reviewStart,chain:c.chain,view,latest:()=>context().view,order:input(),owner:account,provider,valid,ui:TxReview,pt,
      notify:message=>put(target,message),refresh:async row=>{if(!valid())return;lastPoll=0;invalidate();if(row?.id)funds.reset();else funds.edited();await after();history()}
     })
     return
@@ -60,11 +60,13 @@ async function compile(){
   target:'es2022',define:{PROMMX_PARALLEL2311:JSON.stringify(process.env.PROMMX_PARALLEL2311==='99901'),PROMMX_LIVE239:JSON.stringify(process.env.PROMMX_LIVE239==='99901')},minify:true,legalComments:'inline',outfile:path.join(__dirname,'forge-reader.js'),
   plugins:[{name:'settlement239',setup(app){
    const current=process.env.PROMMX_PARALLEL2311==='99901'
+   const isolated=process.env.PROMMX_PARALLEL2311A==='99901'
+   if(isolated&&(!current||process.env.PROMMX_LIVE239!=='99901'))throw Error('Missing 2311A build scope')
    if(current||process.env.PROMMX_PARALLEL2310==='99901'){
     app.onLoad({filter:/[/\\]live239[/\\]release\.json$/},args=>{
      const v=JSON.parse(fs.readFileSync(args.path,'utf8'))
      if(v.chain!==99901||v.origin!=='https://prommx-swap.julenosinger.workers.dev')throw Error('Unexpected release')
-     return {contents:JSON.stringify({...v,origin:current?'https://prommx-2311-preview.julenosinger.workers.dev':'https://prommx-2310-preview.julenosinger.workers.dev',gasCap:'1420000',gasPriceCap:'507000000'}),loader:'json'}
+     return {contents:JSON.stringify({...v,origin:isolated?'https://prommx-2311a-preview.julenosinger.workers.dev':current?'https://prommx-2311-preview.julenosinger.workers.dev':'https://prommx-2310-preview.julenosinger.workers.dev',gasCap:'1420000',gasPriceCap:'507000000'}),loader:'json'}
     })
    }
    app.onLoad({filter:/[/\\]forge-ui\.cjs$/},args=>({

@@ -6,7 +6,22 @@ const feeView=require('./fees2310.cjs')
 const live=typeof PROMMX_LIVE239!=='undefined'&&PROMMX_LIVE239
 const releases=Object.freeze(live?{99901:Object.freeze({...require('../automation/live239/release.json'),canonicalInclusion:true})}:{})
 const parallel=typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311
-let lastFee,inflight,blockedUntil=0
+const stable=live&&releases[99901].origin==='https://prommx-2311a-preview.julenosinger.workers.dev'
+let lastFee,inflight,blockedUntil=0,controller,generation=0,failures=0
+function detach(drop=false){
+ // A frame is anonymous. Amount changes invalidate callbacks, never a POST.
+ quoteClock=null
+ warm=null
+ if(!drop)return
+ generation++
+ controller?.abort()
+ inflight=null
+ lastFee=null
+}
+function nextRead(){return Math.max(0,blockedUntil-performance.now())}
+function phase(state){
+ if(stable&&typeof window!=='undefined')window.dispatchEvent(new CustomEvent('prommx-phase',{detail:state}))
+}
 const early=parallel?globalThis.prommxEarly2311:null
 if(early)delete globalThis.prommxEarly2311
 let usedEarly=false
@@ -14,13 +29,16 @@ function schedule(c){
  if(!c||globalThis.location?.origin!==c.origin)return null
  return lastFee?.until>Date.now()+500?lastFee:null
 }
-function pricing(c){
- const fresh=schedule(c)
+function pricing(c,renew=false){
+ const fresh=!renew&&schedule(c)
  if(fresh)return Promise.resolve(fresh)
  if(inflight)return inflight
  if(globalThis.location?.origin!==c.origin)return Promise.reject(Error('ORIGIN'))
  if(performance.now()<blockedUntil)return Promise.reject(Error('QUOTE_BUSY'))
- inflight=transport(c,'/intent/fees').then(r=>{
+ const index=generation
+ controller=new AbortController()
+ inflight=transport(c,'/intent/fees',undefined,controller.signal).then(r=>{
+  if(index!==generation)throw Error('OBSOLETE')
   if(!r||r.chain!==c.chain||r.router!==c.router||r.at>Date.now()+1500||!Number.isSafeInteger(r.at)||
      !Number.isSafeInteger(r.until)||r.until>r.at+12000||r.until<=Date.now()||
      !Array.isArray(r.executorFees)||r.executorFees.length!==2||!r.executorFees.every((v,k)=>
@@ -28,12 +46,21 @@ function pricing(c){
   const frame=require('../automation/live239/execution-price.cjs').validate(r.frame,Date.now())
   if(r.until>frame.until||r.at<frame.at)throw Error('V5_FRAME')
   if(r.until<=Date.now()+500)throw Error('QUOTE_STALE')
-  lastFee={frame,gasEstimateWei:feeView.estimates(r.gasEstimateWei),executorFees:Object.freeze([...r.executorFees]),until:r.until,feeExpiry:r.at+300000}
+  if(stable){
+   if(lastFee&&(frame.height<lastFee.frame.height||r.at<lastFee.frame.at))throw Error('QUOTE_STALE')
+   if(r.until<=Date.now()+500||Number(frame.feed.time)*1000+15000<=Date.now()+500)throw Error('QUOTE_STALE')
+   failures=0
+  }
+  lastFee={frame,gasEstimateWei:feeView.estimates(r.gasEstimateWei),executorFees:Object.freeze([...r.executorFees]),until:stable?Math.min(r.until,Number(frame.feed.time)*1000+15000):r.until,feeExpiry:r.at+300000}
   return lastFee
  }).catch(error=>{
-  if(['QUOTE_BUSY','QUOTE_THROTTLED'].includes(error?.message))blockedUntil=performance.now()+2200
+  if(index!==generation)throw error
+  if(stable){
+   const floor=['QUOTE_BUSY','QUOTE_THROTTLED'].includes(error.message)?2200:900
+   blockedUntil=performance.now()+Math.max(error.retryMs||0,Math.min(30000,floor*2**Math.min(5,failures++)))+Math.random()*250
+  }else if(['QUOTE_BUSY','QUOTE_THROTTLED'].includes(error?.message))blockedUntil=performance.now()+2200
   throw error
- }).finally(()=>{inflight=null})
+ }).finally(()=>{if(index===generation)inflight=null})
  return inflight
 }
 function anticipate(chain){
@@ -155,16 +182,19 @@ function diagnostic({chain,view,order,owner,valid,ui,pt}){
  ui.finish(notice)
  return {stage:'DISABLED'}
 }
-async function transport(c,url,body){
+async function transport(c,url,body,signal){
  const pre=early&&!usedEarly&&!body&&url==='/intent/fees'
  if(pre)usedEarly=true
  const initial=pre?await early.start:null
  const result=initial&&initial.url===c.origin+url&&(!initial.ok||Number(initial.headers.get('X-Quote-Until'))>Date.now()+500)?initial:await fetch((c.relayOrigin||c.origin)+url,{method:body?'POST':'GET',redirect:'error',credentials:'omit',cache:'no-store',
-  signal:AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
+  signal:signal?AbortSignal.any([signal,AbortSignal.timeout(stable?7500:15000)]):AbortSignal.timeout(15000),...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
  if(result.status===404&&!body)return null
  if(!result.ok&&url==='/intent/fees'&&!body){
   const reason=await result.json().catch(()=>null)
-  throw Error('QUOTE_'+String(reason?.error||'UNAVAILABLE'))
+  const code=reason?.error||(result.status===429?'THROTTLED':result.status===409?'BUSY':'UNAVAILABLE')
+  const retry=result.headers.get('retry-after')||'0'
+  const ms=/^[0-9]+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now()
+  throw Object.assign(Error('QUOTE_'+String(code)),{retryMs:Number.isFinite(ms)?Math.max(0,ms):0})
  }
  if(!result.ok)throw Error('RELAY_'+result.status)
  return result.json()
@@ -209,27 +239,39 @@ async function route(opts){
  const ctx=connect(opts,priced)
  if(warm?.c===c)ctx.warm={...warm,c:priced}
  warm=null
+ if(stable)ctx.phase=phase
  if(parallel)ctx.recheck=async intent=>{
   const active=await pricing(c),k=+intent.buy
   const pool=require('../automation/live239/execution-price.cjs').quote(active.frame,intent.buy,BigInt(intent.size))
+  if(stable){
+   const current=opts.latest?.()||opts.view
+   const book=require('./live-model.cjs').indicative(current,BigInt(intent.size),intent.buy)
+   if(!current?.atomic||current.chain!==c.chain||current.market?.address!==c.amm||current.market.paused!==false||
+    current.market.fee!==10n||require('./depth237a.cjs').stale(current)||!book?.fee||
+    (!intent.buy&&(pool.value*10000n<book.value*9950n||pool.fee*10000n>book.fee*10050n+9999n))||
+    active.until<=Date.now()+500)throw Error('QUOTE_STALE')
+  }
   if(!opts.valid()||active.executorFees[k]!==String(intent.executorFee)||pool.fee>BigInt(intent.maxPoolFee)||
      (intent.buy?pool.value+BigInt(intent.executorFee)>BigInt(intent.maxIn):pool.value<BigInt(intent.minOut)))
    throw Error(opts.pt?'A cotação mudou. Revise os limites.':'Quote changed. Review the limits again.')
+  return active.until
  }
  ctx.metrics=history
  ctx.reviewStart=reviewStart
  try{
+  phase('Reviewing')
   const run=()=>client.perform(ctx,client.estimate(priced,opts.order,opts.view),opts.ui,opts.pt)
   const result=await navigator.locks.request(ctx.k,{ifAvailable:true},l=>{
    if(!l)throw Error('BUSY')
    return run()
   })
   if(result){
+   if(result.id)phase(({INCLUDED:'Included',FINALIZED:'Finalized',REVERTED:'Reverted',ATTEMPT_REVERTED:'Reverted',PENDING:'Submitted'})[result.stage]||'')
    const message=[result.stage,result.reason,result.hash||result.id].filter(Boolean).join(' · ')
    if(document.getElementById('txReview').open)opts.ui.finish(message,result.stage!=='FINALIZED')
    opts.notify(message)
   }
- }finally{ctx.providers.forEach(p=>p.destroy())}
+ }finally{phase('');ctx.providers.forEach(p=>p.destroy())}
 }
 const watches=new Map()
 function watch(id,run){
@@ -377,4 +419,4 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
   box.append(line)
  }
 }
-module.exports={anticipate,display,firstSale,available,diagnostic,route,activity,prepare,history}
+module.exports={stable,detach,pricing,schedule,nextRead,anticipate,display,firstSale,available,diagnostic,route,activity,prepare,history}

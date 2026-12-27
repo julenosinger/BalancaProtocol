@@ -266,7 +266,9 @@ function mount({context,manifest,after,lock,update,refreshDepth}){
   funds.sync()
   const join=inflight?.valid()&&!inflight.review
   for(const id of ['forgeQuote','approveSwap','sendSwap','deskReview']){
-   $(id).disabled=(busy&&!join)||updating
+   const locked=(busy&&!join)||updating
+   if(id==='deskReview'&&$(id).dataset)$(id).dataset.walletBusy=locked?'1':'0'
+   $(id).disabled=locked||$(id).dataset?.quoteGuard==='1'
   }
   if(!active())return
   const {view,verified}=context(),x=view?.key===network.key?view:null

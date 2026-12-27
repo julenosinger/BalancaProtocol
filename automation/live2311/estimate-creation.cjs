@@ -126,8 +126,9 @@ async function sequence(p,provider){
   }catch(e){out.status=reason(e)}
   return out
 }
-async function measure(chain,make=reader,simulate=false){
-  const p=ceremony(fixture(chain))
+async function measure(chain,make=reader,simulate=false,revised=false){
+  const planner=revised?require('./ceremony2311a.cjs'):{ceremony,fixture}
+  const p=planner.ceremony(planner.fixture(chain))
   const providers=await Promise.all(sources[chain].map(async url=>{
     const call=make(url)
     return {host:new URL(url).hostname,call,...await inspect(chain,call,p.profile.market)}
@@ -152,9 +153,9 @@ async function measure(chain,make=reader,simulate=false){
 }
 async function main(){
   const simulate=process.argv.includes('--simulate-sequence')
-  const results=await Promise.all([99901,99801].map(chain=>measure(chain,reader,simulate)))
+  const results=await Promise.all([99901,99801].map(chain=>measure(chain,reader,simulate,process.argv.includes('--2311a'))))
   const report={status:'SYNTHETIC_CREATION_ESTIMATES_ONLY',authorization:null,budget:null,
-    prerequisites:['Rebuild with real approved roles, dedicated margin account, initial price and verified wallet nonce.',
+    prerequisites:['Rebuild with real approved roles, dedicated margin account, approved price parameters and verified wallet nonce.',
       'Measure each creation again on two live providers using the actual deployer and calldata.',
       'Check available balance against a separately authorized cap before signing each action.',
       'Confirm each deployment final and verify code and bindings before estimating dependent actions.'],results}

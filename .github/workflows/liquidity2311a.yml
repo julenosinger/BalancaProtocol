@@ -16,6 +16,10 @@ jobs:
         with:
           version: v1.11.0
       - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
           cd automation/v5
           forge test --use 0.8.30 -vv
           forge build --use 0.8.30 --sizes --skip test
+          cd ../..
+          node automation/live2311/ceremony2311a.cjs --local-fixture

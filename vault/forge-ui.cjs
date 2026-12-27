@@ -92,7 +92,7 @@ function startData(){
 window.addEventListener('balanca-refresh-data',stream.refresh)
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)stream.stop()
- else{if(publicView){publicView=null;render()}startData()}
+ else{if(publicView&&!require('./intent-route239.cjs').stable){publicView=null;render()}startData()}
 })
 const titles={homeTab:'Protocol overview',balanceTab:'Unified Balance · Protocol accounts',readTab:'Liquidity · Proprietary reserves',
  tradeTab:'Trading · PropAMM',riskTab:'Risk · Inventory and hedging',eventsTab:'Activity · Contract events'}
@@ -377,7 +377,7 @@ function restore(){
 }
 window.addEventListener('balanca-wallet-change',()=>{
  epoch++;controller?.abort();observation=null
- dashboard.resetQuote()
+ dashboard.resetQuote(true)
  availability='Wallet changed · compare to check current roles'
  put('orderView','');put('protocolAction','')
  historical('Wallet changed')

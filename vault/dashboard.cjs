@@ -166,7 +166,10 @@ function mount(checkQuote){
  $('closeSettings').onclick=()=>modal.close()
  $('marketRefresh').onclick=$('quickRefresh').onclick=()=>projection||waiting?window.dispatchEvent(new Event('balanca-refresh-data')):current||$('forgeManifest').files.length?$('forgeVerify').click():settings()
  $('earlierEvents').onclick=()=>$('nextEvents').click()
- function resetQuote(){
+ const steady=require('./intent-route239.cjs').stable?require('./renew2311a.cjs').mount({$,state:()=>({projection,buy}),display,price}):null
+ function resetQuote(preserve=false){
+  steady?.reset()
+  if(preserve&&steady){preview();return}
   clearTimeout(quoteTimer);clearTimeout(expiry2311);requestId++
   projection=current=archive=null;waiting=''
   $('deskAmount').value=''
@@ -386,6 +389,7 @@ function mount(checkQuote){
   clearTimeout(quoteTimer)
   clearTimeout(expiry2311)
   if($('deskReceive').dataset?.frameOnly)delete $('deskReceive').dataset.frameOnly
+  if(steady?.render())return
   if(projection)return indicate()
   $('deskReceive').removeAttribute('title')
   breakdown()
@@ -462,6 +466,7 @@ function mount(checkQuote){
   flip();preview()
  })
  $('deskReview').onclick=()=>{
+  if(steady&&!steady.canReview())return
   if(!current&&!projection&&!$('forgeManifest').files.length){
    const key=$('netSelect').value
    if(!['testnet','mainnet'].includes(key)||!require('./atomic232.cjs').selected(ChainRegistry.get(key))){settings();return}

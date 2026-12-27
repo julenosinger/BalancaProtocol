@@ -1,0 +1,46 @@
+name: PROMMX 2311A isolated browser build
+on:
+  push:
+    branches: [feature/prommx-2.3.11a-operational-completion]
+    paths: ['vault/**','index.html','worker/**','automation/live2311/delta2311a.cjs','.github/workflows/build2311a.yml','automation/live2311/inspect2311a.cjs']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: original
+          ref: 12879295140a3239255964c4dc4bce51bfb5d835
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Recreate the two public bundles
+        run: |
+          for tree in original candidate; do
+            (
+              cd "$tree"
+              npm ci --prefix vault --no-audit --no-fund
+              node automation/v5/derive.cjs
+              if [ "$tree" = candidate ]; then export PROMMX_PARALLEL2311A=99901; fi
+              export PROMMX_PARALLEL2311=99901
+              PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+              PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/$tree.mjs"
+              node --check "$RUNNER_TEMP/$tree.mjs"
+              sha256sum "$RUNNER_TEMP/$tree.mjs"
+            )
+          done
+          cd candidate
+          cp worker/parallel2311a.mjs "$RUNNER_TEMP/index.mjs"
+          node automation/live2311/delta2311a.cjs "$RUNNER_TEMP/original.mjs" "$RUNNER_TEMP/candidate.mjs" "$RUNNER_TEMP/index.mjs"
+      - name: Verify the preview routing boundary
+        working-directory: candidate
+        run: |
+          node automation/live2311/inspect2311a.cjs "$RUNNER_TEMP/index.mjs"

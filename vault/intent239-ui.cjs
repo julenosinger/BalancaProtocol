@@ -325,12 +325,18 @@ async function perform(ctx,quote,ui,pt=false){
     check(next.gas>=current.cost&&valid(),'GAS')
     Object.assign(tx,current.envelope)
    }
+   if(ctx.phase){
+    const until=await ctx.recheck(i)
+    check(valid()&&Date.now()+500<until,'QUOTE_STALE')
+    ctx.phase('Awaiting wallet')
+   }
    const row={uid:crypto.randomUUID(),...(dynamic?{gasQuote:current.g}:{}),startBlock:next.block,intent:i,amount,stage:'APPROVAL_REQUESTED',at:Date.now()}
    save(row)
    elapsed('approvalRequest',approvalAction)
    const prompt=performance.now()
    try{row.hash=await ui.handoff(provider,{method:'eth_sendTransaction',params:[tx]});elapsed('approvalWallet',prompt)}
    catch(e){if(+e.code===4001){row.stage='REJECTED';save(row)}throw e}
+   ctx.phase?.('Reviewing')
    row.stage='APPROVAL_PENDING';save(row)
    if(!['APPROVED','APPROVAL_INCLUDED'].includes((await follow(row)).stage))return row
    ui.close()
@@ -368,12 +374,14 @@ async function perform(ctx,quote,ui,pt=false){
    data:payload,label:t('Sign intent','Assinar intenção')})
   if(!ok)return
   const intentAction=performance.now()
-  await Promise.all([account(),ctx.recheck?.(i)])
+  const [,until]=await Promise.all([account(),ctx.recheck?.(i)])
+  if(ctx.phase)check(Date.now()+500<until,'QUOTE_STALE')
   check(valid(),'ACCOUNT')
   check(Date.now()+25000<Number(i.expires)*1000,'EXPIRED')
   if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
   elapsed('intentRequest',intentAction)
   const prompt=performance.now()
+  ctx.phase?.('Awaiting wallet')
   const signature=await ui.handoff(provider,{method:'eth_signTypedData_v4',params:[owner,JSON.stringify(payload)]})
   const consent=performance.now()
   elapsed('intentWallet',prompt)
@@ -381,10 +389,14 @@ async function perform(ctx,quote,ui,pt=false){
   const [verified]=await Promise.all([verifyNow(c,packet,providers),account()])
   check(verified===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
   if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
+  if(ctx.phase){
+   const fresh=await ctx.recheck(i)
+   check(valid()&&Date.now()+500<fresh&&Date.now()+20000<Number(i.expires)*1000,'QUOTE_STALE')
+  }
   const row={uid:crypto.randomUUID(),...(dynamic&&c.gasEstimateWei?.[+i.buy]!=null?{gasProjection:String(c.gasEstimateWei[+i.buy])}:{}),startBlock:s.block,intent:i,consent:Date.now()-Math.round(performance.now()-consent),stage:'AUTHORIZED',at:Date.now(),id:digest}
   save(row)
   const delivery=performance.now()
-  try{await remote.add(packet);elapsed('relayAcceptance',delivery)}
+  try{await remote.add(packet);ctx.phase?.('Submitted');elapsed('relayAcceptance',delivery)}
   catch{
    row.stage='DELIVERY_UNCERTAIN'
    save(row)

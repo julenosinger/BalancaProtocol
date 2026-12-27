@@ -17,12 +17,12 @@ const excluded=[
  '0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC'
 ].map(x=>x.toLowerCase())
 const contracts=['PublicLiquidity2311','AtomicAMM','AtomicMandate','AtomicProofs','NoRotation2311']
-function build(){
+function build(revised){
  for(const [name,body] of Object.entries(derive()))
   assert.equal(fs.readFileSync(path.join(root,'src/generated',name+'.sol'),'utf8'),body,'source drift')
  const hashes={},artifacts={},sources={}
- for(const name of contracts){
-  const file=name==='NoRotation2311'?'PublicLiquidity2311':name
+ for(const name of revised?['PublicLiquidity2311A',...contracts.slice(1),'OpeningReview2311A']:contracts){
+  const file=name==='NoRotation2311'?'PublicLiquidity2311':name==='OpeningReview2311A'?'PublicLiquidity2311A':name
   const raw=fs.readFileSync(path.join(root,'out',file+'.sol',name+'.json'))
   const artifact=JSON.parse(raw.toString('utf8')),m=artifact.metadata,s=m.settings
   assert.equal(m.compiler.version,'0.8.30+commit.73712a01')
@@ -47,11 +47,14 @@ function build(){
  }
  return {hashes,sources,artifacts}
 }
-function ceremony(input){
- assert.deepEqual(Object.keys(input).sort(),[...owners,'chain','nonce','bootstrapPrice'].sort(),'unexpected input')
+function plan(input,revised){
+ const priceKey=revised?'priceCeiling':'bootstrapPrice'
+ const price=input[priceKey]
+ assert.deepEqual(Object.keys(input).sort(),[...owners,'chain','nonce',priceKey].sort(),'unexpected input')
  assert(input.chain===99901||input.chain===99801,'chain')
  assert(Number.isSafeInteger(input.nonce)&&input.nonce>=0&&input.nonce<=Number.MAX_SAFE_INTEGER-4,'nonce')
- assert(typeof input.bootstrapPrice==='string'&&/^[1-9][0-9]{0,38}$/.test(input.bootstrapPrice)&&BigInt(input.bootstrapPrice)<2n**128n,'micro-USDC price')
+ assert(typeof price==='string'&&/^[1-9][0-9]{0,38}$/.test(price)&&BigInt(price)<2n**128n,'micro-USDC price')
+ if(revised)assert(BigInt(price)<=200000000n,'opening ceiling')
  const chain=input.chain,c=config[chain===99901?'mainnet':'testnet']
  const roles=Object.fromEntries(owners.map(k=>{
   assert(/^0x[0-9a-fA-F]{40}$/.test(input[k]),'address')
@@ -61,10 +64,14 @@ function ceremony(input){
  }))
  const {deployer,guardian,witness,reconciler,reporter,verifier,independentAccount}=roles
  const [controller,market,mandate]=[0,1,2].map(i=>E.getCreateAddress({from:deployer,nonce:input.nonce+i}))
- const proofs=E.getCreateAddress({from:market,nonce:1}),inert=E.getCreateAddress({from:controller,nonce:1})
- const addresses=[...Object.values(roles),c.eWrap,c.eUsdc,controller,market,mandate,proofs,inert].map(x=>x.toLowerCase())
+ const proofs=E.getCreateAddress({from:market,nonce:1})
+ const review=revised?E.getCreateAddress({from:controller,nonce:1}):null
+ const inert=E.getCreateAddress({from:controller,nonce:revised?2:1})
+ const predicted=[controller,market,mandate,proofs,inert,...(review?[review]:[])]
+ const addresses=[...Object.values(roles),c.eWrap,c.eUsdc,...predicted].map(x=>x.toLowerCase())
  assert(new Set(addresses).size===addresses.length&&!addresses.some(a=>excluded.includes(a)),'collision')
- const {artifacts,hashes,sources}=build()
+ const {artifacts,hashes,sources}=build(revised)
+ const controllerName=revised?'PublicLiquidity2311A':'PublicLiquidity2311'
  const actions=[]
  function create(name,args,expected){
   const {init,iface}=artifacts[name]
@@ -73,10 +80,10 @@ function ceremony(input){
   actions.push({name,chain,from:deployer,to:null,expected,nonce:input.nonce+actions.length,
     args,value:'0',bytes:E.dataLength(data),dataHash:E.keccak256(data),data})
  }
- create('PublicLiquidity2311',[c.eWrap,c.eUsdc,guardian,witness,reconciler,reporter,verifier,independentAccount,input.bootstrapPrice],controller)
+ create(controllerName,[c.eWrap,c.eUsdc,guardian,witness,reconciler,reporter,verifier,independentAccount,price],controller)
  create('AtomicAMM',[c.eWrap,c.eUsdc,controller,guardian,reporter,verifier,'40000000000000000','5000000000000000'],market)
  create('AtomicMandate',[market,independentAccount,reconciler],mandate)
- const args=[market,mandate],data=artifacts.PublicLiquidity2311.iface.encodeFunctionData('activate',args)
+ const args=[market,mandate],data=artifacts[controllerName].iface.encodeFunctionData('activate',args)
  actions.push({name:'activate',chain,from:deployer,to:controller,nonce:input.nonce+3,args,value:'0',dataHash:E.keccak256(data),data})
  const abi=E.AbiCoder.defaultAbiCoder()
  const marketId=E.keccak256(abi.encode(['string','uint256','address','address','address'],
@@ -88,8 +95,15 @@ function ceremony(input){
   arbSys:E.getAddress('0x'+(100).toString(16).padStart(40,'0')),anchorLimit:256,
   firstObservation:'reconcileAtomic with two independent fresh position attestations, flat position and at least 10 USDC external free margin',
   subsequentTrades:'swapAtomic with all four proofs bound to the new domain'}
- const manifestHash=E.keccak256(abi.encode(['string','uint256','address','uint256','address[5]','bytes32[4]'],
-   ['PROMMX.2311.unsigned',chain,deployer,input.nonce,[controller,market,mandate,proofs,inert],actions.map(x=>x.dataHash)]))
+ if(revised)Object.assign(profile,{
+  review,priceCeiling:price,maxInventory:'50000000000000000',maxGrossExposure:'50000000000000000',
+  maxResidual:'50000000000000000',maxSkew:'40000000000000000',maxSize:'5000000000000000',
+  dailyVolumeLimit:'20000000000000000',minMargin:'10000000',holdSeconds:3600,hedgeExecution:false,
+  firstObservation:'prime on controller with all four proofs, trader=controller, <=15 s from first source until join',
+  subsequentTrades:'wallet-paid swapAtomic on this market only, never the original settlement'
+ })
+ const manifestHash=E.keccak256(abi.encode(['string','uint256','address','uint256',revised?'address[6]':'address[5]','bytes32[4]'],
+   [revised?'PROMMX.2311A.unsigned':'PROMMX.2311.unsigned',chain,deployer,input.nonce,predicted,actions.map(x=>x.dataHash)]))
  return {state:'UNSIGNED_OFFLINE_ONLY',chain,roles,profile,actions,manifestHash,
   compiler:{version:'0.8.30+commit.73712a01',optimizerRuns:200,viaIR:true,evmVersion:'paris',bytecodeHash:'none'},
   hashes,sources,authorization:null,gasBudget:null,
@@ -98,6 +112,8 @@ function ceremony(input){
    'Require separate economic and administrative approval. No transfer, approval, deposit or swap is part of this plan.',
    'Disable LP writes until pinned runtime hashes and new proof profiles are verified. Existing V5 and 239 cannot serve this domain.']}
 }
+function ceremony(input){return plan(input,false)}
+function ceremony2311a(input){return plan(input,true)}
 function fixture(chain=99901){
  return {chain,nonce:0,bootstrapPrice:'70000000',...Object.fromEntries(owners.map((role,i)=>
   [role,E.getAddress('0x'+(1000000+i).toString(16).padStart(40,'0'))]))}
@@ -110,4 +126,4 @@ if(require.main===module){
  if(example)p.state='SYNTHETIC_ADDRESSES_TEST_ONLY_DO_NOT_SUBMIT'
  process.stdout.write(JSON.stringify(p,null,2)+'\n')
 }
-module.exports={ceremony,fixture}
+module.exports={ceremony,fixture,ceremony2311a}
