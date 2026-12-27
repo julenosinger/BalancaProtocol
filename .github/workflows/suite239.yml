@@ -43,6 +43,14 @@ jobs:
            for(const [i,v] of parts.entries())console.log('PUBLIC_ABI',f.name,i,parts.length,v)
           }
           ABI
+      - name: Recover and verify the pinned V4 replay using read-only RPC
+        if: success() || failure()
+        run: |
+          export BALANCA_MANIFEST="$RUNNER_TEMP/v4-owner.json" RPC_CAPTURE="$RUNNER_TEMP/v4-rpc.json"
+          node automation/test/v4-history233b.cjs
+          node --test vault/replay.test.cjs
+          echo "BALANCA_MANIFEST=$BALANCA_MANIFEST" >> "$GITHUB_ENV"
+          echo "RPC_CAPTURE=$RPC_CAPTURE" >> "$GITHUB_ENV"
       - name: All versioned Node suites
         if: success() || failure()
         run: |
@@ -108,6 +116,7 @@ jobs:
             awk 'length < 1400 && !/data:image|base64/{print}' "$RUNNER_TEMP/$file.log" | tail -32
           }
           fail=0
+          run_read_check margin-registered239 "$RUNNER_TEMP/registered"
           run_read_check margin237 "$RUNNER_TEMP/margin"
           run_read_check swap-cards
           run_read_check balance238

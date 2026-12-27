@@ -22,8 +22,8 @@ jobs:
           node --input-type=module <<'READ'
           const r=await fetch('https://prommx-237-preview.julenosinger.workers.dev/api/v5/margin?network=mainnet',{redirect:'error',signal:AbortSignal.timeout(21000)})
           const m=await r.json()
-          const {chain,verified,registered,infoRole,userExists,issue,error}=m
-          console.log('MARGIN239',JSON.stringify({status:r.status,chain,verified,registered,infoRole,userExists,issue,error}))
+          const {chain,verified,registered,mode,infoRole,userExists,issue,error}=m
+          console.log('MARGIN239',JSON.stringify({status:r.status,chain,verified,registered,mode,infoRole,userExists,issue,error}))
           READ
       - name: Inventory versioned test suites
         run: |
