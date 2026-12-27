@@ -18,12 +18,19 @@ async function main(){
   const wrapperImpl=await verifyWrap({c,base:{token:p.tokens[0]},raw},E.toQuantity(h))
   const usdCode=E.keccak256(await rpc.getCode(p.tokens[1],h))
   const gasPrice=BigInt(await raw('eth_gasPrice',[]))
-  const from=plan.from
+  const from='0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d'
+  const addresses=[from,...["0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66","0x6903eB5d8796f60554f8AD9cfD64C920F6230C57","0x003337e5FC6E292518Fe382F549ea3233e5Cc98a"]]
+  const accounts=[]
+  for(const owner of addresses){
+    const [code,nonce,pending,hype,usdc,whype]=await Promise.all([rpc.getCode(owner,h),rpc.getTransactionCount(owner,h),rpc.getTransactionCount(owner,'pending'),rpc.getBalance(owner,h),...p.tokens.slice().reverse().map(t=>new E.Contract(t,erc,rpc).balanceOf(owner,{blockTag:h}))])
+    accounts.push({owner,eoa:code==='0x',nonce,pending,hype,usdc,whype})
+  }
+  out('FUND239',{h,hash:block.hash,accounts})
   // Estimate calls only, no signing or mutation on any network.
-  const txs={wrap:{to:p.tokens[0],value:3000000000000000n,data:wrapper.encodeFunctionData('deposit',[])},
+  const txs={wrap:{to:p.tokens[0],value:2800000000000000n,data:wrapper.encodeFunctionData('deposit',[])},
    unwrap:{to:p.tokens[0],data:wrapper.encodeFunctionData('withdraw',[1000000000000000n])},
-   native:{to:executor.address,value:8000000000000000n},
-   token:{to:p.tokens[1],data:new E.Interface(['function transfer(address,uint256) returns(bool)']).encodeFunctionData('transfer',[executor.address,250000n])}}
+   native:{to:executor.address,value:4000000000000000n},
+   token:{to:p.tokens[1],data:new E.Interface(['function transfer(address,uint256) returns(bool)']).encodeFunctionData('transfer',[addresses[3],240000n])}}
   for(const [n,token] of p.tokens.entries())txs['approval'+n]={to:token,data:erc.encodeFunctionData('approve',[executor.address,n?250000n:3000000000000000n])}
   const estimates={}
   for(const [k,v] of Object.entries(txs)){
@@ -40,7 +47,7 @@ async function main(){
   const j=await r.json()
   if(name==='quorum')out('QUORUM239',{ok:r.ok,mode:j.mode,ready:j.ready,market:j.marketPolicy})
   if(name==='margin')out('MARGIN239',{ok:r.ok,free:j.free,used:j.used,account:j.account,agree:j.agree,keys:Object.keys(j).slice(0,25)})
-  if(name==='live')out('LIVE239',{ok:r.ok,keys:Object.keys(j),oracle:j.oracle,mark:j.mark,feed:j.feed?.price})
+  if(name==='live')out('LIVE239',{ok:r.ok,keys:Object.keys(j),ref:j.reference,controls:j.controls,book:Object.keys(j.tape||{})})
  }
  await Promise.all(['quorum','margin','live'].map(read))
 }
