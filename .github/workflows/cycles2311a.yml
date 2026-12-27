@@ -32,9 +32,14 @@ jobs:
           name: renewal-controlled
           path: cycles2311a
           if-no-files-found: error
+      - uses: foundry-rs/foundry-toolchain@v1
+        if: success() || failure()
+        with:
+          version: v1.11.0
       - name: Public service isolation
         if: success() || failure()
         run: |
+          (cd automation/v5 && forge build --use 0.8.30 --skip test)
           node automation/live2311/stage-executor.cjs --build "$RUNNER_TEMP/policy2311a.mjs"
           node --check "$RUNNER_TEMP/policy2311a.mjs"
           node --test automation/live2311/*2311a.test.cjs automation/test/executor2311a.test.cjs

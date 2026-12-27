@@ -44,6 +44,8 @@ const style=page.split('<style>')[1].split('html{scroll-behavior')[0]
 const define={BASE_CSS:JSON.stringify(style),LIGHT_TOKENS:JSON.stringify(style.match(/body\.light\{([^}]+)\}/)[1]),
  LOGO:JSON.stringify(page.match(/<header>.*?(<svg.*?<\/svg>)/)[1])}
 const runtime=require('../automation/v5/runtime234.cjs').reader()
+// Inactive, old and historical builds cannot call a private LP binding.
+const pool2311a=process.env.PROMMX_PARALLEL2311A==='99901'&&require('../vault/public-lp2311.json').active===true
 const code=buildSync({stdin:{contents:`import mainnetRelease from './automation/v5/mainnet-history234.json'
 import {observe as monitor238} from './worker/observe238.mjs'
 import {margin} from './worker/margin237.mjs'
@@ -64,6 +66,7 @@ import {atomic} from './worker/atomic.mjs'
 import {live,market} from './worker/live.mjs'
 const files=${JSON.stringify(files)}
 export default {
+ ${pool2311a?"publicPoolProofs:require('./worker/pool-proofs2311a.cjs').serve,":""}
  async scheduled(event,env,ctx){ctx.waitUntil(monitor238(event,env,verifiedMarkets))},
  async fetch(req,env,ctx){
  const path=new URL(req.url).pathname

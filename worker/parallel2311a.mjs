@@ -157,6 +157,13 @@ export default {
  async fetch(req,env,ctx){
   const u=new URL(req.url)
   if(u.origin!=='https://prommx-2311a-preview.julenosinger.workers.dev')return new Response(null,{status:404})
+  if(u.pathname==='/api/public-pool/proofs'){
+   if(u.search||req.method!=='POST'||req.headers.get('origin')!==u.origin||
+      req.headers.get('content-type')!=='application/json'||!(Number(req.headers.get('content-length'))>0&&
+      Number(req.headers.get('content-length'))<=1024))return new Response(null,{status:403})
+   if(typeof app.publicPoolProofs!=='function')return Response.json({error:'POOL_NOT_DEPLOYED'},{status:409,headers})
+   return app.publicPoolProofs(req,env)
+  }
   // The browser starts the fee read. An extra page-load request would
   // occupy a second slot on the shared executor during cold starts.
   if(u.pathname==='/'&&!u.search&&(req.method==='GET'||req.method==='HEAD')){

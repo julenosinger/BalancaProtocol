@@ -11,6 +11,20 @@
     "controller": null,
     "pool": null,
     "mandate": null,
-    "proofs": null
-  }
+    "proofs": null,
+    "inert": null,
+    "review": null
+  },
+  "review": null,
+  "inert": null,
+  "independentAccount": null,
+  "manifestHash": null,
+  "marketId": null,
+  "guardian": null,
+  "witness": null,
+  "reconciler": null,
+  "reporter": null,
+  "verifier": null,
+  "priceCeiling": null,
+  "proofPath": "/api/public-pool/proofs"
 }

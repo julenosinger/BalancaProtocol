@@ -95,3 +95,72 @@ test('2311A rejects unreviewed payer, price, expired observation, review-helper 
  await assert.rejects(verify(caseData('buy',{code:true})),/RUNTIME/)
  await assert.rejects(verify(caseData('sell',{review:{market:'0xC80648b76312C2F0D8867811e0a4488F6CA001F6'}})),/DOMAIN/)
 })
+
+const D=require('../../vault/direct-model2311a.cjs')
+const U=require('../../vault/direct2311a.cjs')
+const {V}=require('../../vault/lp2311-model.cjs')
+const wire=require('../../vault/direct-abi2311a.cjs').abi
+const cfg={...c,pool:c.market,manifestHash:p.manifestHash,independentAccount:c.account,chain:99901}
+const state={version:5n,b:10n**16n,q:700000n,fees:0n,supply:10n**16n,account:trader,time:1000n,
+ wallet:[10n**18n,10000000n],free:[10n**16n,700000n]}
+function direct(side,opts={}){
+ const trade=side==='buy'||side==='sell'
+ const s=side==='prime'?{...state,supply:0n,bootstrapPrice:0n}:state
+ const {data,order}=caseData(side,opts)
+ const w=D.terms(cfg,s,order.operation,side==='buy',BigInt(order.size),trade?BigInt(side==='buy'?order.maxIn:order.minOut):0n)
+ return {w,s,v:D.inspect(cfg,s,w,data),data}
+}
+test('2311A browser ABI is interoperable with compiled signatures and binds price, context and terms',()=>{
+ assert.equal(D.active(),false)
+ assert.equal(direct('prime').v.price,70000000n)
+ assert.equal(direct('check').v.sequence,3n)
+ assert.equal(direct('buy').v.input,141654n)
+ assert.equal(direct('sell').v.output,139748n)
+ assert.throws(()=>direct('prime',{badProof:true}),/PROOFS/)
+ assert.throws(()=>direct('sell',{badAccount:true}),/MARGIN/)
+ const {s,w,data}=direct('buy')
+ assert.throws(()=>D.inspect(cfg,s,{...w,version:'77'},data),/TERMS/)
+ assert.throws(()=>D.inspect(cfg,{...s,time:1009n},w,data),/EXPIRED/)
+ assert.throws(()=>D.inspect(cfg,s,w,data+'00'),/CANONICAL/)
+ assert.throws(()=>D.terms(cfg,s,'prime',false,0n,0n),/POOL_STATE/)
+})
+test('2311A browser receipts prove both token movements, fee increment, checkpoint, trade and ledger revisions',()=>{
+ for(const side of ['buy','sell']){
+  const {v}=direct(side)
+  const hash=E.id(side),blockHash=E.id('block'),scope=E.id('scope')
+  const row={tx:{from:trader,to:c.market},kind:'swapAtomic',v,hash}
+  const logs=[]
+  const push=(address,name,args)=>logs.push({address,transactionHash:hash,blockHash,
+   ...wire.encodeEventLog(wire.getEvent(name),args)})
+  push(c.market,'Checkpoint',[scope,v.sequence,v.info,v.read])
+  push(c.market,'AtomicTrade',[scope,v.id,v.prices])
+  push(c.market,'Swap',[v.id,trader,v.buy,v.size,[v.input,v.output,v.fee,v.price,0,9]])
+  const base=v.before0+(v.buy?-v.output:v.input)
+  const usd=v.before1+(v.buy?v.input:-v.output)-v.fee
+  push(c.market,'Capital',[V.tokens[0],10,[base,0,0,0]])
+  push(c.market,'Capital',[V.tokens[1],11,[usd,0,0,v.fee]])
+  push(V.tokens[Number(v.buy)],'Transfer',[trader,c.market,v.input])
+  push(V.tokens[Number(!v.buy)],'Transfer',[c.market,trader,v.output])
+  assert.deepEqual(D.event(row,{logs,blockHash},cfg).reserves,[String(base),String(usd)])
+  assert.throws(()=>D.event(row,{logs:logs.slice(0,-1),blockHash},cfg),/DELTA/)
+  assert.throws(()=>D.event({...row,v:{...v,before1:1n}},{logs,blockHash},cfg),/LEDGER/)
+ }
+})
+test('2311A wallet adapter rejects stale requests and increased gas, reserves ambiguous nonces without storing signatures',async()=>{
+ const {data,v}=direct('sell')
+ let memory,calls=0
+ const store=U.journal(trader,{getItem:()=>memory,setItem:(k,x)=>{memory=x}},cfg)
+ const quote={block:'12',hash:E.id('a'),chain:99901,legacy:true,limit:'1150000',maxFee:'2',priority:'0',ceiling:'2300000',price:'2'}
+ const review={name:'swapAtomic',tx:{from:trader,to:c.market,data,value:'0x0'},nonce:'0x8',fees:{quote},v}
+ const attempt=next=>U.handoff({review,next,store,valid:()=>true,send:async()=>{calls++;throw Error('connection dropped')}})
+ await assert.rejects(attempt(review),/EXPIRED/)
+ review.v={...v,until:BigInt(Math.floor(Date.now()/1000))+10n}
+ await assert.rejects(attempt({...review,fees:{quote:{...quote,maxFee:'3'}}}),/GAS_REVIEW/)
+ assert.equal(calls,0)
+ await assert.rejects(attempt(review),/UNKNOWN/)
+ assert.equal(calls,1)
+ assert.equal(store.pending().payloadHash,E.keccak256(data))
+ assert(!memory.includes('aa'.repeat(65)))
+ await assert.rejects(attempt(review),/PENDING/)
+ assert.equal(calls,1)
+})

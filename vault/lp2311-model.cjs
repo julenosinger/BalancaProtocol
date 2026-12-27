@@ -6,7 +6,11 @@ const {address:multi,codeHash}=require('../automation/group.cjs')
 const Fees=require('./fees234.cjs'),Gas=require('./gas2311.cjs'),L=require('./operation-log.cjs')
 const check=(ok,reason)=>{if(!ok)throw Error(reason)}
 const min=(a,b)=>a<b?a:b,ceil=(a,b)=>(a+b-1n)/b,U=10n**18n,M=2n**128n-1n
+const modern='https://prommx-2311a-preview.julenosinger.workers.dev'
+const roleKeys=['guardian','witness','reconciler','reporter','verifier','independentAccount']
 const abi=new E.Interface([
+ ...[...roleKeys,'account','operator','controller','recoveryAdmin','review'].map(k=>'function '+k+'() view returns(address)'),
+ 'function marketId() view returns(bytes32)','function priceCeiling() view returns(uint128)','function validThrough() view returns(uint256)',
  ...['base','usd','pool','mandate','treasury','hedgeMandate','proofs','vault','implementation'].map(k=>'function '+k+'() view returns(address)'),
  ...['bootstrapPrice','totalFees','paidFees','HOLD','decimals'].map(k=>'function '+k+'() view returns(uint256)'),
  'function available(address) view returns(uint128)','function paused() view returns(bool)',
@@ -25,6 +29,20 @@ const abi=new E.Interface([
  'function getChainId() view returns(uint256)','function getCurrentBlockTimestamp() view returns(uint256)'
 ])
 function enabled(c=C,origin=globalThis.location?.origin){
+ if(c.origin===modern){
+  if(origin!==modern||c.active!==true||c.chain!==99901||c.proofPath!=='/api/public-pool/proofs'||
+   !L.validHash(c.manifestHash)||!L.validHash(c.marketId)||typeof c.priceCeiling!=='string'||
+   !/^[1-9][0-9]{0,8}$/.test(c.priceCeiling)||BigInt(c.priceCeiling)>200000000n||c.bootstrapPrice!==null)return false
+  const addresses=['controller','pool','mandate','proofs','review','inert']
+  const actors=[...addresses,...roleKeys].map(k=>c[k])
+  const denied=[V.amm,V.router,V.implementation,V.executor,V.mandate,V.proofs,...V.tokens,multi,
+    require('../automation/v5/releases234.cjs').record(99901).input.account]
+  if(!actors.every(a=>E.isAddress(a)&&a===E.getAddress(a)&&BigInt(a)>65535n&&!denied.includes(a))||
+     new Set(actors).size!==actors.length||!addresses.every(k=>L.validHash(c.hashes?.[k]))||
+     new Set(addresses.map(k=>c.hashes[k])).size!==addresses.length)return false
+  return c.marketId===E.keccak256(E.AbiCoder.defaultAbiCoder().encode(
+   ['string','uint256','address','address','address'],['Balanca.Position.v1',99901,c.pool,...V.tokens]))
+ }
  if(!c.active||c.active!==true||c.chain!==99901||c.origin!=='https://prommx-2311-preview.julenosinger.workers.dev'||
     origin!==c.origin||!/^[1-9][0-9]{0,37}$/.test(c.bootstrapPrice))return false
  const keys=['controller','pool','mandate','proofs']
@@ -114,7 +132,7 @@ async function snapshot(rs,account,c=C){
  const tag=E.toQuantity(min(...heads))
  const {controller,pool,mandate,proofs}=c,[base,usd]=V.tokens
  const targets=[[multi,codeHash],...V.tokens.map((t,k)=>[t,V.tokensHash[k]]),...Object.entries(pins.code),
-  ...['controller','pool','mandate','proofs'].map(k=>[c[k],c.hashes[k]])]
+  ...['controller','pool','mandate','proofs',...(c.origin===modern?['review','inert']:[])].map(k=>[c[k],c.hashes[k]])]
  return both(rs,async raw=>{
   // Only caller-independent, statically selected getters are batched.
   const list=[[controller,'state'],[controller,'position',account||E.ZeroAddress],[controller,'bootstrapPrice'],
@@ -123,6 +141,11 @@ async function snapshot(rs,account,c=C){
    [pool,'hedgeMandate'],[pool,'proofs'],[mandate,'vault'],[proofs,'vault'],[pins.beacon,'implementation'],
    [base,'decimals'],[usd,'decimals'],[pool,'available',base],[pool,'available',usd],[pool,'paused']]
   if(account)list.push([base,'balanceOf',account],[usd,'balanceOf',account],[base,'allowance',account,controller],[usd,'allowance',account,controller])
+  const extra=list.length
+  if(c.origin===modern)list.push([controller,'review'],[c.review,'controller'],[controller,'priceCeiling'],
+   [controller,'independentAccount'],[mandate,'account'],[mandate,'marketId'],[pool,'recoveryAdmin'],
+   [pool,'guardian'],[controller,'guardian'],[mandate,'operator'],[controller,'validThrough'],
+   [pool,'reporter'],[pool,'verifier'],[mandate,'witness'],[mandate,'reconciler'])
   const entries=list.map(([to,fn,...args])=>[to,abi.encodeFunctionData(fn,args)])
   const [h,[,values],wrap,beacon]=await Promise.all([header(raw,tag),call(raw,multi,'aggregate',[entries],tag),
    raw('eth_getStorageAt',[base,pins.wrapSlot,tag]),raw('eth_getStorageAt',[usd,pins.beaconSlot,tag]),
@@ -130,10 +153,20 @@ async function snapshot(rs,account,c=C){
   check(h.number===tag&&L.validHash(h.hash)&&values.length===list.length&&BigInt(wrap)===BigInt(pins.wrapper)&&BigInt(beacon)===BigInt(pins.beacon),'PROXY')
   const out=list.map(([,fn],i)=>abi.decodeFunctionResult(fn,values[i]))
   const get=i=>out[i][0],time=BigInt(h.timestamp)
-  check([BigInt(c.bootstrapPrice),get(3),get(4),3600n,99901n,time,base,usd,pool,mandate,base,usd,controller,mandate,proofs,pool,pool,pins.usdc,18n,6n]
+  let currentRoles=true,validThrough=0n
+  if(c.origin===modern){
+   check([c.review,controller,BigInt(c.priceCeiling),c.independentAccount,c.independentAccount,c.marketId,c.inert,
+     c.guardian,c.guardian,E.ZeroAddress].every((v,i)=>get(extra+i)===v),'PUBLIC_BINDINGS')
+   validThrough=get(extra+10)
+   check(!get(2)||(get(2)<=BigInt(c.priceCeiling)&&validThrough>=time&&validThrough<=time+15n),'OPENING')
+   // Recovery blocks new deposits until the updated roles are pinned.
+   // Withdrawals remain independent of the four signing services.
+   currentRoles=[c.reporter,c.verifier,c.witness,c.reconciler].every((v,i)=>get(extra+11+i)===v)
+  }
+  check([c.origin===modern?get(2):BigInt(c.bootstrapPrice),get(3),get(4),3600n,99901n,time,base,usd,pool,mandate,base,usd,controller,mandate,proofs,pool,pool,pins.usdc,18n,6n]
    .every((v,i)=>v===get(i+2)),'BINDINGS')
   const [version,supply,b,q,fees,providers,capB,capQ,canJoin,canExit]=out[0]
-  const s={version,supply,b,q,fees,providers,capB,capQ,canJoin,canExit,
+  const s={version,supply,b,q,fees,providers,capB,capQ,canJoin:canJoin&&currentRoles,canExit,currentRoles,validThrough,
    user:out[1].toObject(),account,controller,bootstrapPrice:get(2),totalFees:get(3),paid:get(4),
    free:[get(22),get(23)],paused:get(24),wallet:account?[get(25),get(26)]:null,allowance:account?[get(27),get(28)]:null,tag,time,hash:h.hash}
   fresh(s)
@@ -243,7 +276,7 @@ function receiptEvent(row,r){
  }
  return {shares:String(n),amount0:String(b),amount1:String(q),fee:String(fee)}
 }
-async function receipt(rs,row,hash=row.hash){
+async function receipt(rs,row,hash=row.hash,eventReader=receiptEvent){
  check(L.validHash(hash),'HASH')
  const proof=await Promise.all(rs.map(async raw=>{
   const [chain,tx,r]=await Promise.all([raw('eth_chainId'),raw('eth_getTransactionByHash',[hash]),raw('eth_getTransactionReceipt',[hash])])
@@ -255,7 +288,7 @@ async function receipt(rs,row,hash=row.hash){
    L.validHash(r.blockHash)&&r.blockHash===tx.blockHash&&r.blockNumber===tx.blockNumber,'RECEIPT')
   const [h,f]=await Promise.all([header(raw,r.blockNumber),header(raw,'finalized').catch(()=>null)])
   check(h.hash===r.blockHash&&same(h.transactions[Number(r.transactionIndex)],hash),'REORG')
-  const event=r.status==='0x1'?receiptEvent({...row,hash},r):null
+  const event=r.status==='0x1'?eventReader({...row,hash},r):null
   const cost=await Fees.verify(raw,{...row,hash},tx,r,h).catch(()=>null)
   const gas=cost&&{
    ...cost,estimated:row.fees.estimated,projected:row.fees.expectedWei,ceiling:row.fees.worstWei,
@@ -274,4 +307,4 @@ async function receipt(rs,row,hash=row.hash){
  const gas=encode(a.gas)===encode(b.gas)?a.gas:null
  return {...row,...a,hash,gas,cost:gas?.chargedWei||null,included:true,finalized:a.final&&b.final}
 }
-module.exports={C,V,abi,check,enabled,input,join,maximum,exit,plan,encode,readers,snapshot,preview,simulate,recheck,journal,submit,receiptEvent,receipt}
+module.exports={C,V,projected,abi,check,enabled,input,join,maximum,exit,plan,encode,readers,snapshot,preview,simulate,recheck,journal,submit,receiptEvent,receipt}

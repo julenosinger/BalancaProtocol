@@ -30,10 +30,13 @@ function mount({t,pairs,state,exclusive,after}){
  const badge=el(header,'small','lpLive2311',t('Not deployed','Sem implantação'))
  const tip=el(section,'small','lpState2311')
  tip.setAttribute('role','status')
+ const Direct=require('./direct2311a.cjs')
+ const direct=C.active&&C.origin==='https://prommx-2311a-preview.julenosinger.workers.dev'&&M.enabled()?
+  Direct.mount({section,t,state,exclusive,after,pairs}):()=>{}
  if(!M.enabled()){
   tip.textContent=t('WHYPE / USDC · Public deposits and withdrawals require a separate verified pool. The V5 controls above manage Treasury reserves only.',
    'WHYPE / USDC · Depósitos e resgates públicos dependem de uma pool separada e verificada. Os controles V5 acima gerenciam apenas as reservas da Treasury.')
-  return ()=>{section.hidden=!state().main}
+  return ()=>{direct();section.hidden=!state().main}
  }
  const rs=M.readers(),pool=el(section,'dl','lpOverview2311',null,'lp-grid')
  const layout=el(section,'div','lpLayout2311',null,'lp-layout'),form=el(layout,'div'),detail=el(layout,'div')
@@ -141,6 +144,9 @@ function mount({t,pairs,state,exclusive,after}){
    [t('Providers','Provedores')]:s.providers,
    [t('Free inventory before swap checks','Reservas livres antes das verificações de swap')]:s.paused?t('Paused','Pausada'):pair(...s.free),
    [t('Withdrawal pool before position limits','Pool para resgate antes dos limites da posição')]:s.canExit?pair(s.b,s.q):'—',
+   [t('Risk mandate','Mandato de risco')]:t('Observation only · no automatic hedge','Só observação · sem hedge automático'),
+   ...(C.priceCeiling&&!s.supply?{[t('Opening price','Preço de abertura')]:s.bootstrapPrice?
+    amount(s.bootstrapPrice,1)+' · '+new Date(Number(s.validThrough)*1000).toISOString():t('Fresh proofs required','Exige novas provas')}:{}),
    [t('Trading','Negociação')]:t('Subject to proof and risk limits','Sujeita a provas e limites de risco'),
    [t('Total shares','Cotas totais')]:fmt(s.supply),
    [t('Pool fees accrued','Taxas da pool acumuladas')]:amount(s.totalFees,1),
@@ -290,10 +296,11 @@ function mount({t,pairs,state,exclusive,after}){
   const v=selected(),version=model.version,id=epoch,wallet=window.ethereum,account=owner,store=j()
   const deadline=BigInt(Math.floor(Date.now()/1000)+180)
   const valid=()=>id===epoch&&account===owner&&state().main&&state().tab==='readTab'&&wallet===window.ethereum&&
-   state().account===account&&M.enabled()&&Date.now()<Number(deadline)*1000-20000
+   state().account===account&&M.enabled()&&Date.now()<Number(deadline)*1000-20000&&
+   (v.kind!=='join'||!C.priceCeiling||!!model?.supply||Date.now()+1500<Number(model?.validThrough)*1000)
   const manual=L.journal(localStorage,99901,account),key=I.key(V,account)
   const guard=()=>{
-   check(valid()&&!store.pending()&&!manual.pending()&&!JSON.parse(localStorage.getItem(key)||'[]').some(x=>I.pending(x)&&!['APPROVAL_INCLUDED','INCLUDED'].includes(x.stage)),'PENDING')
+   check(valid()&&!store.pending()&&(!C.active||!Direct.pending(account))&&!manual.pending()&&!JSON.parse(localStorage.getItem(key)||'[]').some(x=>I.pending(x)&&!['APPROVAL_INCLUDED','INCLUDED'].includes(x.stage)),'PENDING')
   }
   if(!before.main||!wallet?.request||!navigator.locks)return
   const run=async()=>{
@@ -354,6 +361,7 @@ function mount({t,pairs,state,exclusive,after}){
   await refresh()
  }
  function sync(){
+  direct()
   const s=state(),next=s.main?[s.account,s.tab].join('/'):''
   section.hidden=!s.main
   if(next!==scope){

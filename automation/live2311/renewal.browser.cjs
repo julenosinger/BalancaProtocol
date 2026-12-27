@@ -58,6 +58,7 @@ async function test(app,browser,width){
    const n=++count,data=fixture(n).fees
    const code=outage?[409,429,503][[1440,768,390].indexOf(width)]:200
    requests.push({n,code,at:Date.now()})
+   if(n>1)await delay(300)
    if(late){late=false;await delay(1800)}
    if(code!==200)return route.fulfill({status:code,json:{error:code===429?'THROTTLED':'UNAVAILABLE'},headers:{'Retry-After':'1'}})
    return route.fulfill({json:data,headers:{'X-Quote-Until':String(data.until)}})
@@ -96,7 +97,7 @@ async function test(app,browser,width){
   }
   const start=Date.now()
   while(Date.now()-start<7800){await sample();await delay(130)}
-  a(count>=3)
+  a(count>=3);a(traces.some(x=>x.state==='Updating'))
   outage=true
   for(let i=0;i<45;i++){await sample();if(traces.at(-1).state==='Stale')break;await delay(130)}
   a.equal(traces.at(-1).state,'Stale')

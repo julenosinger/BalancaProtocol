@@ -225,6 +225,10 @@ async function route(opts){
  const c=available(opts.chain)
  if(!c)return diagnostic(opts)
  if(!opts.owner||!opts.valid())throw Error('ACCOUNT')
+ if(stable){
+  const M=require('./lp2311-model.cjs')
+  if(M.enabled()&&(M.journal(localStorage,M.C,opts.owner).pending()||require('./direct2311a.cjs').pending(opts.owner)))throw Error('PENDING')
+ }
  const client=require('./intent239-ui.cjs')
  const reviewStart=opts.reviewStart??performance.now()
  // On a cold review overlap the independent public state and fee reads.
