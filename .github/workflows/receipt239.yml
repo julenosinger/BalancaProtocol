@@ -1,4 +1,4 @@
-name: PROMMX 239 included public transaction evidence
+name: PROMMX 239 final public transaction evidence
 on:
   push:
     branches: [feature/prommx-2.3.9-live-mainnet]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   confirm:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 23
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +21,6 @@ jobs:
       - run: cat settlements239.json
       - uses: actions/upload-artifact@v4
         with:
-          name: 99901-included-receipts
+          name: 99901-final-receipts
           path: settlements239.json
           if-no-files-found: error

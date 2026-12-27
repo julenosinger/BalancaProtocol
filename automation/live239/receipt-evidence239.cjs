@@ -27,7 +27,7 @@ async function inspect(rpc,hash,j){
  assert(tx.gasLimit<=1420000n&&tx.maxFeePerGas<=507000000n&&tx.gasLimit*tx.maxFeePerGas<=719940000000000n)
  assert(receipt.fee<=719940000000000n&&receipt.gasUsed<=tx.gasLimit)
  const h=receipt.blockNumber,b=await rpc.getBlock(h)
- assert(b.hash===receipt.blockHash&&tx.blockHash===b.hash&&b.transactions[receipt.index]===hash)
+ assert(final.number>=h&&b.hash===receipt.blockHash&&tx.blockHash===b.hash&&b.transactions[receipt.index]===hash)
  function logs(addr,abi,ev){
   const topic=abi.getEvent(ev).topicHash
   return receipt.logs.filter(l=>l.address===addr&&!l.removed&&l.topics[0]===topic).map(l=>abi.parseLog(l).args)
@@ -56,12 +56,23 @@ async function inspect(rpc,hash,j){
  const fees=transfers.filter(v=>v.to===c.executor&&v.token===c.tokens[j]).reduce((n,v)=>n+v.value,0n)
  assert.equal(fees,fill.executorFee)
  assert.equal((await rpc.getBlock(h)).hash,b.hash)
- return {finalityRequired:false,hash,status:receipt.status,chain:99901,block:h,blockHash:b.hash,timestamp:b.timestamp,owner,buyer,
+ return {hash,status:receipt.status,chain:99901,block:h,blockHash:b.hash,timestamp:b.timestamp,owner,buyer,
   gas:receipt.gasUsed,cost:receipt.fee,gasLimit:tx.gasLimit,maxFeePerGas:tx.maxFeePerGas,nonce:tx.nonce,
   events:{Settled:fill.authorization,Swap:swap[0],AtomicTrade:atomic.id,transfers},
   paid:fill.spent,received:fill.received,poolFee:fill.poolFee,executorFee:fill.executorFee,states}
 }
 async function main(){
+ const refuseBefore=32393401
+ for(let n=0;n<18;n++){
+  const tips=await Promise.all(rpcs.map(async r=>{
+   const [h,f]=await Promise.all([r.getBlock('latest'),r.getBlock('finalized')])
+   return {head:h.number,final:f.number,stamp:f.timestamp,lag:h.timestamp-f.timestamp}
+  }))
+  console.log('CHECKPOINT239',JSON.stringify(tips))
+  if(tips.every(t=>t.final>=refuseBefore))break
+  if(n===17)throw Error('AWAIT_FINALITY')
+  await new Promise(f=>setTimeout(f,60000))
+ }
  const records=[]
  for(const [j,hash] of hashes.entries()){
   const [a,b]=await Promise.all(rpcs.map(async (r,i)=>{
@@ -80,6 +91,6 @@ async function main(){
  assert.notEqual(records[0].events.Swap,records[1].events.Swap)
  assert(records[0].cost+records[1].cost<=1439880000000000n)
  fs.writeFileSync('settlements239.json',JSON.stringify(records,(_,v)=>typeof v==='bigint'?String(v):v,2))
- console.log('CHECKED_INCLUSION_ONLY')
+ console.log('CONFIRMED_TWO_FINAL_SETTLEMENTS')
 }
 main().catch(e=>{console.error(e.code||'VALIDATION_FAILED');process.exitCode=1}).finally(()=>rpcs.forEach(p=>p.destroy()))
