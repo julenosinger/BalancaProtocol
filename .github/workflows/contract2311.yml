@@ -40,6 +40,12 @@ jobs:
       - name: New positions and swap tests
         if: hashFiles('automation/v5/test/PublicLiquidity2311.t.sol') != ''
         run: cd automation/v5 && FOUNDRY_FUZZ_RUNS=512 FOUNDRY_INVARIANT_RUNS=128 FOUNDRY_INVARIANT_DEPTH=48 forge test --use 0.8.30 --match-path test/PublicLiquidity2311.t.sol -vv
+      - name: Gas observations on fixture, without broadcasting
+        if: success() && hashFiles('automation/v5/test/PublicLiquidity2311.t.sol') != ''
+        run: |
+          cd automation/v5
+          forge test --use 0.8.30 --match-test testNewMarketRehearsalMainnetIDs -vvvv | grep 'emit DeploymentMeasurement' | tee ../../abi2311/rehearsal.txt
+          test -s ../../abi2311/rehearsal.txt
       - uses: actions/upload-artifact@v4
         with:
           name: LP-abi-bytecode
