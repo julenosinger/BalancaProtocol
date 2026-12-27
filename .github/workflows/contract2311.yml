@@ -30,8 +30,8 @@ jobs:
           mkdir -p ../../abi2311
           node <<'ABI'
           const fs=require('node:fs'),E=require('../../vault/node_modules/ethers')
-          for(const c of ['PublicLiquidity2311','AtomicAMM','AtomicMandate','AtomicProofs']){
-            const q=require('./out/'+c+'.sol/'+c+'.json'),abi=q.abi,creation=q.bytecode.object,runtimeTemplate=q.deployedBytecode.object
+          for(const c of ['PublicLiquidity2311','AtomicAMM','AtomicMandate','AtomicProofs','NoRotation2311']){
+            const q=require('./out/'+(c==='NoRotation2311'?'PublicLiquidity2311':c)+'.sol/'+c+'.json'),abi=q.abi,creation=q.bytecode.object,runtimeTemplate=q.deployedBytecode.object
             console.log('SIZE2311',c,E.dataLength(creation),E.dataLength(runtimeTemplate),E.keccak256(creation))
             if(E.dataLength(creation)>49152||E.dataLength(runtimeTemplate)>24576)throw Error('Contract too large')
             fs.writeFileSync('../../abi2311/'+c+'.json',JSON.stringify({abi,creation,runtimeTemplate,templateHash:E.keccak256(runtimeTemplate)},null,2))
@@ -46,6 +46,10 @@ jobs:
           cd automation/v5
           forge test --use 0.8.30 --match-test testNewMarketRehearsalMainnetIDs -vvvv | grep 'emit DeploymentMeasurement' | tee ../../abi2311/rehearsal.txt
           test -s ../../abi2311/rehearsal.txt
+      - name: Check offline manifests for both networks
+        run: |
+          node --test automation/live2311/ceremony.test.cjs
+          node automation/live2311/ceremony.cjs --local-fixture > abi2311/UNDEPLOYED-FIXTURE.json
       - uses: actions/upload-artifact@v4
         with:
           name: LP-abi-bytecode

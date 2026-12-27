@@ -59,32 +59,39 @@ contract PublicLiquidityInvariant2311 is LiquidityFixture2311 {
         }
     }
 
+    struct Reconciliation {
+        uint256 units;
+        uint256 count;
+        uint256 pendingRevenue;
+        uint256 baseEntitlement;
+        uint256 usdEntitlement;
+        uint256 allBase;
+        uint256 allQuote;
+    }
+
+    function _accumulate(Reconciliation memory r,address user) private view {
+        uint256 n = lp.sharesOf(user);
+        r.allBase += base.balanceOf(user);
+        r.allQuote += usd.balanceOf(user);
+        if (n == 0) return;
+        r.count++;
+        r.units += n;
+        (uint256 x,uint256 y,uint256 fee) = lp.previewExit(user,n);
+        r.baseEntitlement += x;
+        r.usdEntitlement += y;
+        r.pendingRevenue += fee;
+    }
+
     function invariantLiquidityOwnershipAndConservation() public view {
         solvent();
-        uint256 units;
-        uint256 providers;
-        uint256 outstanding;
-        uint256 claims0;
-        uint256 claims1;
-        uint256 balance0 = base.balanceOf(trader) + base.balanceOf(address(v));
-        uint256 balance1 = usd.balanceOf(trader) + usd.balanceOf(address(v));
-        for (uint256 i; i < 3; i++) {
-            address user = participants[i];
-            uint256 n = lp.sharesOf(user);
-            balance0 += base.balanceOf(user);
-            balance1 += usd.balanceOf(user);
-            if (n == 0) continue;
-            providers++;
-            units += n;
-            (uint256 x,uint256 y,uint256 fee) = lp.previewExit(user,n);
-            claims0 += x;
-            claims1 += y;
-            outstanding += fee;
-        }
-        require(balance0 == 40 ether && balance1 == 4000e6, "all tokens reconciled");
-        require(units == lp.supply() && providers == lp.providers(), "supply");
-        require(lp.totalFees() == generated && outstanding+lp.paidFees() <= generated, "revenue");
-        require(claims0 <= v.available(address(base)) && claims1 <= v.available(address(usd)), "redemption");
+        Reconciliation memory r;
+        r.allBase = base.balanceOf(trader) + base.balanceOf(address(v));
+        r.allQuote = usd.balanceOf(trader) + usd.balanceOf(address(v));
+        for (uint256 i; i < 3; i++) _accumulate(r,participants[i]);
+        require(r.allBase == 40 ether && r.allQuote == 4000e6, "all tokens reconciled");
+        require(r.units == lp.supply() && r.count == lp.providers(), "supply");
+        require(lp.totalFees() == generated && r.pendingRevenue + lp.paidFees() <= generated, "revenue");
+        require(r.baseEntitlement <= v.available(address(base)) && r.usdEntitlement <= v.available(address(usd)), "redemption");
         require(v.treasury() == address(lp) && h.operator() == address(0), "segregation");
         require(base.balanceOf(address(lp)) == 0 && usd.balanceOf(address(lp)) == 0, "transit");
     }
