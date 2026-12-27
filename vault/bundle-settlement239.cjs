@@ -55,6 +55,10 @@ async function compile(){
  await build({entryPoints:[path.join(__dirname,'forge-ui.cjs')],bundle:true,platform:'browser',format:'iife',
   target:'es2022',define:{PROMMX_LIVE239:JSON.stringify(process.env.PROMMX_LIVE239==='99901')},minify:true,legalComments:'inline',outfile:path.join(__dirname,'forge-reader.js'),
   plugins:[{name:'settlement239',setup(app){
+   app.onLoad({filter:/[/\\]forge-ui\.cjs$/},args=>({
+    contents:insert(fs.readFileSync(args.path,'utf8'),"   const V=require('./market234.cjs')",
+     "   require('./intent-route239.cjs').anticipate(c.chain)\\n".replace('\\n','\n')),loader:'js'
+   }))
    app.onLoad({filter:/[/\\]liquidity-ui\.cjs$/},args=>({
     contents:integrate(fs.readFileSync(args.path,'utf8')),loader:'js'
    }))

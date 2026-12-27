@@ -24,6 +24,10 @@ function pricing(c){
  }).finally(()=>{inflight=null})
  return inflight
 }
+function anticipate(chain){
+ const c=available(chain)
+ if(c&&!document.hidden)pricing(c).catch(()=>{})
+}
 function display(x,input,buy,redraw){
  const c=available(x.chain)
  if(!c)return null
@@ -203,4 +207,4 @@ function activity(box,c,owner,pt,ui,isCurrent,refresh){
   box.append(line)
  }
 }
-module.exports={display,available,diagnostic,route,activity,prepare,history}
+module.exports={anticipate,display,available,diagnostic,route,activity,prepare,history}
