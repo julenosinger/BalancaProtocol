@@ -65,6 +65,7 @@ jobs:
           PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/live.mjs"
           node --check "$RUNNER_TEMP/live.mjs"
           sha256sum "$RUNNER_TEMP/live.mjs"
+          echo '858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1  '"$RUNNER_TEMP/live.mjs" | sha256sum --check
       - name: UX and screenshot coverage
         if: success() || failure()
         env:
