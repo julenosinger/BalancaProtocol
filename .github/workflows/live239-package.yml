@@ -44,6 +44,23 @@ jobs:
             assert.equal((await get(route)).status,404)
           assert.equal((await get('/intent',{method:'POST',body:'{}'})).status,403)
           assert.equal((await get('/',{},'https://example.invalid')).status,404)
+          const id='0x'+'1'.repeat(64),owner='0x'+'a'.repeat(40)
+          const secret={timings:{private:true},packet:'never',orders:[],debug:true,reason:'hidden'}
+          const entry={id,hash:'0x'+'b'.repeat(64),chain:99901,router:owner,stage:'FINALIZED'}
+          const fees={chain:99901,router:owner,at:1,until:12001,executorFees:['1','2']}
+          const svc={EXECUTOR:{fetch:async(url,opt)=>{
+            const path=new URL(url).pathname
+            const data=path.includes('activity/')?[{...entry,...secret}]:{...(path==='/intent/fees'?fees:entry),...secret}
+            return Response.json(data,{status:opt?202:200})
+          }}}
+          const safe=async(path,init)=>site.fetch(new Request(base+path,init),svc,{})
+          assert.deepEqual(await (await safe('/intent/fees')).json(),fees)
+          assert.deepEqual(await (await safe('/intent/'+id)).json(),entry)
+          assert.deepEqual(await (await safe('/intent/activity/'+owner)).json(),[{id,hash:entry.hash}])
+          const req=await safe('/intent',{method:'POST',headers:{Origin:base,'content-length':'2','content-type':'application/json'},body:'{}'})
+          assert.equal(req.status,202)
+          assert.deepEqual(await req.json(),entry)
+          console.log('PUBLIC_SCOPE_OK')
           console.log('PUBLIC_GATE_OK',html.length,js.length)
           VERIFY
           node <<'BUILD'

@@ -15,8 +15,22 @@ export default {
    if(!(read||write)||u.search)return new Response(null,{status:404})
    if(write&&(req.headers.get('origin')!==u.origin||req.headers.get('content-type')!=='application/json'||
      !(Number(req.headers.get('content-length'))>0&&Number(req.headers.get('content-length'))<=12288)))return new Response(null,{status:403})
-   return env.EXECUTOR.fetch('https://private.invalid'+u.pathname,write?{
+   const result=await env.EXECUTOR.fetch('https://private.invalid'+u.pathname,write?{
       method:'POST',headers:{'Content-Type':'application/json'},body:await req.arrayBuffer()}:undefined)
+   // Return only fields consumed by the client. The private ledger,
+   // exceptions, forecasts and server timings never cross this boundary.
+   if(!result.ok)return Response.json({error:result.status===429?'BUSY':'UNAVAILABLE'},{status:result.status,headers})
+   const value=await result.json()
+   if(u.pathname==='/intent/fees'){
+    const {chain,router,at,until,executorFees}=value
+    return Response.json({chain,router,at,until,executorFees},{headers})
+   }
+   if(u.pathname.startsWith('/intent/activity/')){
+    if(!Array.isArray(value))return Response.json([],{headers,status:502})
+    return Response.json(value.slice(-50).map(({id,hash})=>({id,hash})),{headers})
+   }
+   const {id,chain,router,stage,hash}=value
+   return Response.json({id,chain,router,stage,hash},{status:result.status,headers})
   }
   if(!['GET','HEAD'].includes(req.method))return Response.json({error:'REVIEW_ONLY'},{status:405,headers})
   if(u.pathname==='/api/intent/status')
