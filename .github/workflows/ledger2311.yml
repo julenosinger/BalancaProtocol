@@ -1,0 +1,34 @@
+name: PROMMX 2311 finalized changes since initial audit
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['automation/live2311/final-ledger.cjs','.github/workflows/ledger2311.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17997001719'
+          run-id: '52162638413'
+          path: ${{ runner.temp }}/economics
+          merge-multiple: true
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/live2311/final-ledger.cjs "$RUNNER_TEMP/economics/economics2311.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2311-ledger
+          path: final-ledger.json
+          if-no-files-found: error
