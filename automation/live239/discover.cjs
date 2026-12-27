@@ -49,10 +49,23 @@ async function main(){
  const nonce=await paired(providers,r=>r.getTransactionCount(p.from,current.number))
  const finals=await Promise.all(providers.map(r=>r.getBlock('finalized')))
  const final=Math.min(...finals.map(b=>b.number))
+ out('FINALITY',finals.map((b,j)=>({rpc:c.rpc[j],height:b.number,time:b.timestamp,lag:current.time-b.timestamp})))
  const accounts=await Promise.all(p.addresses.map(owner=>balances(providers,owner,current)))
  out('STATUS',{at:current.number,nonce,final,creditFinal:final>=32117323,gas:accounts.map(x=>x.gas),usdc:accounts[2].amounts[1][0]})
  if(nonce===p.firstNonce)return
- const {rows}=await paired(providers,r=>recover(r,current.number))
+ // Historical nonce is for discovery only. Both RPCs must agree on
+ // transaction, status, amounts, gas, block inclusion and finality.
+ const {rows}=await recover(providers[1],current.number)
+ for(const x of rows){
+  const tx=await paired(providers,async r=>{
+   const [b,rc,t]=await Promise.all([r.getBlock(x.block),r.getTransactionReceipt(x.hash),r.getTransaction(x.hash)])
+   check(b.hash===x.blockHash&&rc.blockHash===x.blockHash&&t.blockHash===x.blockHash&&b.transactions[rc.index]===x.hash&&
+    t.nonce===x.nonce&&t.chainId===99901n&&t.from===p.from&&rc.status===x.status&&t.hash===x.hash,'RECEIPT')
+   return {to:t.to,nonce:t.nonce,fee:rc.fee,value:t.value,gas:t.gasLimit,price:t.maxFeePerGas,tip:t.maxPriorityFeePerGas,data:t.data,
+    logs:rc.logs.map(l=>[l.address,l.data,l.topics])}
+  })
+  check(tx.fee===x.cost&&tx.gas===BigInt(x.gasLimit),'COST')
+ }
  for(const x of rows)out('FUNDING',{...x,final:final>=x.block})
  check(rows.every(x=>x.valid),'STOP_FUNDING_MISMATCH')
  if(rows.length===4&&rows[3].block<=final)out('VERIFIED',await confirmFunding(providers,rows.map(x=>x.hash)))
