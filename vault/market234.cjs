@@ -49,7 +49,7 @@ function projection(c,body,now=Date.now()){
 }
 async function read(c,path,signal){
  const uri='/api/v5/'+path+'?network='+c.key
- const early=globalThis.location?.origin==='https://prommx-2311a-preview.julenosinger.workers.dev'&&
+ const early=['https://prommx-2311a-preview.julenosinger.workers.dev','https://prommx-2311b-preview.julenosinger.workers.dev'].includes(globalThis.location?.origin)&&
   c.chain===99901&&globalThis.prommxMarket2311a
  const entry=early&&early.get(uri)
  let r

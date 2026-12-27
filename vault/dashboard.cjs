@@ -168,7 +168,7 @@ function mount(checkQuote){
  $('earlierEvents').onclick=()=>$('nextEvents').click()
  const steady=require('./intent-route239.cjs').stable?require('./renew2311a.cjs').mount({$,state:()=>({projection,buy}),display,price}):null
  function resetQuote(preserve=false){
-  steady?.reset()
+  steady?.reset(true,preserve)
   if(preserve&&steady){preview();return}
   clearTimeout(quoteTimer);clearTimeout(expiry2311);requestId++
   projection=current=archive=null;waiting=''

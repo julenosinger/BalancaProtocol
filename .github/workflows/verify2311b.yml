@@ -1,0 +1,403 @@
+name: PROMMX 2311B integrated regression and UI comparison
+on:
+  push:
+    branches: [feature/prommx-2.3.11b-operational-fix]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    defaults:
+      run:
+        shell: bash
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Local build and suite inventory
+        run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          git ls-files | grep -Ei '(browser|visual|invariant|e2e|ux|\.test\.[jm]s$|\.t\.sol$|\.spec\.)' | head -200
+          node automation/v5/derive.cjs
+      - name: Source, timing and liquidity boundaries
+        run: node --test automation/test/participant239.test.cjs automation/test/source239.test.cjs automation/live239/execution-price.test.cjs
+      - name: Full V5 Foundry and invariants
+        if: success() || failure()
+        run: cd automation/v5 && forge test --use 0.8.30 -vv | tee "$RUNNER_TEMP/foundry.log"
+      - name: Check the public contract interface and pinned browser dependency
+        if: success() || failure()
+        run: |
+          git hash-object vault/node_modules/ethers/dist/ethers.min.js
+          node <<'ABI'
+          const {abi}=require('./automation/v5/out/IntentSettlement239.sol/IntentSettlement239.json')
+          const compact=abi.filter(x=>['execute','validate','pool','implementation','nonces'].includes(x.name))
+          for(const f of compact){
+           const parts=JSON.stringify(f).match(/.{1,1200}/g)
+           for(const [i,v] of parts.entries())console.log('PUBLIC_ABI',f.name,i,parts.length,v)
+          }
+          ABI
+      - name: Recover and verify the pinned V4 replay using read-only RPC
+        if: success() || failure()
+        run: |
+          export BALANCA_MANIFEST="$RUNNER_TEMP/v4-owner.json" RPC_CAPTURE="$RUNNER_TEMP/v4-rpc.json"
+          node automation/test/v4-history233b.cjs
+          node --test vault/replay.test.cjs
+          echo "BALANCA_MANIFEST=$BALANCA_MANIFEST" >> "$GITHUB_ENV"
+          echo "RPC_CAPTURE=$RPC_CAPTURE" >> "$GITHUB_ENV"
+      - name: All versioned Node suites
+        if: success() || failure()
+        run: |
+          git ls-files -z '*.test.cjs' '*.test.js' '*.test.mjs' | xargs -0 node --test --test-reporter=tap --test-concurrency=2 | tee "$RUNNER_TEMP/node.log"
+      - name: Browser activity
+        if: success() || failure()
+        run: node automation/live239/activity.browser.cjs
+      - name: Synthetic LP browser scenario with no remote wallet
+        if: success() || failure()
+        run: node automation/live2311/public-lp.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: LP-2311-synthetic
+          path: lp2311-synthetic
+          if-no-files-found: error
+      - name: Same timestamp liquidity browser, no real wallet or proofs
+        if: success() || failure()
+        run: node automation/live2311/immediate2311a.browser.cjs | tee "$RUNNER_TEMP/immediate.log"
+      - name: Verify browser build without deployment
+        if: success() || failure()
+        run: |
+          export PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901
+          PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/live.mjs"
+          node --check "$RUNNER_TEMP/live.mjs"
+          sha256sum "$RUNNER_TEMP/live.mjs"
+          node --check worker/parallel2311.mjs
+          node --check worker/parallel2311b.mjs
+          node automation/live2311/stage-executor.cjs --build "$RUNNER_TEMP/policy2311a.mjs"
+          node --check "$RUNNER_TEMP/policy2311a.mjs"
+          node automation/live2311/ceremony2311a.cjs --local-fixture > "$RUNNER_TEMP/demo-only.json"
+      - name: Check syntax, typed model and static analysis
+        if: success() || failure()
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lint" typescript@5.9.3 eslint@9.39.1 @types/node@24.10.1 --no-audit --no-fund
+          node automation/live2311/lint.cjs "$RUNNER_TEMP/lint" | tee "$RUNNER_TEMP/static.log"
+      - name: UX and screenshot coverage
+        if: success() || failure()
+        env:
+          CHROME: /usr/bin/google-chrome
+          PROMMX_SETTLEMENT_BUILD: '239'
+        run: node automation/test/ux231.cjs "$RUNNER_TEMP/checks239"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: UI-239-local
+          path: |
+            ${{ runner.temp }}/checks239/*.png
+            ${{ runner.temp }}/checks239/checks.json
+          if-no-files-found: warn
+      - name: Download the protected reference
+        if: success() || failure()
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: '17996460972'
+          run-id: '52159857377'
+          path: ${{ runner.temp }}/before
+      - name: Exact PNG comparison
+        if: success() || failure()
+        run: |
+          python3 - <<'PY' | tee "$RUNNER_TEMP/visual.log"
+          import os, pathlib
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          a = {f.name:f.read_bytes() for f in (root/'before').rglob('*.png')}
+          b = {f.name:f.read_bytes() for f in (root/'checks239').rglob('*.png')}
+          diff = [f for f in a if a[f]!=b.get(f)]
+          print('VISUAL2310',len(a),len(b),'changed',diff)
+          assert len(a)==len(b)==60 and not diff
+          PY
+      - name: Isolated participation checks
+        if: success() || failure()
+        run: cd automation/participation235 && forge test --use 0.8.30 | tee "$RUNNER_TEMP/participation.log"
+
+      - name: Capture local cycles on the exact integrated build
+        if: success() || failure()
+        run: |
+          set -eo pipefail
+          cp "$RUNNER_TEMP/live.mjs" "$RUNNER_TEMP/candidate.mjs"
+          cp worker/parallel2311b.mjs "$RUNNER_TEMP/index.mjs"
+          node automation/live2311/inspect2311b.cjs "$RUNNER_TEMP/index.mjs"
+          node automation/live2311/renewal2311b.browser.cjs "$RUNNER_TEMP/candidate.mjs" | tee "$RUNNER_TEMP/cycles.log"
+      - name: Compare dynamic creation estimates on both networks with non-deployable example inputs
+        if: success() || failure()
+        run: |
+          node automation/live2311/estimate-creation.cjs --2311a --simulate-sequence > "$RUNNER_TEMP/creation-read.json"
+          jq -c '.results[]|{chain,simulations}' "$RUNNER_TEMP/creation-read.json"
+      - name: Two live gas estimates of an unsigned WHYPE approval
+        if: success() || failure()
+        run: node automation/live2311/approval-reads2311b.cjs
+      - name: Read canonical journal again
+        if: success() || failure()
+        run: node automation/live2311/final-ledger.cjs
+      - name: Preserve source, results and exact unsigned interfaces
+        if: always()
+        run: |
+          set -eo pipefail
+          root="$RUNNER_TEMP/results"
+          mkdir -p "$root"/{source,contract,build,validation,docs}
+          git rev-parse HEAD > "$root/COMMIT.txt"
+          git rev-parse 'HEAD^{tree}' > "$root/TREE.txt"
+          git ls-files -s > "$root/INDEX.txt"
+          cp -r reports/prommx-2311a "$root/docs/base"
+          cp -r reports/prommx-2311b/. "$root/docs/"
+          mkdir -p "$root/workflows"
+          cp .github/workflows/*2311b.yml "$root/workflows/"
+          git archive HEAD automation/live2311 automation/v5 automation/test/executor2311a.test.cjs vault index.html monitor.js dashboard.css worker/parallel2311b.mjs worker/build.cjs worker/pool-proofs2311a.cjs .github/workflows/*2311b.yml | tar -x -C "$root/source"
+          for path in cycles2311b lp2311-synthetic immediate2311a final-ledger.json approval-reads.json "$RUNNER_TEMP"/{immediate.log,checks239,creation-read.json,demo-only.json,cycles.log,foundry.log,node.log,participation.log,static.log,visual.log}; do
+            if test -e "$path"; then cp -r "$path" "$root/validation/"; else echo "Missing $path" >> "$root/INCOMPLETE.txt"; fi
+          done
+          for m in candidate.mjs index.mjs policy2311a.mjs; do
+            if test -s "$RUNNER_TEMP/$m"; then cp "$RUNNER_TEMP/$m" "$root/build/"; else echo "Missing $m" >> "$root/INCOMPLETE.txt"; fi
+          done
+          for unit in PublicLiquidity2311A:PublicLiquidity2311A PublicLiquidity2311A:OpeningReview2311A PublicLiquidity2311:NoRotation2311 AtomicMandate:AtomicMandate AtomicAMM:AtomicAMM AtomicProofs:AtomicProofs; do
+            file=automation/v5/out/${unit%:*}.sol/${unit#*:}.json
+            if test -f "$file"; then jq '{abi,bytecode:.bytecode.object,runtimeTemplate:.deployedBytecode.object,immutableReferences:.deployedBytecode.immutableReferences}' "$file" > "$root/contract/${unit#*:}.json"; else echo "Missing $unit" >> "$root/INCOMPLETE.txt"; fi
+          done
+          printf '%s\n' "CI https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" "Build and local tests only. No production approval, financial authorization, live proof SLA, deployment or certification inferred." > "$root/STATUS.txt"
+          cd "$root"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum --quiet -c SHA256SUMS
+          cat INCOMPLETE.txt || test ! -f INCOMPLETE.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CI-2311B
+          path: ${{ runner.temp }}/results
+          if-no-files-found: error
+      - name: Check package completeness
+        if: always()
+        run: test ! -e "$RUNNER_TEMP/results/INCOMPLETE.txt"
+  sampling:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 62
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/candidate.mjs"
+          sha256sum "$RUNNER_TEMP/candidate.mjs"
+      - name: Require exact published JS before live measurement
+        id: published
+        run: |
+          set -eo pipefail
+          path='https://prommx-2311b-preview.julenosinger.workers.dev/vault/forge-reader.js'
+          for i in $(seq 1 32); do
+            if curl --max-time 8 -fsS "$path" -o "$RUNNER_TEMP/served.js"; then
+              if ! cmp -s vault/forge-reader.js "$RUNNER_TEMP/served.js"; then
+                echo "Waiting for the reviewed preview asset"
+                sleep 12
+                continue
+              fi
+              sha256sum vault/forge-reader.js "$RUNNER_TEMP/served.js" | tee published.sha256
+              break
+            fi
+            sleep 12
+          done
+          test -s published.sha256
+      - name: Published wallet adapter, read and cancel only
+        id: adapter
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          sed -e 's/prommx-2311-preview/prommx-2311b-preview/g' -e "s/()=>document.querySelector('#deskCosts')/()=>document.querySelector('#liveQuoteStatus').dataset.quote==='Ready'\&\&!document.querySelector('#deskReview').disabled\&\&document.querySelector('#deskCosts')/" automation/live2311/adapter.cjs > automation/live2311/adapter-check.cjs
+          node automation/live2311/adapter-check.cjs | tee read-adapter.log
+      - name: Measure every published read, including errors
+        run: |
+          set -eo pipefail
+          node automation/live2311/read2311b.cjs --published | tee read-sample.log
+      - name: Observe the published preview for at least thirty minutes
+        if: always() && steps.published.outcome == 'success'
+        timeout-minutes: 46
+        run: |
+          set -eo pipefail
+          export SOAK_BROWSER_SHA256="$(sha256sum vault/forge-reader.js | cut -d' ' -f1)"
+          node automation/live2311/soak2311b.cjs | tee soak.log
+          curl --max-time 12 -fsS 'https://prommx-2311b-preview.julenosinger.workers.dev/vault/forge-reader.js' -o "$RUNNER_TEMP/after.js"
+          cmp vault/forge-reader.js "$RUNNER_TEMP/after.js"
+          sha256sum "$RUNNER_TEMP/after.js" >> published.sha256
+      - name: Propagate wallet adapter failures
+        if: always()
+        run: test "${{ steps.adapter.outcome }}" = "success"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metrics2311b
+          path: |
+            read-metrics.json
+            read-adapter.log
+            read-sample.log
+            published.sha256
+            adapter2311/*.png
+            soak.log
+            soak2311b/
+          if-no-files-found: error
+
+  original-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CHROME: /usr/bin/google-chrome
+      PROMMX_PREVIEW: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+      - name: Same assertions, record read failures by origin and path only
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/count.cjs" <<'JS'
+          const {chromium}=require('playwright')
+          const start=chromium.launch.bind(chromium)
+          chromium.launch=async (...args)=>{
+            const browser=await start(...args)
+            const open=browser.newPage.bind(browser)
+            browser.newPage=async(...options)=>{
+              const page=await open(...options)
+              page.on('response',r=>{
+                if(r.status()<400||!r.url().startsWith('https://'))return
+                const u=new URL(r.url())
+                console.error('SOURCE2311',u.hostname,/^\/api\/[a-z/0-9-]+$/.test(u.pathname)?u.pathname:'/',r.status())
+              })
+              return page
+            }
+            return browser
+          }
+          JS
+          public_check() {
+            local name="$1"
+            shift
+            if timeout 200 node -r "$RUNNER_TEMP/count.cjs" "automation/test/$name.browser.cjs" "$@" > "$RUNNER_TEMP/$name.log" 2>&1; then
+              echo "PASS_239 $name"
+            else
+              echo "FAIL_239 $name"
+              failed=1
+            fi
+            grep -E '^SOURCE2311' "$RUNNER_TEMP/$name.log" | sort | uniq -c | tail -20 || true
+            awk 'length < 1400 && !/data:image|base64|SHOT239|FRAME /{print}' "$RUNNER_TEMP/$name.log" | tail -34
+          }
+          failed=0
+          exec > >(tee "$RUNNER_TEMP/legacy.log") 2>&1
+          public_check preview239
+          sleep 12
+          public_check margin-registered239 "$RUNNER_TEMP/registered"
+          public_check margin237 "$RUNNER_TEMP/margin"
+          public_check swap-cards
+          public_check balance238
+          sleep 12
+          public_check fee-proof --published
+          public_check ui-b
+          LANG_UI=pt public_check ui-b
+          sleep 12
+          public_check markets238
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Legacy-2311B
+          path: ${{ runner.temp }}/legacy.log
+          if-no-files-found: error
+
+  evidence:
+    runs-on: ubuntu-latest
+    needs: [verify, original-suite, sampling]
+    if: always()
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CI-2311B
+          path: result
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52178304023'
+          artifact-ids: '18004270221'
+          path: result/validation/base-ca8187c
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          name: Legacy-2311B
+          path: result/validation
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          name: metrics2311b
+          path: result/validation
+      - name: Index same-commit verification, including failures
+        if: always()
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          cd result
+          echo "$RESULTS" > OUTCOMES.json
+          python3 - <<'PY'
+          import pathlib,json,os,re
+          root=pathlib.Path('validation')
+          def read(f):
+            path=root/f
+            return path.read_text() if path.exists() else ''
+          text=read('node.log')
+          solidity=read('foundry.log')+'\n'+read('participation.log')
+          status={'commit':os.environ['GITHUB_SHA'],'run':os.environ['GITHUB_RUN_ID'],'jobs':json.loads(os.environ['RESULTS']),
+            'node':re.findall(r'^# (?:pass|fail|tests|skipped|cancelled) [0-9]+',text,re.M),
+            'foundry':re.findall(r'^Ran [0-9]+ test suites.*',solidity,re.M),
+            'fuzz':sum(map(int,re.findall(r'\[PASS\] testFuzz.*?runs: (\d+)',solidity))),
+            'invariant_calls':sum(map(int,re.findall(r'\[PASS\] invariant.*?calls: (\d+)',solidity))),
+            'visual':read('visual.log').strip(),'cycles':read('cycles.log').splitlines(),
+            'historical':re.findall(r'^(?:PASS|FAIL)_239.*',read('legacy.log'),re.M),
+            'permissionless_browser':read('immediate.log').strip(),
+            'served_sha256':read('published.sha256').splitlines(),
+            'adapter':re.findall(r'^ADAPTER2311.*',read('read-adapter.log'),re.M),
+            'soak':[line for line in read('soak.log').splitlines() if line.startswith('SOAK2311B')],
+            'performance':json.loads(read('read-metrics.json') or '{}').get('stats'),
+            'initial_public':json.loads(read('base-ca8187c/metrics2311a/read-metrics.json') or read('base-ca8187c/read-metrics.json') or '{}').get('stats'),
+            'certified':False,'new_mainnet_pool':False,'policy_activated':False}
+          print(json.dumps(status))
+          pathlib.Path('RESULTS.json').write_text(json.dumps(status,indent=2))
+          PY
+          test "$(cat COMMIT.txt)" = "$GITHUB_SHA"
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum --quiet -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PROMMX-2.3.11B-FINAL-EVIDENCES
+          path: result
+          if-no-files-found: error

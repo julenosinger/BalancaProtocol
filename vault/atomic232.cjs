@@ -12,6 +12,7 @@ const {deploymentEvents,open}=require('./verified-v5.cjs')
 // its original manifest importer reachable by an explicit version choice.
 function selected(c){
  if(!c||c.family!=='Elysium')return false
+ if(location.origin==='https://prommx-2311b-preview.julenosinger.workers.dev'&&c.chain===99901)return true
  const mode=new URLSearchParams(location.search).get('v5')
  if(mode==='99801'||mode==='99901')return true
  return mode===null&&c.chain===99901&&/^https?:$/.test(location.protocol)

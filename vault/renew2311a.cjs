@@ -16,7 +16,10 @@ function mount({$,state,display,price}){
  const names={Loading:'Carregando',Updating:'Atualizando',Ready:'Pronta',Stale:'Vencida',Unavailable:'Indisponível',
   Reviewing:'Em revisão','Awaiting wallet':'Aguardando carteira',Submitted:'Enviada',Included:'Incluída',Finalized:'Finalizada',Reverted:'Revertida'}
  const input=()=>$('deskAmount').value.trim().replace(',','.')
- const active=()=>$('netSelect').value==='mainnet'&&new URLSearchParams(location.search).get('v5')==='99901'
+ const operational=config?.origin==='https://prommx-2311b-preview.julenosinger.workers.dev'
+ const active=()=>!!config&&config.chain===99901&&config.origin===location.origin&&$('netSelect').value==='mainnet'&&
+  (operational||require('./atomic232.cjs').selected(ChainRegistry.get('mainnet')))
+ const card=$('deskSwapPreview')
  const visible=()=>!document.hidden&&$('homeTab').getAttribute('aria-pressed')==='true'
  const same=()=>[state().buy,input()].join('/')
  function mark(name,detail=''){
@@ -27,10 +30,13 @@ function mount({$,state,display,price}){
   const label=s=>pt()?names[s]:s
   put(status,[phase&&label(phase),label(name),detail].filter(Boolean).join(' · '))
  }
- function reset(drop=true){
+ function reset(drop=true,preserve=false){
   seq++;clearTimeout(timer);clearTimeout(expiry)
-  pending=retained=false;key='';deadline=retry=0
+  const keep=preserve&&operational&&retained&&active()&&same()===key
+  pending=false;deadline=retry=0
   route.detach(drop)
+  if(keep)return mark('Updating',say('Checking wallet','Conferindo carteira'))
+  retained=false;key=''
   delete button.dataset.quoteGuard
   delete status.dataset.quote
   delete status.dataset.phase
@@ -94,15 +100,18 @@ function mount({$,state,display,price}){
   })
  }
  function render(){
-  if(!active()){if(key)reset();return false}
+  if(!active()){if(key)reset();delete card.dataset.steady;return false}
+  if(operational&&card.dataset.steady!=='1')card.dataset.steady='1'
   const {projection:x,buy}=state(),raw=input(),now=Date.now()
   if(key!==same()){
    reset(false);key=same()
    put(out,'—');out.removeAttribute('title');delete out.dataset.frameOnly
    rows(null,x,buy)
+   put($('deskRiskText'),say('Checking risk','Conferindo risco'))
+   status.removeAttribute('title')
   }
   // Reserve line space for a two-line localized message and the full breakdown.
-  status.style.minHeight='3.6em'
+  status.style.minHeight=operational?'3.9em':'3.6em'
   if(!/^\d+(?:\.\d+)?$/.test(raw)||raw.length>70||(raw.split('.')[1]?.length||0)>(buy?6:18)||parseUnits(raw,buy?6:18)<=0n){
    mark('Unavailable',say('Enter a positive amount','Informe um valor positivo'))
    return true
@@ -125,7 +134,7 @@ function mount({$,state,display,price}){
   }
   let net,eligible=false,reason=''
   try{
-   if(!x?.atomic||x.chain!==99901)throw Error('MARKET')
+   if(!x?.atomic||x.chain!==99901||x.market&&x.market.address!==config.amm)throw Error('MARKET')
    net=route.display(x,raw,buy,()=>{},pt())
    if(net?.pool&&net.costs&&x.market?.address===config.amm&&!Depth.stale(x)){
     deadline=Math.min(prices.until-500,x.book.time+15000,x.stamp+15000,x.started+15000)
@@ -164,7 +173,7 @@ function mount({$,state,display,price}){
   return true
  }
  function canReview(){
-  if(!active())return true
+  if(!active())return !operational||$('netSelect').value!=='mainnet'
   render()
   return key===same()&&deadline>Date.now()&&!button.disabled&&status.dataset.quote==='Ready'
  }

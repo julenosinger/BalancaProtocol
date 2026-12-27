@@ -6,7 +6,7 @@ const feeView=require('./fees2310.cjs')
 const live=typeof PROMMX_LIVE239!=='undefined'&&PROMMX_LIVE239
 const releases=Object.freeze(live?{99901:Object.freeze({...require('../automation/live239/release.json'),canonicalInclusion:true})}:{})
 const parallel=typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311
-const stable=live&&releases[99901].origin==='https://prommx-2311a-preview.julenosinger.workers.dev'
+const stable=live&&['https://prommx-2311a-preview.julenosinger.workers.dev','https://prommx-2311b-preview.julenosinger.workers.dev'].includes(releases[99901].origin)
 let lastFee,inflight,blockedUntil=0,controller,generation=0,failures=0
 function detach(drop=false){
  // A frame is anonymous. Amount changes invalidate callbacks, never a POST.

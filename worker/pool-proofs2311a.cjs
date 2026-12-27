@@ -10,7 +10,7 @@ const {check,hash,fresh}=require('../automation/v5/finality.cjs')
 const old=require('../automation/live239/release.json')
 const roles=['witness','reconciler','reporter','verifier']
 const contracts=['pool','proofs','controller','review','mandate','inert']
-const origin='https://prommx-2311a-preview.julenosinger.workers.dev'
+const origin=C.origin==='https://prommx-2311b-preview.julenosinger.workers.dev'?'https://prommx-2311b-preview.julenosinger.workers.dev':'https://prommx-2311a-preview.julenosinger.workers.dev'
 const path='/api/public-pool/proofs'
 const addr=v=>typeof v==='string'&&/^0x[0-9a-f]{40}$/i.test(v)&&BigInt(v)>65535n&&E.getAddress(v)
 const uint=(s,bits=128)=>typeof s==='string'&&/^(0|[1-9][0-9]{0,77})$/.test(s)&&BigInt(s)<2n**BigInt(bits)

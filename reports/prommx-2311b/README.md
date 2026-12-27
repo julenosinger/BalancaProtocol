@@ -1,0 +1,25 @@
+# PROMMX 2.3.11B
+
+## Escopo e verificação
+
+A referência é ca8187c560cfd0583ff89398bde0e059d4a0df67. BEFORE.json registra os identificadores e as versões existentes antes da alteração. Só o preview https://prommx-2311b-preview.julenosinger.workers.dev/ é candidato à publicação. O workflow de verificação exige igualdade byte a byte do JavaScript servido e do compilado para iniciar as medições. Verificar COMMIT.txt, RESULTS.json, OUTCOMES.json e SHA256SUMS no artefato. Zero falhas no CI não certifica desempenho, segurança financeira, uma extensão real ou uma liquidação. Não houve auditoria profissional externa.
+
+Na versão A, a raiz e a seleção do mercado podiam divergir. Mesmo com o V5 selecionado, a renovação dependia da consulta v5=99901. O fluxo legado limpava o valor recebido e os custos ao vencer o temporizador e condicionava a nova consulta ao foco. A compilação B fixa a origem, seleciona Mainnet por padrão e usa a configuração imutável, a rede selecionada e a identidade do AMM. A Testnet continua separada. A atualização substitui o texto das linhas existentes e conserva a última leitura durante interrupções. O controle de revisão verifica novamente rede, carteira, dados e validade. A estimativa retida não autoriza gasto.
+
+A amostra A de referência foi de 111/120 cotações, 20/24 primeiras, p95 de 2499 ms nas primeiras concluídas, 1 ms nas reutilizadas e 196 ms nos saldos. Consultar validation/read-metrics.json para B. O teste sintético em cycles2311b inclui perda de foco, troca de aba, rede, direção, conta, recarga, concorrência e falhas HTTP. Os registros de soak2311b usam dados públicos e cobrem 36 janelas de 50 segundos em três larguras sequencialmente. O adaptador cancela a revisão. Não foi projetado para enviar ou assinar. O histórico de Activity do domínio antigo não é copiado entre origens.
+
+## Gas, reservas e política de preços
+
+No caso informado, 0,001 WHYPE menos 0,000684608283 WHYPE deixa 0,000315391717 WHYPE para o AMM. A participação de 68,4608283% combina a estimativa de liquidação de 0,000624608283 HYPE e provisão de 0,000060 WHYPE. O custo de converter 0,001370642757 WHYPE no recibo de nonce 6 foi 0,000023996898 HYPE. Não somar a taxa do executor uma segunda vez ao débito. O gas de aprovação é pago pela carteira em HYPE. A taxa da pool incide na precificação do AMM. Os dados em approval-reads.json são estimativas para o mesmo calldata em dois momentos, sem envio. A taxa efetiva só é conhecida após o recibo.
+
+As rotinas de venda, compra, reciclagem e limite de admissão estão em executor2311a.cjs, cost-policy.cjs e ledger2311a.cjs. O arquivo final-ledger.json traz a comparação recalculada, dados públicos de saldos e nonces e não atesta uma fila privada vazia. O executor compartilhado continua com a política original. Ativar com segurança requer uma única autorização após conferir em manutenção privada todos os módulos, a versão exata, os compromissos, o orçamento e as simulações. Usar o mesmo serviço, a mesma fila e o mesmo assinador. Ver procedimento detalhado no relatório EXECUTOR da base. Parar admissões se houver divergência, reconciliar os hashes em ambos os provedores, preservar o diário e restaurar a versão anterior. Nunca reenviar uma ordem ambígua.
+
+## Liquidez
+
+A origem B também pode receber futuramente um manifesto exclusivo do novo mercado. A validação exige coincidência da origem selecionada e do manifesto. A ativação continua desligada. Os contratos e testes de participação imediata permanecem os da fase A. Ver LIQUIDITY na base. Os aportes bilaterais entram em uma nova instância. A contabilização por índice antes de cada alteração de cotas impede participação retroativa. Resgates proporcionais dos ativos disponíveis dependem da posição e do saldo, sem carência, lista de permissão, aval de terceiros ou margem do provedor. A rota direta de swap desse mercado exigirá provas do próprio domínio e gas da carteira.
+
+A instância V5 e seu roteador estão vinculados ao capital anterior. A mesma margem não pode garantir duas exposições independentes. O mandato observacional exige conta de risco separada e pelo menos 10 USDC de margem operacional verificável para abertura de risco. Saldo livre já existente e segregado pode atender ao requisito, sem novo aporte. A implantação também precisa de uma conta pagadora de gas. Ambos os endereços públicos estão pendentes. Os valores de creation-read.json usam exemplos não implantáveis. Sem nonce, argumentos definitivos, preços atualizados e autorização específica, não há custo final nem implantação autorizada.
+
+## Recuperação da interface
+
+Em caso de falha, desabilitar somente a rota pública do Worker B ou restaurar sua última versão verificada. Os quatro endereços protegidos continuam independentes. Antes de repetir uma operação, verificar a conta e rede, a allowance e o nonce e reconciliar na Activity da origem de envio. Em caso de hash pendente, consultar o recibo e a finalidade nos dois RPCs. Não apagar o armazenamento do navegador nem iniciar outra operação para substituir uma transmissão de resultado desconhecido.

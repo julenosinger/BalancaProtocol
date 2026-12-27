@@ -6,7 +6,7 @@ const {address:multi,codeHash}=require('../automation/group.cjs')
 const Fees=require('./fees234.cjs'),Gas=require('./gas2311.cjs'),L=require('./operation-log.cjs')
 const check=(ok,reason)=>{if(!ok)throw Error(reason)}
 const min=(a,b)=>a<b?a:b,ceil=(a,b)=>(a+b-1n)/b,U=10n**18n,M=2n**128n-1n
-const modern='https://prommx-2311a-preview.julenosinger.workers.dev'
+const isModern=c=>['https://prommx-2311a-preview.julenosinger.workers.dev','https://prommx-2311b-preview.julenosinger.workers.dev'].includes(c.origin)
 const roleKeys=['guardian','witness','reconciler','reporter','verifier','independentAccount']
 const abi=new E.Interface([
  ...[...roleKeys,'account','operator','controller','recoveryAdmin','review'].map(k=>'function '+k+'() view returns(address)'),
@@ -29,8 +29,8 @@ const abi=new E.Interface([
  'function getChainId() view returns(uint256)','function getCurrentBlockTimestamp() view returns(uint256)'
 ])
 function enabled(c=C,origin=globalThis.location?.origin){
- if(c.origin===modern){
-  if(origin!==modern||c.active!==true||c.chain!==99901||c.proofPath!=='/api/public-pool/proofs'||
+ if(isModern(c)){
+  if(origin!==c.origin||c.active!==true||c.chain!==99901||c.proofPath!=='/api/public-pool/proofs'||
    !L.validHash(c.manifestHash)||!L.validHash(c.marketId)||typeof c.priceCeiling!=='string'||
    !/^[1-9][0-9]{0,8}$/.test(c.priceCeiling)||BigInt(c.priceCeiling)>200000000n||c.bootstrapPrice!==null)return false
   const addresses=['controller','pool','mandate','proofs','review','inert']
@@ -132,7 +132,7 @@ async function snapshot(rs,account,c=C){
  const tag=E.toQuantity(min(...heads))
  const {controller,pool,mandate,proofs}=c,[base,usd]=V.tokens
  const targets=[[multi,codeHash],...V.tokens.map((t,k)=>[t,V.tokensHash[k]]),...Object.entries(pins.code),
-  ...['controller','pool','mandate','proofs',...(c.origin===modern?['review','inert']:[])].map(k=>[c[k],c.hashes[k]])]
+  ...['controller','pool','mandate','proofs',...(isModern(c)?['review','inert']:[])].map(k=>[c[k],c.hashes[k]])]
  return both(rs,async raw=>{
   // Only caller-independent, statically selected getters are batched.
   const list=[[controller,'state'],[controller,'position',account||E.ZeroAddress],[controller,'bootstrapPrice'],
@@ -142,7 +142,7 @@ async function snapshot(rs,account,c=C){
    [base,'decimals'],[usd,'decimals'],[pool,'available',base],[pool,'available',usd],[pool,'paused']]
   if(account)list.push([base,'balanceOf',account],[usd,'balanceOf',account],[base,'allowance',account,controller],[usd,'allowance',account,controller])
   const extra=list.length
-  if(c.origin===modern)list.push([controller,'review'],[c.review,'controller'],[controller,'priceCeiling'],
+  if(isModern(c))list.push([controller,'review'],[c.review,'controller'],[controller,'priceCeiling'],
    [controller,'independentAccount'],[mandate,'account'],[mandate,'marketId'],[pool,'recoveryAdmin'],
    [pool,'guardian'],[controller,'guardian'],[mandate,'operator'],[controller,'validThrough'],
    [pool,'reporter'],[pool,'verifier'],[mandate,'witness'],[mandate,'reconciler'])
@@ -154,7 +154,7 @@ async function snapshot(rs,account,c=C){
   const out=list.map(([,fn],i)=>abi.decodeFunctionResult(fn,values[i]))
   const get=i=>out[i][0],time=BigInt(h.timestamp)
   let currentRoles=true,validThrough=0n
-  if(c.origin===modern){
+  if(isModern(c)){
    check([c.review,controller,BigInt(c.priceCeiling),c.independentAccount,c.independentAccount,c.marketId,c.inert,
      c.guardian,c.guardian,E.ZeroAddress].every((v,i)=>get(extra+i)===v),'PUBLIC_BINDINGS')
    validThrough=get(extra+10)
@@ -163,7 +163,7 @@ async function snapshot(rs,account,c=C){
    // Withdrawals remain independent of the four signing services.
    currentRoles=[c.reporter,c.verifier,c.witness,c.reconciler].every((v,i)=>get(extra+11+i)===v)
   }
-  check([c.origin===modern?get(2):BigInt(c.bootstrapPrice),get(3),get(4),c.origin===modern?0n:3600n,99901n,time,base,usd,pool,mandate,base,usd,controller,mandate,proofs,pool,pool,pins.usdc,18n,6n]
+  check([isModern(c)?get(2):BigInt(c.bootstrapPrice),get(3),get(4),isModern(c)?0n:3600n,99901n,time,base,usd,pool,mandate,base,usd,controller,mandate,proofs,pool,pool,pins.usdc,18n,6n]
    .every((v,i)=>v===get(i+2)),'BINDINGS')
   const [version,supply,b,q,fees,providers,capB,capQ,canJoin,canExit]=out[0]
   const s={version,supply,b,q,fees,providers,capB,capQ,canJoin:canJoin&&currentRoles,canExit,currentRoles,validThrough,

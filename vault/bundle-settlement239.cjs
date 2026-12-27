@@ -61,12 +61,14 @@ async function compile(){
   plugins:[{name:'settlement239',setup(app){
    const current=process.env.PROMMX_PARALLEL2311==='99901'
    const isolated=process.env.PROMMX_PARALLEL2311A==='99901'
+   const operational=process.env.PROMMX_PARALLEL2311B==='99901'
+   if(operational&&!isolated)throw Error('Missing isolated build')
    if(isolated&&(!current||process.env.PROMMX_LIVE239!=='99901'))throw Error('Missing 2311A build scope')
    if(current||process.env.PROMMX_PARALLEL2310==='99901'){
     app.onLoad({filter:/[/\\]live239[/\\]release\.json$/},args=>{
      const v=JSON.parse(fs.readFileSync(args.path,'utf8'))
      if(v.chain!==99901||v.origin!=='https://prommx-swap.julenosinger.workers.dev')throw Error('Unexpected release')
-     return {contents:JSON.stringify({...v,origin:isolated?'https://prommx-2311a-preview.julenosinger.workers.dev':current?'https://prommx-2311-preview.julenosinger.workers.dev':'https://prommx-2310-preview.julenosinger.workers.dev',gasCap:'1420000',gasPriceCap:'507000000'}),loader:'json'}
+     return {contents:JSON.stringify({...v,origin:operational?'https://prommx-2311b-preview.julenosinger.workers.dev':isolated?'https://prommx-2311a-preview.julenosinger.workers.dev':current?'https://prommx-2311-preview.julenosinger.workers.dev':'https://prommx-2310-preview.julenosinger.workers.dev',gasCap:'1420000',gasPriceCap:'507000000'}),loader:'json'}
     })
    }
    app.onLoad({filter:/[/\\]forge-ui\.cjs$/},args=>({

@@ -30,10 +30,10 @@ function mount({t,pairs,state,exclusive,after}){
  const badge=el(header,'small','lpLive2311',t('Not deployed','Sem implantação'))
  const tip=el(section,'small','lpState2311')
  tip.setAttribute('role','status')
- const publicOrigin='https://prommx-2311a-preview.julenosinger.workers.dev'
+ const publicOrigin=globalThis.location?.origin==='https://prommx-2311b-preview.julenosinger.workers.dev'?'https://prommx-2311b-preview.julenosinger.workers.dev':'https://prommx-2311a-preview.julenosinger.workers.dev'
  const immediate=C.origin===publicOrigin||globalThis.location?.origin===publicOrigin
  const Direct=require('./direct2311a.cjs')
- const direct=C.active&&C.origin==='https://prommx-2311a-preview.julenosinger.workers.dev'&&M.enabled()?
+ const direct=C.active&&C.origin===publicOrigin&&M.enabled()?
   Direct.mount({section,t,state,exclusive,after,pairs}):()=>{}
  if(!M.enabled()){
   tip.textContent=immediate?t('WHYPE / USDC · Separate pool pending deployment. Any compatible wallet will be able to deposit both assets and redeem its share of available assets immediately. No LP margin. The V5 controls manage Treasury reserves only.',

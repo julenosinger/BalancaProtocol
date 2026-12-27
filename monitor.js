@@ -265,7 +265,11 @@
  }
  // Optional direct links use the same environment and tab handlers as navigation.
  const pages={overview:'homeTab',balance:'balanceTab',liquidity:'readTab',trading:'tradeTab',risk:'riskTab',activity:'eventsTab'}
- const fallback=location.hostname==='prommx-237-preview.julenosinger.workers.dev'?'#mainnet/overview':
+ // The isolated 2311B app starts on the live V5 network, with no manual query.
+ // Preserve explicit network destinations, including the validation network.
+ const fallback=location.origin==='https://prommx-2311b-preview.julenosinger.workers.dev'?
+   (new URLSearchParams(location.search).get('v5')==='99801'?'#testnet/overview':'#mainnet/overview'):
+   location.hostname==='prommx-237-preview.julenosinger.workers.dev'?'#mainnet/overview':
    location.hostname==='balanca-automation-preview.julenosinger.workers.dev'?'#testnet/overview':''
  function remember(key,replace=false){
    const network=$('netSelect').value,page=Object.keys(pages).find(p=>pages[p]===key)

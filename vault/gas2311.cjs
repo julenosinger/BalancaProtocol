@@ -16,7 +16,9 @@ async function sample(chain,read,tx){
  const [id,h,g,signal,history,units]=await Promise.all([
   read('eth_chainId',[]),read('eth_getBlockByNumber',['latest',false]),read('eth_gasPrice',[]),
   opt('eth_maxPriorityFeePerGas',[]),opt('eth_feeHistory',['0x5','latest',[50]]),
-  read('eth_estimateGas',[tx,'latest'])])
+  Promise.resolve().then(()=>read('eth_estimateGas',[tx,'latest'])).catch(e=>{
+   throw Error(e?.code==='CALL_EXCEPTION'||/revert/i.test(e?.message)?'GAS_SIMULATION':'GAS_RPC')
+  })])
  check(quantity(id)===BigInt(chain),'GAS_CHAIN')
  const head=block(h),gas=quantity(g),estimate=quantity(units)
  check(estimate>0n&&gas>0n,'GAS_EMPTY')
@@ -31,19 +33,31 @@ async function sample(chain,read,tx){
  const priority=signal==null?null:quantity(signal)
  return {head,gas,estimate,priority,reward,forecast}
 }
-async function quote({chain,rpc,tx,capWei=null,capPrice=null,capUnits=null}){
+async function quote({chain,rpc,tx,capWei=null,capPrice=null,capUnits=null,previous=null}){
  check([99901,99801].includes(chain)&&Array.isArray(rpc)&&rpc.length===2&&rpc[0]!==rpc[1],'GAS_RPC')
  check(tx&&/^0x[0-9a-f]{40}$/i.test(tx.from)&&(tx.to==null||/^0x[0-9a-f]{40}$/i.test(tx.to))&&
   /^0x(?:[0-9a-f]{2})*$/i.test(tx.data??'0x')&&(tx.chainId==null||BigInt(tx.chainId)===BigInt(chain)),'GAS_TX')
  // Ignore an earlier offer's envelope. Fees are re-derived for the same call.
  const call=Object.fromEntries(['from','to','value','data','nonce','accessList'].filter(k=>tx[k]!=null).map(k=>[k,tx[k]]))
- const rows=await Promise.all(rpc.map(r=>sample(chain,r,call)))
+ const rows=await Promise.all(rpc.map(r=>sample(chain,r,call))).catch(e=>{
+  if(/^GAS_/.test(e?.message))throw e
+  throw Error('GAS_RPC')
+ })
  const [a,b]=rows,[low,high]=a.head.n<b.head.n?[a,b]:[b,a]
  check(high.head.n-low.head.n<=8n,'GAS_HEAD')
  const common=await Promise.all(rpc.map(async read=>block(await read('eth_getBlockByNumber',[hex(low.head.n),false]))))
  check(common.every(x=>x.n===low.head.n&&x.hash===low.head.hash&&x.base===low.head.base)&&
    (low.head.n!==high.head.n||high.head.hash===low.head.hash)&&
    (a.head.base==null)===(b.head.base==null),'GAS_DIVERGENCE')
+ // The confirmed anchor must still be canonical even if both heads advanced.
+ if(previous){
+  check(previous.chain===chain,'GAS_CHAIN')
+  const n=BigInt(previous.block)
+  check(n<=low.head.n,'GAS_HEAD')
+  const anchors=n===low.head.n?common:await Promise.all(rpc.map(async read=>
+   block(await read('eth_getBlockByNumber',[hex(n),false]))))
+  check(anchors.every(h=>h.n===n&&h.hash===previous.hash),'GAS_REORG')
+ }
  const estimate=max(a.estimate,b.estimate),limit=(estimate*115n+99n)/100n
  const legacy=a.head.base==null
  // Use the observed block medians. A total gasPrice already includes
@@ -67,9 +81,17 @@ function apply(tx,g){
  else {clean.maxFeePerGas=hex(BigInt(g.maxFee));clean.maxPriorityFeePerGas=hex(BigInt(g.priority))}
  return clean
 }
+// Only increases inside the protocol's hard caps can be reviewed again.
+// The chain, transaction format and canonical block checks are mandatory.
+function increases(previous,fresh){
+ check(previous.chain===fresh.chain,'GAS_CHAIN')
+ check(previous.legacy===fresh.legacy,'GAS_MODEL')
+ check(BigInt(fresh.block)>=BigInt(previous.block),'GAS_HEAD')
+ check(BigInt(previous.block)!==BigInt(fresh.block)||previous.hash===fresh.hash,'GAS_REORG')
+ return ['limit','maxFee','priority','ceiling'].filter(k=>BigInt(fresh[k])>BigInt(previous[k]))
+}
 function within(previous,fresh){
- check(previous.chain===fresh.chain&&previous.legacy===fresh.legacy&&BigInt(fresh.block)>=BigInt(previous.block)&&
- (previous.block!==fresh.block||previous.hash===fresh.hash)&&['limit','maxFee','priority','ceiling'].every(k=>BigInt(fresh[k])<=BigInt(previous[k])),'GAS_REVIEW')
+ check(!increases(previous,fresh).length,'GAS_REVIEW')
  return fresh
 }
-module.exports={quote,apply,within}
+module.exports={quote,apply,within,increases}
