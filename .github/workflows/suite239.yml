@@ -27,7 +27,7 @@ jobs:
           git ls-files | grep -Ei '(browser|visual|invariant|e2e|ux|\.test\.[jm]s$|\.t\.sol$|\.spec\.)' | head -200
           node automation/v5/derive.cjs
       - name: Source, timing and liquidity boundaries
-        run: node --test automation/test/source239.test.cjs automation/live239/execution-price.test.cjs
+        run: node --test automation/test/participant239.test.cjs automation/test/source239.test.cjs automation/live239/execution-price.test.cjs
       - name: Full V5 Foundry and invariants
         if: success() || failure()
         run: cd automation/v5 && forge test --use 0.8.30 -vv
@@ -64,6 +64,7 @@ jobs:
           PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
           PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/live.mjs"
           node --check "$RUNNER_TEMP/live.mjs"
+          sha256sum "$RUNNER_TEMP/live.mjs"
       - name: UX and screenshot coverage
         if: success() || failure()
         env:
