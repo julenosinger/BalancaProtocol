@@ -1,0 +1,541 @@
+{
+  "sha": "291a4b11dbf1f0cf8f474b04deb93fc16c4eeb5f",
+  "main": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc",
+  "chain": 99901,
+  "modules": [
+    [
+      "candidate.mjs",
+      "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1"
+    ],
+    [
+      "index.js",
+      "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4"
+    ]
+  ],
+  "workers": [
+    {
+      "name": "prommx-swap",
+      "version": [
+        {
+          "version_id": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+          "percentage": 100
+        }
+      ],
+      "enabled": true,
+      "preview": false,
+      "date": "2026-12-26",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview"
+        }
+      ]
+    },
+    {
+      "name": "prommx-237-preview",
+      "version": [
+        {
+          "version_id": "7e9b4e8e-1484-4de9-b394-86c6a1ac13a0",
+          "percentage": 100
+        }
+      ],
+      "enabled": true,
+      "preview": false,
+      "date": "2026-02-01",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "LIVE",
+          "type": "service",
+          "service": "balanca-automation-testnet"
+        },
+        {
+          "name": "MAINNET_STATUS",
+          "type": "service",
+          "service": "balanca-automation-mainnet"
+        },
+        {
+          "name": "PROMMX_SCOPE",
+          "type": "plain_text"
+        },
+        {
+          "name": "TESTNET_STATUS",
+          "type": "service",
+          "service": "balanca-oracle-testnet"
+        },
+        {
+          "name": "V5_MAINNET",
+          "type": "service",
+          "service": "balanca-automation-mainnet"
+        },
+        {
+          "name": "V5_MAINNET_RECONCILER",
+          "type": "service",
+          "service": "balanca-reconciler-mainnet"
+        },
+        {
+          "name": "V5_MAINNET_REPORTER",
+          "type": "service",
+          "service": "balanca-reporter-mainnet"
+        },
+        {
+          "name": "V5_MAINNET_VERIFIER",
+          "type": "service",
+          "service": "balanca-verifier-mainnet"
+        },
+        {
+          "name": "V5_MAINNET_WITNESS",
+          "type": "service",
+          "service": "balanca-witness-mainnet"
+        },
+        {
+          "name": "V5_RECONCILER",
+          "type": "service",
+          "service": "balanca-reconciler-testnet"
+        },
+        {
+          "name": "V5_REPORTER",
+          "type": "service",
+          "service": "balanca-reporter-testnet"
+        },
+        {
+          "name": "V5_TESTNET",
+          "type": "service",
+          "service": "balanca-oracle-testnet"
+        },
+        {
+          "name": "V5_VERIFIER",
+          "type": "service",
+          "service": "balanca-verifier-testnet"
+        },
+        {
+          "name": "V5_WITNESS",
+          "type": "service",
+          "service": "balanca-witness-testnet"
+        }
+      ]
+    },
+    {
+      "name": "prommx-239-verify-private",
+      "version": [
+        {
+          "version_id": "0651af53-af10-4693-8e56-adb5d6a22dac",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-12-26",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "AUDIT",
+          "type": "durable_object_namespace",
+          "class_name": "ReadChecks"
+        },
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet"
+        },
+        {
+          "name": "SOURCE",
+          "type": "service",
+          "service": "prommx-237-preview"
+        }
+      ]
+    },
+    {
+      "name": "prommx-239-executor-mainnet",
+      "version": [
+        {
+          "version_id": "23055651-0158-4566-9d05-128181d64d0f",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-12-26",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "ACCEPTED_MANIFEST",
+          "type": "plain_text"
+        },
+        {
+          "name": "EXECUTOR_239_ADDRESS",
+          "type": "plain_text"
+        },
+        {
+          "name": "GAS_REVIEW",
+          "type": "plain_text"
+        },
+        {
+          "name": "LANE",
+          "type": "durable_object_namespace",
+          "class_name": "SettlementLane"
+        },
+        {
+          "name": "MODE",
+          "type": "plain_text"
+        },
+        {
+          "name": "SOURCE",
+          "type": "service",
+          "service": "prommx-237-preview"
+        },
+        {
+          "name": "SOURCE_REVIEW",
+          "type": "plain_text"
+        }
+      ]
+    },
+    {
+      "name": "prommx-239-validation-sell",
+      "version": [
+        {
+          "version_id": "dd459d6b-9fae-451e-8ae8-2a065aa07ec7",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-12-26",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "EXECUTOR_239_ADDRESS",
+          "type": "plain_text"
+        },
+        {
+          "name": "MODE",
+          "type": "plain_text"
+        },
+        {
+          "name": "SIGN_BEFORE",
+          "type": "plain_text"
+        },
+        {
+          "name": "START_AT",
+          "type": "plain_text"
+        }
+      ]
+    },
+    {
+      "name": "prommx-239-validation-buy",
+      "version": [
+        {
+          "version_id": "b8fe7c8a-fdc5-406c-84df-014b72221b5d",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-12-26",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "EXECUTOR_239_ADDRESS",
+          "type": "plain_text"
+        },
+        {
+          "name": "MODE",
+          "type": "plain_text"
+        },
+        {
+          "name": "SIGN_BEFORE",
+          "type": "plain_text"
+        },
+        {
+          "name": "START_AT",
+          "type": "plain_text"
+        }
+      ]
+    },
+    {
+      "name": "balanca-witness-mainnet",
+      "version": [
+        {
+          "version_id": "6fb887d1-07c6-4a0c-80fe-aa801efe5cb5",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-07-30",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "AUTO_HEDGE_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "AUTOMATION_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "CHAIN_ID",
+          "type": "plain_text"
+        },
+        {
+          "name": "DB",
+          "type": "d1"
+        },
+        {
+          "name": "DRY_RUN",
+          "type": "plain_text"
+        },
+        {
+          "name": "ENVIRONMENT",
+          "type": "plain_text"
+        },
+        {
+          "name": "MAX_DAILY_WRITES",
+          "type": "plain_text"
+        }
+      ]
+    },
+    {
+      "name": "balanca-reconciler-mainnet",
+      "version": [
+        {
+          "version_id": "fd6179ab-0ffe-4200-a31c-ec487fb68762",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-07-30",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "AUTO_HEDGE_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "AUTOMATION_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "CHAIN_ID",
+          "type": "plain_text"
+        },
+        {
+          "name": "DB",
+          "type": "d1"
+        },
+        {
+          "name": "DRY_RUN",
+          "type": "plain_text"
+        },
+        {
+          "name": "ENVIRONMENT",
+          "type": "plain_text"
+        },
+        {
+          "name": "MAX_DAILY_WRITES",
+          "type": "plain_text"
+        }
+      ]
+    },
+    {
+      "name": "balanca-reporter-mainnet",
+      "version": [
+        {
+          "version_id": "5449a88c-b817-4cc9-9149-123dc5ca0665",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-07-30",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "AUTO_HEDGE_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "AUTOMATION_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "CHAIN_ID",
+          "type": "plain_text"
+        },
+        {
+          "name": "DB",
+          "type": "d1"
+        },
+        {
+          "name": "DRY_RUN",
+          "type": "plain_text"
+        },
+        {
+          "name": "ENVIRONMENT",
+          "type": "plain_text"
+        },
+        {
+          "name": "MAX_DAILY_WRITES",
+          "type": "plain_text"
+        }
+      ]
+    },
+    {
+      "name": "balanca-verifier-mainnet",
+      "version": [
+        {
+          "version_id": "60f4400b-b546-4be2-a73b-15f21eee2ca9",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-07-30",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "AUTO_HEDGE_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "AUTOMATION_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "CHAIN_ID",
+          "type": "plain_text"
+        },
+        {
+          "name": "DB",
+          "type": "d1"
+        },
+        {
+          "name": "DRY_RUN",
+          "type": "plain_text"
+        },
+        {
+          "name": "ENVIRONMENT",
+          "type": "plain_text"
+        },
+        {
+          "name": "MAX_DAILY_WRITES",
+          "type": "plain_text"
+        }
+      ]
+    },
+    {
+      "name": "balanca-automation-mainnet",
+      "version": [
+        {
+          "version_id": "c128bbe3-f514-4c1d-9943-2829d85cdb21",
+          "percentage": 100
+        }
+      ],
+      "enabled": false,
+      "preview": false,
+      "date": "2026-07-30",
+      "flags": [],
+      "bindings": [
+        {
+          "name": "AUTO_HEDGE_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "AUTOMATION_ENABLED",
+          "type": "plain_text"
+        },
+        {
+          "name": "CHAIN_ID",
+          "type": "plain_text"
+        },
+        {
+          "name": "CYCLES",
+          "type": "durable_object_namespace",
+          "class_name": "ActivationCycle"
+        },
+        {
+          "name": "DB",
+          "type": "d1"
+        },
+        {
+          "name": "DRY_RUN",
+          "type": "plain_text"
+        },
+        {
+          "name": "ENVIRONMENT",
+          "type": "plain_text"
+        },
+        {
+          "name": "MAX_DAILY_WRITES",
+          "type": "plain_text"
+        },
+        {
+          "name": "ORACLE",
+          "type": "service",
+          "service": "balanca-oracle-mainnet"
+        },
+        {
+          "name": "RECONCILER",
+          "type": "service",
+          "service": "balanca-reconciler-mainnet"
+        },
+        {
+          "name": "V5_RECONCILER",
+          "type": "service",
+          "service": "balanca-reconciler-mainnet"
+        },
+        {
+          "name": "V5_REPORTER",
+          "type": "service",
+          "service": "balanca-reporter-mainnet"
+        },
+        {
+          "name": "V5_VERIFIER",
+          "type": "service",
+          "service": "balanca-verifier-mainnet"
+        },
+        {
+          "name": "V5_WITNESS",
+          "type": "service",
+          "service": "balanca-witness-mainnet"
+        },
+        {
+          "name": "WITNESS",
+          "type": "service",
+          "service": "balanca-witness-mainnet"
+        }
+      ]
+    }
+  ],
+  "addresses": {
+    "router": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+    "implementation": "0x363E6ca5e9df57E9CD34F8A28BB2E60DB59A2797",
+    "codeHash": "0x3b4951e65030bcef28a76ca7064bfc37cb5d1252ca320b3c3fe4755708a4d524",
+    "implementationHash": "0x4cdc654fe92ebc6a999965b93031c0e9bf813c44be2932e09c30025b823e17c8",
+    "amm": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+    "mandate": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+    "proofs": "0x80f295C45c05010b5AB7756827F47CFFd01e8743",
+    "expected": {
+      "amm": "0x033afaa6ac67e33d651b58e56bdc8853c4c4ab6fe2bde36b6ae3cbc6f215e875",
+      "mandate": "0x8a34e24aed274d4ded47ec05acdde69089150cb64db74b8fde430b1422964f83",
+      "proofs": "0x843bccb3c136416b9df9c3680e5592d6c8b48c5aab626d4027c5a61679ca04c8"
+    },
+    "tokens": [
+      "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+      "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65"
+    ],
+    "executor": "0xfb7DC6135B771FFA2F3A1825A6d5d377D7dDDE66",
+    "tokensHash": [
+      "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+      "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694"
+    ]
+  }
+}
