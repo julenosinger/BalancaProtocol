@@ -1,0 +1,35 @@
+name: PROMMX 2311 independent published reads
+on:
+  push:
+    branches: [feature/prommx-2.3.11-public-liquidity-economic-efficiency]
+    paths: ['.github/workflows/recheck2311.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node --check automation/live2311/verify-activity.cjs
+      - name: Read Activity from the preview
+        if: success() || failure()
+        run: NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/live2311/verify-activity.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PROMMX-2311-confirmation
+          path: |
+            browser2311
+            verified239
+            adapter2311
+          if-no-files-found: warn
