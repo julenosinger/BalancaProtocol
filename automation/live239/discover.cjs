@@ -12,7 +12,10 @@ const token=new E.Interface(['function transfer(address,uint256)','event Transfe
 async function recover(r,h){
  const memo=new Map()
  const count=async n=>{
-  if(!memo.has(n))memo.set(n,await r.getTransactionCount(p.from,n))
+  if(!memo.has(n)){
+   try{memo.set(n,await r.getTransactionCount(p.from,n))}
+   catch(e){out('HISTORICAL_NONCE',{rpc:r._getConnection().url,n,why:e.shortMessage});throw e}
+  }
   return memo.get(n)
  }
  const nonce=await count(h),rows=[]
@@ -43,13 +46,15 @@ async function recover(r,h){
 }
 async function main(){
  const current=await head(providers)
- const {nonce,rows}=await paired(providers,r=>recover(r,current.number))
+ const nonce=await paired(providers,r=>r.getTransactionCount(p.from,current.number))
  const finals=await Promise.all(providers.map(r=>r.getBlock('finalized')))
  const final=Math.min(...finals.map(b=>b.number))
  const accounts=await Promise.all(p.addresses.map(owner=>balances(providers,owner,current)))
- out('STATUS',{at:current.number,nonce,final,creditFinal:final>=32117323,accepted:rows.length,gas:accounts.map(x=>x.gas),usdc:accounts[2].amounts[1][0]})
+ out('STATUS',{at:current.number,nonce,final,creditFinal:final>=32117323,gas:accounts.map(x=>x.gas),usdc:accounts[2].amounts[1][0]})
+ if(nonce===p.firstNonce)return
+ const {rows}=await paired(providers,r=>recover(r,current.number))
  for(const x of rows)out('FUNDING',{...x,final:final>=x.block})
  check(rows.every(x=>x.valid),'STOP_FUNDING_MISMATCH')
  if(rows.length===4&&rows[3].block<=final)out('VERIFIED',await confirmFunding(providers,rows.map(x=>x.hash)))
 }
-main().catch(e=>{console.error('RESULT ERROR',e.shortMessage||e.message.slice(0,150));process.exitCode=1}).finally(()=>providers.forEach(p=>p.destroy()))
+main().catch(e=>{console.error('RESULT ERROR',e.shortMessage||e.message.slice(0,150),e.info?.responseBody?.slice?.(0,210),e.request?.url,e.stack.split('\n').filter(l=>l.includes('discover.cjs')).map(l=>l.slice(-110)));process.exitCode=1}).finally(()=>providers.forEach(p=>p.destroy()))
