@@ -26,7 +26,38 @@ async function trace(url,hash){
   const v=await call('debug_traceTransaction',[hash,{tracer:'callTracer',timeout:'4s'}])
   if(tag(v.to)!==0||v.error)throw Error('ROOT')
   row.root=walk(v)
- }catch(e){row.unavailable=/^(HTTP_|RPC_)[A-Z0-9_-]+$/.test(e.message)?e.message:'TRACE_UNAVAILABLE'}
+  const receipt=swaps.find(s=>s.rows[0].result.hash===hash).rows[0].result
+  if(row.root.gas!==receipt.gasUsed)throw Error('ROOT_GAS')
+  const inclusive={},classify=node=>({
+   '0x095ea7b3':'approve','0xa9059cbb':'transfer','0x23b872dd':'transferFrom','0x70a08231':'balanceOf',
+   '0xdd62ed3e':'allowance','0x7ecebe00':'nonces'
+  }[node.selector]||node.contract)
+  function collect(node,parent){
+   const name=classify(node)
+   if(name!==parent){
+    const bucket=inclusive[name]??={calls:0,gas:0}
+    bucket.calls++
+    bucket.gas+=node.gas
+   }
+   node.children.forEach(n=>collect(n,name))
+  }
+  collect(row.root,null)
+  row.inclusiveDoNotSum=inclusive
+  console.log('NESTED',hash,JSON.stringify(inclusive))
+  if(hash===swaps.at(-1).rows[0].result.hash){
+   try{
+    const details=await call('debug_traceTransaction',[hash,{disableStorage:true,disableStack:true,enableMemory:false,enableReturnData:false,timeout:'4s'}])
+    if(!details.structLogs?.length||details.failed)throw Error('TRACE')
+    const totals={}
+    for(const {op,gasCost} of details.structLogs)if(/^(SLOAD|SSTORE|LOG[0-4]|KECCAK256|ECRECOVER)$/.test(op)){
+     const x=totals[op]??={count:0,grossCost:0}
+     x.count++;x.grossCost+=Number(gasCost)
+    }
+    row.instructionTotalsBeforeRefund=totals
+    console.log('OPCODES',JSON.stringify(totals))
+   }catch{row.opcodes='UNAVAILABLE';console.log('OPCODES UNAVAILABLE')}
+  }
+ }catch(e){if(e.message==='ROOT_GAS')throw e;row.unavailable=/^(HTTP_|RPC_)[A-Z0-9_-]+$/.test(e.message)?e.message:'TRACE_UNAVAILABLE'}
  out.push(row)
  console.log('CALLS2312',url,hash,row.unavailable||row.root.gas)
  return row

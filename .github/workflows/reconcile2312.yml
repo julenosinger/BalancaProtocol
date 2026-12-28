@@ -20,15 +20,22 @@ jobs:
       - run: |
           npm ci --prefix vault --no-audit --no-fund
           node automation/v5/derive.cjs
+      - run: |
+          node --test automation/live2312/*.test.cjs
+          node automation/live2312/stage.cjs --build "$RUNNER_TEMP/standby.mjs"
+          node --check "$RUNNER_TEMP/standby.mjs"
       - run: node automation/live2312/receipts.cjs
       - run: node automation/live2312/trace.cjs
       - if: success() || failure()
         run: node automation/live2312/ledger.cjs
+      - if: success() || failure()
+        run: node automation/live2312/economics.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Accounting-2312
           path: |
+            economics.json
             calls.json
             owner-receipt.json
             final-ledger.json

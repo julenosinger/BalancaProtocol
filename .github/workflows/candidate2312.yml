@@ -2,6 +2,11 @@ name: PROMMX 2312 isolated preview
 on:
   push:
     branches: [feature/prommx-2.3.12-economic-efficiency]
+    paths:
+      - '.github/workflows/candidate2312.yml'
+      - 'vault/**'
+      - 'worker/**'
+      - 'automation/live2312/**'
 permissions:
   contents: read
   actions: read
@@ -25,6 +30,8 @@ jobs:
           PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
           PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/protected.mjs"
           sha256sum "$RUNNER_TEMP/protected.mjs"
+          node automation/live2312/stage.cjs --build "$RUNNER_TEMP/policy.mjs"
+          node --check "$RUNNER_TEMP/policy.mjs"
           mkdir "$RUNNER_TEMP/release" "$RUNNER_TEMP/c"
           bash automation/live2311/build2311c.sh "$RUNNER_TEMP/c"
           echo "ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11  $RUNNER_TEMP/c/candidate.mjs" | sha256sum -c

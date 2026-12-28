@@ -1,0 +1,25 @@
+{
+  "applied": false,
+  "verifiedAnchorsOnly": [
+    {
+      "type": "gate",
+      "sum": "6e515af67de58185119afaa0cf8f541822d2c6b63789f376037d82c9f05209bc",
+      "matches": 5,
+      "bad": [],
+      "dry": "cfd6c781e7d30138b97bee5bed06d3dc1ce41ad692e8d29d52c9496077e35b0d"
+    },
+    {
+      "type": "core",
+      "sum": "a130dac3dc048972c94433fba18c6f28b2a6688cd2293964a5054758eda072a2",
+      "matches": 19,
+      "bad": [],
+      "dry": "09c4b7bda6c2a0b78b407a8589abab180426723a8cee8213ec76e1e6c3e9dd54"
+    }
+  ],
+  "version": [
+    {
+      "version_id": "23055651-0158-4566-9d05-128181d64d0f",
+      "percentage": 100
+    }
+  ]
+}
