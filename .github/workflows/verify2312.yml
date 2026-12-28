@@ -17,12 +17,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.11.0
+      - name: Check the unchanged application code against the live run
+        run: |
+          test "$(git rev-parse HEAD^)" = "20ca619e61deb42e7f4c9404c7aa7417436f2094"
+          git diff --exit-code HEAD^ HEAD -- automation worker vault monitor.js
       - name: Local build and suite inventory
         run: |
           npm ci --prefix vault --no-audit --no-fund
@@ -234,6 +239,12 @@ jobs:
               page.on('response',r=>{
                 if(r.status()<400||!r.url().startsWith('https://'))return
                 const u=new URL(r.url())
+                if(u.pathname==='/api/v5/fee-receipt'){
+                  r.json().then(x=>{
+                    const known=['RPC_THROTTLED','RECEIPT_UNAVAILABLE','EXPLORER_UNAVAILABLE','RPC_UNAVAILABLE','SOURCE_UNAVAILABLE','RPC_TIMEOUT','DISAGREEMENT','REORG']
+                    console.error('SOURCE2311 fee-receipt',r.status(),known.includes(x?.error)?x.error:'unspecified')
+                  }).catch(()=>{})
+                }
                 console.error('SOURCE2311',u.hostname,/^\/api\/[a-z/0-9-]+$/.test(u.pathname)?u.pathname:'/',r.status())
               })
               return page
@@ -486,9 +497,30 @@ jobs:
         if: success() || failure()
         with:
           github-token: ${{ github.token }}
-          run-id: 52320642383
-          artifact-ids: '18059972913'
-          path: evidence/refused-initial
+          run-id: 52327780750
+          artifact-ids: '18065809111'
+          path: evidence/same-build-live
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52327780750
+          artifact-ids: '18064506824'
+          path: evidence/same-build-legacy
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52327780750
+          artifact-ids: '18063618378'
+          path: evidence/same-build-owner
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52327780750
+          artifact-ids: '18064046510'
+          path: evidence/same-build-tests
       - uses: actions/download-artifact@v4
         if: success() || failure()
         with:
@@ -510,11 +542,18 @@ jobs:
         run: |
           mkdir -p evidence/code
           cp -r reports/prommx-2312 evidence/docs
+          mkdir -p evidence/refused-initial
+          cp reports/prommx-2312/INITIAL-READ.json evidence/refused-initial/incident.json
+          test -s evidence/refused-initial/incident.json
+          test -n "$(find evidence/same-build-live -name read-metrics.json -size +0c -print -quit)"
+          test -n "$(find evidence/same-build-legacy -name legacy.log -size +0c -print -quit)"
           cp -r automation/live2312 evidence/code/
           cp worker/parallel2312.mjs vault/{draft2312,finalized2312,priority2312,refusal2312}.cjs automation/v5/test/Permissionless2312.t.sol evidence/code/
           git rev-parse HEAD > evidence/COMMIT.txt
           printf '%s\n' "$OUTCOMES" > evidence/outcomes.json
           node automation/live2312/report.cjs
+          test -s evidence/RESULTADO.md
+          test -s evidence/COMMIT.txt
           cd evidence
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum -c SHA256SUMS --quiet
