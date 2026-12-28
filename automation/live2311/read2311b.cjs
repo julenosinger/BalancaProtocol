@@ -5,6 +5,7 @@
 const {chromium}=require('playwright')
 const fs=require('node:fs'),{pathToFileURL}=require('node:url')
 const c=require('../live239/release.json'),p=require('../live239/acceptance.json')
+const {offer}=require('./cost-policy.cjs')
 const direct=process.argv[2]==='--published'
 const origin='https://prommx-2311b-preview.julenosinger.workers.dev'
 const publicSource='https://prommx-2311-preview.julenosinger.workers.dev'
@@ -33,7 +34,13 @@ async function measure(){
     if(!r.url().endsWith('/intent/fees'))return
     const data=await r.json().catch(()=>({}))
     if(r.ok())latest=data.until
-    fees.push({i,status:r.status(),error:data.error,source:r.headers()['x-quote-source']})
+    let observed
+    if(r.ok())try{
+     offer(data,Date.now())
+     observed={at:data.at,until:data.until,block:data.frame.height,hash:data.frame.hash,
+      executorFees:data.executorFees,gasEstimateWei:data.gasEstimateWei}
+    }catch{observed={unvalidated:true}}
+    fees.push({i,status:r.status(),error:data.error,source:r.headers()['x-quote-source'],observed})
    })
    page.on('requestfailed',r=>{if(r.url().endsWith('/intent/fees'))fees.push({i,status:0})})
    await page.route('**/*',async route=>{
@@ -100,6 +107,13 @@ async function measure(){
   const stats={scope:direct?'PUBLISHED':'LOCAL_UI_REAL_2311_GET',all:summary(quotes),first:summary(quotes.filter(x=>x.k===0)),reused:summary(quotes.filter(x=>x.reused)),balances:summary(balances),
    bySource:Object.fromEntries([...new Set(publicReads.map(x=>x.path))].map(path=>[path,summary(publicReads.filter(x=>x.path===path).map(x=>({ok:x.status===200,ms:x.received})))])),
    feeReads:fees.length,feeErrors:fees.filter(r=>r.status!==200).length,errors:errors.length}
+  const active=fees.filter(v=>v.observed&&!v.observed.unvalidated)
+  stats.activeOffers=active.length
+  stats.feePairsByFrequency=active.reduce((a,v)=>{
+   const k=v.observed.executorFees.join('/')
+   a[k]=(a[k]||0)+1
+   return a
+  },{})
   console.log('SUMMARY2311B',JSON.stringify(stats))
   console.log('SOURCES2311B',JSON.stringify(publicReads.reduce((a,x)=>{
    const k=[x.path,x.status,x.source].join(' ')

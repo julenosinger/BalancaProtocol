@@ -1,0 +1,301 @@
+{
+  "previous": {
+    "path": "BEFORE.json",
+    "branch": "feature/prommx-2.3.11a-operational-completion",
+    "base": "ca8187c560cfd0583ff89398bde0e059d4a0df67"
+  },
+  "firstPublication": {
+    "branch": "feature/prommx-2.3.11b-operational-fix",
+    "commit": "ab11586b25bb54767b343e7b55debcf26125ad8e",
+    "service": {
+      "name": "prommx-2311b-preview",
+      "etag": "f200d26b9818b2bb060ef2cfe32233ed6bd29400effe09a973e4cdb14b9df103",
+      "modified": "2026-12-27T23:37:33.372381Z",
+      "date": "2026-12-26",
+      "flags": [],
+      "services": [
+        [
+          "EXECUTOR",
+          "prommx-239-executor-mainnet"
+        ],
+        [
+          "PUBLIC_READ",
+          "prommx-237-preview"
+        ]
+      ],
+      "count": 2,
+      "version": [
+        {
+          "version_id": "d688be04-8b59-4503-b680-e45b2192990f",
+          "percentage": 100
+        }
+      ],
+      "enabled": true,
+      "previews": false,
+      "modules": {
+        "candidate.mjs": {
+          "sha256": "47c26355d11147534cbe155c4ac9951f151a83cf299efb048c2bb29867aa3082",
+          "size": 4389239
+        },
+        "index.js": {
+          "sha256": "387061f2642366945d8adffa2624f9ed3d109a4927b1d81514f89b54b2813d60",
+          "size": 17837
+        }
+      }
+    }
+  },
+  "afterAt": "2026-12-27T23:46:14.910Z",
+  "protected": [
+    {
+      "name": "prommx-swap",
+      "etag": "14298266d50e6dc5e136be8658b2869c1a2e2c7548e84200170cf955723b78ee",
+      "modified": "2026-12-27T16:37:12.748108Z",
+      "date": "2026-12-26",
+      "flags": [],
+      "services": [
+        [
+          "EXECUTOR",
+          "prommx-239-executor-mainnet"
+        ],
+        [
+          "PUBLIC_READ",
+          "prommx-237-preview"
+        ]
+      ],
+      "count": 2,
+      "version": [
+        {
+          "version_id": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+          "percentage": 100
+        }
+      ],
+      "enabled": true,
+      "previews": false,
+      "modules": {
+        "candidate.mjs": {
+          "sha256": "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1",
+          "size": 4277267
+        },
+        "index.js": {
+          "sha256": "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4",
+          "size": 4903
+        }
+      }
+    },
+    {
+      "name": "prommx-2310-preview",
+      "etag": "17cc657a5464d951f27a9dfe4996e516e6749e63436fa0c54a04e5a56c638e8b",
+      "modified": "2026-12-27T17:40:12.432692Z",
+      "date": "2026-12-26",
+      "flags": [],
+      "services": [
+        [
+          "EXECUTOR",
+          "prommx-239-executor-mainnet"
+        ],
+        [
+          "PUBLIC_READ",
+          "prommx-237-preview"
+        ]
+      ],
+      "count": 2,
+      "version": [
+        {
+          "version_id": "874341a0-9b8e-45fa-ac24-60e0f7644c93",
+          "percentage": 100
+        }
+      ],
+      "enabled": true,
+      "previews": false,
+      "modules": {
+        "candidate.mjs": {
+          "sha256": "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe",
+          "size": 4302354
+        },
+        "index.js": {
+          "sha256": "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6",
+          "size": 6888
+        }
+      }
+    },
+    {
+      "name": "prommx-2311-preview",
+      "etag": "4ab38ec345ba5fa187ec27141fb88a0f13b973f2875c0765f8c9e2779f98529f",
+      "modified": "2026-12-27T20:47:01.250317Z",
+      "date": "2026-12-26",
+      "flags": [],
+      "services": [
+        [
+          "EXECUTOR",
+          "prommx-239-executor-mainnet"
+        ],
+        [
+          "PUBLIC_READ",
+          "prommx-237-preview"
+        ]
+      ],
+      "count": 2,
+      "version": [
+        {
+          "version_id": "4c0b0d22-788c-4fb5-81e2-794fd547f299",
+          "percentage": 100
+        }
+      ],
+      "enabled": true,
+      "previews": false,
+      "modules": {
+        "candidate.mjs": {
+          "sha256": "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0",
+          "size": 4346732
+        },
+        "index.js": {
+          "sha256": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3",
+          "size": 9349
+        }
+      }
+    },
+    {
+      "name": "prommx-2311a-preview",
+      "etag": "7964cdc7d28ced6495e833b9fa938b0a05f7711b761b516f3b3c778dfe0ea07e",
+      "modified": "2026-12-27T22:07:36.923002Z",
+      "date": "2026-12-26",
+      "flags": [],
+      "services": [
+        [
+          "EXECUTOR",
+          "prommx-239-executor-mainnet"
+        ],
+        [
+          "PUBLIC_READ",
+          "prommx-237-preview"
+        ]
+      ],
+      "count": 2,
+      "version": [
+        {
+          "version_id": "1f728d0d-111f-4691-a603-76580c700458",
+          "percentage": 100
+        }
+      ],
+      "enabled": true,
+      "previews": false,
+      "modules": {
+        "candidate.mjs": {
+          "sha256": "a0cb815c1c83088c8eaf424ed464970b966cc5d507063a9786eee613e80e8253",
+          "size": 4383751
+        },
+        "index.js": {
+          "sha256": "1d3f224e815a93cda36675d85d13b9ef53f2ac83b8412f22c1e38f292beaaf78",
+          "size": 12564
+        }
+      }
+    }
+  ],
+  "sameProtectedServices": true,
+  "unchanged": [
+    "balanca-audit-preview",
+    "balanca-automation-mainnet",
+    "balanca-automation-preview",
+    "balanca-automation-testnet",
+    "balanca-execution-preview",
+    "balanca-multichain-preview",
+    "balanca-oracle-mainnet",
+    "balanca-oracle-testnet",
+    "balanca-position-preview",
+    "balanca-propamm-integration-preview",
+    "balanca-protocol",
+    "balanca-reconciler-mainnet",
+    "balanca-reconciler-testnet",
+    "balanca-reporter-mainnet",
+    "balanca-reporter-testnet",
+    "balanca-rpc-preview",
+    "balanca-trading-preview",
+    "balanca-unified-preview",
+    "balanca-vault-preview",
+    "balanca-verifier-mainnet",
+    "balanca-verifier-testnet",
+    "balanca-wallet-review-preview",
+    "balanca-witness-mainnet",
+    "balanca-witness-testnet",
+    "prommx-2310-preview",
+    "prommx-2311-preview",
+    "prommx-2311a-preview",
+    "prommx-237-preview",
+    "prommx-239-deploy-mainnet",
+    "prommx-239-executor-mainnet",
+    "prommx-239-funding",
+    "prommx-239-preview",
+    "prommx-239-validation-buy",
+    "prommx-239-validation-sell",
+    "prommx-239-verify-private",
+    "prommx-swap"
+  ],
+  "branchHeads": {
+    "feature/prommx-2.3.9-live-mainnet": "291a4b11dbf1f0cf8f474b04deb93fc16c4eeb5f",
+    "feature/prommx-2.3.9-structural-swap-settlement": "dc16b10de00f16b4f9679b71d074ce6eebdb75b9",
+    "feature/prommx-2.3.10-liquidity-swap-optimization": "8eeab8deebdcdbc98313e0864af6bb4fe9e04cf8",
+    "feature/prommx-2.3.11-public-liquidity-economic-efficiency": "12879295140a3239255964c4dc4bce51bfb5d835",
+    "feature/prommx-2.3.11a-operational-completion": "ca8187c560cfd0583ff89398bde0e059d4a0df67",
+    "feature/prommx-2.3.11b-operational-fix": "ab11586b25bb54767b343e7b55debcf26125ad8e",
+    "main": "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc"
+  },
+  "telemetry": {
+    "window": [
+      1798407902054,
+      1798415102054
+    ],
+    "result": "No usable per-status HTTP counts. No changes to logging."
+  },
+  "preDeploymentHeaders": {
+    "99801": {
+      "height": 38647281,
+      "hash": "0x3daecdd8bda4cb30c4b00674a47e1e52bd265526093d1212aa6b5be2e23a0111",
+      "source": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52188022556/job/161380889710"
+    },
+    "99901": {
+      "height": 32527337,
+      "hash": "0x5dc570287ff850dde0f6a6352a76c464564a4b99e40a8d5d670f91b0d64acd8a",
+      "source": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52188022556/job/161380889710"
+    }
+  },
+  "additionalReadback": {
+    "at": "2026-12-28T00:06:49.385Z",
+    "allModulesAndConfigurationUnchanged": true
+  },
+  "invocationMetrics": {
+    "start": "2026-12-27T23:37:33Z",
+    "end": "2026-12-28T00:06:32.804Z",
+    "results": [
+      {
+        "dimensions": {
+          "scriptName": "prommx-2311b-preview",
+          "status": "success"
+        },
+        "quantiles": {
+          "cpuTimeP50": 462,
+          "cpuTimeP99": 4168
+        },
+        "sum": {
+          "errors": 0,
+          "requests": 2743,
+          "subrequests": 799
+        }
+      },
+      {
+        "dimensions": {
+          "scriptName": "prommx-2311b-preview",
+          "status": "clientDisconnected"
+        },
+        "quantiles": {
+          "cpuTimeP50": 793,
+          "cpuTimeP99": 2539
+        },
+        "sum": {
+          "errors": 0,
+          "requests": 8,
+          "subrequests": 9
+        }
+      }
+    ]
+  }
+}

@@ -160,6 +160,9 @@ jobs:
       - name: Read canonical journal again
         if: success() || failure()
         run: node automation/live2311/final-ledger.cjs
+      - name: Validate public availability and independent finalized contract bytecode
+        if: success() || failure()
+        run: node automation/live2311/preservation2311b.cjs | tee "$RUNNER_TEMP/isolation.log"
       - name: Preserve source, results and exact unsigned interfaces
         if: always()
         run: |
@@ -171,10 +174,13 @@ jobs:
           git ls-files -s > "$root/INDEX.txt"
           cp -r reports/prommx-2311a "$root/docs/base"
           cp -r reports/prommx-2311b/. "$root/docs/"
-          mkdir -p "$root/workflows"
+          mkdir -p "$root/workflows" "$root/docs/previous-releases"
+          cp reports/prommx-239-integration/mainnet.json "$root/docs/previous-releases/239.json"
+          cp reports/prommx-2310/evidence.json "$root/docs/previous-releases/2310.json"
+          cp reports/prommx-2311/readback.json "$root/docs/previous-releases/2311.json"
           cp .github/workflows/*2311b.yml "$root/workflows/"
           git archive HEAD automation/operational19.cjs automation/live2311 automation/v5 automation/test/executor2311a.test.cjs vault index.html monitor.js dashboard.css worker/parallel2311b.mjs worker/build.cjs worker/pool-proofs2311a.cjs .github/workflows/*2311b.yml | tar -x -C "$root/source"
-          for path in cycles2311b cycles2311a lp2311-synthetic immediate2311a immediate2311b final-ledger.json approval-reads.json "$RUNNER_TEMP"/{immediate.log,immediate-b.log,heritage.log,checks239,creation-read.json,demo-only.json,cycles.log,foundry.log,node.log,participation.log,static.log,visual.log}; do
+          for path in cycles2311b cycles2311a lp2311-synthetic immediate2311a immediate2311b final-ledger.json approval-reads.json preservation.json "$RUNNER_TEMP"/{immediate.log,immediate-b.log,heritage.log,isolation.log,checks239,creation-read.json,demo-only.json,cycles.log,foundry.log,node.log,participation.log,static.log,visual.log}; do
             if test -e "$path"; then cp -r "$path" "$root/validation/"; else echo "Missing $path" >> "$root/INCOMPLETE.txt"; fi
           done
           for m in candidate.mjs index.mjs policy2311a.mjs; do
@@ -223,12 +229,13 @@ jobs:
           set -eo pipefail
           path='https://prommx-2311b-preview.julenosinger.workers.dev/vault/forge-reader.js'
           for i in $(seq 1 32); do
-            if curl --max-time 8 -fsS "$path" -o "$RUNNER_TEMP/served.js"; then
-              if ! cmp -s vault/forge-reader.js "$RUNNER_TEMP/served.js"; then
+            if curl --max-time 8 -fsS -D "$RUNNER_TEMP/public.txt" "$path" -o "$RUNNER_TEMP/served.js"; then
+              if ! cmp -s vault/forge-reader.js "$RUNNER_TEMP/served.js" || ! grep -Eiq '^x-prommx-release: 2311B\.2[[:space:]]*$' "$RUNNER_TEMP/public.txt"; then
                 echo "Waiting for the reviewed preview asset"
                 sleep 12
                 continue
               fi
+              grep -Ei '^(x-prommx-release|date|content-type):' "$RUNNER_TEMP/public.txt" > serving.txt
               sha256sum vault/forge-reader.js "$RUNNER_TEMP/served.js" | tee published.sha256
               break
             fi
@@ -253,9 +260,16 @@ jobs:
           set -eo pipefail
           export SOAK_BROWSER_SHA256="$(sha256sum vault/forge-reader.js | cut -d' ' -f1)"
           node automation/live2311/soak2311b.cjs | tee soak.log
-          curl --max-time 12 -fsS 'https://prommx-2311b-preview.julenosinger.workers.dev/vault/forge-reader.js' -o "$RUNNER_TEMP/after.js"
+          curl --max-time 12 -fsS -D "$RUNNER_TEMP/headers-after.txt" 'https://prommx-2311b-preview.julenosinger.workers.dev/vault/forge-reader.js' -o "$RUNNER_TEMP/after.js"
           cmp vault/forge-reader.js "$RUNNER_TEMP/after.js"
+          grep -Ei '^x-prommx-release: 2311B\.2[[:space:]]*$' "$RUNNER_TEMP/headers-after.txt" >> serving.txt
           sha256sum "$RUNNER_TEMP/after.js" >> published.sha256
+      - name: Compare all protected assets and contract bytes after observation
+        if: always() && steps.published.outcome == 'success'
+        run: |
+          set -eo pipefail
+          node automation/live2311/preservation2311b.cjs | tee protected-after.log
+          mv preservation.json protected-after.json
       - name: Propagate wallet adapter failures
         if: always()
         run: test "${{ steps.adapter.outcome }}" = "success"
@@ -268,6 +282,9 @@ jobs:
             read-adapter.log
             read-sample.log
             published.sha256
+            serving.txt
+            protected-after.log
+            protected-after.json
             adapter2311/*.png
             soak.log
             soak2311b/
@@ -372,6 +389,20 @@ jobs:
         with:
           name: metrics2311b
           path: result/validation
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52188685190'
+          name: metrics2311b
+          path: result/validation/first-b
+      - uses: actions/download-artifact@v4
+        if: always()
+        with:
+          github-token: ${{ github.token }}
+          run-id: '52188685190'
+          name: Legacy-2311B
+          path: result/validation/first-b
       - name: Index same-commit verification, including failures
         if: always()
         env:
@@ -395,18 +426,51 @@ jobs:
             'visual':read('visual.log').strip(),'cycles':read('cycles.log').splitlines(),
             'historical':re.findall(r'^(?:PASS|FAIL)_239.*',read('legacy.log'),re.M),
             'permissionless_browser':read('immediate.log').strip(),'permissionless_b':read('immediate-b.log').strip(),
+            'checked_services':json.loads(read('preservation.json') or '{}').get('checks'),
+            'availability':json.loads(read('preservation.json') or '{}').get('availability'),
+            'serving':read('serving.txt').splitlines(),
             'served_sha256':read('published.sha256').splitlines(),
             'adapter':re.findall(r'^ADAPTER2311.*',read('read-adapter.log'),re.M),
             'soak':[line for line in read('soak.log').splitlines() if line.startswith('SOAK2311B')],
+            'first_b':json.loads(read('first-b/read-metrics.json') or '{}').get('stats'),
+            'first_b_soak':[line for line in read('first-b/soak.log').splitlines() if line.startswith('SOAK2311B')],
             'performance':json.loads(read('read-metrics.json') or '{}').get('stats'),
             'initial_public':json.loads(read('base-ca8187c/metrics2311a/read-metrics.json') or read('base-ca8187c/read-metrics.json') or '{}').get('stats'),
             'certified':False,'new_mainnet_pool':False,'policy_activated':False}
+          ledger=json.loads(read('final-ledger.json') or '{}')
+          stats=status['performance'] or {}
+          active=stats.get('feePairsByFrequency',{})
+          proposal=ledger.get('illustrative') or {}
+          economics={'network':99901,'read_only':True,'activated':False,'denomination':['WHYPE wei','USDC 6 decimals'],
+            'published':active,'illustrative':proposal,'ledger_complete':ledger.get('complete'),
+            'committed_spend':None,'comparison':[]}
+          for row,n in active.items():
+            old=list(map(int,row.split('/')))
+            new=list(map(int,proposal.get('executorFees',[])))
+            if len(new)==2 and len(old)==2 and min(old)>0:
+              economics['comparison'].append({'quotes':n,'old':old,'proposed':new,
+                'reduction_bps':[(x-y)*10000//x for x,y in zip(old,new)],
+                'sale_example_wei':10**15,'to_amm_wei':10**15-old[0],'proposed_to_amm_wei':10**15-new[0]})
+          pathlib.Path('ECONOMICS.json').write_text(json.dumps(economics,indent=2))
+          print('ECONOMICS',json.dumps(economics))
+          before=json.loads(read('preservation.json') or '{}')
+          after=json.loads(read('protected-after.json') or '{}')
+          def runtimes(v):
+            return {(c['chainId'],k['address']):k['sha256'] for c in v.get('chains',[]) for k in c.get('contracts',[])}
+          def assets(v):
+            return {(k['name'],k['path']):k['sha256'] for k in v.get('availability',[]) if k['name']!='prommx-2311b-preview'}
+          status['protected_assets_equal']=len(assets(before))==8 and assets(before)==assets(after)
+          status['protected_contracts_equal']=len(runtimes(before))==16 and runtimes(before)==runtimes(after)
+          status['archive_unavailable']=sum(1 for snap in [before,after] for chain in snap.get('chains',[]) for code in chain.get('contracts',[]) for prev in code['previous'] if prev.get('unavailable'))
           print(json.dumps(status))
           pathlib.Path('RESULTS.json').write_text(json.dumps(status,indent=2))
+          if not status['protected_assets_equal'] or not status['protected_contracts_equal']:
+            pathlib.Path('PROTECTION-FAILED').write_text('Preservation evidence incomplete or changed.')
           PY
           test "$(cat COMMIT.txt)" = "$GITHUB_SHA"
           find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
           sha256sum --quiet -c SHA256SUMS
+          test ! -f PROTECTION-FAILED
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -48,6 +48,7 @@ const jitter=()=>Math.floor(Math.random()*150)
 const transient=new Set(['STATE_CHANGED','STALE_READING','MARKET_CONTEXT_UNAVAILABLE',
  'MARKET_TIMEOUT','RPC_TIMEOUT','SOURCE_TIMEOUT','CANDLE_UNAVAILABLE','CANDLES_UNAVAILABLE'])
 function expireSlot(){
+ marketEpoch++
  samples.clear()
  slot=null
  lease++
@@ -167,8 +168,30 @@ async function quote(env){
 // source Cache-Control and any upstream Age all bound their lifetime.
 // No client request, wallet, stream, Promise or private binding is retained.
 const samples=new Map()
+let marketEpoch=0
 const marketPlan='0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68'
-function sampleDeadline(path,data,response,clock){
+// A failed fills/orders read need not turn a valid public book into a
+// transport error for overlapping readers. Never strip errors, reconstruct
+// missing fields, reuse a response on a later GET, or treat it as a proof.
+function ancillaryOnly(t,valid){
+ const failures=Object.entries(t.errors)
+ if(!failures.length||!failures.every(([name,reason])=>
+    (name==='fills'||name==='orders')&&t[name]===undefined&&
+    ['TIMEOUT','RPC_THROTTLED','RPC_UNAVAILABLE','INFO_FAILED'].includes(reason)))return false
+ const owner='0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF'
+ if(t.account?.user!==owner||!valid(t.account.time)||t.external?.account!==owner||
+    t.external.chain!==999||t.external.index!==159||!valid(t.external.time)||
+    !/^0x[a-fA-F0-9]{64}$/.test(t.external.hash)||!BigInt(t.external.hash)||
+    t.orders&&t.orders.user!==owner||t.fills&&t.fills.user!==owner||
+    t.context.index!==159||t.context.szDecimals!==2||!Array.isArray(t.context.issues)||t.context.issues.length)return false
+ const positive=v=>typeof v==='string'&&/^[1-9][0-9]{0,77}$/.test(v)
+ const side=(levels,d)=>Array.isArray(levels)&&levels.length<=20&&levels.every((r,i)=>
+   positive(r?.price)&&positive(r?.size)&&(!i||(BigInt(r.price)-BigInt(levels[i-1].price))*d>0n))
+ return positive(t.external.mark)&&positive(t.external.oracle)&&positive(t.context.mark)&&positive(t.context.oracle)&&
+  side(t.book.bids,-1n)&&side(t.book.asks,1n)&&
+  BigInt(t.book.bids[0].price)<BigInt(t.book.asks[0].price)
+}
+function sampleDeadline(path,data,response,clock,overlap=false){
  const cc=response.headers.get('Cache-Control')||''
  const seconds=Number(/(?:^|,)\s*max-age=(\d+)\s*(?:,|$)/i.exec(cc)?.[1])
  const age=Number(response.headers.get('Age')||0)
@@ -192,7 +215,8 @@ function sampleDeadline(path,data,response,clock){
  const t=data.tape
  if(!t||t.key!=='mainnet'||t.chain!==99901||t.coin!=='HYPE'||t.index!==159||
    !valid(t.started)||!valid(t.completed)||!valid(t.context?.received)||!valid(t.book?.time)||
-   !t.book.bids?.length||!t.book.asks?.length||!t.errors||Object.keys(t.errors).length)return 0
+   !t.book.bids?.length||!t.book.asks?.length||!t.errors||Array.isArray(t.errors)||typeof t.errors!=='object'||
+   Object.keys(t.errors).length&&(!overlap||!ancillaryOnly(t,valid)))return 0
  return Math.min(deadline,Math.min(t.started,t.context.received,t.book.time)+9000)
 }
 function noSample(status=503,ms=1000){
@@ -225,9 +249,15 @@ async function loadSample(path,item,env){
    item.text=text
    item.until=until
    item.failures=0
-  }else samples.delete(path)
-  // Partial results still go through the original browser validation path
-  // but cannot become shared snapshots.
+  }else{
+   if(path==='/api/v5/live'&&!writers&&text.length<=524288){
+    const cutoff=Math.min(clock+150,item.lease,sampleDeadline(path,data,response,clock,true))
+    if(cutoff>clock){item.text=text;item.joinUntil=cutoff}
+   }
+   // Remove the map entry immediately. Only readers already waiting on
+   // this object can see it. A financial write also revokes detached reads.
+   samples.delete(path)
+  }
   return deliverSample({text},'upstream')
  }catch{return fail(503,0)}
  finally{item.pending=false}
@@ -240,13 +270,15 @@ async function market(path,env,ctx){
    await wait(delay)
    delay=Math.min(100,delay*2)
   }
+  if(!active.pending&&active.joinUntil>now()&&!writers&&active.epoch===marketEpoch)
+   return deliverSample(active,'overlap')
   if(active!==samples.get(path)||active.pending)return noSample()
   if(active.until>now()&&!writers)return deliverSample(active,'joined')
   return noSample(active.status,active.retry-now())
  }
  if(active?.retry>clock)return noSample(active.status,active.retry-clock)
  if(active?.until>clock&&!writers)return deliverSample(active,'memory')
- const item={pending:true,lease:clock+15000,retry:0,until:0,failures:active?.failures||0}
+ const item={pending:true,epoch:marketEpoch,lease:clock+15000,retry:0,until:0,failures:active?.failures||0}
  samples.set(path,item)
  const task=loadSample(path,item,env)
  ctx?.waitUntil?.(task.then(()=>{},()=>{}))
@@ -323,6 +355,10 @@ export default {
     return app.fetch(req,{PROMMX_SCOPE:'PUBLIC_PROOFS_ONLY'},ctx)
    return Response.json({error:'SOURCE_UNAVAILABLE'},{status:503,headers})
   }
-  return app.fetch(req,{PROMMX_SCOPE:'PUBLIC_PROOFS_ONLY'},ctx)
+  const asset=await app.fetch(req,{PROMMX_SCOPE:'PUBLIC_PROOFS_ONLY'},ctx)
+  if(req.method!=='GET'||u.pathname!=='/vault/forge-reader.js')return asset
+  const tagged=new Response(asset.body,asset)
+  tagged.headers.set('X-Prommx-Release','2311B.2')
+  return tagged
  }
 }

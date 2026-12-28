@@ -1,0 +1,216 @@
+{
+  "firstBuild": {
+    "run": 52188022556,
+    "job": 161380889358,
+    "result": "9/9",
+    "feeEvidence": [
+      [
+        {
+          "step": 1,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 2,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 3,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 4,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 5,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 6,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 7,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 8,
+          "http": 200,
+          "feeMatches": true
+        }
+      ],
+      [
+        {
+          "step": 1,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 2,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 3,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 4,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 5,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 6,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 7,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 8,
+          "http": 200,
+          "feeMatches": true
+        }
+      ]
+    ]
+  },
+  "firstPublished": {
+    "commit": "ab11586b25bb54767b343e7b55debcf26125ad8e",
+    "run": 52188685190,
+    "job": 161382997607,
+    "results": [
+      "PASS_239 preview239",
+      "PASS_239 margin-registered239",
+      "PASS_239 margin237",
+      "PASS_239 swap-cards",
+      "PASS_239 balance238",
+      "FAIL_239 fee-proof",
+      "PASS_239 ui-b",
+      "PASS_239 ui-b",
+      "PASS_239 markets238"
+    ],
+    "feeEvidence": [
+      [
+        {
+          "step": 1,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 2,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 3,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 4,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 5,
+          "http": 200,
+          "feeMatches": true
+        },
+        {
+          "step": 6,
+          "http": 409,
+          "feeMatches": false
+        }
+      ]
+    ],
+    "provider": "prommx-237-preview /api/v5/fee-receipt",
+    "recovery": "No transaction sent. Preserve HTTP failures. Confirm step 6 on two RPCs and run the same historical assertions."
+  },
+  "approval": {
+    "job": 161382997825,
+    "allowance": [
+      "0",
+      "0"
+    ],
+    "observedAt": "2026-12-27T23:36Z",
+    "readOnly": true,
+    "samples": [
+      {
+        "chain": 99901,
+        "block": "32529014",
+        "hash": "0xce50d5be65601f5fb779edcaf36051ce292404d29dcb39bc3bc2511ed60a0806",
+        "legacy": false,
+        "estimate": "54220",
+        "limit": "62353",
+        "price": "500000000",
+        "maxFee": "500000000",
+        "priority": "0",
+        "projected": "27110000000000",
+        "ceiling": "31176500000000",
+        "observations": [
+          {
+            "gasPrice": "500000000",
+            "feeHistory": true,
+            "prioritySupported": true,
+            "estimate": "54220",
+            "base": "500000000"
+          },
+          {
+            "gasPrice": "500000000",
+            "feeHistory": true,
+            "prioritySupported": true,
+            "estimate": "54220",
+            "base": "500000000"
+          }
+        ]
+      },
+      {
+        "chain": 99901,
+        "block": "32529025",
+        "hash": "0x5f5d2b80e0bce25f407dd4749eb5006d6109ef03138b82d39426dff7f24a5a41",
+        "legacy": false,
+        "estimate": "54220",
+        "limit": "62353",
+        "price": "500050000",
+        "maxFee": "500050000",
+        "priority": "0",
+        "projected": "27112711000000",
+        "ceiling": "31179617650000",
+        "observations": [
+          {
+            "gasPrice": "500050000",
+            "feeHistory": true,
+            "prioritySupported": true,
+            "estimate": "54220",
+            "base": "500050000"
+          },
+          {
+            "gasPrice": "500050000",
+            "feeHistory": true,
+            "prioritySupported": true,
+            "estimate": "54220",
+            "base": "500050000"
+          }
+        ]
+      }
+    ],
+    "comparison": "GAS_REVIEW",
+    "simulatedConfirmation": "automation/live2311/gas2311b.test.cjs"
+  }
+}

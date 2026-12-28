@@ -27,7 +27,13 @@ const origin='https://prommx-2311b-preview.julenosinger.workers.dev'
  const page=await get('/?v5=99901')
  a.equal(hits.length,0,'page loads must not reserve an executor slot')
  a.equal(page.status,200);a.match(await page.text(),/capitalPair/)
- const js=await (await get('/vault/forge-reader.js')).text()
+ const bundle=await get('/vault/forge-reader.js')
+ a.equal(bundle.status,200)
+ a.equal(bundle.headers.get('X-Prommx-Release'),'2311B.2')
+ a.equal(root.headers.get('X-Prommx-Release'),null)
+ a.equal((await get('/vault/forge-reader.js',{method:'HEAD'})).headers.get('X-Prommx-Release'),null)
+ a.equal((await get('/vault/quote-start2311.js')).headers.get('X-Prommx-Release'),null)
+ const js=await bundle.text()
  a(js.includes(origin));a(js.includes('capitalBase')||js.includes('capitalPair'))
  a.equal((await app.fetch(new Request('https://prommx-swap.julenosinger.workers.dev/intent/fees'),env)).status,404)
  a.equal((await get('/intent',{method:'POST',body:'{}'})).status,403)
@@ -196,5 +202,56 @@ const origin='https://prommx-2311b-preview.julenosinger.workers.dev'
   }
   a.equal((await get(pool)).status,503)
  }
+ const partial=()=>{
+  const v=sample(live),t=v.tape,user='0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF'
+  const mark='70000000000000000000',oracle=mark,time=t.started
+  t.errors={fills:'RPC_THROTTLED'}
+  t.account={time,user,position:'0',free:'1'}
+  t.orders={user,at:time,all:0,hype:0}
+  t.external={time,account:user,index:159,chain:999,hash:fixture().frame.hash,mark,oracle}
+  t.context={received:time,index:159,szDecimals:2,mark,oracle,issues:[]}
+  t.book={time,bids:[{price:'69',size:'1'}],asks:[{price:'71',size:'1'}]}
+  return v
+ }
+ for(const [allowed,change,extra] of [
+  [true,()=>{},{}],[true,t=>{delete t.orders;t.errors.orders='INFO_FAILED'},{}],
+  [false,t=>t.errors.book='TIMEOUT',{}],[false,t=>t.errors.external='RPC_UNAVAILABLE',{}],
+  [false,t=>t.errors.fills='SOURCE_IDENTITY',{}],[false,t=>t.context.issues.push('mark'),{}],
+  [false,t=>t.external.account='wrong',{}],[false,t=>t.started-=10000,{}],
+  [false,t=>t.book.asks[0].price='68',{}],[false,t=>t.book.time-=16000,{}],
+  [false,()=>{},{Age:'4'}],[false,()=>{},{'Cache-Control':'private, max-age=4'}],
+  [false,()=>{},{'Cache-Control':'no-store'}],[false,()=>{},{'Set-Cookie':'discard=true'}]
+ ]){
+  await reset()
+  let calls=0
+  env.PUBLIC_READ.fetch=async()=>{
+   calls++
+   const v=partial();change(v.tape)
+   return Response.json(v,{headers:{...cache,...extra}})
+  }
+  const leader=get(live),followers=Array.from({length:9},()=>get(live))
+  const original=await leader
+  a.equal(original.status,200)
+  const payload=await original.text()
+  for(const client of await Promise.all(followers)){
+   a.equal(client.status,allowed?200:503)
+   if(allowed){
+    a.equal(client.headers.get('X-Market-Source'),'overlap')
+    a.equal(client.headers.get('Cache-Control'),'no-store')
+    a.equal(await client.text(),payload)
+   }
+  }
+  a.equal(calls,1)
+  await get(live)
+  a.equal(calls,2,'partial response must not be cached for subsequent GETs')
+ }
+ await reset()
+ env.PUBLIC_READ.fetch=async()=>Response.json(partial(),{headers:cache})
+ const first=get(live),waiting=get(live)
+ a.equal((await first).status,200)
+ a.equal((await get('/intent',settings)).status,409)
+ a.equal((await waiting).status,503)
+ a.equal(settlements,3)
+ console.log('OVERLAP2311B PASS ancillary errors preserved, revocation, no reuse after completion')
  console.log('MARKET2311B PASS age, scope, expiry, Retry-After, strict chain and release')
 })().catch(e=>{console.error(e.message.slice(0,180),e.stack.split('\n').find(l=>l.includes('inspect2311b.cjs')));process.exitCode=1})

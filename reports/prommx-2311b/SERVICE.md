@@ -18,3 +18,11 @@ A fase A registrou 111 cotações completas em 120 tentativas (92,5%). Das 43 co
 Executar `node automation/live2311/inspect2311b.cjs CAMINHO_DO_WORKER_COMPILADO`. As respostas sintéticas exercitam 100 leituras de tarifa e 80 de mercado, expiração, identidade, respostas fora de ordem, invalidação, sigilo dos cabeçalhos e limite de tentativas. Conferir no preview os cabeçalhos X-Market-Source, X-Quote-Source e X-Quote-Attempts. Medir a disponibilidade sobre todas as tentativas, inclusive falhas. Os testes locais não medem disponibilidade publicada. Isolates distintos ainda podem consultar a mesma fonte.
 
 Para reverter, suspender apenas a rota do preview 2311b ou restaurar uma versão já verificada desse mesmo Worker. Conferir operações pendentes por hash e Activity antes de qualquer nova decisão do usuário. Não reenviar intenções ou alterar os serviços compartilhados.
+
+## Ajuste 2311B.2
+
+Na reprodução sintética com dez leituras simultâneas de live, uma falha de fills no retorno público permitia que o primeiro leitor recebesse HTTP 200 e levava os outros nove a HTTP 503. O navegador podia então iniciar consultas de contingência a /api/live. O caso sem a falha entregava dez respostas 200. Esses números descrevem a reprodução em memória com adaptadores.
+
+O ajuste distingue uma falha transitória de fills ou orders de uma falha do livro, da conta ou da fonte externa. Confere o contexto, os níveis, os identificadores e o frescor antes de entregar a resposta pública intacta, inclusive os erros, somente a leitores que já aguardavam a mesma operação. O prazo máximo é 150 ms após a leitura e respeita os limites anteriores e a validade HTTP restante. A remoção da entrada é imediata. Novas consultas não reutilizam o resultado parcial. Uma escrita invalida inclusive as entregas em espera. Respostas privadas, no-store ou com Set-Cookie ficam excluídas.
+
+O inspetor exige dez respostas idênticas para os casos permitidos, uma nova consulta para a leitura seguinte e bloqueio da entrega concorrente nos casos de expiração, escopo inválido ou escrita. Apenas GET /vault/forge-reader.js recebe X-Prommx-Release com valor 2311B.2 para identificar a versão antes das medições públicas.
