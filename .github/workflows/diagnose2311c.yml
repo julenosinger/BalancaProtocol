@@ -1,0 +1,37 @@
+name: PROMMX C read-only Mainnet RPC diagnosis
+on:
+  push:
+    branches: [feature/prommx-2.3.11c-rpc-recovery]
+    paths: ['automation/live2311/rpc-matrix2311c.cjs', '.github/workflows/diagnose2311c.yml']
+permissions:
+  contents: read
+jobs:
+  rpc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          git grep -n -e 'prommx-2311b-preview' -e PROMMX_PARALLEL2311B -- vault worker monitor.js index.html | cut -c1-200
+          git ls-files .github/workflows
+          node automation/v5/derive.cjs
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          sha256sum vault/forge-reader.js
+      - run: node automation/live2311/rpc-matrix2311c.cjs
+      - if: always()
+        run: node automation/live2311/preservation2311b.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PROMMX-2311C-RPC-before
+          path: |
+            rpc-matrix.json
+            preservation.json

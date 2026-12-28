@@ -1,0 +1,150 @@
+{
+  "base": "4ec9277d1c7c84e94e37a5262485090dcc991c00",
+  "apps": [
+    {
+      "id": "prommx-swap",
+      "modules": {
+        "candidate.mjs": "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1",
+        "index.js": "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4"
+      },
+      "versions": [
+        {
+          "version_id": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2310-preview",
+      "modules": {
+        "candidate.mjs": "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe",
+        "index.js": "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6"
+      },
+      "versions": [
+        {
+          "version_id": "874341a0-9b8e-45fa-ac24-60e0f7644c93",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311-preview",
+      "modules": {
+        "candidate.mjs": "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0",
+        "index.js": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3"
+      },
+      "versions": [
+        {
+          "version_id": "4c0b0d22-788c-4fb5-81e2-794fd547f299",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311a-preview",
+      "modules": {
+        "candidate.mjs": "a0cb815c1c83088c8eaf424ed464970b966cc5d507063a9786eee613e80e8253",
+        "index.js": "1d3f224e815a93cda36675d85d13b9ef53f2ac83b8412f22c1e38f292beaaf78"
+      },
+      "versions": [
+        {
+          "version_id": "1f728d0d-111f-4691-a603-76580c700458",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311b-preview",
+      "modules": {
+        "candidate.mjs": "47c26355d11147534cbe155c4ac9951f151a83cf299efb048c2bb29867aa3082",
+        "index.js": "c7f49c8135ed9193127b7207bb88c946c7bbddd7858431ae4d54a5b0a9578414"
+      },
+      "versions": [
+        {
+          "version_id": "990f7327-3f4c-4d7a-b109-ecbb93e56bca",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    }
+  ]
+}
