@@ -21,13 +21,13 @@ function sample(rows,buy){
 }
 function rate(ledger,rows,buy,price,ceiling=cap){
  check(typeof buy==='boolean'&&price>0n&&price<=settleCaps.capPrice,'GAS_PRICE')
- const units=sample(rows,buy),expected=price*units
+ const units=sample(rows,buy),expected=BigInt(price)*BigInt(units)
  // Upper bounds are tested at admission and again against the actual
  // simulated transaction, never booked as a realized expense.
  const {stress}=coverage(ledger,buy,expected,ceiling)
  const conversions=rows.filter(x=>x.kind==='unwrap'&&x.confirmed)
  check(conversions.length>0,'UNWRAP_HISTORY')
- const conversion=price*conversions.map(x=>BigInt(x.gas)).reduce(max)
+ const conversion=BigInt(price)*BigInt(conversions.map(x=>BigInt(x.gas)).reduce(max))
  check(conversion>0n&&conversion<=unwrap,'UNWRAP_LIMIT')
  const normal=buy?ceil(expected*batch,net):expected+conversion
  const fee=max(normal,stress)
