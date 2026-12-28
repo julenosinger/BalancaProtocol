@@ -1,0 +1,41 @@
+name: PROMMX 2312 isolated preview
+on:
+  push:
+    branches: [feature/prommx-2.3.12-economic-efficiency]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 miniflare@4.20260730.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+          export PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901
+          PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/protected.mjs"
+          sha256sum "$RUNNER_TEMP/protected.mjs"
+          mkdir "$RUNNER_TEMP/release" "$RUNNER_TEMP/c"
+          bash automation/live2311/build2311c.sh "$RUNNER_TEMP/c"
+          echo "ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11  $RUNNER_TEMP/c/candidate.mjs" | sha256sum -c
+      - name: 2312 build, isolated review tests and browser cycles
+        run: |
+          set -eo pipefail
+          bash automation/live2312/build2312.sh "$RUNNER_TEMP/release" check | tee "$RUNNER_TEMP/release/build.log"
+      - name: Verify compiled public delta against the pinned C code
+        run: node automation/live2312/delta.cjs "$RUNNER_TEMP/c/candidate.mjs" "$RUNNER_TEMP/release/candidate.mjs" "$RUNNER_TEMP/release/index.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Build-2312
+          path: ${{ runner.temp }}/release
