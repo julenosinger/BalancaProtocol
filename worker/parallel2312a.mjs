@@ -368,13 +368,15 @@ export default {
    if(write&&(req.headers.get('origin')!==u.origin||req.headers.get('content-type')!=='application/json'||
      !(Number(req.headers.get('content-length'))>0&&Number(req.headers.get('content-length'))<=12288)))return new Response(null,{status:403})
    const fees=read&&u.pathname==='/intent/fees'
-   if(fees)return preferred(env,ctx)
+   // Opt out only. A browser can never grant a discounted admission.
+   const standard=req.headers.get('X-Standard-Price')==='1'
+   if(fees)return preferred(standard?{EXECUTOR:env.EXECUTOR,PUBLIC_READ:env.PUBLIC_READ}:env,ctx)
    let result
    const packet=write?await req.arrayBuffer():null
    if(write&&packet.byteLength!==Number(req.headers.get('content-length')))return new Response(null,{status:403})
    if(write){writers++;writeUntil=now()+30000;expireSlot()}
    try{
-    result=await (write?lane(env):env.EXECUTOR).fetch('https://private.invalid'+u.pathname,write?{
+    result=await (write&&!standard?lane(env):env.EXECUTOR).fetch('https://private.invalid'+u.pathname,write?{
       method:'POST',headers:{'Content-Type':'application/json'},body:packet,redirect:'error'}:undefined)
    }finally{if(write){writers--;expireSlot()}}
    // Return only fields consumed by the client. The private ledger,

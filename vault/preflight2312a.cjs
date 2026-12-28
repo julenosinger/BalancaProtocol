@@ -26,4 +26,18 @@ async function fees({read,valid,cooldown,stage,sleep=ms=>new Promise(r=>setTimeo
   return frame
  }
 }
-module.exports={covered,fees}
+// A discount can be declined, never granted by a client hint. Switch only
+// before a wallet prompt and only after explicit agreement on first use.
+function firstUse(c,s){
+ return c.policy==='2312A'&&s.nonce===0n&&s.adapter==='0x'
+}
+function validFrame(c,i,now,lead=0){
+ if(c.policy!=='2312A')return
+ const {frame,until}=c
+ const signed=Number(i.validAfter)*1000
+ if(!Number.isSafeInteger(frame?.at)||!Number.isSafeInteger(until)||
+    !Number.isSafeInteger(frame.until)||until>frame.until||frame.until>frame.at+12000||
+    !Number.isSafeInteger(signed)||signed<Math.floor(frame.at/1000)*1000||signed>=until||
+    now+Math.max(500,lead)>=until)throw Error('QUOTE_STALE')
+}
+module.exports={covered,fees,firstUse,validFrame}

@@ -73,6 +73,38 @@ edit(rpc,'async function request(url,q){',[
  'async function perform(url,q){'
 ].join('\n'))
 
+// First use never buys a different price automatically. Discard the
+// indicative frame and require explicit review after the standard GET.
+edit(route,'let lastCause=',"let standardOnly=false\nlet lastCause=")
+edit(route,' if(!drop)return\n generation++',' if(!drop)return\n standardOnly=false\n generation++')
+edit(route,'const pre=early&&!usedEarly','const pre=!standardOnly&&early&&!usedEarly')
+edit(route,"...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})",
+ "...(body?{headers:{'Content-Type':'application/json',...(c.policy==='legacy'?{'X-Standard-Price':'1'}:{})},body:JSON.stringify(body)}:standardOnly&&url==='/intent/fees'?{headers:{'X-Standard-Price':'1'}}:{})")
+edit(route," const epoch=generation\n if(parallel)ctx.recheck=",[
+ ' const epoch=generation',
+ " ctx.firstUse=()=>{",
+ "  if(!opts.valid()||epoch!==generation)throw Error('OBSOLETE')",
+ "  detach(true);standardOnly=true;usedEarly=true",
+ "  pricing(c,true).catch(()=>{})",
+ "  throw Error(opts.pt?'Primeira operação. Confira a tarifa padrão e revise novamente.':'First swap. Check the standard fee and review again.')",
+ " }",
+ " if(parallel)ctx.recheck="
+].join('\n'))
+edit(ui,"  require('./preflight2312a.cjs').covered(c,s)",[
+ "  if(initial&&ctx.firstUse&&require('./preflight2312a.cjs').firstUse(c,s))ctx.firstUse()",
+ "  require('./preflight2312a.cjs').covered(c,s)"
+].join('\n'))
+edit(route,"  const k=+intent.buy\n  const pool=",[
+ "  require('./preflight2312a.cjs').validFrame(prices,intent,Date.now(),force?2000:800)",
+ "  const k=+intent.buy",
+ "  const pool="
+].join('\n'))
+edit(route,"  return active.until\n }","  return prices.policy==='2312A'?Math.min(prices.until,active.until):active.until\n }")
+edit(ui,"  const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)",[
+ "  const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)",
+ "  require('./preflight2312a.cjs').validFrame(c,i,Date.now(),2000)"
+].join('\n'))
+
 }
 if(require.main===module)overlay(edit)
 module.exports=overlay

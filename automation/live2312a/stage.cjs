@@ -40,7 +40,7 @@ function changes(legacy){
   ['const add=async packet=>{','const add=async (packet,grant=null)=>{'],
   ['admit?await admit(i):','admit?await admit(i,grant):'],
   [legacy[10][0],[
-   "  if(grant){books.reserve();check(books.validate(grant,i),'FEE_POLICY')}",
+   "  if(grant){books.reserve();const accepted=clock();check(accepted>=grant.accepted&&accepted<grant.until&&books.validate(grant,i),'FEE_POLICY');grant={...grant,accepted}}",
  
    legacy[10][0]].join('\n')],
   ["JSON.stringify({intent:i,signature}),'QUEUED'","JSON.stringify(grant?{intent:i,signature,policy2312a:grant}:{intent:i,signature}),'QUEUED'"],
