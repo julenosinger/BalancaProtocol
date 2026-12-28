@@ -1,0 +1,73 @@
+'use strict'
+// Applied only in build2312's disposable tree after the original 2311C patch.
+const fs=require('node:fs')
+function edit(file,from,to){
+ const p='vault/'+file
+ const v=fs.readFileSync(p,'utf8')
+ if(v.split(from).length!==2)throw Error('SOURCE_DRIFT '+p)
+ fs.writeFileSync(p,v.replace(from,()=>to))
+}
+const ui='intent239-ui.cjs',route='intent-route239.cjs',rpc='rpc2311c.cjs'
+edit(ui,'allowance,dp,gas]=await Promise.all([','allowance,dp,gas,executorNative,adapter]=await Promise.all([')
+edit(ui,'t.decimals(opts),rpc.getBalance(owner,b.number)])','t.decimals(opts),rpc.getBalance(owner,b.number),rpc.getBalance(c.executor,b.number),c.policy==="2312A"?rpc.getCode(trader,b.number):null])')
+edit(ui,'gas,timestamp:b.timestamp,block:b.number,anchor:b.hash,trader}', 'gas,executorNative,adapter,timestamp:b.timestamp,block:b.number,anchor:b.hash,trader}')
+edit(rpc,"'allowance','gas','trader'","'allowance','gas','executorNative','adapter','trader'")
+edit(ui,"  check(valid(),'ACCOUNT')\n  return s\n","  check(valid(),'ACCOUNT')\n  require('./preflight2312a.cjs').covered(c,s)\n  return s\n")
+edit(rpc,' if(/^QUOTE_(THROTTLED|BUSY|UNAVAILABLE|STALE)$/.test(e?.message))',[
+ " if(e?.message==='QUOTE_COVERAGE')return t('Executor gas coverage unavailable. Check Activity.','Cobertura de gas do executor indisponível. Confira a Atividade.')",
+ " if(e?.message==='NO_PRIOR_TRADER')return t('This rate requires an existing trader. No approval requested.','Esta tarifa exige um trader existente. Nenhuma aprovação solicitada.')",
+ " if(/^QUOTE_(THROTTLED|BUSY|UNAVAILABLE|STALE|TIMEOUT)$/.test(e?.message))"
+].join('\n'))
+edit(route,'return lastFee?.until>Date.now()+500?lastFee:null','return !failures&&lastFee?.until>Date.now()+500?lastFee:null')
+edit(route,'lastFee={frame,gasEstimateWei:',"lastFee={frame,policy:r.policy==='2312A'?'2312A':'legacy',gasEstimateWei:")
+edit(route,'if(parallel)ctx.recheck=async intent=>{',[
+ 'const epoch=generation',
+ ' if(parallel)ctx.recheck=async(intent,force=false)=>{',
+ '  const valid=()=>epoch===generation&&opts.valid()&&Date.now()+500<prices.feeExpiry',
+ "  if(!valid())throw Error('OBSOLETE')",
+ '  const get=renew=>inflight||pricing(c,renew)',
+ "  const active=force?await require('./preflight2312a.cjs').fees({",
+ '   valid,read:get,cooldown:()=>Math.max(0,blockedUntil-performance.now()),',
+ "   stage:()=>opts.ui?.stage?.(opts.pt?'Aguardando a tarifa atual do executor…':'Checking current executor fee…')",
+ '  }):await get(false)'
+].join('\n'))
+edit(route,'  const active=await pricing(c),k=+intent.buy',[
+ "  if(!valid()||failures||active!==lastFee||active.policy!==prices.policy||active.until<=Date.now()+500)throw Error('QUOTE_STALE')",
+ '  const k=+intent.buy'
+].join('\n'))
+edit(ui,'const until=await ctx.recheck(i)','const until=await ctx.recheck(i,true)')
+edit(ui,"     await account()\n     check(Date.now()+500<until",[
+ '     await account()',
+ "     check(valid()&&Date.now()-next.timestamp*1000<15000&&Date.now()+500<c.feeExpiry,'STALE_BLOCK')",
+ '     check(Date.now()+500<until'
+].join('\n'))
+edit(ui,'  const [,until]=await Promise.all([account(),ctx.recheck(i)])','  const until=await ctx.recheck(i,true)\n  await account()')
+// Reuse simultaneous reads only at an explicit block. Canonical headers,
+// latest/pending state, gas estimates and every post-wallet recheck stay fresh.
+edit(rpc,'e?.code===-32005','[-32005,-32017,429].includes(e?.code)')
+edit(rpc,"if('error' in row)throw fault(classify(r.status,row.error),url)","if('error' in row)throw Object.assign(fault(classify(r.status,row.error),url),{retry:r.headers?.get('retry-after')})")
+edit(rpc,'function schedule(url,run){','function schedule(url,run,low){')
+edit(rpc,'l.waiting.push(async()=>{',[
+ "if(l.waiting.length>=64)return reject(fault('THROTTLED',url))",
+ "  const first=l.waiting.findIndex(x=>x.low)",
+ "  const task=async()=>{"
+].join('\n'))
+edit(rpc,'  })\n  pump()',[
+ '  }',
+ '  task.low=low',
+ '  l.waiting.splice(low||first<0?l.waiting.length:first,0,task)',
+ '  pump()'
+].join('\n'))
+edit(rpc,'  })}catch(e){',"  },q.method==='eth_getLogs')}catch(e){")
+edit(rpc,'async function request(url,q){',[
+ 'const joined=new Map()',
+ 'async function request(url,q){',
+ " if(!['eth_call','eth_getBalance','eth_getCode'].includes(q.method)||!/^0x[0-9a-f]+$/i.test(q.params?.[1])||!Number.isSafeInteger(q.id)||Array.isArray(q))return perform(url,q)",
+ ' const key=JSON.stringify([url,q.method,q.params])',
+ ' if(joined.has(key))return {...await joined.get(key),id:q.id}',
+ ' const job=perform(url,q)',
+ ' joined.set(key,job)',
+ ' try{return await job}finally{joined.delete(key)}',
+ '}',
+ 'async function perform(url,q){'
+].join('\n'))
