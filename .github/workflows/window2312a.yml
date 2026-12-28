@@ -1,0 +1,61 @@
+name: PROMMX 2312A second public adapter window
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/window2312a.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PROMMX_PREVIEW: '1'
+      CHROME: /usr/bin/google-chrome
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare isolated public browser tests
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund >> "$RUNNER_TEMP/install.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/prep.log" 2>&1
+          echo "SOAK_BROWSER_SHA256=$(node -p "require('./reports/prommx-2312a/RELEASE.json').browser")" >> "$GITHUB_ENV"
+      - name: Five read-only cases with local wallet rejection and relay writes blocked
+        run: |
+          set -euo pipefail
+          sed 's/prommx-2311c-preview/prommx-2312a-preview/g' automation/live2311/review2311c.browser.cjs > automation/live2311/window.browser.cjs
+          rc=0
+          node automation/live2311/window.browser.cjs > "$RUNNER_TEMP/browser.log" 2>&1 || rc=$?
+          python3 - <<'PY'
+          import json,pathlib
+          rows=json.loads(pathlib.Path('review-c/attempts.json').read_text())
+          for i,x in enumerate(rows):
+              fees=x.get('fees',[])
+              print('CASE',i,int(x.get('ok')==True),int(x.get('ms',0)),len(x.get('wallet',[])),len(x.get('rpcErrors',[])),len([y for y in fees if y[0]==409]))
+          assert len(rows)==5 and all(x.get('ok') for x in rows)
+          PY
+          test "$rc" = 0
+      - name: Independent historical fee evidence check on public Testnet
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          sleep 15
+          rc=0
+          node automation/test/fee-proof.browser.cjs --published > "$RUNNER_TEMP/fee.log" 2>&1 || rc=$?
+          python3 - <<'PY'
+          import re,os,pathlib,collections
+          data=(pathlib.Path(os.environ['RUNNER_TEMP'])/'fee.log').read_text()
+          print('FEE_HTTP',dict(collections.Counter(re.findall(r'"http":([0-9]{3})',data))))
+          print('PASSED_ADAPTERS',len(re.findall('PASS published',data)))
+          PY
+          test "$rc" = 0
