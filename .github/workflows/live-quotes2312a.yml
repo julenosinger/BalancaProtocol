@@ -1,0 +1,46 @@
+name: PROMMX 2312A real public quotes
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/live-quotes2312a.yml']
+permissions:
+  contents: read
+jobs:
+  quotes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Compare both policies using public GET only, with no wallet
+        run: |
+          node <<'JS'
+          const url='https://prommx-2312a-preview.julenosinger.workers.dev/'
+          const delay=ms=>new Promise(r=>setTimeout(r,ms))
+          async function main(){
+            const reader=await fetch(url+'vault/forge-reader.js',{redirect:'error'})
+            if(!reader.ok||require('node:crypto').createHash('sha256').update(await reader.text()).digest('hex')!=='1843ba5bb5e9f2cbc8df0c2546cff8d129b645acd2c8ff76e6d40b75e613e28f')throw Error('ASSET')
+            let success=0,standard=null,opt=0
+            for(let j=0;j<6;j++){
+              const normal=j===0||j===5,start=Date.now()
+              const r=await fetch(url+'intent/fees',{redirect:'error',headers:normal?{'X-Standard-Price':'1'}:{},signal:AbortSignal.timeout(9000)}).catch(()=>null)
+              const v=await r?.json().catch(()=>null),now=Date.now()
+              if(r?.ok){
+                const {policy,chain,router,executorFees,until,at,frame,gasEstimateWei}=v
+                if(chain!==99901||router!=='0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633'||!Number.isSafeInteger(until)||until>at+12000||until>frame.until||at>now+1500||
+                   !Array.isArray(executorFees)||executorFees.length!==2||!executorFees.every((x,k)=>/^[1-9][0-9]*$/.test(x)&&BigInt(x)<=[800000000000000n,80000n][k]))throw Error('MARKET')
+                if(normal?!!policy:policy!=='2312A')throw Error('POLICY')
+                if(normal)standard=executorFees
+                const saving=!normal&&standard&&executorFees.every((x,k)=>BigInt(x)<BigInt(standard[k]))
+                const fresh=until>now
+                if(fresh)success++
+                if(fresh&&saving)opt++
+                console.log('QUOTE',j,normal?'STANDARD':'2312A',executorFees.join('/'),gasEstimateWei?.join('/'),now-start,until-now,saving===true)
+              }else console.log('UNAVAILABLE',j,r?.status||0,/^[A-Z_]{1,32}$/.test(v?.error)?v.error:'OTHER',now-start,r?.headers.get('x-quote-class'),r?.headers.get('x-quote-source'))
+              const pause=Math.max(4300,Number(r?.headers.get('retry-after')||0)*1000)
+              if(!Number.isFinite(pause)||pause>45000)break
+              if(j<5)await delay(pause)
+            }
+            console.log('VALID',success,'OF',6,'REDUCED',opt,'OF',4)
+            if(success!==6||opt!==4)process.exitCode=1
+          }
+          main().catch(e=>{console.log('FAILED',/^[A-Z_]+$/.test(e.message)?e.message:'CHECK');process.exitCode=1})
+          JS
