@@ -36,13 +36,13 @@ function rate(ledger,rows,buy,price,ceiling=cap,g=null){
    m*limit===ceiling&&BigInt(g.ceiling)===ceiling&&n*p===BigInt(g.projected),'GAS_CAP')
   units=n
  }
- const expected=g?BigInt(g.projected):units*price
+ const expected=g?BigInt(g.projected):BigInt(units)*BigInt(price)
  const {stress}=coverage(ledger,buy,expected,ceiling)
  let conversion=0n
  if(!buy){
   const a=rows.filter(x=>x.kind==='unwrap'&&x.confirmed===true)
   check(a.length>0,'UNWRAP_HISTORY')
-  conversion=price*a.map(x=>BigInt(x.gas)).reduce(max)
+  conversion=BigInt(price)*BigInt(a.map(x=>BigInt(x.gas)).reduce(max))
   check(conversion>0n&&conversion<=unwrap,'UNWRAP_LIMIT')
  }
  const normal=buy?ceil(expected*batch,net):expected+conversion
