@@ -2,6 +2,7 @@
 // Only public, read-only calls. A digest is not a transaction hash.
 const a=require('node:assert/strict'),fs=require('node:fs')
 const E=require('../../../vault/node_modules/ethers')
+const RPC=require('../../../vault/rpc2311c.cjs')
 const {iface,erc,predict}=require('../../../vault/intent239.cjs')
 const c=require('../../../automation/live239/release.json')
 const owner='0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d'
@@ -14,7 +15,7 @@ const from=32765134
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 let sequence=0
 async function get(url,method,...params){
- a(['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call','eth_getLogs','eth_getTransactionCount'].includes(method))
+ a(['eth_chainId','eth_getBlockByNumber','eth_getTransactionReceipt','eth_getCode','eth_call','eth_getLogs','eth_getTransactionCount'].includes(method))
  for(let k=0;k<2;k++){
   const index=++sequence
   const r=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(6500),
@@ -90,20 +91,43 @@ async function main(){
   const stop=await state(end)
   report.stop=stop
   report.events=[]
+  report.approvals=[]
   a(end-from<16000)
   for(let start=from;start<=end;start+=900){
    const until=Math.min(start+899,end)
-   const events=await pair(async u=>{
-    const logs=await get(u,'eth_getLogs',{address:c.router,fromBlock:E.toQuantity(start),toBlock:E.toQuantity(until),
-     topics:[[iface.getEvent('Settled').topicHash,iface.getEvent('Cancelled').topicHash]]})
-    a(Array.isArray(logs))
-    return logs.map(l=>{
-     a(!l.removed&&E.getAddress(l.address)===c.router)
-     const e=iface.parseLog(l)
-     return {name:e.name,owner:e.args.owner,nonce:e.args.nonce.toString(),id:e.args.authorization,hash:l.transactionHash,block:Number(l.blockNumber)}
-    }).filter(r=>r.owner===owner&&(r.nonce===nonce.toString()||r.id===id))
-   })
-   report.events.push(...events)
+   const readers=RPC.pair(c,true)
+   try{
+    const ref=await header(until)
+    const [x,y]=await Promise.all(readers.map(async reader=>{
+     const anchor=await reader.getBlock(until)
+     a.equal(anchor.hash,ref.hash)
+     const lists=await RPC.eventWindow(reader,c,anchor,start,[
+      {address:c.router,topics:[[iface.getEvent('Settled').topicHash,iface.getEvent('Cancelled').topicHash]]},
+      {address:c.tokens[0],topics:erc.encodeFilterTopics('Approval',[owner,trader])}
+     ])
+     a.equal((await reader.getBlock(until)).hash,ref.hash)
+     return lists.map(rows=>rows.map(l=>({address:l.address,topics:[...l.topics],data:l.data,block:l.blockNumber,hash:l.transactionHash})))
+    }))
+    a.deepEqual(x,y)
+    for(const v of x[0]){
+     const e=iface.parseLog(v)
+     if(e.args.owner===owner&&(e.args.nonce===nonce||e.args.authorization===id))
+      report.events.push({name:e.name,nonce:String(e.args.nonce),id:e.args.authorization,hash:v.hash,block:v.block})
+    }
+    for(const v of x[1]){
+     const event=erc.parseLog(v)
+     a.equal(event.args.owner,owner);a.equal(event.args.spender,trader)
+     const block=await header(v.block)
+     const tx=await pair(async u=>{
+      const r=await get(u,'eth_getTransactionReceipt',v.hash)
+      a.equal(r.blockHash,block.hash);a.equal(r.transactionHash,v.hash)
+      a.equal(Number(r.status),1)
+      return {hash:v.hash,height:v.block,amount:String(event.args.value),from:r.from,to:r.to,
+       gas:Number(r.gasUsed),paidWei:String(BigInt(r.gasUsed)*BigInt(r.effectiveGasPrice)),finalized:v.block<=report.finalized.height}
+     })
+     report.approvals.push(tx)
+    }
+   }finally{readers.forEach(r=>r.destroy())}
    await wait(300)
   }
   for(const v of [report.initial,stop,report.latest,report.finalized])a.equal((await header(v.height)).hash,v.hash)
