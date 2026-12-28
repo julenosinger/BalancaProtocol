@@ -1,0 +1,47 @@
+name: PROMMX 2312 check candidate against finalized historical Activity
+on:
+  push:
+    branches: [feature/prommx-2.3.12-economic-efficiency]
+    paths: ['.github/workflows/precheck2312.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  precheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 typescript@5.9.3 eslint@9.39.1 @types/node@24.10.1 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/release"
+          bash automation/live2312/build2312.sh "$RUNNER_TEMP/release"
+          node automation/v5/derive.cjs
+      - name: Type check models and lint versioned modules
+        run: node automation/live2312/lint.cjs "$RUNNER_TEMP/tools"
+      - if: success() || failure()
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52311303881
+          artifact-ids: '18058020596'
+          path: accounting/
+      - name: Actual Activity GET with the unpublished build, read-only browser
+        if: success() || failure()
+        run: |
+          cp accounting/owner-receipt.json .
+          node automation/live2312/active.browser.cjs "$RUNNER_TEMP/release/candidate.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Local-activity-2312
+          path: |
+            owner-activity.png
+            owner-activity.json
