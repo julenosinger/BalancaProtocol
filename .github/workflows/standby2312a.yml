@@ -1,0 +1,49 @@
+name: 2312A staged shared changes only
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/standby2312a.yml','automation/live2312a/policy.cjs','automation/live2312a/reliability.cjs','automation/live2312a/stage.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52367058361
+          artifact-ids: '18081090397'
+          path: baseline
+      - run: |
+          mkdir evidence
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          for name in owner-receipt.json final-ledger.json; do cp "$(find baseline -name "$name" -type f -print -quit)" .; done
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/policy2312a.mjs" | tee evidence/hash.log
+          node --check "$RUNNER_TEMP/policy2312a.mjs"
+          node automation/live2312a/economics.cjs | tee evidence/comparison.log
+          cp economicsA.json evidence/
+      - name: Validate read coordination, canonical queue admission and policy
+        if: success() || failure()
+        run: |
+          set -eo pipefail
+          node --test automation/live2312a/*.test.cjs | tee evidence/tests.log
+      - name: Type and syntax checks
+        if: success() || failure()
+        run: |
+          set -eo pipefail
+          npm install --prefix "$RUNNER_TEMP/check" --no-audit --no-fund typescript@5.9.3 eslint@9 @types/node@24
+          node automation/live2312a/lint.cjs "$RUNNER_TEMP/check" | tee evidence/lint.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Standby-2312A
+          path: evidence/

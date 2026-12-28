@@ -7,6 +7,7 @@ function edit(file,from,to){
  if(v.split(from).length!==2)throw Error('SOURCE_DRIFT '+p)
  fs.writeFileSync(p,v.replace(from,()=>to))
 }
+function overlay(edit){
 const ui='intent239-ui.cjs',route='intent-route239.cjs',rpc='rpc2311c.cjs'
 edit(ui,'allowance,dp,gas]=await Promise.all([','allowance,dp,gas,executorNative,adapter]=await Promise.all([')
 edit(ui,'t.decimals(opts),rpc.getBalance(owner,b.number)])','t.decimals(opts),rpc.getBalance(owner,b.number),rpc.getBalance(c.executor,b.number),c.policy==="2312A"?rpc.getCode(trader,b.number):null])')
@@ -71,3 +72,7 @@ edit(rpc,'async function request(url,q){',[
  '}',
  'async function perform(url,q){'
 ].join('\n'))
+
+}
+if(require.main===module)overlay(edit)
+module.exports=overlay

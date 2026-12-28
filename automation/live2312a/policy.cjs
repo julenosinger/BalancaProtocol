@@ -1,0 +1,195 @@
+'use strict'
+// Opt-in adapter for the one existing lane. No RPC for sending, no signer,
+// no private secret, no automatic funding or automatic debit adjustments.
+const {cap,settleCaps,unwrap,batch,net,recycle,check}=require('../live2311/cost-policy.cjs')
+const {coverage}=require('../live2311/ledger2311a.cjs')
+const Legacy=require('../live2311/executor2311a.cjs')
+const Gas=require('../../vault/gas2311.cjs')
+const c=require('../live239/release.json')
+const Price=require('../live239/execution-price.cjs')
+const ceil=(n,d)=>(n+d-1n)/d
+const max=(a,b)=>a>b?a:b
+const key='PROMMX_2312A_SINGLE_LANE_1'
+const active=env=>env.AUTHORIZED_2312A===key
+function sample(rows,buy){
+ // The legacy relay rounds estimate * 115 / 100 up. Check the inverse.
+ // Ignore first-use outliers after three finalized recurring samples.
+ const group=rows.filter(x=>x.kind==='settle'&&x.confirmed===true&&x.buy===buy)
+   .sort((a,b)=>a.block-b.block||a.nonce-b.nonce).slice(-3)
+ check(group.length===3&&new Set(group.map(x=>x.hash)).size===3,'HISTORY')
+ const units=group.map(x=>{
+  const gas=BigInt(x.gas),limit=BigInt(x.limit),estimated=limit*100n/115n
+  check(gas>0n&&gas<=limit&&limit<=settleCaps.capUnits&&
+   ceil(estimated*115n,100n)===limit,'HISTORY_LIMITS')
+  return max(gas,estimated)
+ }).reduce(max)
+ check(ceil(units*115n,100n)<=settleCaps.capUnits,'GAS_UNITS')
+ return units
+}
+function rate(ledger,rows,buy,price,ceiling=cap,g=null){
+ check(typeof buy==='boolean'&&price>0n&&price<=settleCaps.capPrice,'GAS_PRICE')
+ let units=sample(rows,buy)
+ if(g){
+  const n=BigInt(g.estimate),limit=BigInt(g.limit),p=BigInt(g.price),m=BigInt(g.maxFee)
+  check(g.chain===c.chain&&!g.legacy&&n>0n&&p>0n&&p<=m&&m<=settleCaps.capPrice&&
+   p<=price&&limit===ceil(n*115n,100n)&&limit<=settleCaps.capUnits&&
+   m*limit===ceiling&&BigInt(g.ceiling)===ceiling&&n*p===BigInt(g.projected),'GAS_CAP')
+  units=n
+ }
+ const expected=g?BigInt(g.projected):units*price
+ const {stress}=coverage(ledger,buy,expected,ceiling)
+ let conversion=0n
+ if(!buy){
+  const a=rows.filter(x=>x.kind==='unwrap'&&x.confirmed===true)
+  check(a.length>0,'UNWRAP_HISTORY')
+  conversion=price*a.map(x=>BigInt(x.gas)).reduce(max)
+  check(conversion>0n&&conversion<=unwrap,'UNWRAP_LIMIT')
+ }
+ const normal=buy?ceil(expected*batch,net):expected+conversion
+ const fee=max(normal,stress)
+ check(fee<=BigInt(c.executorFeeCaps[+buy]),'FEE_CAP')
+ if(buy&&ledger.usdc+fee>=batch)check(ledger.slots[1].cost+ceiling<=net,'BATCH_DEFICIT')
+ return {units,price,expected,conversion,stress,fee,ceiling}
+}
+function table(ledger,rows,price){
+ return [false,true].map(side=>rate(ledger,rows,side,price))
+}
+function fence(ledger,i,price,ceiling,fee){
+ check(BigInt(i.nonce)>0n&&i.owner!==c.executor,'NO_PRIOR_TRADER')
+ check(ledger.native>=cap+recycle+unwrap&&!ledger.approval&&!ledger.output,'NO_NATIVE_COVERAGE')
+ check(fee===BigInt(i.executorFee)&&fee<=BigInt(c.executorFeeCaps[+i.buy]),'NEW_CONSENT_REQUIRED')
+ check(price>0n&&price<=settleCaps.capPrice&&ceiling>0n&&ceiling<=cap,'GAS_CAP')
+ const d=ledger.slots[+i.buy]
+ const after=d.cost+ceiling
+ check(i.buy?d.fees+fee>=ceil(after*batch,net):d.fees+fee>=after+unwrap,'DEFICIT')
+ if(i.buy&&ledger.usdc+fee>=batch)check(after<=net,'BATCH_DEFICIT')
+}
+function validateOffer(grant,i,time){
+ const bound=grant?.digest!=null
+ if(!grant||grant.chain!==c.chain||grant.router!==c.router||grant.market!==c.amm||i.market!==c.amm||
+  !Number.isSafeInteger(grant.until)||grant.until<=grant.at||grant.until>grant.at+12000||!/^0x[a-f0-9]{64}$/.test(grant.anchor))return false
+ if(bound){
+  if(grant.digest!==require('../../vault/intent239.cjs').encode(c,i).digest||
+   !Number.isSafeInteger(grant.accepted)||grant.accepted<grant.at||grant.accepted>=grant.until||grant.accepted>time)return false
+ }else if(time>=grant.until)return false
+ return grant?.policy===key&&i.owner!==c.executor&&BigInt(i.nonce)>0n&&
+  grant.side===i.buy&&grant.fee===i.executorFee&&Number.isSafeInteger(grant.at)&&
+  grant.at<=time&&time<grant.at+300000&&Number(i.expires)*1000>time&&
+  BigInt(i.executorFee)>0n&&BigInt(i.executorFee)<=BigInt(c.executorFeeCaps[+i.buy])
+}
+function attach(deps){
+ const {get,put,one,rpcs,net,time,enabled}=deps
+ const {predict}=require('../../vault/intent239.cjs')
+ const base=Legacy.attach(deps)
+ const reserve=()=>{check(enabled(),'DISABLED');base.reserve()}
+ const pending="stage IN ('QUEUED','PREPARING','PENDING','UNCERTAIN','INCLUDED')"
+ function open(){
+  return !!one("SELECT id FROM queue WHERE "+pending+" AND json_extract(packet,'$.policy2312a.policy')=? LIMIT 1",key)
+ }
+ // A grant is installed atomically in the existing queue packet only after
+ // verification. A separate price book cannot admit a packet on the old path.
+ function queued(id){
+  // Already admitted rows retain their economic identity even while draining.
+  const item=one('SELECT packet FROM queue WHERE id=? AND '+pending,id)
+  return item?JSON.parse(item.packet).policy2312a:null
+ }
+ const entry=buy=>'2312a/offer/'+c.chain+'/'+c.router+'/'+Number(buy)
+ async function snapshot(warm=false){
+  check(rpcs.length===2&&rpcs[0]!==rpcs[1],'GAS_RPC')
+  const swaps=deps.recent().map(x=>({...x})),extra={batch:deps.expenses('batch'),withdraw:deps.expenses('withdraw')}
+  const view=Legacy.attach({...deps,recent:()=>swaps,expenses:k=>extra[k]})
+  const rows=swaps.filter(x=>!x.recycle).map(x=>({...x,kind:'settle',confirmed:x.done===true})).sort((a,b)=>a.block-b.block)
+  for(const buy of [false,true]){
+   for(const x of rows.filter(x=>x.buy===buy).slice(-3)){
+    check(x.confirmed&&/^0x[a-f0-9]{64}$/.test(x.blockHash)&&/^0x[a-f0-9]{64}$/.test(x.hash),'HISTORY')
+    const k='2312a/limit/'+x.hash
+    let rec=get(k)
+    if(!rec||rec.anchor!==x.blockHash){
+     check(warm,'HISTORY_CHANGED')
+     const limit=await net.paired(rpcs,async r=>{
+      const t=await r.getTransaction(x.hash)
+      check(t?.hash===x.hash&&t.blockHash===x.blockHash&&t.blockNumber===x.block&&
+       t.chainId===BigInt(c.chain)&&t.from===c.executor&&t.to===c.router&&t.value===0n,'HISTORY_TX')
+      return String(t.gasLimit)
+     })
+     rec={anchor:x.blockHash,limit}
+     put(k,rec)
+    }
+    x.limit=rec.limit
+   }
+  }
+  const head=await net.head(rpcs)
+  const [ledger,prices]=await Promise.all([view.snapshot(head),Promise.all(rpcs.map(async r=>BigInt(await r.send('eth_gasPrice',[]))))])
+  check(prices.every(p=>p>0n),'GAS_RPC')
+  for(const x of extra.withdraw){
+   const a=get('aux2311a/'+x.hash)
+   check(x.final===true&&x.kind==='withdraw'&&a?.anchor===x.blockHash&&a.cost===x.gasCost,'AUX_RECEIPT')
+   rows.push({...x,kind:'unwrap',confirmed:true,gas:a.gas})
+  }
+  return {ledger,rows,head,price:max(head.base,prices.reduce(max))}
+ }
+ async function offer(legacy){
+  reserve()
+  const {ledger,rows,price}=await snapshot(true)
+  const rates=table(ledger,rows,price)
+  reserve()
+  const at=time()
+  Price.validate(legacy.frame,at)
+  check(legacy.chain===c.chain&&legacy.router===c.router&&legacy.until>at+1500,'OFFER_WINDOW')
+  const executorFees=rates.map(v=>String(v.fee))
+  check(executorFees.every((v,k)=>BigInt(v)<BigInt(legacy.executorFees[k])),'NO_SAVING')
+  rates.forEach((v,k)=>put(entry(!!k),{policy:key,side:!!k,fee:executorFees[k],at,until:legacy.until,chain:c.chain,router:c.router,market:c.amm,anchor:legacy.frame.hash,price:String(price),units:String(v.units)}))
+  return {...legacy,policy:"2312A",at,executorFees,units:rates.map(x=>String(x.units)),price:String(price)}
+ }
+ async function admit(i){
+  reserve()
+  const grant=get(entry(i.buy))
+  check(validateOffer(grant,i,time()),'FEE_POLICY')
+  const {ledger,rows,price,head}=await snapshot()
+  check(i.trader===predict(c.router,c.implementation,i.owner),'TRADER')
+  const code=await net.paired(rpcs,async r=>{
+   const [runtime,b,n]=await Promise.all([r.getCode(i.trader,head.number),r.getBlock(head.number),r.call({
+    to:c.router,data:require('../../vault/intent239.cjs').iface.encodeFunctionData('nonces',[i.owner]),blockTag:head.number})])
+   check(b?.hash===head.hash&&/^0x[0-9a-f]{64}$/i.test(n)&&BigInt(n)===BigInt(i.nonce),'NONCE_CHANGED')
+   return runtime
+  })
+  check(code.toLowerCase()==='0x363d3d373d3d3d363d73'+c.implementation.slice(2).toLowerCase()+'5af43d82803e903d91602b57fd5bf3','NEW_TRADER')
+  const current=rate(ledger,rows,i.buy,price)
+  check(BigInt(i.executorFee)>=current.fee,'NEW_CONSENT_REQUIRED')
+  fence(ledger,i,price,cap,BigInt(grant.fee))
+  reserve()
+  const accepted=time()
+  check(validateOffer(grant,i,accepted)&&get(entry(i.buy))?.at===grant.at,'OFFER_WINDOW')
+  return {...grant,accepted,digest:require('../../vault/intent239.cjs').encode(c,i).digest,nonce:String(ledger.nonce)}
+ }
+ async function protect(i,frame,g,balance,id){
+  const grant=queued(id)
+  check(enabled()&&validateOffer(grant,i,time()),'FEE_POLICY')
+  const {ledger,rows,price}=await snapshot()
+  check(ledger.native===balance&&String(ledger.nonce)===grant.nonce,'STATE_CHANGED')
+  Legacy.afterBuy(frame,i,time())
+  const fresh=max(price,BigInt(g.price))
+  // The stress test covers the full simulated envelope.
+  // The estimate still sets the tx envelope. It is not revenue.
+  const r=rate(ledger,rows,i.buy,fresh,BigInt(g.ceiling),g)
+  check(BigInt(g.limit)<=settleCaps.capUnits&&BigInt(g.projected)<=BigInt(g.ceiling),'GAS_CAP')
+  check(r.fee<=BigInt(i.executorFee),'NEW_CONSENT_REQUIRED')
+  fence(ledger,i,fresh,BigInt(g.ceiling),BigInt(grant.fee))
+  put('2312a/meter/'+id,{grant,gas:g,at:time(),calibration:String(r.expected)})
+ }
+ async function meter(call,nonce,previous=null){
+  check(enabled()&&call.from===c.executor&&call.to===c.router&&BigInt(call.value??0)===0n,'SCOPE')
+  const g=await Gas.quote({chain:c.chain,tx:{...call,value:'0x0'},rpc:rpcs.map(r=>(m,p)=>r.send(m,p)),...settleCaps,capWei:cap,previous})
+  check(!g.legacy,'GAS_FORMAT')
+  if(previous)Gas.within(previous,g)
+  const balances=await Promise.all(rpcs.map(async r=>{
+   const [latest,pending,gas]=await Promise.all([r.getTransactionCount(c.executor,'latest'),r.getTransactionCount(c.executor,'pending'),r.getBalance(c.executor)])
+   check(latest===nonce&&pending===nonce&&gas>=cap+recycle+unwrap,'NONCE_OR_FUNDS')
+   return gas
+  }))
+  check(enabled()&&balances[0]===balances[1],'STATE_CHANGED')
+  return g
+ }
+ return {enabled,reserve,offer,admit,queued,open,protect,meter,terms:Legacy.terms,validate:(grant,i)=>enabled()&&validateOffer(grant,i,time())}
+}
+module.exports={active,attach,rate,table,validateOffer,fence,...require('./reliability.cjs')}
