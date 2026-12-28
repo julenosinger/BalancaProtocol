@@ -6,11 +6,10 @@ permissions:
   contents: read
 jobs:
   owner:
-    if: "!contains(github.event.head_commit.message, '[build-only]')"
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      SOAK_BROWSER_SHA256: 'bfb2086f412a9ed2b722d676ed4541be67f514fdbbd96578a9c1ce3cadc2c4ee'
+      SOAK_BROWSER_SHA256: '4bae615b198be5101330766fc401a42d86aaae1e9501148071336e1fbf2a97ab'
     steps:
       - uses: actions/checkout@v4
         with:

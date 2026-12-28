@@ -17,7 +17,7 @@ function fixture(){
  // original PublicNode failure. Real getLogs and nonce RPCs are required.
  const i={owner,trader:predict(c.router,c.implementation,owner),receiver:owner,market:c.amm,tokenIn:c.tokens[0],tokenOut:c.tokens[1],
   buy:false,size:'1315391717000000',maxIn:'2000000000000000',minOut:'1',maxPoolFee:'1000',executorFee:'684608283000000',nonce:'4',marketNonce:'4',validAfter:'1',expires:'301'}
- return {uid:'local-read-fixture',stage:'DELIVERY_UNCERTAIN',at:Date.now(),id:encode(c,i).digest,intent:i,startBlock:32721547}
+ return {uid:'local-read-fixture',stage:'DELIVERY_UNCERTAIN',at:Date.now(),id:encode(c,i).digest,intent:i,startBlock:32720548}
 }
 async function once(browser,name,width,buy,amount,history=false){
  const row={name,buy,width,amount,history,readonly:true,nonce:[],fees:[],blocked:[],errors:[],rpcErrors:[],wallet:[],sha:null}
@@ -82,6 +82,16 @@ async function once(browser,name,width,buy,amount,history=false){
    await page.click('#txConfirm')
    await page.waitForFunction(()=>window.rejected.length>0,null,{timeout:14000})
    await page.waitForTimeout(700)
+   if(name==='sell'){
+    await page.click('#txCancel')
+    await page.click('#eventsTab')
+    // Only ledger entries independently reconciled by the public UI.
+    await page.waitForFunction(()=>[...document.querySelectorAll('#manualHistory div')].some(x=>x.innerText?.includes('Swap · Finalized')&&x.querySelector('a[href*="/tx/"]')))
+    await page.waitForTimeout(5200)
+    row.activity=await page.evaluate(()=>[...document.querySelectorAll('#manualHistory div')].filter(x=>x.innerText?.startsWith('Swap · Finalized')&&x.querySelector('a[href*="/tx/"]')).map(x=>({hash:x.querySelector('a').href.split('/').pop(),text:x.innerText.slice(0,185)})))
+    a(row.activity.length>0)
+    await page.screenshot({path:folder+'/activity.png'})
+   }
   }
   await Promise.all(tasks)
   a.equal(row.sha,process.env.SOAK_BROWSER_SHA256)
@@ -89,7 +99,10 @@ async function once(browser,name,width,buy,amount,history=false){
   a.equal(row.blocked.length,0)
   const expected=history?[urls[1],urls[2]]:[urls[0],urls[2]]
   a(row.nonce.some(x=>x.result&&/^0x[0-9a-f]{64}$/i.test(x.result)&&expected.every(s=>row.nonce.some(y=>x.block===y.block&&x.result===y.result&&y.source===s))))
-  if(history)a(!row.nonce.some(x=>x.source===urls[0]))
+  if(history){
+   a(!row.nonce.some(x=>x.source===urls[0]))
+   a(row.nonce.every(x=>Number(x.block)===32721547))
+  }
   row.ok=true
  }catch(e){
   row.failure=e.message.slice(0,160)
@@ -97,7 +110,7 @@ async function once(browser,name,width,buy,amount,history=false){
   await page.screenshot({path:folder+'/'+name+'-failure.png'}).catch(()=>{})
  }finally{
   row.wallet=await page.evaluate(()=>window.rejected||[])
-  if(history?row.wallet.length!==0:row.wallet.length!==1||!['eth_signTypedData_v4','eth_sendTransaction'].includes(row.wallet[0]))row.ok=false
+  if(history?row.wallet.length!==0:row.wallet.length!==1||row.wallet[0]!==(/approval/i.test(row.review||'')?'eth_sendTransaction':'eth_signTypedData_v4'))row.ok=false
   await page.close()
   console.log('REVIEW_C',JSON.stringify({...row,review:row.review?.split('\n')[0]}))
   fs.writeFileSync(folder+'/attempts.json',JSON.stringify(rows,null,2))
