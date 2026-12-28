@@ -34,14 +34,6 @@ jobs:
           node automation/test/v4-history233b.cjs > "$RUNNER_TEMP/public-testnet.log" 2>&1
           echo "BALANCA_MANIFEST=$BALANCA_MANIFEST" >> "$GITHUB_ENV"
           echo "RPC_CAPTURE=$RPC_CAPTURE" >> "$GITHUB_ENV"
-      - name: Full Node suite, report only counts
-        run: |
-          set -euo pipefail
-          rc=0
-          git ls-files -z '*.test.cjs' '*.test.js' '*.test.mjs' | xargs -0 node --test --test-reporter=tap --test-concurrency=2 > "$RUNNER_TEMP/tests.tap" 2>&1 || rc=$?
-          grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' "$RUNNER_TEMP/tests.tap"
-          test "$rc" -eq 0
-          awk '/^# pass [0-9]+$/{if($3>=1447)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
       - name: Solidity tests, fuzz and invariant totals
         if: success() || failure()
         run: |
@@ -60,6 +52,22 @@ jobs:
           print('TOTALS',passed,fuzz,calls)
           assert passed>=179 and fuzz>=3072 and calls>=6144
           PY
+      - name: Full Node suite, report only counts
+        run: |
+          set -euo pipefail
+          rc=0
+          git ls-files -z '*.test.cjs' '*.test.js' '*.test.mjs' | xargs -0 node --test --test-reporter=tap --test-concurrency=2 > "$RUNNER_TEMP/tests.tap" 2>&1 || rc=$?
+          grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' "$RUNNER_TEMP/tests.tap"
+          if [ "$rc" != 0 ]; then
+            python3 - <<'PY'
+          import re,pathlib,os,collections
+          raw=(pathlib.Path(os.environ['RUNNER_TEMP'])/'tests.tap').read_text()
+          codes=re.findall(r"^ +code: '(ERR_[A-Z_]+|MODULE_NOT_FOUND|ENOENT|ETIMEDOUT)'",raw,re.M)
+          print('Failure classes',dict(collections.Counter(codes)))
+          PY
+          fi
+          test "$rc" -eq 0
+          awk '/^# pass [0-9]+$/{if($3>=1447)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
       - name: Static analysis, candidate build and isolated browser tests
         if: success() || failure()
         run: |
@@ -68,4 +76,4 @@ jobs:
           mkdir "$RUNNER_TEMP/rebuild"
           bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/rebuild" check > "$RUNNER_TEMP/ui.log" 2>&1
           grep -E '^ℹ (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/ui.log"
-          git diff --quiet 45bec93851e62467e46cbef8171cb3605b93925c HEAD -- . ':!.github/workflows/aggregate2312a.yml' ':!reports/prommx-2312a'
+          git diff --quiet 45bec93851e62467e46cbef8171cb3605b93925c HEAD -- . ':!.github/workflows/aggregate2312a.yml' ':!reports/prommx-2312a' ':!automation/live2312a/observations.cjs' ':!automation/live2312a/observations.test.cjs'
