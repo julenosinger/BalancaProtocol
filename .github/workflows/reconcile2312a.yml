@@ -1,0 +1,71 @@
+name: PROMMX 2312A read-only Activity check
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/reconcile2312a.yml']
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Set up dependencies on ephemeral runner
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund >> "$RUNNER_TEMP/install.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/prep.log" 2>&1
+      - name: Confirm finalized receipts on both public RPCs
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/public-reads.cjs" <<'JS'
+          const call=global.fetch
+          let repeats=0
+          const allow=['eth_chainId','eth_call','eth_getBlockByNumber','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getCode']
+          global.fetch=async(url,init)=>{
+            const q=JSON.parse(init.body)
+            if(!allow.includes(q.method)||!['https://rpc.elysium.kinetiq.xyz','https://elysium.drpc.org'].includes(url)||init.method!=='POST'||init.redirect!=='error')throw Error('DENIED')
+            const r=await call(url,init)
+            if(![408,429,502,503,504].includes(r.status))return r
+            const hint=r.headers.get('Retry-After')
+            const wait=hint?(/^\d+$/.test(hint)?1000*Number(hint):Date.parse(hint)-Date.now()):1250
+            if(!Number.isFinite(wait)||wait>2500||init.signal.aborted||repeats>=2)return r
+            repeats++
+            await r.body?.cancel()
+            await new Promise(res=>setTimeout(res,Math.max(wait,1250)))
+            init.signal.throwIfAborted()
+            return call(url,init)
+          }
+          process.on('exit',()=>console.log('RECOVERY_READ_COUNT',repeats))
+          JS
+          rc=0
+          node -r "$RUNNER_TEMP/public-reads.cjs" automation/live2312/receipts.cjs > "$RUNNER_TEMP/history.log" 2>&1 || rc=$?
+          grep -E '^RECOVERY_READ_COUNT [0-2]$' "$RUNNER_TEMP/history.log"
+          test "$rc" -eq 0
+          test "$(grep -c '^OWNER_RECEIPT FINALIZED$' "$RUNNER_TEMP/history.log")" -eq 3
+      - name: Verify Activity from an empty read-only browser with all original checks
+        run: |
+          sed 's/prommx-2312-preview/prommx-2312a-preview/g' automation/live2312/active.browser.cjs > automation/live2312/checkA.browser.cjs
+          node automation/live2312/checkA.browser.cjs > "$RUNNER_TEMP/activity.log" 2>&1
+          node -e "const a=require('./owner-activity.json');console.log('REPAINTS',a.samples.length,'RECORDS',a.records.length)"
+      - name: Verify public accounting independently without exporting records
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node automation/live2312/ledger.cjs > "$RUNNER_TEMP/check.log" 2>&1
+          node -e "if(require('./final-ledger.json').complete!==true)process.exit(1)"
+          if test -f owner-receipt.json; then
+            node automation/live2312/economics.cjs > "$RUNNER_TEMP/base.log" 2>&1
+            node automation/live2312a/economics.cjs > "$RUNNER_TEMP/result.log" 2>&1
+          fi
