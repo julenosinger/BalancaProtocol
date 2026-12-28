@@ -31,6 +31,7 @@ const suite=[
  'Testes RPC e novos controles '+metric(read('verify12.log').match(/ℹ pass (\d+)/)?.[1])
 ]
 const drafts=data('draft.json','Owner-reads')
+const incident=data('incident.json','Live-2312')
 const summary=[
  '# PROMMX 2.3.12 · Resultado observado',
  '',
@@ -53,6 +54,12 @@ const summary=[
  'Botões indevidamente habilitados '+metric(soak?.unsafeButton)+'. Erros JavaScript '+metric(soak?.pageErrors)+'.',
  'Atividade com registros finalizados únicos '+metric(activity?.records?.filter(v=>v.shown===1).length)+' de 3.',
  'Nonce incluído '+metric(ledger?.included?.nonce)+', pendente '+metric(ledger?.pending)+', finalizado '+metric(ledger?.finalized?.balance?.nonce)+'.',
+ '',
+ '## Ordem recusada · nonce 7',
+ '',
+ 'Resposta '+metric(incident?.order?.stage)+' · motivo público '+metric(incident?.order?.reason)+' · hash de liquidação '+(incident?.order?.hash||'não informado')+'.',
+ 'Verificação completa '+metric(incident?.complete)+' · expiração finalizada '+metric(incident?.finalExpiry)+' · sem liquidação até o vencimento '+metric(incident?.noFillThroughExpiry)+'.',
+ 'O recibo de aprovação é uma transação separada. As leituras ficam em incident.json. Nenhuma ordem é retransmitida.',
  '',
  'Os resultados dos testes financeiros anteriores estão em owner-receipt.json. O adaptador usado na 2.3.12 recusa assinaturas. Não foi medida a latência de quatro provas reais nesta versão. A política unitária nova e a implantação de liquidez permanecem desativadas. Não houve auditoria profissional externa.',
  '',

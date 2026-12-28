@@ -50,3 +50,26 @@ edit(route,'const entry=await finalReceipt(profile,sources,hint.hash).catch(()=>
 ].join('\n'))
 edit(route,'box.append(d);box.hidden=false;seen.add(e.authorization)','panel.retain(e.authorization,hint.hash,d);seen.add(e.authorization)')
 edit(route,'  scan().catch(()=>{})','  panel.refresh(scan)')
+
+// Preserve AUTHORIZED as pending in the journal until a paired scan has
+// proved settlement, cancellation or finalized expiry. Refusal is a display
+// fact, never a permission to free a nonce or transmit another order.
+const ui='intent239-ui.cjs'
+edit(ui,'    row.reason=result.reason||result.stage',[
+ "    if(!valid())return row",
+ "    check(row.intent.owner===ctx.owner&&encode(c,row.intent).digest===row.id,'OWNER')",
+ "    const before=row.reason,detail=row.refusalCode",
+ "    if(result.stage==='REFUSED'){",
+ "     row.reason='REFUSED'",
+ "     row.refusalCode=typeof result.reason==='string'&&/^[A-Z0-9_]{2,40}$/.test(result.reason)?result.reason:'UNCLASSIFIED'",
+ "    }else if(row.reason!=='REFUSED')row.reason=result.stage",
+ "    if(row.reason!==before||row.refusalCode!==detail)save(row)"
+].join('\n'))
+for(const code of ['row.hash=a.rows[0][0]', 'row.hash=result.hash',"Object.assign(row,{stage:'CANCELLED'"])
+ edit(ui,code,'delete row.reason;delete row.refusalCode;'+code)
+edit(route,"const message=[stage,result.reason,result.hash||result.id].filter(Boolean).join(' · ')",[
+ "const refused=require('./refusal2312.cjs').describe(result,opts.pt)",
+ "   const message=refused?refused+' · '+result.id:[stage,result.reason,result.hash||result.id].filter(Boolean).join(' · ')"
+].join('\n'))
+edit(route,'name[x.stage]?.[+!!pt]||x.stage,x.paid', "require('./refusal2312.cjs').describe(x,pt)||name[x.stage]?.[+!!pt]||x.stage,x.paid")
+edit(route,'result.reason!==x.reason','result.reason!==x.reason||result.refusalCode!==x.refusalCode')

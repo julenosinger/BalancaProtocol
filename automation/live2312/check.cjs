@@ -51,6 +51,51 @@ async function main(){
    a.deepEqual(Object.keys(await res.json()),['error'])
   }
  }
+ // Exercise the integrated browser journal with its actual 2311C recovery path.
+ const profile=require('../live239/release.json')
+ const {predict,encode}=require('../../vault/intent239.cjs')
+ const owner='0x0000000000000000000000000000000000000001'
+ const intent={owner,trader:predict(profile.router,profile.implementation,owner),receiver:owner,market:profile.amm,
+  tokenIn:profile.tokens[0],tokenOut:profile.tokens[1],buy:false,size:'1',maxIn:'2',minOut:'1',maxPoolFee:'1',
+  executorFee:'1',nonce:'7',marketNonce:'3',validAfter:'1',expires:'301'}
+ const id=encode(profile,intent).digest
+ const app=await run('refusal')
+ let remoteReason='PROOF_REFUSED',stage='REFUSED',hash=null
+ const status=async()=>{
+  const reply=await app.fetch(new Request(origin+'/intent/'+id),{EXECUTOR:{fetch:async(u,options)=>{
+   a.equal(u,'https://private.invalid/intent/'+id)
+   a.equal(options,undefined)
+   return Response.json({id,router:profile.router,chain:profile.chain,stage,hash,reason:remoteReason,timings:[234],privateMarker:1})
+  }}})
+  const v=await reply.json()
+  a.equal(v.privateMarker,undefined);a.equal(v.timings,undefined)
+  return v
+ }
+ a.equal((await status()).reason,'PROOF_REFUSED')
+ remoteReason='sensitive unclassified data'
+ a.equal((await status()).reason,'UNCLASSIFIED')
+ stage='UNCERTAIN';a.equal((await status()).reason,undefined)
+ stage='REFUSED';hash=id;a.equal((await status()).reason,undefined)
+ hash=null;remoteReason='RPC_THROTTLED'
+ const RPC=require('../../vault/rpc2311c.cjs'),prior=RPC.archive
+ const ui=require('../../vault/intent239-ui.cjs')
+ const row={id,stage:'AUTHORIZED',intent,startBlock:300}
+ let writes=0,scans=0
+ const ctxLocal={c:profile,owner,valid:()=>true,save:r=>{a.equal(r.id,id);writes++},remote:{status}}
+ try{
+  RPC.archive=async(ctx,r,scan)=>{
+   scans++
+   const providers=[1,2].map(()=>({send:async()=>profile.chain,getBlock:async()=>({number:299})}))
+   return scan({...ctx,providers},r)
+  }
+  await ui.track(ctxLocal,row)
+  await ui.track(ctxLocal,row)
+  a.equal(writes,1);a.equal(scans,2);a.equal(row.stage,'AUTHORIZED')
+  a.equal(row.reason,'REFUSED');a.equal(row.refusalCode,'RPC_THROTTLED');a(ui.pending(row))
+  await a.rejects(ui.track({...ctxLocal,owner:profile.amm},row),/OWNER/)
+  a.equal(writes,1)
+ }finally{RPC.archive=prior}
+ console.log('REFUSAL2312 PASS sanitized reason, no release before finality, no signature or delivery')
  const seen=new Map()
  globalThis.fetch=async(url,opt)=>{
   const {id,method}=JSON.parse(opt.body)

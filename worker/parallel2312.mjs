@@ -5,6 +5,9 @@ const reads=new Set(['/api/v5/live','/api/v5/pool','/api/v5/history','/api/v5/re
  '/api/v5/margin','/api/v5/mandate-log','/api/v5/funding','/api/v5/native','/api/v5/guardian-receipt',
  '/api/v5/fee-receipt','/api/live','/api/market','/api/protocol','/api/protocol/health','/api/wallet'])
 const headers={'Cache-Control':'no-store','Content-Type':'application/json','X-Content-Type-Options':'nosniff'}
+// A refusal is not a receipt. Never reflect provider messages, signatures,
+// private journal details, account values or timing information.
+const refusalCodes=new Set('SHORT_WINDOW OUTSIDE_LIMITS GAS_PRICE GAS_CAP SIMULATION STATE_CHANGED RPC_THROTTLED RPC_UNAVAILABLE RPC_TIMEOUT NETWORK_ERROR TIMEOUT SERVER_ERROR SOURCE_UNAVAILABLE STALE_BLOCK STALE_READING BUSY UNORDERED CANDLE_ROLLOVER STALE_CANDLES CANDLES_UNAVAILABLE CONTEXT_UNAVAILABLE HYPER_RPC_UNAVAILABLE PROOF_REFUSED EXPIRED_PROOF EVIDENCE SIGNER_UNAVAILABLE SOURCE_IDENTITY CALL_EXCEPTION GAS_ACCOUNT_PENDING INSUFFICIENT_FUNDS UNFUNDED UNDERFUNDED_FEE GAS_RESERVED SIGNATURE_RESERVED NONCE NONCE_CHANGED MARKET_NONCE BALANCE ALLOWANCE MARKET_CHANGED PREPARATION REORG WRONG_CHAIN BLOCK_MISMATCH FEES GAS_LIMIT GAS_UNITS PRICE_CHANGED FEE_EXPIRED SLIPPAGE EXPIRED AMM_PAUSED VALIDATION PAUSED SIGNATURE INVALID_SIGNATURE SIGNER STALE_PRICE INVALID_FEED'.split(' '))
 function sanitize(value){
     const {chain,router,at,until,executorFees,frame}=value
     if(!frame||!frame.state||!frame.feed)throw Error('NO_MARKET')
@@ -382,7 +385,11 @@ export default {
     return Response.json(value.slice(-50).map(({id,hash})=>({id,hash})),{headers})
    }
    const {id,chain,router,stage,hash}=value
-   return Response.json({id,chain,router,stage,hash},{status:result.status,headers})
+   const safe={id,chain,router,stage,hash}
+   if(read&&stage==='REFUSED'&&!hash&&u.pathname==='/intent/'+id&&
+      chain===99901&&router==='0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633')
+    safe.reason=refusalCodes.has(value.reason)?value.reason:'UNCLASSIFIED'
+   return Response.json(safe,{status:result.status,headers})
   }
   if(!['GET','HEAD'].includes(req.method))return Response.json({error:'REVIEW_ONLY'},{status:405,headers})
   if(u.pathname==='/api/intent/status'&&req.method==='HEAD')return new Response(null,{headers})
