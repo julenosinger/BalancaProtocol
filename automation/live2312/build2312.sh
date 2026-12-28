@@ -36,5 +36,7 @@ ln -s "$root/vault/node_modules" "$out/vault/node_modules"
   node --test automation/live2311/rpc2311c.test.cjs automation/live2312/*.test.cjs
   node automation/live2312/check.cjs "$1/index.mjs"
   node automation/live2312/draft.browser.cjs "$1/candidate.mjs"
+  sed -e 's/prommx-2311a-preview/prommx-2312-preview/g' -e 's/LP2311A SYNTHETIC/LP2312 SYNTHETIC/g' automation/live2311/immediate2311a.browser.cjs > automation/live2311/immediate2312.browser.cjs
+  node automation/live2311/immediate2312.browser.cjs cycles2311b/lp
  fi
 )

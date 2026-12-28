@@ -1,0 +1,170 @@
+{
+  "scope": "READ_ONLY_CALIBRATION",
+  "active": false,
+  "authorizedSpend": null,
+  "verifiedQueue": false,
+  "ledgerComplete": false,
+  "providers": [
+    "https://rpc.elysium.kinetiq.xyz",
+    "https://elysium.drpc.org"
+  ],
+  "prices": [
+    "500250000",
+    "500250000"
+  ],
+  "finalized": {
+    "number": 32750801,
+    "hash": "0x0bfe994bf1673242e2f6704268a4a77fae8d8eaf163d73d15a3ce1f1be848685",
+    "balance": {
+      "whype": "1369216566000000",
+      "usdc": "216160",
+      "native": "3028476845150000",
+      "nonce": "12"
+    }
+  },
+  "limitWei": "719940000000000",
+  "gasReserveWei": "1619940000000000",
+  "reconstructed": [
+    {
+      "hash": "0x2bf60678f9b5e3ef5ba0cf7b870d4e673a127385a8c69ef56b0358273e0dbc25",
+      "gasUsed": "1013317",
+      "gasLimit": "1413231",
+      "inferredEstimate": "1228896",
+      "projection": "1231969"
+    },
+    {
+      "hash": "0xe2da1258df8da063655b15f500b0cd579dc02e3f5fd7e07a90e3baf98d27fed8",
+      "gasUsed": "771107",
+      "gasLimit": "1128058",
+      "inferredEstimate": "980920",
+      "projection": "983373"
+    }
+  ],
+  "projected": [
+    {
+      "units": "683706",
+      "price": "500250000",
+      "expected": "342023926500000",
+      "conversion": "23960974500000",
+      "stress": "0",
+      "fee": "365984901000000",
+      "ceiling": "719940000000000"
+    },
+    {
+      "units": "751007",
+      "price": "500250000",
+      "expected": "375691251750000",
+      "conversion": "0",
+      "stress": "17453",
+      "fee": "40616",
+      "ceiling": "719940000000000"
+    }
+  ],
+  "comparison": [
+    {
+      "hash": "0x716141aed88b30f13a7112ec758cea8b33a2594d15e66709d5c5c2afcb49d89d",
+      "buy": false,
+      "spent": "1000000000000000",
+      "received": "21501",
+      "poolFee": "22",
+      "executorFee": "684608283000000",
+      "settlementGasWei": "342536706000000",
+      "feeShareBps": "6846",
+      "comparisonFee": "365984901000000",
+      "deltaWei": {
+        "priceOnly": "7391814000000",
+        "unitsOnly": "274679763000000",
+        "unwrapReserve": "60000000000000"
+      }
+    },
+    {
+      "hash": "0x5a3b519ad01c30b6bf785149abd23f9c0c52d21e00d5d5ef7e1ae8fee03b6d20",
+      "buy": true,
+      "spent": "69413",
+      "received": "223541025782690",
+      "poolFee": "16",
+      "executorFee": "53900",
+      "settlementGasWei": "339159465000000",
+      "feeShareBps": "7765",
+      "comparisonFee": "40616"
+    },
+    {
+      "hash": "0xf02f30c331ec3948389a8ed7ab30daecbc1b7f41fcb1159dd74298eb783b89ca",
+      "buy": false,
+      "spent": "1000000000000000",
+      "received": "21651",
+      "poolFee": "22",
+      "executorFee": "684608283000000",
+      "settlementGasWei": "335710013650000",
+      "feeShareBps": "6846",
+      "comparisonFee": "365984901000000",
+      "deltaWei": {
+        "priceOnly": "7330215550000",
+        "unitsOnly": "281568053800000",
+        "unwrapReserve": "60000000000000"
+      }
+    }
+  ],
+  "budgets": [
+    {
+      "amount": "0.001",
+      "token": "WHYPE",
+      "historicalFee": "684608283000000",
+      "conditionalFee": "365984901000000",
+      "delta": "318623382000000",
+      "beforeBps": "6846",
+      "afterBps": "3660",
+      "budgetAfterFee": "634015099000000"
+    },
+    {
+      "amount": "0.002",
+      "token": "WHYPE",
+      "historicalFee": "684608283000000",
+      "conditionalFee": "365984901000000",
+      "delta": "318623382000000",
+      "beforeBps": "3423",
+      "afterBps": "1830",
+      "budgetAfterFee": "1634015099000000"
+    },
+    {
+      "amount": "0.005",
+      "token": "WHYPE",
+      "historicalFee": "684608283000000",
+      "conditionalFee": "365984901000000",
+      "delta": "318623382000000",
+      "beforeBps": "1369",
+      "afterBps": "732",
+      "budgetAfterFee": "4634015099000000"
+    },
+    {
+      "amount": "0.07",
+      "token": "USDC",
+      "historicalFee": "53900",
+      "conditionalFee": "40616",
+      "delta": "13284",
+      "beforeBps": "7700",
+      "afterBps": "5802",
+      "budgetAfterFee": "29384"
+    },
+    {
+      "amount": "0.1",
+      "token": "USDC",
+      "historicalFee": "53900",
+      "conditionalFee": "40616",
+      "delta": "13284",
+      "beforeBps": "5390",
+      "afterBps": "4062",
+      "budgetAfterFee": "59384"
+    },
+    {
+      "amount": "0.25",
+      "token": "USDC",
+      "historicalFee": "53900",
+      "conditionalFee": "40616",
+      "delta": "13284",
+      "beforeBps": "2156",
+      "afterBps": "1625",
+      "budgetAfterFee": "209384"
+    }
+  ]
+}
