@@ -7,7 +7,7 @@ const read=f=>fs.readFileSync(f,'utf8')
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex')
 const a=read(oldFile),b=read(nextFile)
 if(sha(a)!=='ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11')throw Error('Protected source mismatch')
-if(b.includes('prommx-2312-preview')||!b.includes('https://prommx-2312-preview.julenosinger.workers.dev')||!b.includes('RPC_DIVERGENCE'))throw Error('Incorrect release')
+if(b.includes('prommx-2311c-preview')||b.includes('prommx-2311b-preview')||!b.includes('https://prommx-2312-preview.julenosinger.workers.dev')||!b.includes('RPC_DIVERGENCE'))throw Error('Incorrect release')
 const table=new Map(),ops=[]
 for(let i=0;i+40<=a.length;i+=16){
  const key=a.slice(i,i+40)

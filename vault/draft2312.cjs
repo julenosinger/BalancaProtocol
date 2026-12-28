@@ -71,7 +71,8 @@ function attach({$,state,config,say,route,estimate,canReview}){
   const fmt=n=>E.formatUnits(n,dp)+unit
   function proposal(){
    const p=route.schedule(config),x=state().projection
-   if(!p||parent.value!==raw||buy!==state().buy||account!==$('address')?.textContent||!canReview()||
+   if($('netSelect').value!=='mainnet'||$('homeTab').getAttribute('aria-pressed')!=='true'||document.hidden||
+     !p||parent.value!==raw||buy!==state().buy||account!==$('address')?.textContent||!canReview()||
      p!==route.schedule(config)||p.until<=Date.now()+1400)throw Error('CONTEXT')
    const price=budget=>estimate({...config,...p},{buy,budget},x)
    const v=combine(parse(raw),parse(input.value),BigInt(p.executorFees[+buy]),buy,price,x.market.cap)
