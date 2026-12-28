@@ -1,0 +1,143 @@
+name: PROMMX 2312A wallet review comparison
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/review-path2312a.yml']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare unchanged historical checks for the target origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund >> "$RUNNER_TEMP/install.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/prep.log" 2>&1
+          cat > "$RUNNER_TEMP/review.sh" <<'SH'
+          set -euo pipefail
+          target="$1"
+          export SOAK_BROWSER_SHA256="$2"
+          sed "s/prommx-2311c-preview/prommx-$target-preview/g" automation/live2311/review2311c.browser.cjs > automation/live2311/review-path.cjs
+          node <<'JS'
+          const fs=require('node:fs')
+          const file='automation/live2311/review-path.cjs'
+          const original=fs.readFileSync(file,'utf8')
+          const src=original.replace('row.fees.push(',`
+                row.frameInfo??=[]
+                row.frameInfo.push({ms:Date.now(),left:v.until-Date.now(),origin:v.frame?.at,policy:v.policy==='2312A',code:v.error})
+                row.fees.push(`).replace('  const start=Date.now()', '  const start=Date.now(); row.start=start')
+            .replace('   const before=await fields()', '   const before=await fields();row.prompt=Date.now()')
+            .replace('const requests=[].concat(r.request().postDataJSON()),results=[].concat(await r.json().catch(()=>null))',`
+              const requests=[].concat(r.request().postDataJSON()),results=[].concat(await r.json().catch(()=>null))
+              for(const q of requests)if(q.method==='eth_getBlockByNumber'){
+                const block=results.find(z=>z?.id===q.id)?.result
+                if(block?.timestamp){row.headers??=[];row.headers.push([Date.now(),Number(block.timestamp)*1000])}
+              }`)
+          fs.writeFileSync(file,src)
+          JS
+          code=0
+          node automation/live2311/review-path.cjs > "$RUNNER_TEMP/$target.log" 2>&1 || code=$?
+          mv review-c "$RUNNER_TEMP/$target"
+          node - "$RUNNER_TEMP/$target/attempts.json" "$target" <<'JS'
+          const rows=require(process.argv[2])
+          const modes=['STALE_BLOCK','QUOTE_STALE','THROTTLED','STALE','UNAVAILABLE','BUSY','EXPIRED','BALANCE','ALLOWANCE','GAS_REVIEW','GAS_PRICE','NO WALLET CALL','CHANGED','TIMEOUT','EXCEEDED','OBSOLETE','NETWORK','NO_PRIOR_TRADER','COVERAGE','INSUFFICIENT','DEPTH','CHECKING','NOT READY','RETRY','ESTIMATE','ABORT','NOT VISIBLE','CAPACITY','NONCE']
+          for(const x of rows){
+            const notes=[...x.message||[],x.failure||''].join(' ').toUpperCase()
+            const flags=modes.filter(m=>notes.includes(m))
+            const f=x.frameInfo?.filter(a=>a.origin&&a.ms<=(x.start||Infinity)).at(-1)
+            const header=x.headers?.filter(z=>z[0]>(x.start||0)-2000&&z[0]<(x.prompt||Infinity)).at(-1)
+            const blockGap=header&&f?header[1]-Math.floor(f.origin/1000)*1000:null
+            const left=f&&x.start?f.left+f.ms-x.start:null
+            const summary={ok:x.ok===true,policy:f?.policy,review:x.review?(/approval/i.test(x.review)?'approve':'intent'):'none',left,blockGap,ms:x.ms,stage:x.start?'review':'quote',wallet:x.wallet.length,blocked:x.blocked.length,errors:x.errors.length,rpcErrors:x.rpcErrors.length,requests:x.fees.map(r=>r[0]),flags}
+            console.log('PATH',process.argv[3],x.name,JSON.stringify(summary))
+          }
+          if(rows.length!==5||!rows.every(x=>x.ok))process.exitCode=1
+          JS
+          exit "$code"
+          SH
+      - name: Baseline read-only access on protected 2.3.12
+        run: bash "$RUNNER_TEMP/review.sh" 2312 867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb
+      - name: Read-only review with the approved 2.3.12A
+        if: success() || failure()
+        run: |
+          sleep 18
+          bash "$RUNNER_TEMP/review.sh" 2312a 1843ba5bb5e9f2cbc8df0c2546cff8d129b645acd2c8ff76e6d40b75e613e28f
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test two simultaneous read slots offline in an ephemeral checkout only
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-fund --no-audit > "$RUNNER_TEMP/tools.log" 2>&1
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/derive.log" 2>&1
+          node <<'JS'
+          const {readFileSync,writeFileSync}=require('node:fs')
+          const path='./automation/live2312a/reliability.cjs'
+          const a=require('node:assert/strict')
+          const {build}=require('./automation/live2312a/stage.cjs')
+          const sha=txt=>require('node:crypto').createHash('sha256').update(txt).digest('hex')
+          const original=build()
+          a.equal(sha(original),'4b8b3698b08f03e390a1ef788c4e5dcec77d250316d0357fff18a864b0829f70')
+          const before=" async function start(sleep){\n  guard()\n  starts=starts.filter(t=>t>clock()-1000)\n  if(starts.length>=12)await sleep(Math.max(1,starts[0]+1000-clock()))\n  guard()\n  starts=starts.filter(t=>t>clock()-1000)\n  if(starts.length>=12)throw Error('BUSY')\n  starts.push(clock())\n }\n"
+          const after=" async function start(sleep){\n  const end=clock()+1000\n  for(let i=0;i<=2;i++){\n   guard()\n   const now=clock()\n   starts=starts.filter(t=>t>now-1000)\n   if(starts.length<12){starts.push(now);return}\n   const slot=starts[0]+1000\n   if(i===2||slot>end)break\n   await sleep(Math.max(1,slot-now))\n  }\n  throw Error('BUSY')\n }\n"
+          const src=readFileSync(path,'utf8')
+          a.equal(src.split(before).length,2)
+          const simulate=async function simulate(src,spacing=40,lag=0){
+          const m={exports:{}};m.exports=require(path)
+          let now=0;const pending=[],results=[],g=m.exports.control("KINETIQ",()=>{},()=>now)
+          for(let k=0;k<12;k++){await g.start(()=>{});results.push(now);now+=spacing}
+          const x=[0,1].map(()=>g.start(dt=>new Promise(r=>pending.push({then:now+dt,r}))).then(()=>{results.push(now);return 'ok'},e=>e.message))
+          for(let i=0;i<10&&pending.length;i++){
+           const t=Math.min(...pending.map(x=>x.then));now=t+lag;
+           for(let j=pending.length-1;j>=0;j--)if(pending[j].then<=now)pending.splice(j,1)[0].r()
+           await Promise.resolve();await Promise.resolve()
+          }
+          if(pending.length)throw Error("DID_NOT_DRAIN")
+          const outcome=await Promise.all(x)
+          const max=Math.max(...results.map(n=>results.filter(k=>k<=n&&k>n-1000).length))
+          return {outcome,max}
+          }
+          async function check(){
+            for(const [label,source]of [['released',src],['offline',src.replace(before,after)]]){
+              if(label==='offline')writeFileSync(path,source)
+              delete require.cache[require.resolve(path)]
+              let total=0,busy=0,peak=0
+              for(let spacing=0;spacing<=80;spacing+=2)for(let jitter=0;jitter<8;jitter++){
+                const q=await simulate(source,spacing,jitter)
+                total+=2
+                busy+=q.outcome.filter(x=>x==='BUSY').length
+                peak=Math.max(peak,q.max)
+              }
+              console.log('READ_WINDOW',label,total,busy,peak)
+              a(peak<=12)
+              if(label==='offline'){
+                a.equal(busy,0)
+                const bundle=build()
+                a.equal(sha(bundle),sha(build()))
+                console.log('OFFLINE_HASH',sha(bundle))
+              }
+            }
+          }
+          check().catch(()=>{process.exitCode=1})
+          JS
+          node --test automation/live2312a/*.test.cjs
