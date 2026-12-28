@@ -1,0 +1,89 @@
+name: PROMMX 2312 historical markets service diagnosis
+on:
+  push:
+    branches: [feature/prommx-2.3.12-economic-efficiency]
+    paths: ['.github/workflows/diagnose2312.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  original-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CHROME: /usr/bin/google-chrome
+      PROMMX_PREVIEW: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+      - name: Same assertions, record read failures by origin and path only
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/count.cjs" <<'JS'
+          const {chromium}=require('playwright')
+          const start=chromium.launch.bind(chromium)
+          chromium.launch=async (...args)=>{
+            const browser=await start(...args)
+            const open=browser.newPage.bind(browser)
+            browser.newPage=async(...options)=>{
+              const page=await open(...options)
+              page.on('response',r=>{
+                if(r.status()<400||!r.url().startsWith('https://'))return
+                const u=new URL(r.url())
+                console.error('SOURCE2311',u.hostname,/^\/api\/[a-z/0-9-]+$/.test(u.pathname)?u.pathname:'/',r.status())
+              })
+              page.on('response',async r=>{
+                const path=new URL(r.url()).pathname
+                if(!['/api/v5/margin','/api/v5/pool','/api/v5/live'].includes(path))return
+                const data=await r.json().catch(()=>null)
+                const codes=Object.entries(data?.tape?.errors||{}).map(([k,v])=>[k,/^[A-Z_0-9]{1,45}$/.test(v)?v:'OTHER'])
+                console.log('LEGACY_READ',path,r.status(),JSON.stringify(codes),data?.row?.paused??'-')
+              })
+              const close=page.close.bind(page)
+              page.close=async(...opts)=>{
+                const state=await page.evaluate(()=>({
+                  path:location.hash,
+                  quote:document.getElementById('liveQuoteStatus')?.innerText?.slice(0,150),
+                  risk:document.getElementById('deskRiskText')?.innerText?.slice(0,150),
+                  indicative:window.timed?.indicative??null,throttles:window.timed?.throttles
+                })).catch(()=>null)
+                console.log('EXIT_TRACE',JSON.stringify(state))
+                return close(...opts)
+              }
+              return page
+            }
+            return browser
+          }
+          JS
+          public_check() {
+            local name="$1"
+            shift
+            if timeout 200 node -r "$RUNNER_TEMP/count.cjs" "automation/test/$name.browser.cjs" "$@" > "$RUNNER_TEMP/$name.log" 2>&1; then
+              echo "PASS_239 $name"
+            else
+              echo "FAIL_239 $name"
+              failed=1
+            fi
+            grep -E '^SOURCE2311' "$RUNNER_TEMP/$name.log" | sort | uniq -c | tail -20 || true
+            awk 'length < 1400 && !/data:image|base64|SHOT239|FRAME /{print}' "$RUNNER_TEMP/$name.log" | tail -34
+          }
+          failed=0
+          exec > >(tee "$RUNNER_TEMP/legacy.log") 2>&1
+          public_check markets238
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Markets238-2312
+          path: ${{ runner.temp }}/markets238.log
+          if-no-files-found: error

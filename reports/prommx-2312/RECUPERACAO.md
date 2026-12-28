@@ -1,0 +1,27 @@
+# Isolamento e recuperação
+
+## Publicação da interface
+
+O alvo exclusivo é prommx-2312-preview. A origem e o URL do Worker são fixos. O build cria uma árvore descartável de HEAD, aplica 2311c.patch, substitui a origem e instala o complemento da 2.3.12. Os módulos de origem protegidos ficam intactos. Os três SHA-256 em RELEASE.json identificam o JavaScript do navegador, a aplicação compilada e o invólucro verificados em CI. Reproduzir com Node 24, npm ci --prefix vault --no-audit --no-fund, mkdir -p /tmp/p12 e bash automation/live2312/build2312.sh /tmp/p12. Validar com node automation/live2312/identity.cjs /tmp/p12.
+
+Se a interface apresentar problema, suspender a promoção e comparar a versão atual com RELEASE.json. Restaurar apenas uma versão anterior conhecida de prommx-2312-preview após conferir ETag, hashes e bindings. A primeira versão isolada está em DEPLOYED.json e tem uma falha conhecida na permanência da Activity. Se essa falha inviabilizar a restauração, manter a 2.3.12 fora da demonstração até uma nova confirmação. Não escrever nos seis Workers protegidos. A troca de código não cancela intents assinados.
+
+## Entrega incerta e Activity
+
+Conservar o navegador, a origem e o diário. Não apagar o armazenamento nem reenviar o pedido. Conferir digest, rede, dono e nonce, consultar o estado canônico por ID e os eventos de liquidação ou cancelamento. Confirmar recibo, bloco comum e finalidade em duas fontes. Nunca tratar ausência de nonce como zero. Uma intenção incluída ainda exige confirmação. A falta de prova de entrega não autoriza nova assinatura. Os identificadores de transação são reconciliados antes da exibição. O cache visual em memória não produz autorizações e não altera a fila.
+
+## Tarifa compartilhada
+
+O executor atual permanece ativo. A preparação de uma política diferente usa automation/live2312/stage.cjs, policy.cjs e STANDBY.json. Só os hashes e a contagem de pontos de alteração são registrados para os dois módulos privados. Na preparação offline, --build gera o módulo de política. --stage exige as cópias exatas do núcleo e do gateway fornecidas em ambiente privado. Nenhum código do executor instalado integra a publicação do navegador. Os matches dos 24 pontos não demonstram execução financeira da proposta.
+
+Uma autorização posterior deve especificar o Worker compartilhado, a versão de origem, a identidade da nova entrada Price2312, o hash do módulo de política e o limite de vigência. Antes de aplicar, verificar a fila privada e os estados QUEUED, PREPARING, UNCERTAIN, PENDING e INCLUDED, além de conversões pendentes, preços, reserva e prova de solvência. O estado público dos nonces não substitui essa leitura. Testar em ambiente isolado sem compartilhar o assinador. Preservar a entrada padrão, a tabela de ofertas antigas, o mesmo Durable Object e a identidade. A entrada nova é reservada a um binding exclusivo da 2.3.12. A revisão do cliente precisa selecionar esse caminho somente para traders previamente implantados e verificados, com consentimento explícito. Falta validar essa integração privada antes da ativação. O gate AUTHORIZED_2312 permanece desligado.
+
+Para recuperar uma futura ativação, impedir novas adesões pelo binding exclusivo e manter a avaliação das ofertas emitidas até a expiração. Drenar e reconciliar a fila, conferir os nonces nos dois RPCs, restaurar a versão de origem validada caso necessário e repetir as verificações das seis versões. Nunca criar um segundo assinador ou apagar a fila. O limite do programa não é autorização para gastar. Nenhuma dessas mudanças foi aplicada.
+
+## Liquidez pública
+
+O manifesto da nova pool está inativo. O controlador A permite entrada bilateral atômica e resgate proporcional com receitas realizadas e contabilização por posição. Não há whitelist, carência, aprovação administrativa ou margem individual. A pausa e a indisponibilidade de novas provas não impedem o resgate de patrimônio coberto. Uma obrigação pendente ou deficiência real impede que o primeiro resgate prejudique terceiros.
+
+A primeira abertura e a reabertura após esvaziamento exigem quatro provas frescas, livro ainda não usado, preço dentro do teto, duas observações com posição zerada e ao menos 10 USDC livres. É uma exigência operacional do mandato. O limite superior de abertura de 200 USDC por WHYPE multiplicado pela exposição máxima de 0,05 WHYPE dá 10 USDC de notional nesse limite. Isso não garante cobertura em preços futuros. O limite por swap de 0,005 WHYPE corresponde a 10% dessa exposição. O mandato é observacional. Não há promessa de hedge automático.
+
+A alternativa que evita aporte novo é identificar uma conta segregada já coberta. A mesma margem não pode ser contada duas vezes. A conta de risco existente do V5 é rejeitada. A carteira pública de implantação e a conta de risco independente continuam pendentes. Em seguida verificar papéis e teto de preço, gerar o plano unsigned pelo ceremony2311a.cjs com nonce real n, conferir endereços CREATE, construir controlador, AMM e mandato com nonces n a n+2 e ativar com n+3. O endereço de provas deriva do AMM e o de revisão deriva do controlador. Revalidar estimativas e limites de gasto antes de cada etapa, aguardar finalidade e verificar bytecodes, bindings de provas segregados, plano e domínio do mercado antes de habilitar a interface. Valores de simulação não podem ser usados em uma implantação real. Não houve implantação, depósito, hedge ou financiamento novo.
