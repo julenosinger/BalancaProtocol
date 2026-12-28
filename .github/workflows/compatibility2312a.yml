@@ -15,14 +15,21 @@ jobs:
           node <<'JS'
           const ids=["prommx-swap","prommx-2310-preview","prommx-2311-preview","prommx-2311a-preview","prommx-2311b-preview","prommx-2311c-preview","prommx-2312-preview","prommx-2312a-preview"]
           const wait=n=>new Promise(r=>setTimeout(r,n))
-          const get=(id,url,standard)=>fetch('https://'+id+'.julenosinger.workers.dev'+url,{redirect:'error',signal:AbortSignal.timeout(8000),headers:standard?{'X-Standard-Price':'1'}:{}})
+          const get=(id,url,standard)=>fetch('https://'+id+'.julenosinger.workers.dev'+url,{redirect:'manual',signal:AbortSignal.timeout(8000),headers:standard?{'X-Standard-Price':'1'}:{}})
           async function main(){
             let ok=0,valid=0,offer=null
             for(const id of ids){
-              const page=await get(id,'/').catch(()=>null)
+              let page=await get(id,'/').catch(()=>null)
+              if(ids.indexOf(id)<4){
+                const path='/?v5=99901#mainnet/overview'
+                if(page?.status!==302||page.headers.get('location')!==path) throw Error('HISTORIC_REDIRECT')
+                page=await get(id,path).catch(()=>null)
+              }
               const asset=await get(id,'/vault/forge-reader.js').catch(()=>null)
               const html=await page?.text()||'',src=await asset?.text()||''
-              const up=page?.ok&&asset?.ok&&html.length>1000&&src.length>10000
+              const hash=require('crypto').createHash('sha256').update(src).digest('hex')
+              const pinned=["566f039638b560b1402933ceabae21442bd729f8b36a0b9a178263737b1b15a1","43f202bba63597e07bbed03661c1cd8e7ea0e19be1fa7ce7c7ca755016766f84","eaab551d44bbbd81e14ebde12e73e1076a26e08b49b798c87e9f994f2101a6a7","965d2f9bc17893a891de6542164ea1b061bf44e7b4a02d41f34f33352dfed532","98f5bf3f7ea202c3817fc0bb55894a04d8f5e4063c78fb287299b03fbc8a675d","b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0","867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb"]
+              const up=(id===ids[7]||hash===pinned[ids.indexOf(id)])&&page?.ok&&asset?.ok&&html.length>1000&&src.length>10000
               if(up)ok++
               const r=await get(id,'/intent/fees',true).catch(()=>null)
               const body=await r?.json().catch(()=>null)
