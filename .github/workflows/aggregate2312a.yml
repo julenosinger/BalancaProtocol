@@ -76,4 +76,9 @@ jobs:
           mkdir "$RUNNER_TEMP/rebuild"
           bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/rebuild" check > "$RUNNER_TEMP/ui.log" 2>&1
           grep -E '^ℹ (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/ui.log"
-          git diff --quiet 45bec93851e62467e46cbef8171cb3605b93925c HEAD -- . ':!.github/workflows/aggregate2312a.yml' ':!reports/prommx-2312a' ':!automation/live2312a/observations.cjs' ':!automation/live2312a/observations.test.cjs'
+          git diff --quiet d855e93959a252cd8692856d1f1bda8e0df12798 HEAD -- . ':!.github/workflows/aggregate2312a.yml'
+          git diff --quiet c8dd0e4f969fafceea566ec2b3671424b875de65 HEAD -- automation/v5 automation/participation235 automation/live2311 automation/live2312 vault/rpc2311c.cjs
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/first.mjs" > "$RUNNER_TEMP/integrity.log"
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/second.mjs" >> "$RUNNER_TEMP/integrity.log"
+          node --check "$RUNNER_TEMP/first.mjs"
+          cmp "$RUNNER_TEMP/first.mjs" "$RUNNER_TEMP/second.mjs"
