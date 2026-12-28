@@ -1,0 +1,34 @@
+name: PROMMX 2311C published owner read validation
+on:
+  push:
+    branches: [feature/prommx-2.3.11c-rpc-recovery]
+permissions:
+  contents: read
+jobs:
+  owner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SOAK_BROWSER_SHA256: 'bfb2086f412a9ed2b722d676ed4541be67f514fdbbd96578a9c1ce3cadc2c4ee'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/dist"
+          bash automation/live2311/build2311c.sh "$RUNNER_TEMP/dist"
+          curl -fsS --max-time 15 https://prommx-2311c-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          echo "$SOAK_BROWSER_SHA256  $RUNNER_TEMP/live.js" | sha256sum -c
+      - run: node automation/live2311/review2311c.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Owner-reads-2311C
+          path: review-c/
