@@ -73,3 +73,19 @@ edit(route,"const message=[stage,result.reason,result.hash||result.id].filter(Bo
 ].join('\n'))
 edit(route,'name[x.stage]?.[+!!pt]||x.stage,x.paid', "require('./refusal2312.cjs').describe(x,pt)||name[x.stage]?.[+!!pt]||x.stage,x.paid")
 edit(route,'result.reason!==x.reason','result.reason!==x.reason||result.refusalCode!==x.refusalCode')
+
+edit(ui,'  try{await remote.add(packet);',[
+ "  require('./priority2312.cjs').start(row.id)",
+ "  try{await remote.add(packet);"
+].join('\n'))
+const relayCheck="  check(result.id===row.id&&result.chain===c.chain&&result.router===c.router,'RELAY')"
+edit(ui,relayCheck,relayCheck+"\n  require('./priority2312.cjs').observe(result)")
+// nextRead is used only by the automatic display renewal. Pricing, account,
+// review, pre-submit revalidation and status checks remain independent.
+edit(route,'function nextRead(){return Math.max(0,blockedUntil-performance.now())}',
+ "function nextRead(){return Math.max(require('./priority2312.cjs').delay(99901),blockedUntil-performance.now())}")
+edit('live-view.cjs','  if(!c||pending)return pending',[
+ '  if(!c||pending)return pending',
+ "  const gap=latest&&priority===false?require('./priority2312.cjs').delay(c.chain):0",
+ "  if(gap>0){cancel(timer);timer=delay(refresh,Math.ceil(gap)+1);return}"
+].join('\n'))

@@ -96,6 +96,13 @@ async function main(){
   a.equal(writes,1)
  }finally{RPC.archive=prior}
  console.log('REFUSAL2312 PASS sanitized reason, no release before finality, no signature or delivery')
+ const priority=require('../../vault/priority2312.cjs')
+ const route=require('../../vault/intent-route239.cjs')
+ priority.start(id)
+ a(route.nextRead()>0)
+ priority.observe({id,stage:'PENDING',hash:id})
+ a.equal(route.nextRead(),0)
+ console.log('PRIORITY2312 PASS automatic renewal yields after delivery until a transaction exists')
  const seen=new Map()
  globalThis.fetch=async(url,opt)=>{
   const {id,method}=JSON.parse(opt.body)

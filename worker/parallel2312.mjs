@@ -173,7 +173,7 @@ async function quote(env,ctx){
     const retry=(r.status===409||r.status===503)&&
      (transient.has(reason)||(sourceFault.has(reason)&&failures===0&&
        (reason!=='SOURCE_UNAVAILABLE'||r.status===503)))
-    const delay=(sourceFault.has(reason)?650:r.status===409?175:500)+jitter()
+    const delay=(sourceFault.has(reason)||reason==='STALE_READING'||reason==='STATE_CHANGED'?650:r.status===409?175:500)+jitter()
     if(attempts===1&&retry&&!hint&&deadline-now()>delay+900){
      await wait(delay)
      continue
@@ -287,12 +287,6 @@ async function loadSample(path,item,env){
   return noSample(status,waitMs)
  }
  try{
-  // Dephase the pool's paired state reads from the first fee snapshot.
-  // Only a cold miss waits, and only while the concurrent fee read exists.
-  if(path==='/api/v5/pool'&&pendingUntil>now()){
-   await wait(Math.min(180,pendingUntil-now()))
-   if(samples.get(path)!==item||item.epoch!==marketEpoch)return noSample()
-  }
   const response=await env.PUBLIC_READ.fetch(new Request(base+path+'?network=mainnet',{
    method:'GET',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(14500)}))
   if(samples.get(path)!==item||now()>=item.lease)return noSample()
