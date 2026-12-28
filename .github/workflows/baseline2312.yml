@@ -1,0 +1,58 @@
+name: PROMMX 2312 reproduce protected 2311C first
+on:
+  push:
+    branches: [feature/prommx-2.3.12-economic-efficiency]
+    paths: ['.github/workflows/baseline2312.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Reproduce immutable origin
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD^)" = "054fb31c5dccbf916affcf85501d2ee1282f676a"
+          npm ci --prefix vault --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/c"
+          git worktree add --detach "$RUNNER_TEMP/source" 054fb31c5dccbf916affcf85501d2ee1282f676a
+          ln -s "$PWD/vault/node_modules" "$RUNNER_TEMP/source/vault/node_modules"
+          cd "$RUNNER_TEMP/source"
+          bash automation/live2311/build2311c.sh "$RUNNER_TEMP/c"
+          cd "$RUNNER_TEMP/c"
+          echo "ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11  candidate.mjs" | sha256sum -c
+          echo "462e4f63a4723826b9ce31afd34db5cef70b0e1555b67dc8cbf945d52ce1a176  index.mjs" | sha256sum -c
+          curl -fsS --max-time 15 https://prommx-2311c-preview.julenosinger.workers.dev/vault/forge-reader.js > published.js
+          cmp reader.js published.js
+          curl -fsS --max-time 15 https://prommx-2311c-preview.julenosinger.workers.dev/ > published.html
+          sha256sum published.js published.html
+      - name: Public headers, bytecodes and assets
+        if: success() || failure()
+        run: |
+          node automation/v5/derive.cjs
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          node automation/live2311/preservation2311b.cjs
+          node automation/live2311/compare2311c.cjs
+      - name: Confirm receipt sequences on both providers
+        if: success() || failure()
+        run: node automation/live2312/receipts.cjs
+      - name: Reconcile executed and uncertain nonces
+        if: success() || failure()
+        run: node automation/live2311/final-ledger.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Baseline-2312
+          path: |
+            preservation.json
+            owner-receipt.json
+            final-ledger.json
+            ${{ runner.temp }}/c/published.*
