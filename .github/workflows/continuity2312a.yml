@@ -1,0 +1,41 @@
+name: PROMMX 2312A cross-release Activity
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/continuity2312a.yml']
+permissions:
+  contents: read
+jobs:
+  continuity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde
+          persist-credentials: false
+      - name: Verify the same three public receipts through the eight Activity routes
+        shell: bash
+        run: |
+          node <<'JS'
+          const fs=require('node:fs')
+          const ids=["prommx-swap","prommx-2310-preview","prommx-2311-preview","prommx-2311a-preview","prommx-2311b-preview","prommx-2311c-preview","prommx-2312-preview","prommx-2312a-preview"]
+          const owner=fs.readFileSync('automation/live2311/review2311c.browser.cjs','utf8').match(/const owner='(0x[0-9a-fA-F]{40})'/)[1]
+          const source=fs.readFileSync('automation/live2312/ledger.cjs','utf8')
+          const txs=['716141ae','5a3b519a','f02f30c3'].map(prefix=>source.match(new RegExp('0x'+prefix+'[a-f0-9]{56}'))[0])
+          async function main(){
+            let valid=0
+            for(const id of ids){
+              const url='https://'+id+'.julenosinger.workers.dev/intent/activity/'+owner
+              const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(7000)}).catch(()=>null)
+              const rows=r?.ok?await r.json().catch(()=>[]):[]
+              const ok=Array.isArray(rows)&&txs.every(hash=>rows.filter(x=>x.hash===hash&&/^0x[a-f0-9]{64}$/.test(x.id)).length===1)
+              if(ok)valid++
+              console.log('HISTORY',id,r?.status||0,ok)
+              await new Promise(r=>setTimeout(r,1300))
+            }
+            console.log('CONTINUITY',valid,'OF',ids.length)
+            if(valid!==ids.length)process.exitCode=1
+          }
+          main().catch(()=>{process.exitCode=1})
+          JS
