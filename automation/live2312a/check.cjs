@@ -3,7 +3,7 @@ const a=require('node:assert/strict'),{pathToFileURL}=require('node:url')
 async function check(){
  const base='https://prommx-2312a-preview.julenosinger.workers.dev'
  let paid=0,regular=0,pauses=0
- const env={EXECUTOR:{fetch:async()=>{regular++;return Response.json({error:'BUSY'},{status:429})}}
+ const env={EXECUTOR:{fetch:async()=>{regular++;return Response.json({error:'BUSY'},{status:429})}}}
  const app=(await import(pathToFileURL(process.argv[2])+'?policy')).default
  const get=()=>app.fetch(new Request(base+'/intent/fees',{headers:{'x-internal-2312a':'v1'}}),env,{waitUntil(){pauses++}})
  const r=await get()
