@@ -1,0 +1,24 @@
+name: 2312A read-only provider matrix
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/capacity2312a.yml']
+permissions:
+  contents: read
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - run: node automation/live2312a/capacity.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: RPC-2312A
+          path: capacity.json
