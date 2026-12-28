@@ -1,4 +1,4 @@
-name: PROMMX 2312 read-only refusal reconciliation
+name: PROMMX 2312 published refusal diagnosis
 on:
   push:
     branches: [feature/prommx-2.3.12-economic-efficiency]
@@ -19,6 +19,8 @@ jobs:
       - run: |
           npm ci --prefix vault --no-audit --no-fund
           node automation/v5/derive.cjs
+          curl -fsS --max-time 15 https://prommx-2312-preview.julenosinger.workers.dev/vault/forge-reader.js > "$RUNNER_TEMP/pub.js"
+          echo '76c5a6da83a4d399599e80e42875e3dc326cdf0e2a06192cd3e55e4164412db1  '"$RUNNER_TEMP/pub.js" | sha256sum -c
           node reports/prommx-2312/tools/incident.cjs
       - uses: actions/upload-artifact@v4
         if: always()
