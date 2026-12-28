@@ -1,0 +1,26 @@
+name: PROMMX C read-only Mainnet user settlement reconciliation
+on:
+  push:
+    branches: [feature/prommx-2.3.11c-rpc-recovery]
+    paths: ['automation/live2311/owner-receipt2311c.cjs', '.github/workflows/owner-receipt2311c.yml']
+permissions:
+  contents: read
+jobs:
+  rpc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+      - run: node automation/live2311/owner-receipt2311c.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Confirmed-owner-receipt
+          path: owner-receipt.json
