@@ -33,3 +33,20 @@ edit(lp,old,[
  "  (await rpc.request(url,{jsonrpc:'2.0',id:++id,method,params})).result)",
  '}'
 ].join('\n'))
+
+edit(route,'  const scan=async()=>{',[
+ "  const panel=require('./finalized2312.cjs').view(box,[profile.chain,profile.router,dest,pt].join('/'),seen,isCurrent)",
+ '  const scan=async()=>{'
+].join('\n'))
+edit(route,'     if(!isCurrent()||!box.isConnected)return\n     if(!E.isHexString(hint.hash,32)||seen.has(hint.id))continue',
+ '     if(!panel.live())return\n     if(!E.isHexString(hint.hash,32)||seen.has(hint.id))continue')
+edit(route,'const entry=await finalReceipt(profile,sources,hint.hash).catch(()=>null)',[
+ 'let entry',
+ '     try{entry=await finalReceipt(profile,sources,hint.hash)}catch(e){',
+ "      if(!/^RPC_(THROTTLED|UNAVAILABLE|LAG|ARCHIVE)$/.test(e.message))panel.drop(hint.id)",
+ '      continue',
+ '     }',
+ '     if(!entry)panel.drop(hint.id)'
+].join('\n'))
+edit(route,'box.append(d);box.hidden=false;seen.add(e.authorization)','panel.retain(e.authorization,hint.hash,d);seen.add(e.authorization)')
+edit(route,'  scan().catch(()=>{})','  panel.refresh(scan)')
