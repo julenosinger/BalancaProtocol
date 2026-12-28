@@ -7,10 +7,10 @@ const {verifyEvents}=require('../settlement239/relay.cjs')
 const amm=require('../v5/compiler232.json').AtomicAMM.abi
 const execute=new E.Interface([{type:'function',name:'execute',stateMutability:'nonpayable',outputs:[{type:'bytes32'}],
  inputs:[...JSON.parse(iface.getFunction('validate').format('json')).inputs,...amm.find(x=>x.type==='function'&&x.name==='swapAtomic').inputs]}])
-const hash='0x716141aed88b30f13a7112ec758cea8b33a2594d15e66709d5c5c2afcb49d89d'
+const swaps=['0x716141aed88b30f13a7112ec758cea8b33a2594d15e66709d5c5c2afcb49d89d','0x5a3b519ad01c30b6bf785149abd23f9c0c52d21e00d5d5ef7e1ae8fee03b6d20']
 const owner='0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d'
 const wait=n=>new Promise(r=>setTimeout(r,n))
-async function inspect(url){
+async function inspect(url,hash){
  let seq=0
  async function read(method,...params){
   assert(['eth_chainId','eth_call','eth_getBlockByNumber','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getCode'].includes(method))
@@ -59,12 +59,19 @@ async function inspect(url){
  console.log('OWNER_RPC',url,Number(finalized.number),JSON.stringify({...result,transfers:transfers.length}))
  return {url,finalized:Number(finalized.number),result}
 }
-async function run(){
- const rows=await Promise.all([c.rpc[1],'https://elysium.drpc.org'].map(inspect))
+async function run(hash){
+ const rows=await Promise.all([c.rpc[1],'https://elysium.drpc.org'].map(url=>inspect(url,hash)))
  assert.deepEqual(rows[0].result,rows[1].result)
  const status=rows.every(r=>r.finalized>=r.result.block)?'FINALIZED':'INCLUDED'
  const out={status,rows}
  console.log('OWNER_RECEIPT',status)
- fs.writeFileSync('owner-receipt.json',JSON.stringify(out,null,2))
+ return out
 }
-run().catch(e=>{console.error(e.message.slice(0,180));process.exitCode=1})
+async function verifyBoth(){
+ const sell=await run(swaps[0]),buy=await run(swaps[1])
+ const s=sell.rows[0].result,b=buy.rows[0].result
+ assert.equal(s.buy,false);assert.equal(b.buy,true)
+ console.log('SEQUENCE',s.nonceAfter,b.nonceBefore)
+ fs.writeFileSync('owner-receipt.json',JSON.stringify([sell,buy],null,2))
+}
+verifyBoth().catch(e=>{console.error(e.message.slice(0,180));process.exitCode=1})
