@@ -1,0 +1,103 @@
+name: PROMMX 2312 published owner read validation
+on:
+  push:
+    branches: [feature/prommx-2.3.12-economic-efficiency]
+    paths: ['.github/workflows/published2312.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  owner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SOAK_BROWSER_SHA256: '199a0cd9ce7c4d307c3571221d98828c4cbfd10eed8227613ee320e57f896013'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/dist"
+          bash automation/live2312/build2312.sh "$RUNNER_TEMP/dist"
+          curl -fsS --max-time 15 https://prommx-2312-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          echo "$SOAK_BROWSER_SHA256  $RUNNER_TEMP/live.js" | sha256sum -c
+      - run: |
+          node automation/v5/derive.cjs
+          sed 's/prommx-2311c-preview/prommx-2312-preview/g' automation/live2311/review2311c.browser.cjs > automation/live2311/review12.browser.cjs
+          node automation/live2311/review12.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Owner-reads-2312
+          path: review-c/
+  measurement:
+    needs: owner
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 51
+    env:
+      SOAK_BROWSER_SHA256: '199a0cd9ce7c4d307c3571221d98828c4cbfd10eed8227613ee320e57f896013'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/dist"
+          bash automation/live2312/build2312.sh "$RUNNER_TEMP/dist"
+          curl -fsS --max-time 15 https://prommx-2312-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          echo "$SOAK_BROWSER_SHA256  $RUNNER_TEMP/live.js" | sha256sum -c
+      - name: All 120 public price and balance observations
+        run: |
+          set -eo pipefail
+          sed -e 's/prommx-2311b-preview/prommx-2312-preview/g' -e "s/fees.push({i,status:r.status()/fees.push({i,attempts:r.headers()['x-quote-attempts'],class:r.headers()['x-quote-class'],retry:r.headers()['retry-after'],status:r.status()/" automation/live2311/read2311b.cjs > automation/live2311/sample-c.cjs
+          node automation/live2311/sample-c.cjs --published | tee sample.log
+      - name: Keep original 1800 seconds of published Chromium acceptance criteria
+        if: success() || failure()
+        run: |
+          set -eo pipefail
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          sed 's/prommx-2311b-preview/prommx-2312-preview/g' automation/live2311/soak2311b.cjs > automation/live2311/observe-c.cjs
+          node automation/live2311/observe-c.cjs | tee observation.log
+          curl -fsS --max-time 15 https://prommx-2312-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/after.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/after.js"
+      - name: Recheck protected UI and runtimes after observation
+        if: success() || failure()
+        run: |
+          node automation/v5/derive.cjs
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          node automation/live2311/preservation2311b.cjs
+          node automation/live2311/compare2311c.cjs
+      - name: Confirm submitted user hash and Activity independently
+        if: success() || failure()
+        run: |
+          node automation/live2312/receipts.cjs
+          sed 's/prommx-2311c-preview/prommx-2312-preview/g' automation/live2311/owner-activity2311c.cjs > automation/live2311/activity12.cjs
+          node automation/live2311/activity12.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Live-2312
+          path: |
+            owner-receipt.json
+            owner-activity.json
+            owner-activity.png
+            preservation.json
+            observation.log
+            sample.log
+            read-metrics.json
+            soak2311b/
+          if-no-files-found: error

@@ -1,0 +1,218 @@
+{
+  "source": "bd142ffc378e9b9a8133fc75755b6425a28e2806",
+  "run": 52309220498,
+  "publication": {
+    "id": "prommx-2312-preview",
+    "etag": "2fe04c908f8047f27ac1e7646f59b64b47ec01dddbf63e919fef86145fea6a42",
+    "modules": {
+      "candidate.mjs": "aaf5f39995d68a526f9988e1719416ece7c4b29b623183921ec608de3158a2ce",
+      "index.js": "bdbeba2406d3274d599d91f64fd0c5296003549bc819bbcaf016f27e8850b9cc"
+    },
+    "versions": [
+      {
+        "version_id": "fcced445-642d-485b-bf5a-ec1f807457da",
+        "percentage": 100
+      }
+    ],
+    "bindings": [
+      {
+        "name": "EXECUTOR",
+        "type": "service",
+        "service": "prommx-239-executor-mainnet",
+        "environment": "production"
+      },
+      {
+        "name": "PUBLIC_READ",
+        "type": "service",
+        "service": "prommx-237-preview",
+        "environment": "production"
+      }
+    ],
+    "date": "2026-12-26",
+    "flags": []
+  },
+  "browser": "199a0cd9ce7c4d307c3571221d98828c4cbfd10eed8227613ee320e57f896013",
+  "protected": [
+    {
+      "id": "prommx-swap",
+      "etag": "14298266d50e6dc5e136be8658b2869c1a2e2c7548e84200170cf955723b78ee",
+      "modules": {
+        "candidate.mjs": "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1",
+        "index.js": "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4"
+      },
+      "versions": [
+        {
+          "version_id": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2310-preview",
+      "etag": "17cc657a5464d951f27a9dfe4996e516e6749e63436fa0c54a04e5a56c638e8b",
+      "modules": {
+        "candidate.mjs": "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe",
+        "index.js": "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6"
+      },
+      "versions": [
+        {
+          "version_id": "874341a0-9b8e-45fa-ac24-60e0f7644c93",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311-preview",
+      "etag": "4ab38ec345ba5fa187ec27141fb88a0f13b973f2875c0765f8c9e2779f98529f",
+      "modules": {
+        "candidate.mjs": "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0",
+        "index.js": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3"
+      },
+      "versions": [
+        {
+          "version_id": "4c0b0d22-788c-4fb5-81e2-794fd547f299",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311a-preview",
+      "etag": "7964cdc7d28ced6495e833b9fa938b0a05f7711b761b516f3b3c778dfe0ea07e",
+      "modules": {
+        "candidate.mjs": "a0cb815c1c83088c8eaf424ed464970b966cc5d507063a9786eee613e80e8253",
+        "index.js": "1d3f224e815a93cda36675d85d13b9ef53f2ac83b8412f22c1e38f292beaaf78"
+      },
+      "versions": [
+        {
+          "version_id": "1f728d0d-111f-4691-a603-76580c700458",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311b-preview",
+      "etag": "1c7c0ed0f4e64141965361ab74a589ee7cac0c144a61208a91c8f96afa9c57ab",
+      "modules": {
+        "candidate.mjs": "47c26355d11147534cbe155c4ac9951f151a83cf299efb048c2bb29867aa3082",
+        "index.js": "c7f49c8135ed9193127b7207bb88c946c7bbddd7858431ae4d54a5b0a9578414"
+      },
+      "versions": [
+        {
+          "version_id": "990f7327-3f4c-4d7a-b109-ecbb93e56bca",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311c-preview",
+      "etag": "13b9627b37a4bad98e4ee8a96904cdeb6dd0fb926198ee7c30a5b88cb2659c1c",
+      "modules": {
+        "candidate.mjs": "ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11",
+        "index.js": "462e4f63a4723826b9ce31afd34db5cef70b0e1555b67dc8cbf945d52ce1a176"
+      },
+      "versions": [
+        {
+          "version_id": "d6cfa289-0d39-4be3-bbaa-634ddc716de9",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": []
+    }
+  ],
+  "sameEtags": 45
+}
