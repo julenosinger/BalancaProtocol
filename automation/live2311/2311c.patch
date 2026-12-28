@@ -1,0 +1,305 @@
+--- a/vault/intent239-ui.cjs
++++ b/vault/intent239-ui.cjs
+@@ -1,5 +1,6 @@
+ 'use strict'
+ const E=require('ethers')
++const RPC=require('./rpc2311c.cjs')
+ const feeView=require('./fees2310.cjs')
+ const {check,verifyNow,feeFor,terms,encode,erc,iface,predict}=require('./intent239.cjs')
+ const abi=new E.Interface(['function paused() view returns(bool)','function nonces(address) view returns(uint256)'])
+@@ -13,7 +14,7 @@
+  if(dynamic){
+   if(adaptive(ctx))check(providers.length===2&&providers[0]!==providers[1],'GAS_RPC')
+   const g=await Gas.quote({previous,chain:c.chain,rpc:providers.map(p=>async(m,args)=>{
+-   try{return await p.send(m,args)}catch{throw Error('GAS_RPC')}
++   return p.send(m,args)
+   }),tx,
+    capUnits:c.approvalGasCap,capPrice:c.approvalPriceCap,
+    capWei:adaptive(ctx)?BigInt(c.approvalGasCap)*BigInt(c.approvalPriceCap):null})
+@@ -123,25 +124,8 @@
+   market===c.amm&&trader===address&&Number(dp)===(buy?6:18)&&!paused&&(await rpc.getBlock(b.number)).hash===b.hash,'RELEASE')
+  return {nonce,marketNonce,paused,balance,allowance,gas,timestamp:b.timestamp,block:b.number,anchor:b.hash,trader}
+ }
+-// Reuse only for opening a review, on the same release, owner, side,
+-// provider, chain, latest block number and canonical hash. Never consume
+-// a warm snapshot after confirmation or to validate an actual signature.
+-async function openingState(ctx,buy){
+- const {c,owner,providers}=ctx,rpc=providers[0],warm=ctx.warm
+- ctx.warm=null
+- if(warm&&warm.c===c&&warm.owner===owner&&warm.buy===buy&&warm.provider===ctx.provider){
+-  const cached=await warm.read
+-  if(cached&&Number.isFinite(cached.timestamp)&&Math.abs(Date.now()-cached.timestamp*1000)<10000){
+-   const [head,n]=await Promise.all([rpc.getBlock('latest'),rpc.send('eth_chainId',[])])
+-   check(Number(n)===c.chain,'CHAIN')
+-   if(cached.anchor&&head?.number===cached.block&&head.hash===cached.anchor&&head.timestamp===cached.timestamp)return cached
+-   // Reuse the head we just obtained for a fresh read. The exact block
+-   // is pinned and rechecked in statusAt, including the chain and hash.
+-   if(head?.hash)return statusAt(rpc,c,owner,buy,head)
+-  }
+- }
+- return statusAt(rpc,c,owner,buy)
+-}
++// No speculative nonce prefetch or wallet snapshot reuse in 2311C.
++async function openingState(ctx,buy){return RPC.snapshot(ctx,buy,statusAt)}
+ async function finalReceipt(c,providers,txHash,canonical=false){
+  check(providers.length===2&&providers[0]!==providers[1]&&hash(txHash),'RPC')
+  const rows=await Promise.all(providers.map(async p=>{
+@@ -170,7 +154,8 @@
+ }
+ // Treat the relay as a hint, never as a source of finality. Look for an
+ // independent fill, cancellation or lost approval even after a reload.
+-async function discover(ctx,row){
++async function discover(ctx,row){return RPC.archive(ctx,row,scanFinalized)}
++async function scanFinalized(ctx,row){
+  const {providers,c,owner,save,valid}=ctx,i=row.intent
+  check(i.owner===owner&&(!row.id||encode(c,i).digest===row.id),'OWNER')
+  const heights=await Promise.all(providers.map(async rpc=>{
+@@ -187,6 +172,7 @@
+  ]:[{address:i.tokenIn,topics:erc.encodeFilterTopics('Approval',[owner,i.trader])}]
+  const scan=async rpc=>{
+   const ref=await rpc.getBlock(stop)
++  check(ref?.number===stop&&hash(ref.hash)&&E.keccak256(await rpc.getCode(c.router,stop))===c.codeHash,'RELEASE')
+   const rows=await Promise.all(filters.map(async filter=>(await rpc.getLogs({...filter,fromBlock:start,toBlock:stop}))
+    .filter(l=>!l.removed&&(row.id||erc.parseLog(l)?.args.value===BigInt(row.amount)))
+    .map(l=>l.transactionHash)))
+@@ -318,7 +304,7 @@
+  }
+  const snapshot=async(initial=false)=>{
+   if(!providers?.length){await account();throw Error('RPC')}
+-  const [s]=await Promise.all([initial?openingState(ctx,quote.buy):statusAt(providers[0],c,owner,quote.buy),account()])
++  const [s]=await Promise.all([initial?openingState(ctx,quote.buy):RPC.snapshot(ctx,quote.buy,statusAt),account()])
+   check(valid(),'ACCOUNT')
+   return s
+  }
+@@ -361,7 +347,7 @@
+    }
+    const i=terms(c,owner,quote,s),amount=s.allowance===0n?i.maxIn:'0'
+    const tx={from:owner,to:i.tokenIn,data:erc.encodeFunctionData('approve',[s.trader,amount]),value:'0x0'}
+-   const [out,plan]=await Promise.all([providers[0].call(tx),walletGas(ctx,tx)])
++   const [out,plan]=await Promise.all([RPC.simulate(ctx,tx),walletGas(ctx,tx)])
+    check(erc.decodeFunctionResult('approve',out)[0],'APPROVAL_SIMULATION')
+    check(s.gas>=plan.cost,'GAS')
+    tx.chainId=E.toQuantity(c.chain)
+@@ -373,7 +359,7 @@
+     maximum:t('Maximum approval gas cost','Gas máximo da aprovação'),
+     notice:warn+t('This adapter is separate from the AMM. An approval is not a swap.','Este adaptador é separado do AMM. A aprovação não liquida o swap.')
+    },async()=>{
+-    const [next,sim]=await Promise.all([snapshot(),adaptive(ctx)?providers[0].call(tx):null])
++    const [next,sim]=await Promise.all([snapshot(),adaptive(ctx)?RPC.simulate(ctx,tx):null])
+     if(next.allowance>=quote.budget)return {...next,skip:true}
+     check(next.allowance===s.allowance&&valid(),'ALLOWANCE_CHANGED')
+     if(adaptive(ctx)){
+@@ -408,7 +394,7 @@
+    ui.close()
+    s=await snapshot()
+    if(row.stage==='APPROVAL_INCLUDED'){
+-    const [other,...blocks]=await Promise.all([statusAt(providers[1],c,owner,quote.buy),...providers.map(p=>p.getBlock(row.block))])
++    const [other,...blocks]=await Promise.all([RPC.snapshot(ctx,quote.buy,statusAt),...providers.map(p=>p.getBlock(row.block))])
+     check(other.allowance===s.allowance&&s.block>=row.block&&other.block>=row.block&&blocks.every(b=>b?.hash===row.blockHash),'ALLOWANCE_CHANGED')
+    }
+    check(amount==='0'?s.allowance===0n:s.allowance>=quote.budget,'ALLOWANCE_CHANGED')
+@@ -440,7 +426,8 @@
+    data:payload,label:t('Sign intent','Assinar intenção')})
+   if(!ok)return
+   const intentAction=performance.now()
+-  const [,until]=await Promise.all([account(),ctx.recheck?.(i)])
++  const [,until,freshState]=await Promise.all([account(),ctx.recheck?.(i),snapshot()])
++  RPC.matches(freshState,i)
+   if(ctx.phase)check(Date.now()+500<until,'QUOTE_STALE')
+   check(valid(),'ACCOUNT')
+   check(Date.now()+25000<Number(i.expires)*1000,'EXPIRED')
+@@ -452,7 +439,8 @@
+   const consent=performance.now()
+   elapsed('intentWallet',prompt)
+   const packet={intent:i,signature}
+-  const [verified]=await Promise.all([verifyNow(c,packet,providers),account()])
++  const [verified,,afterSignature]=await Promise.all([verifyNow(c,packet,providers),account(),snapshot()])
++  RPC.matches(afterSignature,i)
+   check(verified===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
+   if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
+   if(ctx.phase){
+@@ -466,7 +454,11 @@
+   catch{
+    row.stage='DELIVERY_UNCERTAIN'
+    save(row)
+-   return await track(ctx,row)
++   try{return await track(ctx,row)}catch(e){
++    if(!/^RPC_(THROTTLED|ARCHIVE|UNAVAILABLE|LAG)$/.test(e.message))throw e
++    // A delayed read never proves that the signed order was lost.
++    return row
++   }
+   }
+   const result=await follow(row)
+   if(result?.stage==='INCLUDED'){
+@@ -481,19 +473,19 @@
+  }finally{busy.delete(k)}
+ }
+ async function cancel(ctx,row,ui,pt=false){
+- const {c,provider,owner,providers,valid,save}=ctx,i=row.intent,rpc=providers[0]
++ const {c,provider,owner,providers,valid,save}=ctx,i=row.intent
+  const t=(en,ptBR)=>pt?ptBR:en
+  check(row.id&&i.owner===owner&&encode(c,i).digest===row.id&&pending(row)&&!row.cancelHash,'ORDER')
+  check(!row.cancelRequested,'CANCELLATION_PENDING')
+  async function validate(){
+-  const [chain,accounts,code,nonce]=await Promise.all([provider.request({method:'eth_chainId'}),
+-   provider.request({method:'eth_accounts'}),rpc.getCode(c.router),new E.Contract(c.router,iface,rpc).nonces(owner)])
+-  check(valid()&&Number(chain)===c.chain&&E.getAddress(accounts[0])===owner&&E.keccak256(code)===c.codeHash&&
+-   BigInt(i.nonce)===nonce,'ACCOUNT_OR_NONCE')
++  const [chain,accounts,gas]=await Promise.all([provider.request({method:'eth_chainId'}),
++   provider.request({method:'eth_accounts'}),RPC.cancelState(ctx,i)])
++  check(valid()&&Number(chain)===c.chain&&E.getAddress(accounts[0])===owner,'ACCOUNT_OR_NONCE')
++  return gas
+  }
+- await validate()
++ const balance=await validate()
+  const tx={from:owner,to:c.router,data:iface.encodeFunctionData('cancel',[i.nonce]),value:'0x0',chainId:E.toQuantity(c.chain)}
+- const [plan,balance]=await Promise.all([walletGas(ctx,tx),rpc.getBalance(owner)])
++ const plan=await walletGas(ctx,tx)
+  check(plan.cost<=balance,'GAS')
+  const approved=await consentGas(ctx,tx,ui,t,args=>ui.ask(args),plan,{
+   title:t('Cancel swap intent','Cancelar intenção de swap'),
+@@ -503,7 +495,7 @@
+   notice:t('The first included operation wins. Gas can be charged if the cancellation reverts. The token approval remains.',
+    'A primeira operação incluída prevalece. Se o cancelamento reverter, pode haver cobrança de gas. A autorização do token permanece.')
+  },async()=>{
+-  const [,gas]=await Promise.all([validate(),dynamic?rpc.getBalance(owner):null])
++  const gas=await validate()
+   return {gas}
+  })
+  if(!approved)return
+--- a/vault/intent-route239.cjs
++++ b/vault/intent-route239.cjs
+@@ -2,16 +2,16 @@
+ // Only fixed, audited releases may select a financial path. There is no URL,
+ // browser storage, wallet RPC or relayer override for the approved deployment.
+ const E=require('ethers')
++const RPC=require('./rpc2311c.cjs')
+ const feeView=require('./fees2310.cjs')
+ const live=typeof PROMMX_LIVE239!=='undefined'&&PROMMX_LIVE239
+ const releases=Object.freeze(live?{99901:Object.freeze({...require('../automation/live239/release.json'),canonicalInclusion:true})}:{})
+ const parallel=typeof PROMMX_PARALLEL2311!=='undefined'&&PROMMX_PARALLEL2311
+ const stable=live&&['https://prommx-2311a-preview.julenosinger.workers.dev','https://prommx-2311b-preview.julenosinger.workers.dev'].includes(releases[99901].origin)
+-let lastFee,inflight,blockedUntil=0,controller,generation=0,failures=0
++let lastCause='QUOTE_UNAVAILABLE',lastFee,inflight,blockedUntil=0,controller,generation=0,failures=0
+ function detach(drop=false){
+  // A frame is anonymous. Amount changes invalidate callbacks, never a POST.
+  quoteClock=null
+- warm=null
+  if(!drop)return
+  generation++
+  controller?.abort()
+@@ -34,7 +34,7 @@
+  if(fresh)return Promise.resolve(fresh)
+  if(inflight)return inflight
+  if(globalThis.location?.origin!==c.origin)return Promise.reject(Error('ORIGIN'))
+- if(performance.now()<blockedUntil)return Promise.reject(Error('QUOTE_BUSY'))
++ if(performance.now()<blockedUntil)return Promise.reject(Error(lastCause))
+  const index=generation
+  controller=stable?new AbortController():null
+  inflight=transport(c,'/intent/fees',undefined,controller?.signal).then(r=>{
+@@ -56,6 +56,7 @@
+  }).catch(error=>{
+   if(index!==generation)throw error
+   if(stable){
++   lastCause=/^QUOTE_(BUSY|THROTTLED|STALE|UNAVAILABLE)$/.test(error.message)?error.message:'QUOTE_UNAVAILABLE'
+    const floor=['QUOTE_BUSY','QUOTE_THROTTLED'].includes(error.message)?2200:900
+    blockedUntil=performance.now()+Math.max(error.retryMs||0,Math.min(30000,floor*2**Math.min(5,failures++)))+Math.random()*250
+   }else if(['QUOTE_BUSY','QUOTE_THROTTLED'].includes(error?.message))blockedUntil=performance.now()+2200
+@@ -202,24 +203,13 @@
+  return result.json()
+ }
+ const history=require('./latency239.cjs').history()
+-let warm
+-function reader(url,c){
+- const req=new E.FetchRequest(url)
+- req.timeout=5500
+- return new E.JsonRpcProvider(req,c.chain,{cacheTimeout:-1,batchMaxCount:new URL(url).hostname==='rpc.elysium.kinetiq.xyz'?1:16})
+-}
+ function prepare(chain,owner,buy,provider){
+  const c=available(chain)
+- if(!c||!owner||!provider||typeof buy!=='boolean')return
+- pricing(c).catch(()=>{})
+- if(warm&&warm.c===c&&warm.owner===owner&&warm.buy===buy&&warm.provider===provider&&performance.now()-warm.start<1300)return
+- const rpc=reader(c.rpc[0],c)
+- const read=require('./intent239-ui.cjs').statusAt(rpc,c,owner,buy).catch(()=>null).finally(()=>rpc.destroy())
+- warm={c,owner,buy,provider,start:performance.now(),read}
++ if(c&&owner&&provider&&typeof buy==='boolean')pricing(c).catch(()=>{})
+ }
+ function connect(opts,c){
+  const {session}=require('./intent239-ui.cjs')
+- const providers=c.rpc.map(url=>reader(url,c))
++ const providers=RPC.pair(c)
+  return session({...opts,c,providers,store:localStorage,remote:{
+   add:packet=>transport(c,'/intent',packet),status:id=>transport(c,'/intent/'+id)}})
+ }
+@@ -233,9 +223,7 @@
+  }
+  const client=require('./intent239-ui.cjs')
+  const reviewStart=opts.reviewStart??performance.now()
+- // On a cold review overlap the independent public state and fee reads.
+- // openingState still checks block number, hash, chain, account and side.
+- if(!schedule(c)&&globalThis.location?.origin===c.origin)prepare(opts.chain,opts.owner,opts.order.buy,opts.provider)
++ // Never read owner state before checking the journal and taking its lock.
+  const prices=await pricing(c)
+  if(!opts.valid())throw Error('ACCOUNT')
+  const fee=BigInt(prices.executorFees[+opts.order.buy])
+@@ -243,8 +231,6 @@
+  const priced={...c,...prices}
+  if(!prices.frame)throw Error('V5_FRAME')
+  const ctx=connect(opts,priced)
+- if(warm?.c===c)ctx.warm={...warm,c:priced}
+- warm=null
+  if(stable)ctx.phase=phase
+  if(parallel)ctx.recheck=async intent=>{
+   const active=await pricing(c),k=+intent.buy
+@@ -265,6 +251,7 @@
+  ctx.metrics=history
+  ctx.reviewStart=reviewStart
+  try{
++  opts.notify('')
+   phase('Reviewing')
+   const run=()=>client.perform(ctx,client.estimate(priced,opts.order,opts.view),opts.ui,opts.pt)
+   const result=await navigator.locks.request(ctx.k,{ifAvailable:true},l=>{
+@@ -273,7 +260,8 @@
+   })
+   if(result){
+    if(result.id)phase(({INCLUDED:'Included',FINALIZED:'Finalized',REVERTED:'Reverted',ATTEMPT_REVERTED:'Reverted',PENDING:'Submitted'})[result.stage]||'')
+-   const message=[result.stage,result.reason,result.hash||result.id].filter(Boolean).join(' · ')
++   const stage=result.stage==='DELIVERY_UNCERTAIN'?(opts.pt?'Entrega incerta. Confira a Atividade. Não reenvie.':'Delivery uncertain. Check Activity. Do not resubmit.'):result.stage
++   const message=[stage,result.reason,result.hash||result.id].filter(Boolean).join(' · ')
+    if(document.getElementById('txReview').open)opts.ui.finish(message,result.stage!=='FINALIZED')
+    opts.notify(message)
+   }
+@@ -321,7 +309,7 @@
+   const scan=async()=>{
+    const rows=await transport(profile,'/intent/activity/'+dest)
+    if(!isCurrent()||!Array.isArray(rows))return
+-   const sources=profile.rpc.map(url=>reader(url,profile))
++   const sources=RPC.pair(profile,true)
+    try{
+     for(const hint of rows.slice(-50).reverse()){
+      if(!isCurrent()||!box.isConnected)return
+@@ -366,7 +354,7 @@
+  for(const x of local){
+   if(x.intent?.owner!==owner||x.intent.market!==profile.amm)continue
+   const line=document.createElement('div')
+-  const name={PENDING:['Pending','Pendente'],INCLUDED:['Included','Incluída'],FINALIZED:['Finalized','Finalizada'],
++  const name={DELIVERY_UNCERTAIN:['Delivery uncertain · do not resend','Entrega incerta · não reenvie'],PENDING:['Pending','Pendente'],INCLUDED:['Included','Incluída'],FINALIZED:['Finalized','Finalizada'],
+    REVERTED:['Failed','Falhou'],ATTEMPT_REVERTED:['Attempt failed','Tentativa falhou'],CANCELLED:['Cancelled','Cancelada'],
+    EXPIRED:['Expired','Expirada'],APPROVED:['Approved','Aprovada'],APPROVAL_INCLUDED:['Included','Incluída']}
+   line.textContent=[new Date(x.at).toISOString(),x.id?'Swap':pt?'Aprovação':'Approval',name[x.stage]?.[+!!pt]||x.stage,x.paid,x.received].filter(Boolean).join(' · ')
+--- a/vault/liquidity-ui.cjs
++++ b/vault/liquidity-ui.cjs
+@@ -1032,9 +1032,10 @@
+   }catch(e){
+    if(depositReview&&Number(e.code)===4001)paired.reject(depositReview)
+    if(v5&&valid()&&!waiting)flow.move('FAILED')
+-   if(started)TxReview.failure(swap&&e.revertData?Error(Swap.readable(e)):e)
++   const reviewError=v5&&started&&swap&&require('./rpc2311c.cjs').message(e,pt)
++   if(started)TxReview.failure(reviewError?Error(reviewError):swap&&e.revertData?Error(Swap.readable(e)):e)
+    if(valid()){
+-    const msg=(Number(e.code)===4001?'Transaction rejected · ':quote?'':'Transaction failed or unconfirmed · ')+(quote?Swap.quoteError(e,pinned,v5):swap?Swap.readable(e):e.message)
++    const msg=reviewError||(Number(e.code)===4001?'Transaction rejected · ':quote?'':'Transaction failed or unconfirmed · ')+(quote?Swap.quoteError(e,pinned,v5):swap?Swap.readable(e):e.message)
+     if(!swap&&!prices)notice=msg
+     put(target,msg);history()
+     if(quote&&v5&&auto&&!job?.review&&/expired|unavailable|timeout|429|cooldown|throttled|busy/i.test(msg))retry(18000)
