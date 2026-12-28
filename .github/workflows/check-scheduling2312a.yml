@@ -1,0 +1,96 @@
+name: PROMMX 2312A RPC scheduling full regression
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/check-scheduling2312a.yml']
+permissions:
+  contents: read
+jobs:
+  totals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 131bd463c46b5265918a6a9b76d10e20ace81274
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Test dependencies and public Testnet replay
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/npm.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 typescript@5.9.3 eslint@9.39.1 @types/node@24.10.1 --no-audit --no-fund > "$RUNNER_TEMP/tools.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          export BALANCA_MANIFEST="$RUNNER_TEMP/replay.json" RPC_CAPTURE="$RUNNER_TEMP/history.json"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/deps.log" 2>&1
+          node automation/test/v4-history233b.cjs > "$RUNNER_TEMP/public-testnet.log" 2>&1
+          echo "BALANCA_MANIFEST=$BALANCA_MANIFEST" >> "$GITHUB_ENV"
+          echo "RPC_CAPTURE=$RPC_CAPTURE" >> "$GITHUB_ENV"
+      - name: Solidity tests, fuzz and invariant totals
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          for dir in automation/v5 automation/participation235; do
+            (cd "$dir" && forge test --use 0.8.30 -vv) >> "$RUNNER_TEMP/foundry.log" 2>&1
+          done
+          python3 - <<'PY'
+          import re,os,pathlib
+          data=(pathlib.Path(os.environ["RUNNER_TEMP"])/'foundry.log').read_text()
+          def total(p):
+              return sum(int(x) for x in re.findall(p,data))
+          passed=total(r'Ran \d+ test suites? in .*?: (\d+) tests? passed')
+          fuzz=total(r'testFuzz[^\n]*?\(runs: (\d+),')
+          calls=total(r'invariant\w*\(\) \(runs: \d+, calls: (\d+)')
+          print('TOTALS',passed,fuzz,calls)
+          assert passed>=179 and fuzz>=3072 and calls>=6144
+          PY
+      - name: Full Node suite, report only counts
+        run: |
+          set -euo pipefail
+          rc=0
+          git ls-files -z '*.test.cjs' '*.test.js' '*.test.mjs' | xargs -0 node --test --test-reporter=tap --test-concurrency=2 > "$RUNNER_TEMP/tests.tap" 2>&1 || rc=$?
+          grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' "$RUNNER_TEMP/tests.tap"
+          if [ "$rc" != 0 ]; then
+            python3 - <<'PY'
+          import re,pathlib,os,collections
+          raw=(pathlib.Path(os.environ['RUNNER_TEMP'])/'tests.tap').read_text()
+          codes=re.findall(r"^ +code: '(ERR_[A-Z_]+|MODULE_NOT_FOUND|ENOENT|ETIMEDOUT)'",raw,re.M)
+          print('Failure classes',dict(collections.Counter(codes)))
+          PY
+          fi
+          test "$rc" -eq 0
+          awk '/^# pass [0-9]+$/{if($3>=1447)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
+      - name: Static analysis, candidate build and isolated browser tests
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node automation/live2312a/lint.cjs "$RUNNER_TEMP/tools" > "$RUNNER_TEMP/static.log" 2>&1
+          mkdir "$RUNNER_TEMP/rebuild"
+          bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/rebuild" check > "$RUNNER_TEMP/ui.log" 2>&1
+          grep -E '^ℹ (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/ui.log"
+          git diff --quiet d855e93959a252cd8692856d1f1bda8e0df12798 41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde -- . ':!.github/workflows/aggregate2312a.yml'
+          git diff --quiet f69a75d4453d7253d2d832b93f02111481ff488a HEAD -- . ':!.github/workflows/scheduling2312a.yml' ':!automation/live2312a/reliability.cjs'
+          node <<'JS'
+          const a=require('node:assert/strict'),fs=require('node:fs')
+          const path='automation/live2312a/reliability.cjs'
+          const baseline=require('node:child_process').execFileSync('git',['show','41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde:'+path],{encoding:'utf8'})
+          const before=" async function start(sleep){\n  guard()\n  starts=starts.filter(t=>t>clock()-1000)\n  if(starts.length>=12)await sleep(Math.max(1,starts[0]+1000-clock()))\n  guard()\n  starts=starts.filter(t=>t>clock()-1000)\n  if(starts.length>=12)throw Error('BUSY')\n  starts.push(clock())\n }\n"
+          const after=" async function start(sleep){\n  const end=clock()+1000\n  for(let i=0;i<=2;i++){\n   guard()\n   const now=clock()\n   starts=starts.filter(t=>t>now-1000)\n   if(starts.length<12){starts.push(now);return}\n   const slot=starts[0]+1000\n   if(i===2||slot>end)break\n   await sleep(Math.max(1,slot-now))\n  }\n  throw Error('BUSY')\n }\n"
+          a.equal(baseline.split(before).length,2)
+          a.equal(baseline.replace(before,after),fs.readFileSync(path,'utf8'))
+          JS
+          git diff --quiet c8dd0e4f969fafceea566ec2b3671424b875de65 HEAD -- automation/v5 automation/participation235 automation/live2311 automation/live2312 vault/rpc2311c.cjs
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/first.mjs" > "$RUNNER_TEMP/integrity.log"
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/second.mjs" >> "$RUNNER_TEMP/integrity.log"
+          node --check "$RUNNER_TEMP/first.mjs"
+          cmp "$RUNNER_TEMP/first.mjs" "$RUNNER_TEMP/second.mjs"
+          echo "97a5ea4eceb680e25dbc3df4a056083674c73bcce200417eb74c2d9afb954e98  $RUNNER_TEMP/first.mjs" | sha256sum -c -
