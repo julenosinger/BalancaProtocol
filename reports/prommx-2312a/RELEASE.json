@@ -1,0 +1,352 @@
+{
+  "commit": "170f8622e390cfda59884f90548272e2444407f1",
+  "browser": "c2d752f7a20d62ba0cadb9cab7ea95765a7c207f9ad01494b9b8492146b56a4b",
+  "release": {
+    "id": "prommx-2312a-preview",
+    "etag": "3ac55b450966b885b0089598961efc19f678b69b54d9db0dd765a645ab86d749",
+    "modules": {
+      "candidate.mjs": "1e9e492927cf6129cc62dcc2d2185908642fbe2fe48f54a711f5edcc838d625f",
+      "index.js": "be5316d57d5ef16c2c53e597b1810a2921019d30c3a6497c813340c6c575f2e5"
+    },
+    "versions": [
+      {
+        "version_id": "d2267ff5-2ae6-487f-9f32-929e3e585247",
+        "percentage": 100
+      }
+    ],
+    "bindings": [
+      {
+        "name": "EXECUTOR",
+        "type": "service",
+        "service": "prommx-239-executor-mainnet",
+        "environment": "production"
+      },
+      {
+        "name": "PUBLIC_READ",
+        "type": "service",
+        "service": "prommx-237-preview",
+        "environment": "production"
+      }
+    ],
+    "date": "2026-12-26",
+    "flags": [],
+    "observability": false
+  },
+  "previous": [
+    {
+      "id": "prommx-swap",
+      "etag": "14298266d50e6dc5e136be8658b2869c1a2e2c7548e84200170cf955723b78ee",
+      "modules": {
+        "candidate.mjs": "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1",
+        "index.js": "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4"
+      },
+      "versions": [
+        {
+          "version_id": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": [],
+      "observability": false
+    },
+    {
+      "id": "prommx-2310-preview",
+      "etag": "17cc657a5464d951f27a9dfe4996e516e6749e63436fa0c54a04e5a56c638e8b",
+      "modules": {
+        "candidate.mjs": "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe",
+        "index.js": "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6"
+      },
+      "versions": [
+        {
+          "version_id": "874341a0-9b8e-45fa-ac24-60e0f7644c93",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": [],
+      "observability": false
+    },
+    {
+      "id": "prommx-2311-preview",
+      "etag": "4ab38ec345ba5fa187ec27141fb88a0f13b973f2875c0765f8c9e2779f98529f",
+      "modules": {
+        "candidate.mjs": "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0",
+        "index.js": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3"
+      },
+      "versions": [
+        {
+          "version_id": "4c0b0d22-788c-4fb5-81e2-794fd547f299",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": [],
+      "observability": false
+    },
+    {
+      "id": "prommx-2311a-preview",
+      "etag": "7964cdc7d28ced6495e833b9fa938b0a05f7711b761b516f3b3c778dfe0ea07e",
+      "modules": {
+        "candidate.mjs": "a0cb815c1c83088c8eaf424ed464970b966cc5d507063a9786eee613e80e8253",
+        "index.js": "1d3f224e815a93cda36675d85d13b9ef53f2ac83b8412f22c1e38f292beaaf78"
+      },
+      "versions": [
+        {
+          "version_id": "1f728d0d-111f-4691-a603-76580c700458",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": [],
+      "observability": false
+    },
+    {
+      "id": "prommx-2311b-preview",
+      "etag": "1c7c0ed0f4e64141965361ab74a589ee7cac0c144a61208a91c8f96afa9c57ab",
+      "modules": {
+        "index.js": "c7f49c8135ed9193127b7207bb88c946c7bbddd7858431ae4d54a5b0a9578414",
+        "candidate.mjs": "47c26355d11147534cbe155c4ac9951f151a83cf299efb048c2bb29867aa3082"
+      },
+      "versions": [
+        {
+          "version_id": "990f7327-3f4c-4d7a-b109-ecbb93e56bca",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": [],
+      "observability": false
+    },
+    {
+      "id": "prommx-2311c-preview",
+      "etag": "13b9627b37a4bad98e4ee8a96904cdeb6dd0fb926198ee7c30a5b88cb2659c1c",
+      "modules": {
+        "candidate.mjs": "ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11",
+        "index.js": "462e4f63a4723826b9ce31afd34db5cef70b0e1555b67dc8cbf945d52ce1a176"
+      },
+      "versions": [
+        {
+          "version_id": "d6cfa289-0d39-4be3-bbaa-634ddc716de9",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": [],
+      "observability": false
+    },
+    {
+      "id": "prommx-2312-preview",
+      "etag": "0a59276dfa94952ae4267b88ff6a94499bec9063a48f4d4774a16da40e49738a",
+      "modules": {
+        "candidate.mjs": "be66e4cda08e917a422977499da5273d61f7e176845a777c85214acd52dfd39a",
+        "index.js": "f81cb03b27b0e5de8e0a0c699bea68febc952533d38dc234cc1e0afc1e54ada7"
+      },
+      "versions": [
+        {
+          "version_id": "00019528-0d19-4876-9c80-79ede7d159bc",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "date": "2026-12-26",
+      "flags": [],
+      "observability": false
+    },
+    {
+      "id": "prommx-239-executor-mainnet",
+      "etag": "27c39c5abcc1caec3f3e35c8d4c8e6adbb93a73560dcb94bdcd5f010498c0968",
+      "modules": {
+        "ethers.js": "2cf48c79d5f9136499527d43e5dc662071d41a000fd822de105533ab7502e950",
+        "index.js": "6e515af67de58185119afaa0cf8f541822d2c6b63789f376037d82c9f05209bc",
+        "private.js": "a130dac3dc048972c94433fba18c6f28b2a6688cd2293964a5054758eda072a2"
+      },
+      "versions": [
+        {
+          "version_id": "23055651-0158-4566-9d05-128181d64d0f",
+          "percentage": 100
+        }
+      ],
+      "bindings": "2bbe8e9bb69a163f4f008809fb86e9b650a907c7eef2e2eeb186ead9bce665bd",
+      "date": "2026-12-26",
+      "flags": [],
+      "observability": false
+    }
+  ],
+  "etags": {
+    "balanca-audit-preview": "4647e2ef556c71ae7ad5efc9749364dbbf50110644aa7df1bcea0265727a0a2d",
+    "balanca-automation-mainnet": "735278394bf0703af827cb074d0566574376580c01b1ed6514dc58e10b0a7624",
+    "balanca-automation-preview": "4ad34d2b8216eb7815a83d71e23d1c18b9b180aba6c7d56631b28e63b8cb0a08",
+    "balanca-automation-testnet": "1bdc5f33d437e2c76d37419e3e0622d1cc00c0ae0a2199c8ed4e73b1f258552f",
+    "balanca-execution-preview": "eb3bb1cd489c6a530fdd957d2218f026a1fdd4452f38e7e06fc33b49bfc691e4",
+    "balanca-multichain-preview": "428a2d55c5c5d5a1cd289e94cf0a7dbb9f7798a724a7d8f5d7fb99563d380582",
+    "balanca-oracle-mainnet": "931121eef3eb5bc008fa1583f5931ccab4d371899a1c805115af2ccd398ee9bd",
+    "balanca-oracle-testnet": "99bc45534c8dceea834324fedf3596c7b95f1403203712e8bda8e479e027de47",
+    "balanca-position-preview": "472e48c6d1c3ade3740c1105e86435d1733bb37e7edcfd504e364f7213e492fb",
+    "balanca-propamm-integration-preview": "70bf3ebcc8f926c87e992b3644fc4de960ff2763e2d19b4bb22cd32006e06b84",
+    "balanca-protocol": "c32471783892f90b7bbe83a5924045afbc2d9e530f5af837fbc22ff7d97e4aba",
+    "balanca-reconciler-mainnet": "64a8369f6b74d6c192b7fa3407b4efaf8e143d6fbb7324fa0931529ab1b0684c",
+    "balanca-reconciler-testnet": "6ed97c4bc48e61f7e55a1e75815039e8e76f778d49e86b6a61e03f4fba3d637c",
+    "balanca-reporter-mainnet": "b6cf68fccf83f0e49ad9c458086c43a4f582cb3b382c62b0e2c03fa3f3266c31",
+    "balanca-reporter-testnet": "85daa3eadfa3a8ac9f48f6f19e8a2355c57ac6eb29b72adfe4dc021c8ea0cdcc",
+    "balanca-rpc-preview": "3c7d7d4ba4119d48c6d4ec43ce61b881109161e7bfba64b835bf6c1b3207d81c",
+    "balanca-trading-preview": "884567ce9a58210732da98d47eabd6d7f01584bae7d3173297f24952985d8d0b",
+    "balanca-unified-preview": "2e045a5dd3d1b57b1f829429397b91504c475ffdb8e5f045d93cab3a26644025",
+    "balanca-vault-preview": "033948be65430e99f9225f69beced98633d00751e20f5840bbd741b0bcd347c3",
+    "balanca-verifier-mainnet": "1b9b6bf7cf2f2893157d54b5c73eb145898d962d2f31504652f562455cf9045f",
+    "balanca-verifier-testnet": "f75353100322912ce5882597c1d7bb7f470316031b26b4e6580356ecff42a7c0",
+    "balanca-wallet-review-preview": "035d7c8eb3025ef001b2714d0a39bd4e7270647ab73c6cdbaee9af2f9d07e666",
+    "balanca-witness-mainnet": "14a0544293ecc13a35bfed24fd9de8eb048e2a82ec1f70a21ac1930b8eace7a2",
+    "balanca-witness-testnet": "74e99ce7af82569924fb91d9bb372c166ad939c7ebe8153a3b163518f9637b23",
+    "prommx-2310-preview": "17cc657a5464d951f27a9dfe4996e516e6749e63436fa0c54a04e5a56c638e8b",
+    "prommx-2311-preview": "4ab38ec345ba5fa187ec27141fb88a0f13b973f2875c0765f8c9e2779f98529f",
+    "prommx-2311a-preview": "7964cdc7d28ced6495e833b9fa938b0a05f7711b761b516f3b3c778dfe0ea07e",
+    "prommx-2311b-preview": "1c7c0ed0f4e64141965361ab74a589ee7cac0c144a61208a91c8f96afa9c57ab",
+    "prommx-2311c-preview": "13b9627b37a4bad98e4ee8a96904cdeb6dd0fb926198ee7c30a5b88cb2659c1c",
+    "prommx-2312-preview": "0a59276dfa94952ae4267b88ff6a94499bec9063a48f4d4774a16da40e49738a",
+    "prommx-237-preview": "61ae7b20c875d814d1ad9055311b1e6fed0296853ff273b2e3291ba1301186ce",
+    "prommx-239-deploy-mainnet": "f1c15ff27c3b49f2a410da50e81623d65fef71a8f29f9a1a49459696e00324df",
+    "prommx-239-executor-mainnet": "27c39c5abcc1caec3f3e35c8d4c8e6adbb93a73560dcb94bdcd5f010498c0968",
+    "prommx-239-funding": "5581a0a68846f5a3b04c70bec70e8e4915c229136136584daa34cbcb3135d537",
+    "prommx-239-preview": "6fb4f28adbd936269424b6af51a3e9236d6985078bb366e3e4ef0593d357e8f8",
+    "prommx-239-validation-buy": "bab681f39573a23426ae663d578051494e93e5dfd51294b50cfd8daff68472e5",
+    "prommx-239-validation-sell": "bab681f39573a23426ae663d578051494e93e5dfd51294b50cfd8daff68472e5",
+    "prommx-239-verify-private": "f370ea1e3d6a01e3b4773c2098372eff20ceecfd8dbd6cfc8edd5eafcb090da5",
+    "prommx-swap": "14298266d50e6dc5e136be8658b2869c1a2e2c7548e84200170cf955723b78ee"
+  },
+  "domain": {
+    "enabled": true,
+    "previews_enabled": false
+  },
+  "verified": [
+    [
+      "prommx-swap",
+      true
+    ],
+    [
+      "prommx-2310-preview",
+      true
+    ],
+    [
+      "prommx-2311-preview",
+      true
+    ],
+    [
+      "prommx-2311a-preview",
+      true
+    ],
+    [
+      "prommx-2311b-preview",
+      true
+    ],
+    [
+      "prommx-2311c-preview",
+      true
+    ],
+    [
+      "prommx-2312-preview",
+      true
+    ],
+    [
+      "prommx-239-executor-mainnet",
+      true
+    ]
+  ]
+}

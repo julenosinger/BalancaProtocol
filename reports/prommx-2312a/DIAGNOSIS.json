@@ -1,0 +1,653 @@
+{
+  "actor": "SettlementLane",
+  "write": false,
+  "read": {
+    "ok": true,
+    "at": 1798486747410,
+    "errors": [],
+    "result": {
+      "results": [
+        {
+          "columns": [
+            "stage",
+            "n"
+          ],
+          "rows": [
+            [
+              "EXPIRED",
+              4
+            ],
+            [
+              "FINALIZED",
+              10
+            ],
+            [
+              "REFUSED",
+              1
+            ]
+          ],
+          "meta": {
+            "rows_read": 30,
+            "rows_written": 0
+          }
+        },
+        {
+          "columns": [
+            "stage",
+            "tries",
+            "transmitted",
+            "reason",
+            "received",
+            "started",
+            "proofStart",
+            "proofEnd",
+            "sent",
+            "ack",
+            "included",
+            "final"
+          ],
+          "rows": [
+            [
+              "REFUSED",
+              3,
+              0,
+              "RPC_THROTTLED",
+              1798469578942,
+              1798469632256,
+              1798469605555,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          ],
+          "meta": {
+            "rows_read": 2,
+            "rows_written": 0
+          }
+        },
+        {
+          "columns": [
+            "atMs",
+            "role",
+            "stage",
+            "reason"
+          ],
+          "rows": [
+            [
+              1798469610256,
+              "reporter",
+              "evidence",
+              "RPC_THROTTLED"
+            ]
+          ],
+          "meta": {
+            "rows_read": 1,
+            "rows_written": 0
+          }
+        },
+        {
+          "columns": [
+            "outstanding"
+          ],
+          "rows": [
+            [
+              0
+            ]
+          ],
+          "meta": {
+            "rows_read": 64,
+            "rows_written": 0
+          }
+        },
+        {
+          "columns": [
+            "activeOffers"
+          ],
+          "rows": [
+            [
+              1
+            ]
+          ],
+          "meta": {
+            "rows_read": 1,
+            "rows_written": 0
+          }
+        },
+        {
+          "columns": [
+            "openQueue"
+          ],
+          "rows": [
+            [
+              0
+            ]
+          ],
+          "meta": {
+            "rows_read": 15,
+            "rows_written": 0
+          }
+        }
+      ]
+    }
+  },
+  "round": [
+    [
+      "prommx-237-preview",
+      1798469610255,
+      4479,
+      25776,
+      "RPC_THROTTLED",
+      [
+        "RPC_THROTTLED"
+      ]
+    ]
+  ],
+  "reporter": "19af1dbd23013dd9e4579dc87d92962ac47868b38a217c1f0cc14e98f050db6c",
+  "versions": [
+    {
+      "name": "balanca-reporter-mainnet",
+      "binds": [
+        [
+          "d1",
+          "DB"
+        ]
+      ],
+      "version": [
+        {
+          "version_id": "5449a88c-b817-4cc9-9149-123dc5ca0665",
+          "percentage": 100
+        }
+      ],
+      "obs": false
+    },
+    {
+      "name": "balanca-automation-mainnet",
+      "binds": [
+        [
+          "durable_object_namespace",
+          "CYCLES"
+        ],
+        [
+          "d1",
+          "DB"
+        ]
+      ],
+      "version": [
+        {
+          "version_id": "c128bbe3-f514-4c1d-9943-2829d85cdb21",
+          "percentage": 100
+        }
+      ],
+      "obs": false
+    },
+    {
+      "name": "prommx-239-executor-mainnet",
+      "binds": [
+        [
+          "durable_object_namespace",
+          "LANE"
+        ]
+      ],
+      "version": [
+        {
+          "version_id": "23055651-0158-4566-9d05-128181d64d0f",
+          "percentage": 100
+        }
+      ],
+      "obs": false
+    },
+    {
+      "name": "balanca-witness-mainnet",
+      "binds": [
+        [
+          "d1",
+          "DB"
+        ]
+      ],
+      "version": [
+        {
+          "version_id": "6fb887d1-07c6-4a0c-80fe-aa801efe5cb5",
+          "percentage": 100
+        }
+      ],
+      "obs": false
+    },
+    {
+      "name": "balanca-verifier-mainnet",
+      "binds": [
+        [
+          "d1",
+          "DB"
+        ]
+      ],
+      "version": [
+        {
+          "version_id": "60f4400b-b546-4be2-a73b-15f21eee2ca9",
+          "percentage": 100
+        }
+      ],
+      "obs": false
+    },
+    {
+      "name": "balanca-reconciler-mainnet",
+      "binds": [
+        [
+          "d1",
+          "DB"
+        ]
+      ],
+      "version": [
+        {
+          "version_id": "fd6179ab-0ffe-4200-a31c-ec487fb68762",
+          "percentage": 100
+        }
+      ],
+      "obs": false
+    }
+  ],
+  "reasonIsNotProviderId": true,
+  "capacity": {
+    "common": "0x1f543e5",
+    "quorum": true,
+    "results": [
+      {
+        "source": "https://elysium-rpc.publicnode.com",
+        "metrics": [
+          {
+            "label": "chain",
+            "method": "eth_chainId",
+            "http": 200,
+            "ok": true,
+            "ms": 227
+          },
+          {
+            "label": "tip",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 82
+          },
+          {
+            "label": "common",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 63
+          },
+          {
+            "label": "final",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 68
+          },
+          {
+            "label": "identity",
+            "method": "eth_getCode",
+            "http": 200,
+            "ok": true,
+            "ms": 165
+          },
+          {
+            "label": "nonce",
+            "method": "eth_call",
+            "http": 200,
+            "ok": true,
+            "ms": 62
+          },
+          {
+            "label": "archive",
+            "method": "eth_call",
+            "http": 403,
+            "error": -32602,
+            "ms": 64
+          },
+          {
+            "label": "logs1",
+            "method": "eth_getLogs",
+            "http": 200,
+            "ok": true,
+            "ms": 59
+          },
+          {
+            "label": "logs150",
+            "method": "eth_getLogs",
+            "http": 200,
+            "ok": true,
+            "ms": 59
+          },
+          {
+            "label": "simulate-approval-only",
+            "method": "eth_call",
+            "http": 200,
+            "ok": true,
+            "ms": 58
+          },
+          {
+            "label": "estimate-approval",
+            "method": "eth_estimateGas",
+            "http": 200,
+            "ok": true,
+            "ms": 52
+          },
+          {
+            "label": "price",
+            "method": "eth_gasPrice",
+            "http": 200,
+            "ok": true,
+            "ms": 59
+          },
+          {
+            "label": "priority",
+            "method": "eth_maxPriorityFeePerGas",
+            "http": 200,
+            "ok": true,
+            "ms": 78
+          },
+          {
+            "label": "history",
+            "method": "eth_feeHistory",
+            "http": 200,
+            "ok": true,
+            "ms": 52
+          },
+          {
+            "label": "anchor",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 67
+          }
+        ],
+        "head": "0x1f543e6",
+        "hash": "0x8e89609d92d54201122d4e0656010b86e2f5bd0012b5546979e1ba995e654153",
+        "base": "0x1dce2850",
+        "finalized": "0x1f536be",
+        "valid": true,
+        "current": "0x0000000000000000000000000000000000000000000000000000000000000007",
+        "history": null,
+        "logs1": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+        "logs150": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+        "sim": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "estimate": "0x845b",
+        "gasPrice": "0x1dceeba0",
+        "tip": "0x0",
+        "priceHistory": [
+          "0x1dceeba0",
+          "0x1dcfaef0",
+          "0x1dcfaef0",
+          "0x1dcd6500",
+          "0x1dcd6500"
+        ],
+        "stable": true,
+        "p95": 227
+      },
+      {
+        "source": "https://rpc.elysium.kinetiq.xyz",
+        "metrics": [
+          {
+            "label": "chain",
+            "method": "eth_chainId",
+            "http": 200,
+            "ok": true,
+            "ms": 370
+          },
+          {
+            "label": "tip",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 197
+          },
+          {
+            "label": "common",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 190
+          },
+          {
+            "label": "final",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 208
+          },
+          {
+            "label": "identity",
+            "method": "eth_getCode",
+            "http": 200,
+            "ok": true,
+            "ms": 329
+          },
+          {
+            "label": "nonce",
+            "method": "eth_call",
+            "http": 200,
+            "ok": true,
+            "ms": 194
+          },
+          {
+            "label": "archive",
+            "method": "eth_call",
+            "http": 200,
+            "ok": true,
+            "ms": 191
+          },
+          {
+            "label": "logs1",
+            "method": "eth_getLogs",
+            "http": 200,
+            "ok": true,
+            "ms": 178
+          },
+          {
+            "label": "logs150",
+            "method": "eth_getLogs",
+            "http": 200,
+            "ok": true,
+            "ms": 189
+          },
+          {
+            "label": "simulate-approval-only",
+            "method": "eth_call",
+            "http": 200,
+            "ok": true,
+            "ms": 191
+          },
+          {
+            "label": "estimate-approval",
+            "method": "eth_estimateGas",
+            "http": 200,
+            "ok": true,
+            "ms": 179
+          },
+          {
+            "label": "price",
+            "method": "eth_gasPrice",
+            "http": 200,
+            "ok": true,
+            "ms": 178
+          },
+          {
+            "label": "priority",
+            "method": "eth_maxPriorityFeePerGas",
+            "http": 200,
+            "ok": true,
+            "ms": 213
+          },
+          {
+            "label": "history",
+            "method": "eth_feeHistory",
+            "http": 200,
+            "ok": true,
+            "ms": 174
+          },
+          {
+            "label": "anchor",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 181
+          }
+        ],
+        "head": "0x1f543e7",
+        "hash": "0x8e89609d92d54201122d4e0656010b86e2f5bd0012b5546979e1ba995e654153",
+        "base": "0x1dce2850",
+        "finalized": "0x1f536be",
+        "valid": true,
+        "current": "0x0000000000000000000000000000000000000000000000000000000000000007",
+        "history": "0x0000000000000000000000000000000000000000000000000000000000000004",
+        "logs1": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+        "logs150": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+        "sim": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "estimate": "0x845b",
+        "gasPrice": "0x1dceeba0",
+        "tip": "0x0",
+        "priceHistory": [
+          "0x1dcfaef0",
+          "0x1dcd6500",
+          "0x1dcd6500",
+          "0x1dcd6500",
+          "0x1dcd6500"
+        ],
+        "stable": true,
+        "p95": 370
+      },
+      {
+        "source": "https://elysium.drpc.org",
+        "metrics": [
+          {
+            "label": "chain",
+            "method": "eth_chainId",
+            "http": 200,
+            "ok": true,
+            "ms": 170
+          },
+          {
+            "label": "tip",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 62
+          },
+          {
+            "label": "common",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 55
+          },
+          {
+            "label": "final",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 63
+          },
+          {
+            "label": "identity",
+            "method": "eth_getCode",
+            "http": 200,
+            "ok": true,
+            "ms": 57
+          },
+          {
+            "label": "nonce",
+            "method": "eth_call",
+            "http": 200,
+            "ok": true,
+            "ms": 62
+          },
+          {
+            "label": "archive",
+            "method": "eth_call",
+            "http": 200,
+            "ok": true,
+            "ms": 58
+          },
+          {
+            "label": "logs1",
+            "method": "eth_getLogs",
+            "http": 200,
+            "ok": true,
+            "ms": 163
+          },
+          {
+            "label": "logs150",
+            "method": "eth_getLogs",
+            "http": 400,
+            "error": 35,
+            "ms": 34
+          },
+          {
+            "label": "simulate-approval-only",
+            "method": "eth_call",
+            "http": 200,
+            "ok": true,
+            "ms": 70
+          },
+          {
+            "label": "estimate-approval",
+            "method": "eth_estimateGas",
+            "http": 200,
+            "ok": true,
+            "ms": 62
+          },
+          {
+            "label": "price",
+            "method": "eth_gasPrice",
+            "http": 200,
+            "ok": true,
+            "ms": 55
+          },
+          {
+            "label": "priority",
+            "method": "eth_maxPriorityFeePerGas",
+            "http": 200,
+            "ok": true,
+            "ms": 62
+          },
+          {
+            "label": "history",
+            "method": "eth_feeHistory",
+            "http": 200,
+            "ok": true,
+            "ms": 55
+          },
+          {
+            "label": "anchor",
+            "method": "eth_getBlockByNumber",
+            "http": 200,
+            "ok": true,
+            "ms": 50
+          }
+        ],
+        "head": "0x1f543e5",
+        "hash": "0x8e89609d92d54201122d4e0656010b86e2f5bd0012b5546979e1ba995e654153",
+        "base": "0x1dce2850",
+        "finalized": "0x1f536be",
+        "valid": true,
+        "current": "0x0000000000000000000000000000000000000000000000000000000000000007",
+        "history": "0x0000000000000000000000000000000000000000000000000000000000000004",
+        "logs1": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+        "logs150": null,
+        "sim": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "estimate": "0x845b",
+        "gasPrice": "0x1dce2850",
+        "tip": "0x0",
+        "priceHistory": [
+          "0x1dceeba0",
+          "0x1dcfaef0",
+          "0x1dcfaef0",
+          "0x1dcd6500",
+          "0x1dcd6500"
+        ],
+        "stable": true,
+        "p95": 170
+      }
+    ]
+  }
+}

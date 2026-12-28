@@ -1,0 +1,58 @@
+{
+  "base": {
+    "id": "prommx-239-executor-mainnet",
+    "etag": "27c39c5abcc1caec3f3e35c8d4c8e6adbb93a73560dcb94bdcd5f010498c0968",
+    "modules": {
+      "ethers.js": "2cf48c79d5f9136499527d43e5dc662071d41a000fd822de105533ab7502e950",
+      "index.js": "6e515af67de58185119afaa0cf8f541822d2c6b63789f376037d82c9f05209bc",
+      "private.js": "a130dac3dc048972c94433fba18c6f28b2a6688cd2293964a5054758eda072a2"
+    },
+    "versions": [
+      {
+        "version_id": "23055651-0158-4566-9d05-128181d64d0f",
+        "percentage": 100
+      }
+    ],
+    "bindings": "2bbe8e9bb69a163f4f008809fb86e9b650a907c7eef2e2eeb186ead9bce665bd",
+    "date": "2026-12-26",
+    "flags": [],
+    "observability": false
+  },
+  "patch": {
+    "errors": [],
+    "core": "b22bfbbf622f1968e33764700dec598b3f8f7e1add839eb46decf01abdd7e2ed",
+    "gate": "46dc74e36626d1f7deb5ff52b5d99deb84a01e947d214f9424e522b45c377f44",
+    "queue": true,
+    "catchNames": [
+      "e"
+    ],
+    "singleLane": true,
+    "sendUnchanged": true
+  },
+  "policy": "777c8cf0aacc5ff6d1a86f3c229db352df16ad2b37eb791e5bc61f70a283a814",
+  "activated": false,
+  "control": "AUTHORIZED_2312A",
+  "entry": "Price2312A",
+  "binding": "PRICE_2312A",
+  "deployedBindings": [
+    {
+      "name": "EXECUTOR",
+      "type": "service",
+      "service": "prommx-239-executor-mainnet",
+      "environment": "production"
+    },
+    {
+      "name": "PUBLIC_READ",
+      "type": "service",
+      "service": "prommx-237-preview",
+      "environment": "production"
+    }
+  ],
+  "limitsWei": {
+    "settle": "719940000000000",
+    "recycle": "840000000000000",
+    "unwrap": "60000000000000",
+    "reserve": "1619940000000000"
+  },
+  "offlineTests": 52370521356
+}
