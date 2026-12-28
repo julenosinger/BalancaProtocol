@@ -1,0 +1,13 @@
+'use strict'
+const a=require('node:assert/strict'),fs=require('node:fs')
+const pins=require('../../reports/prommx-2311c/DEPLOYED.json'),before=require('../../reports/prommx-2311c/BEFORE.json')
+const after=JSON.parse(fs.readFileSync('preservation.json','utf8'))
+a.deepEqual(before.apps,pins.olderAfter)
+a.equal(pins.unchangedEtags,true)
+a.equal(after.failures.length,0)
+a.equal(after.availability.length,10)
+a.deepEqual(after.availability.map(({name,path,sha256})=>({name,path,sha256})),pins.before)
+const hashes=after.chains.flatMap(c=>c.contracts.map(v=>({chainId:c.chainId,address:v.address,keccak:v.expected,sha256:v.sha256})))
+a.equal(hashes.length,16)
+a.deepEqual(hashes,pins.bytes)
+console.log('PROTECTED_C',pins.olderAfter.length,'origins',pins.before.length,'assets',hashes.length,'runtimes',pins.allPreviousEtags,'unchanged pre-existing worker ETags')

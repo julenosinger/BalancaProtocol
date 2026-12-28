@@ -36,6 +36,10 @@ async function once(browser,name,width,buy,amount,history=false){
  page.on('response',r=>tasks.push((async()=>{
   const u=new URL(r.url())
   if(u.pathname==='/vault/forge-reader.js')row.sha=createHash('sha256').update(await r.body()).digest('hex')
+  if(u.pathname.startsWith('/intent/activity/')){
+   const items=await r.json().catch(()=>null)
+   row.ownerHint=Array.isArray(items)&&items.some(v=>v.hash==='0x716141aed88b30f13a7112ec758cea8b33a2594d15e66709d5c5c2afcb49d89d')
+  }
   if(u.pathname==='/intent/fees'){
    const v=await r.json().catch(()=>({}))
    row.fees.push([r.status(),v.error||v.executorFees,r.headers()['x-quote-source']])
@@ -82,7 +86,7 @@ async function once(browser,name,width,buy,amount,history=false){
    await page.click('#txConfirm')
    await page.waitForFunction(()=>window.rejected.length>0,null,{timeout:14000})
    await page.waitForTimeout(700)
-   if(name==='sell'){
+   if(name==='owner-sell'){
     await page.click('#txCancel')
     await page.click('#eventsTab')
     // Only ledger entries independently reconciled by the public UI.
@@ -119,11 +123,11 @@ async function once(browser,name,width,buy,amount,history=false){
 async function main(){
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome'})
  try{
-  for(const spec of [['sell',1440,false,'0.002'],['buy',390,true,'0.09'],['history',768,false,'0.002',true],['approval',1440,true,'0.15']]){
+  for(const spec of [['owner-sell',1440,false,'0.001'],['sell',1440,false,'0.002'],['buy',390,true,'0.09'],['history',768,false,'0.002',true],['approval',1440,true,'0.15']]){
    await once(browser,...spec)
    await new Promise(r=>setTimeout(r,4500))
   }
  }finally{await browser.close()}
- a(rows.length===4&&rows.every(r=>r.ok),'See all adapter attempts')
+ a(rows.length===5&&rows.every(r=>r.ok),'See all adapter attempts')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

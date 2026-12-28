@@ -1,0 +1,409 @@
+{
+  "origin": "https://prommx-2311c-preview.julenosinger.workers.dev",
+  "compiled": "d0c75dd9939cfe2668f010e7ac30b681724a1945",
+  "readerSha256": "b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0",
+  "worker": {
+    "id": "prommx-2311c-preview",
+    "modules": {
+      "candidate.mjs": "ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11",
+      "index.js": "462e4f63a4723826b9ce31afd34db5cef70b0e1555b67dc8cbf945d52ce1a176"
+    },
+    "versions": [
+      {
+        "version_id": "d6cfa289-0d39-4be3-bbaa-634ddc716de9",
+        "percentage": 100
+      }
+    ],
+    "bindings": [
+      {
+        "name": "EXECUTOR",
+        "type": "service",
+        "service": "prommx-239-executor-mainnet",
+        "environment": "production"
+      },
+      {
+        "name": "PUBLIC_READ",
+        "type": "service",
+        "service": "prommx-237-preview",
+        "environment": "production"
+      }
+    ],
+    "compatibility_date": "2026-12-26",
+    "flags": []
+  },
+  "olderAfter": [
+    {
+      "id": "prommx-swap",
+      "modules": {
+        "candidate.mjs": "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1",
+        "index.js": "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4"
+      },
+      "versions": [
+        {
+          "version_id": "63e57641-c2e4-4f9a-ac72-3d79c8dd7307",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2310-preview",
+      "modules": {
+        "index.js": "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6",
+        "candidate.mjs": "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe"
+      },
+      "versions": [
+        {
+          "version_id": "874341a0-9b8e-45fa-ac24-60e0f7644c93",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311-preview",
+      "modules": {
+        "candidate.mjs": "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0",
+        "index.js": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3"
+      },
+      "versions": [
+        {
+          "version_id": "4c0b0d22-788c-4fb5-81e2-794fd547f299",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311a-preview",
+      "modules": {
+        "index.js": "1d3f224e815a93cda36675d85d13b9ef53f2ac83b8412f22c1e38f292beaaf78",
+        "candidate.mjs": "a0cb815c1c83088c8eaf424ed464970b966cc5d507063a9786eee613e80e8253"
+      },
+      "versions": [
+        {
+          "version_id": "1f728d0d-111f-4691-a603-76580c700458",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    },
+    {
+      "id": "prommx-2311b-preview",
+      "modules": {
+        "candidate.mjs": "47c26355d11147534cbe155c4ac9951f151a83cf299efb048c2bb29867aa3082",
+        "index.js": "c7f49c8135ed9193127b7207bb88c946c7bbddd7858431ae4d54a5b0a9578414"
+      },
+      "versions": [
+        {
+          "version_id": "990f7327-3f4c-4d7a-b109-ecbb93e56bca",
+          "percentage": 100
+        }
+      ],
+      "bindings": [
+        {
+          "name": "EXECUTOR",
+          "type": "service",
+          "service": "prommx-239-executor-mainnet",
+          "environment": "production"
+        },
+        {
+          "name": "PUBLIC_READ",
+          "type": "service",
+          "service": "prommx-237-preview",
+          "environment": "production"
+        }
+      ],
+      "compatibility_date": "2026-12-26",
+      "flags": []
+    }
+  ],
+  "allPreviousEtags": 44,
+  "unchangedEtags": true,
+  "branches": [
+    [
+      "main",
+      "c13b7aaad84aa97a4abfe9ce69c70b7058310cbc"
+    ],
+    [
+      "feature/prommx-2.3.11-public-liquidity-economic-efficiency",
+      "12879295140a3239255964c4dc4bce51bfb5d835"
+    ],
+    [
+      "feature/prommx-2.3.11a-operational-completion",
+      "ca8187c560cfd0583ff89398bde0e059d4a0df67"
+    ],
+    [
+      "feature/prommx-2.3.11b-operational-fix",
+      "4ec9277d1c7c84e94e37a5262485090dcc991c00"
+    ]
+  ],
+  "before": [
+    {
+      "name": "prommx-swap",
+      "path": "/",
+      "sha256": "1e6a8925de2c73864ed964324daa0ab0d60dc4960259bbe7dc9495c83acb7424"
+    },
+    {
+      "name": "prommx-swap",
+      "path": "/vault/forge-reader.js",
+      "sha256": "566f039638b560b1402933ceabae21442bd729f8b36a0b9a178263737b1b15a1"
+    },
+    {
+      "name": "prommx-2310-preview",
+      "path": "/",
+      "sha256": "128871f0af533863d838eb4af9fcc287ee0fc2d565096a44cbdc62f759520394"
+    },
+    {
+      "name": "prommx-2310-preview",
+      "path": "/vault/forge-reader.js",
+      "sha256": "43f202bba63597e07bbed03661c1cd8e7ea0e19be1fa7ce7c7ca755016766f84"
+    },
+    {
+      "name": "prommx-2311-preview",
+      "path": "/",
+      "sha256": "bba838ec58b8160ac7b580483bcdb1da72b95ce19b8b3482a3384286500a8ab8"
+    },
+    {
+      "name": "prommx-2311-preview",
+      "path": "/vault/forge-reader.js",
+      "sha256": "eaab551d44bbbd81e14ebde12e73e1076a26e08b49b798c87e9f994f2101a6a7"
+    },
+    {
+      "name": "prommx-2311a-preview",
+      "path": "/",
+      "sha256": "dc09a5cf292e21252dd8a194b1ada7061b95100f10fd3bb0a973ea77a599af25"
+    },
+    {
+      "name": "prommx-2311a-preview",
+      "path": "/vault/forge-reader.js",
+      "sha256": "965d2f9bc17893a891de6542164ea1b061bf44e7b4a02d41f34f33352dfed532"
+    },
+    {
+      "name": "prommx-2311b-preview",
+      "path": "/",
+      "sha256": "dc09a5cf292e21252dd8a194b1ada7061b95100f10fd3bb0a973ea77a599af25"
+    },
+    {
+      "name": "prommx-2311b-preview",
+      "path": "/vault/forge-reader.js",
+      "sha256": "98f5bf3f7ea202c3817fc0bb55894a04d8f5e4063c78fb287299b03fbc8a675d"
+    }
+  ],
+  "bytes": [
+    {
+      "chainId": 99901,
+      "address": "0xC80648b76312C2F0D8867811e0a4488F6CA001F6",
+      "keccak": "0x033afaa6ac67e33d651b58e56bdc8853c4c4ab6fe2bde36b6ae3cbc6f215e875",
+      "sha256": "027e540c10391f6c53c670ea9d9365eff70853c2c285027893ff6511fd67453e"
+    },
+    {
+      "chainId": 99901,
+      "address": "0x80f295C45c05010b5AB7756827F47CFFd01e8743",
+      "keccak": "0x843bccb3c136416b9df9c3680e5592d6c8b48c5aab626d4027c5a61679ca04c8",
+      "sha256": "64d32809723629513e8fa55dbcd4980708efb2a70b17f0e9a83f851b6fa0daed"
+    },
+    {
+      "chainId": 99901,
+      "address": "0xaD83788CcAE7A419D91CF4D3b76073641f0E571E",
+      "keccak": "0x8a34e24aed274d4ded47ec05acdde69089150cb64db74b8fde430b1422964f83",
+      "sha256": "923d0ae81a1988640789e9e2376fb2580306baab38243a84e012b0f48609cafa"
+    },
+    {
+      "chainId": 99901,
+      "address": "0xf098387f303B6bBfE9dA7CB16F70639b76430542",
+      "keccak": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f",
+      "sha256": "22ba441e0c105b0f7cd490008bee73dfb3e03d6d6f28361e5fed6aaf8f30d42b"
+    },
+    {
+      "chainId": 99901,
+      "address": "0x659f40EFD07d70224B7Ac61E4721F6f3E11B625E",
+      "keccak": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+      "sha256": "b586b9acd5af51c180cea8b93889d9e1ffed40c46496aa644d8190ca0638f6dd"
+    },
+    {
+      "chainId": 99901,
+      "address": "0xbD080eeF044a3E6226757487C5cef33568AfEfD6",
+      "keccak": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd",
+      "sha256": "0c0c318c4a355d65f761bc9d6d49b2bbb6ad6f353352b368f0fdb7cb9838654d"
+    },
+    {
+      "chainId": 99901,
+      "address": "0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633",
+      "keccak": "0x3b4951e65030bcef28a76ca7064bfc37cb5d1252ca320b3c3fe4755708a4d524",
+      "sha256": "4388199dcb6b31c6ee749a23f5413b4b9693c523bf8a170ddca4f6646b26e22e"
+    },
+    {
+      "chainId": 99901,
+      "address": "0x363E6ca5e9df57E9CD34F8A28BB2E60DB59A2797",
+      "keccak": "0x4cdc654fe92ebc6a999965b93031c0e9bf813c44be2932e09c30025b823e17c8",
+      "sha256": "deb62d6594280281eec001105ab3b0c2bec2fbd13dcc25e5e34ce8cae905304f"
+    },
+    {
+      "chainId": 99901,
+      "address": "0xbA876237B0F021A6c6D852d6c26E107997cC5E81",
+      "keccak": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+      "sha256": "eb5a5f69ebb602e71cdf5fdeb7d49ca9e4b37d105432c0cbd31a754fc4d360a7"
+    },
+    {
+      "chainId": 99901,
+      "address": "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65",
+      "keccak": "0x487e3e7ba0f6ef76ccd39c373954f0edcdfe15c8817bdca4ef73f6df3963e694",
+      "sha256": "e6141c7748362824975c96e91481ecc1f83779ba792eb352a76d0cd6a11edbe0"
+    },
+    {
+      "chainId": 99801,
+      "address": "0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC",
+      "keccak": "0x0db4fb322dce3ef1be110378ad02b8808a641b5a0284e11fd115767acc2cbf3a",
+      "sha256": "51fd6b226d23f22677d7a6f094f718761126345c34580fa9fdaba36479e30f52"
+    },
+    {
+      "chainId": 99801,
+      "address": "0x24CDa32933878143D7D9cE55C4084E724fe27889",
+      "keccak": "0x42a8f34e8265f1ff4ea374a5da79072b89073e842f793417ef2fb572e7da68d8",
+      "sha256": "215fa55dc46f2c5642edc5ab61b83f4c3ad4995ee69608ee4802f2c9cbd86b7c"
+    },
+    {
+      "chainId": 99801,
+      "address": "0x495345867327EDC68116497b1e2fF46C788364B0",
+      "keccak": "0xdad7778875208555d26776a6f01df167b6b8982e8c18117c23283497a3cab498",
+      "sha256": "ea8471ddb3110d1c0258e20d6187a300c4c3245ae808d8fb18b95c5c49a74d66"
+    },
+    {
+      "chainId": 99801,
+      "address": "0x88B0e068f77Cb73157dc27C78C80CbcFDb21e24f",
+      "keccak": "0x5c8bd8778c99ee1d97fcf871bc2888edc3300657713f7f4fe608e05ce8e7b01f",
+      "sha256": "22ba441e0c105b0f7cd490008bee73dfb3e03d6d6f28361e5fed6aaf8f30d42b"
+    },
+    {
+      "chainId": 99801,
+      "address": "0x03BE231DfF6da11F7E0F320bCCb3eEafaDb54DFF",
+      "keccak": "0xc56839de3666971ce2ca986d3b5b7e43baf1049b79e51d5180bad2ff542afc3c",
+      "sha256": "b586b9acd5af51c180cea8b93889d9e1ffed40c46496aa644d8190ca0638f6dd"
+    },
+    {
+      "chainId": 99801,
+      "address": "0x49735D0A84434efE861ACc9C62a4dcF43E53eC81",
+      "keccak": "0xec38c2f07c2af086825cdfc7baa4d23d57fc0e802fca6b56073ecd8d87a56acd",
+      "sha256": "0c0c318c4a355d65f761bc9d6d49b2bbb6ad6f353352b368f0fdb7cb9838654d"
+    }
+  ],
+  "previousC": {
+    "id": "prommx-2311c-preview",
+    "modules": {
+      "candidate.mjs": "d20d29a275054b104ae276c6ace6346994cb3d76f15f9c2468b3fa10f3754fe6",
+      "index.js": "86ff371a52f87e710354641fe197f0b77b429fd3ef6161bab92c184c8806e733"
+    },
+    "versions": [
+      {
+        "version_id": "6df0a771-caf7-4bb6-b067-2595c8559e40",
+        "percentage": 100
+      }
+    ],
+    "bindings": [
+      {
+        "name": "EXECUTOR",
+        "type": "service",
+        "service": "prommx-239-executor-mainnet",
+        "environment": "production"
+      },
+      {
+        "name": "PUBLIC_READ",
+        "type": "service",
+        "service": "prommx-237-preview",
+        "environment": "production"
+      }
+    ],
+    "compatibility_date": "2026-12-26",
+    "flags": []
+  },
+  "deployments": [
+    [
+      "2026-12-28T12:42:19.038433Z",
+      [
+        {
+          "version_id": "d6cfa289-0d39-4be3-bbaa-634ddc716de9",
+          "percentage": 100
+        }
+      ]
+    ],
+    [
+      "2026-12-28T12:36:52.838615Z",
+      [
+        {
+          "version_id": "6df0a771-caf7-4bb6-b067-2595c8559e40",
+          "percentage": 100
+        }
+      ]
+    ],
+    [
+      "2026-12-28T12:31:55.309315Z",
+      [
+        {
+          "version_id": "2f712bca-a952-4d9f-b5f9-14475cad93fe",
+          "percentage": 100
+        }
+      ]
+    ]
+  ]
+}

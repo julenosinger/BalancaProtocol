@@ -4,13 +4,13 @@ on:
     branches: [feature/prommx-2.3.11c-rpc-recovery]
 permissions:
   contents: read
+  actions: read
 jobs:
   owner:
-    if: "!contains(github.event.head_commit.message, '[build-only]')"
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      SOAK_BROWSER_SHA256: '4bae615b198be5101330766fc401a42d86aaae1e9501148071336e1fbf2a97ab'
+      SOAK_BROWSER_SHA256: 'b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,3 +33,110 @@ jobs:
         with:
           name: Owner-reads-2311C
           path: review-c/
+  measurement:
+    needs: owner
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 51
+    env:
+      SOAK_BROWSER_SHA256: 'b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/dist"
+          bash automation/live2311/build2311c.sh "$RUNNER_TEMP/dist"
+          curl -fsS --max-time 15 https://prommx-2311c-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          echo "$SOAK_BROWSER_SHA256  $RUNNER_TEMP/live.js" | sha256sum -c
+      - name: All 120 public price and balance observations
+        run: |
+          set -eo pipefail
+          sed 's/prommx-2311b-preview/prommx-2311c-preview/g' automation/live2311/read2311b.cjs > automation/live2311/sample-c.cjs
+          node automation/live2311/sample-c.cjs --published | tee sample.log
+      - name: Keep original 1800 seconds of published Chromium acceptance criteria
+        if: success() || failure()
+        run: |
+          set -eo pipefail
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          sed 's/prommx-2311b-preview/prommx-2311c-preview/g' automation/live2311/soak2311b.cjs > automation/live2311/observe-c.cjs
+          node automation/live2311/observe-c.cjs | tee observation.log
+          curl -fsS --max-time 15 https://prommx-2311c-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/after.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/after.js"
+      - name: Recheck protected UI and runtimes after observation
+        if: success() || failure()
+        run: |
+          node automation/v5/derive.cjs
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          node automation/live2311/preservation2311b.cjs
+          node automation/live2311/compare2311c.cjs
+      - name: Confirm submitted user hash and Activity independently
+        if: success() || failure()
+        run: |
+          node automation/live2311/owner-receipt2311c.cjs
+          node automation/live2311/owner-activity2311c.cjs
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          name: Owner-reads-2311C
+          path: evidence/owner
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52294123507
+          artifact-ids: '18049193302'
+          path: evidence/matrix
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52294482395
+          artifact-ids: '18050131418'
+          path: evidence/replay
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52295722067
+          artifact-ids: '18049956994'
+          path: evidence/first-preview
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52296514311
+          artifact-ids: '18050816586'
+          path: evidence/log-range-error
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52297613899
+          artifact-ids: '18049694131'
+          path: evidence/inclusion
+      - name: Preserve all errors and hashes
+        if: always()
+        run: |
+          mkdir -p evidence
+          mkdir -p evidence/final
+          for f in owner-receipt.json owner-activity.json owner-activity.png preservation.json observation.log sample.log read-metrics.json soak2311b; do
+            if test -e "$f"; then cp -r "$f" evidence/final/; fi
+          done
+          cp -r reports/prommx-2311c evidence/docs
+          git rev-parse HEAD > evidence/COMMIT.txt
+          cd evidence
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PROMMX-2.3.11C-RPC-EVIDENCES
+          path: evidence/
+          if-no-files-found: error
