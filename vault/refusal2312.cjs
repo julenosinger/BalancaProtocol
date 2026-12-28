@@ -23,7 +23,7 @@ function describe(row,pt){
  const info=group?group[1+Number(!!pt)]+' ('+row.refusalCode+')':''
  const final=row.stage==='EXPIRED'
  const suffix=final?t('Expiry verified. No fill found.','Expiração confirmada. Nenhuma liquidação encontrada.'):
-  t('No transaction hash. Check Activity until expiry is verified. Do not resend.',
+  t('No transaction hash. Finality pending. Track the order in Activity. Do not resend.',
     'Sem hash de transação. Acompanhe a Atividade até confirmar a expiração. Não reenvie.')
  return [t('Executor refused the order','Executor recusou a ordem'),info,suffix].filter(Boolean).join(' · ')
 }
