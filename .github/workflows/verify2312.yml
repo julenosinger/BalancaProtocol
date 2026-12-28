@@ -255,6 +255,7 @@ jobs:
           }
           failed=0
           exec > >(tee "$RUNNER_TEMP/legacy.log") 2>&1
+          sleep 20
           public_check preview239
           sleep 12
           public_check margin-registered239 "$RUNNER_TEMP/registered"
@@ -265,7 +266,7 @@ jobs:
           public_check fee-proof --published
           public_check ui-b
           LANG_UI=pt public_check ui-b
-          sleep 12
+          sleep 25
           public_check markets238
           exit "$failed"
       - uses: actions/upload-artifact@v4
@@ -282,7 +283,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
-      SOAK_BROWSER_SHA256: 'ae97c17b097a2cc2d6167d679d38997cc84192e40443360715bcc06037d7abef'
+      SOAK_BROWSER_SHA256: '867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -320,7 +321,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 51
     env:
-      SOAK_BROWSER_SHA256: 'ae97c17b097a2cc2d6167d679d38997cc84192e40443360715bcc06037d7abef'
+      SOAK_BROWSER_SHA256: '867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -363,6 +364,9 @@ jobs:
         run: |
           node automation/live2312/receipts.cjs
           node automation/live2312/active.browser.cjs
+      - name: Confirm refusal, approved allowance and expiry using independent providers
+        if: success() || failure()
+        run: node reports/prommx-2312/tools/incident.cjs
       - name: Finalized accounting after real-time observation
         if: success() || failure()
         run: |
@@ -376,6 +380,7 @@ jobs:
             owner-receipt.json
             economics.json
             final-ledger.json
+            incident.json
             owner-activity.json
             owner-activity.png
             preservation.json
@@ -384,6 +389,7 @@ jobs:
             read-metrics.json
             soak2311b/
           if-no-files-found: error
+
 
   package:
     runs-on: ubuntu-latest
@@ -448,6 +454,55 @@ jobs:
           run-id: 52312072068
           artifact-ids: '18055474677'
           path: evidence/activity-diagnosis
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52317683856
+          artifact-ids: '18061684947'
+          path: evidence/second-preview
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52317683856
+          artifact-ids: '18061205571'
+          path: evidence/second-owner
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52317683856
+          artifact-ids: '18060048409'
+          path: evidence/second-legacy
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52320450885
+          artifact-ids: '18061071417'
+          path: evidence/initial-logs-error
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52320642383
+          artifact-ids: '18059972913'
+          path: evidence/refused-initial
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52320642383
+          artifact-ids: '18062731202'
+          path: evidence/refused-latest
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52326815104
+          artifact-ids: '18061234381'
+          path: evidence/refused-reason
       - name: Record the commit, all outcomes and evidence digests
         if: always()
         env:
@@ -456,7 +511,7 @@ jobs:
           mkdir -p evidence/code
           cp -r reports/prommx-2312 evidence/docs
           cp -r automation/live2312 evidence/code/
-          cp worker/parallel2312.mjs vault/{draft2312,finalized2312}.cjs automation/v5/test/Permissionless2312.t.sol evidence/code/
+          cp worker/parallel2312.mjs vault/{draft2312,finalized2312,priority2312,refusal2312}.cjs automation/v5/test/Permissionless2312.t.sol evidence/code/
           git rev-parse HEAD > evidence/COMMIT.txt
           printf '%s\n' "$OUTCOMES" > evidence/outcomes.json
           node automation/live2312/report.cjs

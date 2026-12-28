@@ -1,17 +1,17 @@
 {
-  "source": "439310fe0711a39025e50167a6e925ec8a91fa79",
+  "source": "67cea7422f2e8785d3fb56db115c5bc85296cc01",
   "base": "054fb31c5dccbf916affcf85501d2ee1282f676a",
-  "candidateRun": 52321428006,
+  "candidateRun": 52327291366,
   "release": {
     "id": "prommx-2312-preview",
-    "etag": "5ab55c25b55212179a7a155e97b08898c44899930b3d735407346f3ef34ea0e6",
+    "etag": "0a59276dfa94952ae4267b88ff6a94499bec9063a48f4d4774a16da40e49738a",
     "modules": {
-      "candidate.mjs": "3d2091c81a7cc3e30b1273bc8a64d5b945d2f68edade416084699d2f8cd49380",
-      "index.js": "c6ec868b3b847c4c16c073505efe991e63214661605ab1efd6a9276ed7d60762"
+      "candidate.mjs": "be66e4cda08e917a422977499da5273d61f7e176845a777c85214acd52dfd39a",
+      "index.js": "f81cb03b27b0e5de8e0a0c699bea68febc952533d38dc234cc1e0afc1e54ada7"
     },
     "versions": [
       {
-        "version_id": "f7310903-7566-4e3e-8018-faea6e4f99a0",
+        "version_id": "00019528-0d19-4876-9c80-79ede7d159bc",
         "percentage": 100
       }
     ],
@@ -32,7 +32,7 @@
     "date": "2026-12-26",
     "flags": []
   },
-  "browser": "76c5a6da83a4d399599e80e42875e3dc326cdf0e2a06192cd3e55e4164412db1",
+  "browser": "867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb",
   "priorEtagsChecked": 45,
   "protected": [
     {
