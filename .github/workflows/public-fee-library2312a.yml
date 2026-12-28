@@ -1,0 +1,39 @@
+name: PROMMX 2312A reproducible public fee library
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/public-fee-library2312a.yml']
+permissions:
+  contents: read
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Rebuild the public calculation module from the pinned source only
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/policy2312a.mjs"
+          node --check "$RUNNER_TEMP/policy2312a.mjs"
+          node --test automation/live2312a/*.test.cjs
+      - name: Export only the verified public library for connector-based installation
+        shell: bash
+        run: |
+          node - "$RUNNER_TEMP/policy2312a.mjs" <<'JS'
+          const src=require('node:fs').readFileSync(process.argv[2])
+          const hash=require('node:crypto').createHash('sha256').update(src).digest('hex')
+          if(hash!=='4b8b3698b08f03e390a1ef788c4e5dcec77d250316d0357fff18a864b0829f70') throw Error('LIBRARY_DRIFT')
+          const archive=require('node:zlib').gzipSync(src,{level:9}).toString('base64')
+          console.log('LIBRARY_SIZE',src.length,archive.length)
+          for(let offset=0;offset<archive.length;offset+=1400) console.log('PUBLIC_LIBRARY',offset,archive.slice(offset,offset+1400))
+          JS
