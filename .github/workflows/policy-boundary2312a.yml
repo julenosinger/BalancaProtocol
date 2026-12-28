@@ -1,0 +1,56 @@
+name: PROMMX 2312A public policy boundary
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/policy-boundary2312a.yml']
+permissions:
+  contents: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Read status and expiry when declining the optimized fee
+        shell: bash
+        run: |
+          node <<'JS'
+          const pause=n=>new Promise(r=>setTimeout(r,n))
+          const target='https://prommx-2312a-preview.julenosinger.workers.dev/intent/fees'
+          const standard='https://prommx-2312-preview.julenosinger.workers.dev/intent/fees'
+          let until=0
+          async function read(k,mode){
+            if(until>Date.now())await pause(until-Date.now())
+            const r=await fetch(mode==='protected'?standard:target,{method:'GET',redirect:'error',headers:mode==='optout'?{'X-Standard-Price':'1'}:{},signal:AbortSignal.timeout(8500)}).catch(()=>null)
+            const data=await r?.json().catch(()=>null)
+            const retry=r?.headers.get('retry-after')
+            if(retry){
+              const ms=/^[0-9]+$/.test(retry)?1000*Number(retry):Date.parse(retry)-Date.now()
+              if(!Number.isFinite(ms)||ms>40000)throw Error('PAUSE')
+              until=Date.now()+ms+150
+            }
+            const fresh=r?.ok&&data?.chain===99901&&data.router==='0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633'&&data.until>Date.now()&&data.until<=data.at+12000&&data.frame?.until>=data.until&&
+              (mode==='new'?data.policy==='2312A':!data.policy)&&data.executorFees?.length===2&&data.executorFees.every((x,i)=>/^[1-9][0-9]*$/.test(x)&&BigInt(x)<=[800000000000000n,80000n][i])
+            const cause=/^[A-Z_]{1,32}$/.test(data?.error)?data.error:'OTHER'
+            console.log('OBSERVATION',k,mode,r?.status||0,fresh?'VALID':cause,fresh?data.until-Date.now():0)
+            if(r?.ok&&!fresh)throw Error('SCOPE')
+            return fresh?data:null
+          }
+          async function main(){
+            let passes=0
+            for(let i=1;i<=3;i++){
+              const a=await read(i,'new')
+              await pause(1250)
+              const b=await read(i,'optout')
+              await pause(2200)
+              const c=await read(i,'protected')
+              if(a&&b&&c)passes++
+              if(a&&c)console.log('FRAME',i,a.frame.hash===c.frame.hash,c.at-a.at)
+              await pause(14500)
+              await read(i,'optout')
+              if(i<3)await pause(15800)
+            }
+            console.log('DIRECT_TRANSITIONS',passes,'OF',3)
+            if(passes!==3)process.exitCode=1
+          }
+          main().catch(()=>{process.exitCode=1})
+          JS
