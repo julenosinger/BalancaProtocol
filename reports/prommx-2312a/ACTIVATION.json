@@ -1,0 +1,475 @@
+{
+  "phase": "2.3.12A",
+  "status": "ROLLED_BACK",
+  "chain": 99901,
+  "source": "41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde",
+  "applicationSHA256": {
+    "candidate.mjs": "d4224f236752babf1ee7b3baac0f6c33037289936450d0d86fb41156cee53000",
+    "index.js": "aafd084c5e62bebd8cb5651ef8d66aeceff38773909fef121b3ad4d8fddb7567"
+  },
+  "checks": {
+    "node": 1473,
+    "foundry": 179,
+    "fuzz": 3072,
+    "invariantCalls": 6144,
+    "focused": [
+      47,
+      26
+    ]
+  },
+  "jobIds": {
+    "regression": 52381074393,
+    "compile": 52382746436,
+    "activity": 52384799057,
+    "compatibility": 52383742948,
+    "probe": 52385865361,
+    "browser": 52386409941,
+    "comparison": 52389362610,
+    "readiness": 52384210503
+  },
+  "published": {
+    "windows": [
+      {
+        "all": {
+          "total": 120,
+          "ok": 97,
+          "failed": 23,
+          "p50": 1,
+          "p95": 6688
+        },
+        "first": {
+          "total": 24,
+          "ok": 17,
+          "failed": 7,
+          "p50": 5656,
+          "p95": 7261
+        },
+        "reused": {
+          "total": 84,
+          "ok": 79,
+          "failed": 5,
+          "p50": 1,
+          "p95": 2
+        },
+        "balances": {
+          "total": 24,
+          "ok": 24,
+          "failed": 0,
+          "p50": 186,
+          "p95": 203
+        },
+        "feeReads": 68,
+        "feeErrors": 34,
+        "errors": 0,
+        "activeOffers": 34,
+        "feePairsByFrequency": {
+          "365802500000000/40596": 15,
+          "365875660500000/40604": 8,
+          "365839080250000/40600": 7,
+          "366241463000000/40644": 2,
+          "366058561750000/40624": 2
+        },
+        "replies": {
+          "200": 34,
+          "409": 34
+        }
+      },
+      {
+        "all": {
+          "total": 120,
+          "ok": 89,
+          "failed": 31,
+          "p50": 1,
+          "p95": 7041
+        },
+        "first": {
+          "total": 24,
+          "ok": 17,
+          "failed": 7,
+          "p50": 6780,
+          "p95": 7921
+        },
+        "reused": {
+          "total": 80,
+          "ok": 72,
+          "failed": 8,
+          "p50": 1,
+          "p95": 2
+        },
+        "balances": {
+          "total": 24,
+          "ok": 24,
+          "failed": 0,
+          "p50": 187,
+          "p95": 200
+        },
+        "feeReads": 75,
+        "feeErrors": 42,
+        "errors": 0,
+        "activeOffers": 33,
+        "feePairsByFrequency": {
+          "366131722250000/40632": 2,
+          "365802500000000/40596": 17,
+          "366021981500000/40620": 1,
+          "365912240750000/40608": 2,
+          "365839080250000/40600": 4,
+          "365948821000000/40612": 2,
+          "365875660500000/40604": 2,
+          "366058561750000/40624": 2,
+          "366314623500000/40652": 1
+        },
+        "replies": {
+          "200": 33,
+          "409": 42
+        }
+      }
+    ],
+    "firstP95Ms": 7261,
+    "reuseP95Ms": 2,
+    "ok": 186,
+    "total": 240,
+    "availability": 0.775,
+    "priorPreview": {
+      "ok": 224,
+      "total": 240
+    },
+    "target": 0.99,
+    "feeReads": 143,
+    "http409": 76,
+    "probe": [
+      [
+        "QUOTE 0 STANDARD 684608283000000/53900 624608283000000/498570111000000 1707 11785 false",
+        "UNAVAILABLE 1 409 BUSY 1847 capacity upstream",
+        "UNAVAILABLE 2 409 BUSY 2525 capacity upstream",
+        "QUOTE 3 2312A 365802500000000/40596 341853500000000/375504000000000 1318 5235 true",
+        "UNAVAILABLE 4 409 BUSY 2403 capacity upstream",
+        "QUOTE 5 STANDARD 684608283000000/53900 624608283000000/498570111000000 234 6007 false",
+        "VALID 3 OF 6 REDUCED 1 OF 4"
+      ],
+      [
+        "QUOTE 0 STANDARD 684608283000000/53900 624608283000000/498570111000000 1438 11720 false",
+        "QUOTE 1 2312A 365839080250000/40600 341887685350000/375541550400000 1206 6213 true",
+        "UNAVAILABLE 2 409 BUSY 2624 capacity upstream",
+        "QUOTE 3 2312A 365802500000000/40596 341853500000000/375504000000000 1194 5460 true",
+        "UNAVAILABLE 4 409 BUSY 2227 capacity upstream",
+        "QUOTE 5 STANDARD 684608283000000/53900 624608283000000/498570111000000 343 6316 false",
+        "VALID 4 OF 6 REDUCED 2 OF 4"
+      ]
+    ],
+    "adapter": [
+      {
+        "name": "owner-sell",
+        "status": "OK",
+        "reviewMs": 381,
+        "requestsToRejectingAdapter": 1,
+        "blocked": 0,
+        "jsErrors": 0,
+        "rpcErrors": 0,
+        "feeStatuses": [
+          409,
+          200,
+          200
+        ]
+      },
+      {
+        "name": "sell",
+        "status": "OK",
+        "reviewMs": 834,
+        "requestsToRejectingAdapter": 1,
+        "blocked": 0,
+        "jsErrors": 0,
+        "rpcErrors": 0,
+        "feeStatuses": [
+          409,
+          200,
+          200
+        ]
+      },
+      {
+        "name": "buy",
+        "status": "OK",
+        "reviewMs": 836,
+        "requestsToRejectingAdapter": 1,
+        "blocked": 0,
+        "jsErrors": 0,
+        "rpcErrors": 0,
+        "feeStatuses": [
+          409,
+          200,
+          200
+        ]
+      },
+      {
+        "name": "history",
+        "status": "TIMEOUT",
+        "reviewMs": 0,
+        "requestsToRejectingAdapter": 0,
+        "blocked": 0,
+        "jsErrors": 0,
+        "rpcErrors": 0,
+        "feeStatuses": [
+          409,
+          409,
+          409,
+          409
+        ]
+      },
+      {
+        "name": "approval",
+        "status": "OK",
+        "reviewMs": 858,
+        "requestsToRejectingAdapter": 1,
+        "blocked": 0,
+        "jsErrors": 0,
+        "rpcErrors": 0,
+        "feeStatuses": [
+          200,
+          200
+        ]
+      }
+    ],
+    "comparison": [
+      {
+        "which": "2312",
+        "name": "owner-sell",
+        "passed": true,
+        "stage": "review",
+        "review": "intent",
+        "walletCalls": 1,
+        "feeStatuses": [
+          200
+        ]
+      },
+      {
+        "which": "2312",
+        "name": "sell",
+        "passed": true,
+        "stage": "review",
+        "review": "approve",
+        "walletCalls": 1,
+        "feeStatuses": [
+          200
+        ]
+      },
+      {
+        "which": "2312",
+        "name": "buy",
+        "passed": true,
+        "stage": "review",
+        "review": "approve",
+        "walletCalls": 1,
+        "feeStatuses": [
+          200,
+          409,
+          409,
+          409,
+          200
+        ]
+      },
+      {
+        "which": "2312",
+        "name": "history",
+        "passed": false,
+        "stage": "quote",
+        "review": "none",
+        "walletCalls": 0,
+        "feeStatuses": [
+          200,
+          200,
+          200,
+          409,
+          409
+        ]
+      },
+      {
+        "which": "2312",
+        "name": "approval",
+        "passed": true,
+        "stage": "review",
+        "review": "approve",
+        "walletCalls": 1,
+        "feeStatuses": [
+          409,
+          200
+        ]
+      },
+      {
+        "which": "2312a",
+        "name": "owner-sell",
+        "passed": true,
+        "stage": "review",
+        "review": "intent",
+        "walletCalls": 1,
+        "feeStatuses": [
+          409,
+          200,
+          200
+        ]
+      },
+      {
+        "which": "2312a",
+        "name": "sell",
+        "passed": false,
+        "stage": "quote",
+        "review": "none",
+        "walletCalls": 0,
+        "feeStatuses": [
+          409,
+          409,
+          409,
+          409
+        ]
+      },
+      {
+        "which": "2312a",
+        "name": "buy",
+        "passed": false,
+        "stage": "quote",
+        "review": "none",
+        "walletCalls": 0,
+        "feeStatuses": [
+          409,
+          409,
+          200,
+          409
+        ]
+      },
+      {
+        "which": "2312a",
+        "name": "history",
+        "passed": true,
+        "stage": "review",
+        "review": "none",
+        "walletCalls": 0,
+        "feeStatuses": [
+          429,
+          409,
+          200
+        ]
+      },
+      {
+        "which": "2312a",
+        "name": "approval",
+        "passed": false,
+        "stage": "quote",
+        "review": "none",
+        "walletCalls": 0,
+        "feeStatuses": [
+          409,
+          409
+        ]
+      }
+    ],
+    "activity": [
+      [
+        "prommx-swap",
+        "200",
+        "true"
+      ],
+      [
+        "prommx-2310-preview",
+        "200",
+        "true"
+      ],
+      [
+        "prommx-2311-preview",
+        "200",
+        "true"
+      ],
+      [
+        "prommx-2311a-preview",
+        "200",
+        "true"
+      ],
+      [
+        "prommx-2311b-preview",
+        "200",
+        "true"
+      ],
+      [
+        "prommx-2311c-preview",
+        "200",
+        "true"
+      ],
+      [
+        "prommx-2312-preview",
+        "200",
+        "true"
+      ],
+      [
+        "prommx-2312a-preview",
+        "200",
+        "true"
+      ]
+    ],
+    "priorNote": "Different windows and times. No causal attribution by comparing rates alone."
+  },
+  "standard": {
+    "unit": [
+      "WHYPE18",
+      "USDC6"
+    ],
+    "fees": [
+      "684608283000000",
+      "53900"
+    ]
+  },
+  "protected": [
+    {
+      "name": "prommx-swap",
+      "readerSHA256": "566f039638b560b1402933ceabae21442bd729f8b36a0b9a178263737b1b15a1"
+    },
+    {
+      "name": "prommx-2310-preview",
+      "readerSHA256": "43f202bba63597e07bbed03661c1cd8e7ea0e19be1fa7ce7c7ca755016766f84"
+    },
+    {
+      "name": "prommx-2311-preview",
+      "readerSHA256": "eaab551d44bbbd81e14ebde12e73e1076a26e08b49b798c87e9f994f2101a6a7"
+    },
+    {
+      "name": "prommx-2311a-preview",
+      "readerSHA256": "965d2f9bc17893a891de6542164ea1b061bf44e7b4a02d41f34f33352dfed532"
+    },
+    {
+      "name": "prommx-2311b-preview",
+      "readerSHA256": "98f5bf3f7ea202c3817fc0bb55894a04d8f5e4063c78fb287299b03fbc8a675d"
+    },
+    {
+      "name": "prommx-2311c-preview",
+      "readerSHA256": "b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0"
+    },
+    {
+      "name": "prommx-2312-preview",
+      "readerSHA256": "867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb"
+    }
+  ],
+  "postcheck": {
+    "readerHashesMatched": 8,
+    "legacyPublicQuotes": 8,
+    "activityRoutes": 8,
+    "confirmedHistoricalReceiptsPerRoute": 3,
+    "skippedFinancialActions": true
+  },
+  "realSettlementsUnderTest": 0,
+  "financialValidation": "NOT_PROVEN",
+  "jobsDuring": {
+    "protectedCheck": 162038336828,
+    "activity": 162037879620,
+    "afterRecovery": 162058528240,
+    "activityAfterRecovery": 162058568029,
+    "offline": 162049711612
+  },
+  "publicProbeBeforeActivation": {
+    "first": {
+      "standard": 8,
+      "attempts": 8,
+      "redirectCheck": "4 historical 302 rejected by first harness"
+    },
+    "second": {
+      "standard": 2,
+      "attempts": 8,
+      "status409": 6
+    }
+  }
+}

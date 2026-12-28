@@ -1,0 +1,47 @@
+name: PROMMX 2312A public verification evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['reports/prommx-2312a/ACTIVATION.json', 'reports/prommx-2312a/ACTIVATION.md', '.github/workflows/evidence-public2312a.yml']
+permissions:
+  contents: read
+jobs:
+  public-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check denominators and public figures
+        run: |
+          set -euo pipefail
+          node <<'JS'
+          const a=require('node:assert/strict')
+          const e=require('./reports/prommx-2312a/ACTIVATION.json')
+          const p=e.published
+          const sum=fn=>p.windows.reduce((s,v)=>s+fn(v),0)
+          a.equal(sum(v=>v.all.total),p.total)
+          a.equal(sum(v=>v.all.ok),p.ok)
+          a.equal(sum(v=>v.all.failed),p.total-p.ok)
+          a.equal(sum(v=>v.feeReads),p.feeReads)
+          a.equal(sum(v=>v.replies[409]||0),p.http409)
+          a.equal(p.availability,p.ok/p.total)
+          a.equal(p.adapter.length,5)
+          a.equal(p.comparison.length,10)
+          a.equal(e.protected.length,7)
+          a(e.protected.every(x=>/^[a-f0-9]{64}$/.test(x.readerSHA256)))
+          a.equal(e.realSettlementsUnderTest,0)
+          console.log('Verified counts only. This does not certify financial settlement.')
+          JS
+          mkdir public-evidence
+          cp reports/prommx-2312a/ACTIVATION.json reports/prommx-2312a/ACTIVATION.md public-evidence/
+          cd public-evidence
+          sha256sum ACTIVATION.* > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2.3.12A-FINAL-EVIDENCES
+          path: public-evidence/
+          if-no-files-found: error
+          retention-days: 30
