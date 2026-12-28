@@ -1,0 +1,88 @@
+name: PROMMX 2312A published browser validation
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/browser-live2312a.yml']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 36
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare unchanged historical checks for the target origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund >> "$RUNNER_TEMP/install.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/prep.log" 2>&1
+          sed 's/prommx-2311b-preview/prommx-2312a-preview/g' automation/live2311/read2311b.cjs > automation/live2311/windowA.cjs
+          sed 's/prommx-2311c-preview/prommx-2312a-preview/g' automation/live2311/review2311c.browser.cjs > automation/live2311/reviewA.cjs
+          cat > "$RUNNER_TEMP/window.sh" <<'SH'
+          set -euo pipefail
+          rc=0
+          node automation/live2311/windowA.cjs --published > "$RUNNER_TEMP/window-$1.log" 2>&1 || rc=$?
+          mv read-metrics.json "$RUNNER_TEMP/results-$1.json"
+          node - "$RUNNER_TEMP/results-$1.json" "$1" <<'JS'
+          const {stats,fees,quotes}=require(process.argv[2])
+          const {all,first,reused,balances,feeReads,feeErrors,errors,activeOffers,feePairsByFrequency}=stats
+          const replies=fees.reduce((a,v)=>{a[v.status]=(a[v.status]||0)+1;return a},{})
+          const causes={}
+          for(const row of quotes.filter(x=>!x.ok)){
+            const key=['BUSY','STALE','EXPIRED','WAIT','UNAVAILABLE','THROTTLE','CHECKING','UPDATING','TIMEOUT','LOADING','NAVIGATION'].find(w=>String(row.reason).toUpperCase().includes(w))||'OTHER'
+            causes[key]=(causes[key]||0)+1
+          }
+          console.log('CAUSES',process.argv[3],JSON.stringify(causes))
+          console.log('WINDOW',process.argv[3],JSON.stringify({all,first,reused,balances,feeReads,feeErrors,errors,activeOffers,feePairsByFrequency,replies}))
+          if(all.total!==120||errors>0)process.exitCode=1
+          JS
+          exit "$rc"
+          SH
+      - name: First non-overlapping window of 120 browser attempts
+        run: bash "$RUNNER_TEMP/window.sh" 1
+      - name: Reject every wallet request locally and deny all intent writes
+        if: success() || failure()
+        env:
+          SOAK_BROWSER_SHA256: 1843ba5bb5e9f2cbc8df0c2546cff8d129b645acd2c8ff76e6d40b75e613e28f
+        run: |
+          sleep 20
+          rc=0
+          node automation/live2311/reviewA.cjs > "$RUNNER_TEMP/review.log" 2>&1 || rc=$?
+          node <<'JS'
+          const rows=require('./review-c/attempts.json')
+          for(const row of rows){
+            const classify=text=>['QUOTE_STALE','THROTTLED','QUOTE_BUSY','GAS_REVIEW','EXPIRED','PRICE_CHANGED','STALE_BLOCK','UNAVAILABLE','NO_PRIOR_TRADER','GAS_PRICE','TIMEOUT','INSUFFICIENT','NO WALLET CALL','EXCEEDED','ASSERTION'].find(x=>text.toUpperCase().includes(x))||'OTHER'
+            const note=(row.message||[]).join(' ').toUpperCase()
+            const warning=['STALE','THROTTLED','UNAVAILABLE','CHANGED','EXPIRED','BALANCE','EXCEED','REVIEW','TIMEOUT','CHECKING'].find(k=>note.includes(k))
+            const reason=row.ok?'OK':classify([row.failure,...row.message||[]].join(' '))
+            console.log('ADAPTER',row.name,reason,warning||'-',row.ms||0,row.wallet.length,row.blocked.length,row.errors.length,row.rpcErrors.length,row.fees.map(x=>x[0]).join(','))
+          }
+          if(rows.length!==5||!rows.every(x=>x.ok))process.exitCode=1
+          JS
+          exit "$rc"
+      - name: Second non-overlapping window of 120 browser attempts
+        if: success() || failure()
+        run: |
+          sleep 25
+          bash "$RUNNER_TEMP/window.sh" 2
+      - name: Count every attempt in the published availability target
+        if: success() || failure()
+        run: |
+          node <<'JS'
+          const rows=[1,2].flatMap(k=>require(process.env.RUNNER_TEMP+'/results-'+k+'.json').quotes)
+          const ok=rows.filter(x=>x.ok).length
+          const first=rows.filter(x=>x.ok&&x.k===0).map(x=>x.ms).sort((a,b)=>a-b)
+          const reused=rows.filter(x=>x.ok&&x.reused).map(x=>x.ms).sort((a,b)=>a-b)
+          const p95=a=>a[Math.ceil(.95*a.length)-1]
+          console.log('COMBINED',ok,'OF',rows.length,'FIRST_P95',p95(first),'REUSED_P95',p95(reused))
+          if(rows.length!==240||ok/rows.length<.99)process.exitCode=1
+          JS
