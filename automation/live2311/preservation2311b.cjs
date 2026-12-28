@@ -29,15 +29,23 @@ async function chain(chainId,urls,entries){
  assert.equal(heads[0].hash,heads[1].hash)
  assert.equal(Number(heads[0].number),height)
  const baseline=after.preDeploymentHeaders[chainId],oldTag=E.toQuantity(baseline.height)
- assert(height>baseline.height,'FINALITY_BEHIND_SNAPSHOT')
+ // Finality and fresh inclusion are different observations. Verify code at BOTH anchors.
+ const liveHeights=await Promise.all(urls.map(async u=>Number(BigInt((await block(u,'latest')).number))))
+ const includedHeight=Math.min(...liveHeights),includedTag=E.toQuantity(includedHeight)
+ assert(includedHeight>baseline.height&&includedHeight>=height,'CANONICAL_HEAD_BEHIND_SNAPSHOT')
+ const includedHeaders=await Promise.all(urls.map(u=>block(u,includedTag)))
+ assert.equal(includedHeaders[0].hash,includedHeaders[1].hash)
+ assert(includedHeaders.every(x=>Number(BigInt(x.number))===includedHeight),'HEAD_HEIGHT')
  const oldHeads=await Promise.all(urls.map(u=>block(u,oldTag)))
  assert(oldHeads.every(h=>h.hash===baseline.hash),'PREVIEW_ANCHOR')
- const row={chainId,urls,height,hash:heads[0].hash,baseline,contracts:[]}
+ const row={chainId,urls,height,hash:heads[0].hash,baseline,contracts:[],includedHeight,includedHash:includedHeaders[0].hash,baselineFinalized:height>=baseline.height}
  out.chains.push(row)
  for(const [name,address,expected] of entries){
   const codes=await Promise.all(urls.map(u=>read(u,'eth_getCode',[address,tag])))
   assert(codes.every(x=>/^0x(?:[a-f0-9]{2})+$/i.test(x)),'EMPTY_CODE '+name)
   const hashes=codes.map(x=>E.keccak256(x))
+  const included=await Promise.all(urls.map(async u=>E.keccak256(await read(u,'eth_getCode',[address,includedTag]))))
+  assert(included.every(h=>h===expected),'INCLUDED_DRIFT '+name)
   const bytes=Buffer.from(codes[0].slice(2),'hex')
   // Also ask the independent archival sources for historical bytes at the recorded pre-deployment height.
   // Keep a distinct record when a provider does not serve historical state. Never substitute current state.
@@ -48,12 +56,12 @@ async function chain(chainId,urls,entries){
     return {keccak:E.keccak256(code),sha256:sha(Buffer.from(code.slice(2),'hex'))}
    }catch(e){return {unavailable:e.message.slice(0,72)}}
   }))
-  row.contracts.push({name,address,expected,previous,hashes,sha256:sha(bytes),length:bytes.length})
+  row.contracts.push({name,address,expected,previous,hashes,included,sha256:sha(bytes),length:bytes.length})
   assert(previous.every(r=>r.unavailable||r.keccak===expected&&r.sha256===sha(bytes)),'ARCHIVE_DRIFT '+name)
   save()
   assert(hashes.every(h=>h===expected),'CONTRACT_DRIFT '+name)
   console.log('PROTECTED_CODE',chainId,height,name,address,expected,sha(bytes))
-  await pause(200)
+  await pause(450)
  }
  if(chainId===99801){
   const h=history.history[5]
@@ -71,7 +79,12 @@ async function chain(chainId,urls,entries){
   }
   console.log('TESTNET_STEP6',JSON.stringify(row.step6))
  }
- for(const u of urls)assert.equal((await block(u,tag)).hash,row.hash)
+ for(const u of urls){
+  assert.equal((await block(u,tag)).hash,row.hash)
+  assert.equal((await block(u,includedTag)).hash,row.includedHash)
+  assert.equal((await block(u,oldTag)).hash,baseline.hash)
+ }
+ console.log('BLOCKS2311B',chainId,baseline.height,row.height,includedHeight,row.baselineFinalized)
 }
 async function apps(){
  const docs=['239-integration/mainnet.json','2310/evidence.json','2311/readback.json','2311b/BEFORE.json']
@@ -91,9 +104,17 @@ async function apps(){
   const url='https://'+name+'.julenosinger.workers.dev'
   for(const path of ['/','/vault/forge-reader.js']){
    const start=performance.now()
-   const r=await fetch(url+path,{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(12000)})
+   const get=path=>fetch(url+path,{method:'GET',redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(12000)})
+   let r=await get(path)
+   const initialStatus=r.status
+   if(path==='/'&&names.includes(name)&&r.status===302){
+    const dest=new URL(r.headers.get('location'),url)
+    assert.equal(dest.href,url+'/?v5=99901#mainnet/overview')
+    await r.body?.cancel()
+    r=await get('/?v5=99901')
+   }
    const body=Buffer.from(await r.arrayBuffer())
-   const rec={name,path,status:r.status,bytes:body.length,sha256:sha(body),durationMs:Math.ceil(performance.now()-start)}
+   const rec={name,path,initialStatus,status:r.status,bytes:body.length,sha256:sha(body),durationMs:Math.ceil(performance.now()-start)}
    out.availability.push(rec)
    console.log('AVAILABILITY',JSON.stringify(rec))
    assert.equal(r.status,200)

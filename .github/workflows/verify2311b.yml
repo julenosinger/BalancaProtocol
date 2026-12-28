@@ -160,7 +160,7 @@ jobs:
       - name: Read canonical journal again
         if: success() || failure()
         run: node automation/live2311/final-ledger.cjs
-      - name: Validate public availability and independent finalized contract bytecode
+      - name: Verify each app and the historical, included and finalized contract code
         if: success() || failure()
         run: node automation/live2311/preservation2311b.cjs | tee "$RUNNER_TEMP/isolation.log"
       - name: Preserve source, results and exact unsigned interfaces

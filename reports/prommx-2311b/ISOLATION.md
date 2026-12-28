@@ -28,3 +28,11 @@ Arquivo ECONOMICS.json compara a remuneração lida nas ofertas com a política 
 ## Recuperação
 
 Se for necessário interromper a demonstração, parar apenas o novo endereço B. Para voltar à primeira B, a referência é firstPublication no ISOLATION.json, vinculada ao commit ab11586b25bb54767b343e7b55debcf26125ad8e. Antes de repetir qualquer pedido, conferir o hash, o nonce e o estado de autorização de tokens na origem de envio. Nunca trocar os ambientes, copiar signatários ou reprocessar operações de resultado incerto. A política de gas do executor permanece sem autorização de mudança. Uma eventual ativação exigirá nova decisão sobre o código privado verificado, orçamento, fila e plano de reversão descrito em docs/base/EXECUTOR.md.
+
+## Ajustes da verificação após a primeira rodada
+
+No commit 2e9ed297, a primeira consulta de disponibilidade recusou o redirecionamento das raízes protegidas. A leitura dos quatro módulos anteriores confirmou o redirecionamento HTTP 302 para /?v5=99901#mainnet/overview na mesma origem. O teste agora confere o destino completo e constrói um único GET para a rota fixa. A raiz da B deve responder diretamente. Nenhum destino arbitrário é aceito.
+
+Na Mainnet o bloco finalizado 32.524.732 ainda antecedia a captura 32.527.337. A verificação anterior pressupunha que a finalidade avançaria durante o ensaio. A verificação atual compara o código em três pontos distintos, no cabeçalho histórico, no bloco finalizado comum e em um bloco incluído após a captura. Confere a canonicidade de cada referência ao terminar. O código incluído não tem classificação de finalizado. Os dois provedores devem concordar com todos os hashes esperados nos blocos finalizado e incluído.
+
+A primeira B teve 111 de 120 cotações completas, p95 inicial de 1.736 ms, reutilização em 2 ms e saldos em 432 ms. Foram 13 falhas em 42 leituras de tarifa, 10 por limitação, duas por indisponibilidade e uma por expiração. No ensaio separado, 36 de 36 chegaram a Ready, sendo 31 em até 8 segundos. Em 108.045 quadros durante 1.800.222 ms, foram registradas 115 interrupções, 104 recuperações dentro das janelas, 0 retrações e 0 perdas de valor ou de detalhes. O relatório preserva cada tentativa e as interrupções sem recuperação dentro da própria janela. A comparação entre as duas rodadas não isola diferenças de carga, horário ou disponibilidade do executor.
