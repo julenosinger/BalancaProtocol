@@ -1,0 +1,86 @@
+name: PROMMX 2312A renewal wallet check
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/review-renew2312a.yml']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 131bd463c46b5265918a6a9b76d10e20ace81274
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Exercise the next renewal in the five historical scenarios
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund >> "$RUNNER_TEMP/install.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/prep.log" 2>&1
+          cat > "$RUNNER_TEMP/review.sh" <<'SH'
+          set -euo pipefail
+          target="$1"
+          export SOAK_BROWSER_SHA256="$2"
+          sed "s/prommx-2311c-preview/prommx-$target-preview/g" automation/live2311/review2311c.browser.cjs > automation/live2311/review-path.cjs
+          node <<'JS'
+          const fs=require('node:fs')
+          const file='automation/live2311/review-path.cjs'
+          const original=fs.readFileSync(file,'utf8')
+          const src=original.replace('row.fees.push(',`
+                row.frameInfo??=[]
+                row.frameInfo.push({ms:Date.now(),left:v.until-Date.now(),origin:v.frame?.at,policy:v.policy==='2312A',code:v.error})
+                row.fees.push(`).replace('  const start=Date.now()', '  const start=Date.now(); row.start=start')
+            .replace('   const before=await fields()', '   const before=await fields();row.prompt=Date.now()')
+            .replace('const requests=[].concat(r.request().postDataJSON()),results=[].concat(await r.json().catch(()=>null))',`
+              const requests=[].concat(r.request().postDataJSON()),results=[].concat(await r.json().catch(()=>null))
+              for(const q of requests)if(q.method==='eth_getBlockByNumber'){
+                const block=results.find(z=>z?.id===q.id)?.result
+                if(block?.timestamp){row.headers??=[];row.headers.push([Date.now(),Number(block.timestamp)*1000])}
+              }`)
+          const key='  const start=Date.now(); row.start=start'
+          if(src.split(key).length!==2)throw Error('HARNESS')
+          const waitForRenewal=`
+            if(!history){
+              const initial=row.frameInfo?.filter(x=>x.origin&&x.policy).at(-1)
+              a(initial,'No original versioned quote')
+              const until=Date.now()+30000
+              while(Date.now()<until&&!row.frameInfo.some(x=>x.policy&&x.origin>initial.origin))await page.waitForTimeout(50)
+              a(row.frameInfo.some(x=>x.policy&&x.origin>initial.origin),'No new frame within 30s')
+              await page.waitForFunction(()=>document.querySelector('#liveQuoteStatus')?.dataset.quote==='Ready'&&!document.querySelector('#deskReview').disabled,null,{timeout:2500})
+              a.equal(await page.locator('#deskAmount').inputValue(),amount)
+              a.equal(await page.evaluate(()=>window.rejected.length),0)
+              row.renewed=true
+            }
+          `
+          fs.writeFileSync(file,src.replace(key,waitForRenewal+key))
+          JS
+          code=0
+          node automation/live2311/review-path.cjs > "$RUNNER_TEMP/$target.log" 2>&1 || code=$?
+          mv review-c "$RUNNER_TEMP/$target"
+          node - "$RUNNER_TEMP/$target/attempts.json" "$target" <<'JS'
+          const rows=require(process.argv[2])
+          const modes=['STALE_BLOCK','QUOTE_STALE','THROTTLED','STALE','UNAVAILABLE','BUSY','EXPIRED','BALANCE','ALLOWANCE','GAS_REVIEW','GAS_PRICE','NO ORIGINAL VERSIONED QUOTE','NO NEW FRAME','NO WALLET CALL','CHANGED','TIMEOUT','EXCEEDED','OBSOLETE','NETWORK','NO_PRIOR_TRADER','COVERAGE','INSUFFICIENT','DEPTH','CHECKING','NOT READY','RETRY','ESTIMATE','ABORT','NOT VISIBLE','CAPACITY','NONCE']
+          for(const x of rows){
+            const notes=[...x.message||[],x.failure||''].join(' ').toUpperCase()
+            const flags=modes.filter(m=>notes.includes(m))
+            const f=x.frameInfo?.filter(a=>a.origin&&a.ms<=(x.start||Infinity)).at(-1)
+            const header=x.headers?.filter(z=>z[0]>(x.start||0)-2000&&z[0]<(x.prompt||Infinity)).at(-1)
+            const blockGap=header&&f?header[1]-Math.floor(f.origin/1000)*1000:null
+            const left=f&&x.start?f.left+f.ms-x.start:null
+            const summary={ok:x.ok===true,renewed:!!x.renewed,policy:f?.policy,review:x.review?(/approval/i.test(x.review)?'approve':'intent'):'none',left,blockGap,ms:x.ms,stage:x.start?'review':'quote',wallet:x.wallet.length,blocked:x.blocked.length,errors:x.errors.length,rpcErrors:x.rpcErrors.length,requests:x.fees.map(r=>r[0]),flags}
+            console.log('PATH',process.argv[3],x.name,JSON.stringify(summary))
+          }
+          if(rows.length!==5||!rows.every(x=>x.ok))process.exitCode=1
+          JS
+          exit "$code"
+          SH
+      - name: Review the first automatically renewed quote and refuse wallet requests locally
+        run: bash "$RUNNER_TEMP/review.sh" 2312a 1843ba5bb5e9f2cbc8df0c2546cff8d129b645acd2c8ff76e6d40b75e613e28f
