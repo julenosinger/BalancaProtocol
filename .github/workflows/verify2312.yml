@@ -1,4 +1,4 @@
-name: PROMMX 2312 prepublication inherited regression and UI comparison
+name: PROMMX 2312 inherited regression and UI comparison
 on:
   push:
     branches: [feature/prommx-2.3.12-economic-efficiency]
@@ -158,10 +158,10 @@ jobs:
           jq -c '.results[]|{chain,simulations}' "$RUNNER_TEMP/creation-read.json"
       - name: Two live gas estimates of an unsigned WHYPE approval
         if: success() || failure()
-        run: node automation/live2311/approval-reads2311b.cjs
+        run: node automation/live2311/approval-reads2311b.cjs | tee "$RUNNER_TEMP/approval.log"
       - name: Read canonical journal again
         if: success() || failure()
-        run: node automation/live2311/final-ledger.cjs
+        run: node automation/live2311/final-ledger.cjs | tee "$RUNNER_TEMP/inherited-ledger.log"
       - name: Verify apps and deployed bytecode with the two ledger RPCs on Mainnet
         if: success() || failure()
         run: |
@@ -177,9 +177,7 @@ jobs:
           mkdir "$RUNNER_TEMP/checkC" "$RUNNER_TEMP/check12"
           bash automation/live2311/build2311c.sh "$RUNNER_TEMP/checkC" check | tee "$RUNNER_TEMP/verifyC.log"
           bash automation/live2312/build2312.sh "$RUNNER_TEMP/check12" check | tee "$RUNNER_TEMP/verify12.log"
-          echo "502047256b89ab05ef1c8cf6bd46d0d9dbe28d006ce99288df38f471dd4e4da3  $RUNNER_TEMP/check12/candidate.mjs" | sha256sum -c
-          echo "bdbeba2406d3274d599d91f64fd0c5296003549bc819bbcaf016f27e8850b9cc  $RUNNER_TEMP/check12/index.mjs" | sha256sum -c
-          echo "ae97c17b097a2cc2d6167d679d38997cc84192e40443360715bcc06037d7abef  $RUNNER_TEMP/check12/reader.js" | sha256sum -c
+          node automation/live2312/identity.cjs "$RUNNER_TEMP/check12"
           node automation/live2312/stage.cjs --build "$RUNNER_TEMP/prepared.mjs"
           node --check "$RUNNER_TEMP/prepared.mjs"
       - name: Economic history and receipts, no secrets and no transactions
@@ -202,6 +200,8 @@ jobs:
             approval-reads.json
             cycles2311b/
   original-suite:
+    needs: verify
+    if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -275,3 +275,197 @@ jobs:
           path: ${{ runner.temp }}/legacy.log
           if-no-files-found: error
 
+
+  owner:
+    needs: [verify, original-suite]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SOAK_BROWSER_SHA256: 'ae97c17b097a2cc2d6167d679d38997cc84192e40443360715bcc06037d7abef'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/dist"
+          bash automation/live2312/build2312.sh "$RUNNER_TEMP/dist"
+          curl -fsS --max-time 15 https://prommx-2312-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          echo "$SOAK_BROWSER_SHA256  $RUNNER_TEMP/live.js" | sha256sum -c
+      - run: |
+          node automation/v5/derive.cjs
+          sed 's/prommx-2311c-preview/prommx-2312-preview/g' automation/live2311/review2311c.browser.cjs > automation/live2311/review12.browser.cjs
+          node automation/live2311/review12.browser.cjs
+      - name: Merge two unsigned drafts on real public frames
+        if: success() || failure()
+        run: node automation/live2312/drafts.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Owner-reads-2312
+          path: |
+            review-c/
+            draft-*.png
+            draft.json
+  measurement:
+    needs: owner
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 51
+    env:
+      SOAK_BROWSER_SHA256: 'ae97c17b097a2cc2d6167d679d38997cc84192e40443360715bcc06037d7abef'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/dist"
+          bash automation/live2312/build2312.sh "$RUNNER_TEMP/dist"
+          curl -fsS --max-time 15 https://prommx-2312-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          echo "$SOAK_BROWSER_SHA256  $RUNNER_TEMP/live.js" | sha256sum -c
+      - name: All 120 public price and balance observations
+        run: |
+          set -eo pipefail
+          sed -e 's/prommx-2311b-preview/prommx-2312-preview/g' -e "s/fees.push({i,status:r.status()/fees.push({i,attempts:r.headers()['x-quote-attempts'],class:r.headers()['x-quote-class'],retry:r.headers()['retry-after'],status:r.status()/" automation/live2311/read2311b.cjs > automation/live2311/sample-c.cjs
+          node automation/live2311/sample-c.cjs --published | tee sample.log
+      - name: Keep original 1800 seconds of published Chromium acceptance criteria
+        if: success() || failure()
+        run: |
+          set -eo pipefail
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          sed -e 's/prommx-2311b-preview/prommx-2312-preview/g' -e "s/const entry={...loc(),path:u.pathname,status:res.status()/const entry={...loc(),path:u.pathname,class:res.headers()['x-quote-class'],attempts:res.headers()['x-quote-attempts'],retry:res.headers()['retry-after'],status:res.status()/" automation/live2311/soak2311b.cjs > automation/live2311/observe-c.cjs
+          node automation/live2311/observe-c.cjs | tee observation.log
+          curl -fsS --max-time 15 https://prommx-2312-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/after.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/after.js"
+      - name: Recheck protected UI and runtimes after observation
+        if: success() || failure()
+        run: |
+          node automation/v5/derive.cjs
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          node automation/live2311/preservation2311b.cjs
+          node automation/live2311/compare2311c.cjs
+      - name: Confirm submitted user hash and Activity independently
+        if: success() || failure()
+        run: |
+          node automation/live2312/receipts.cjs
+          node automation/live2312/active.browser.cjs
+      - name: Finalized accounting after real-time observation
+        if: success() || failure()
+        run: |
+          node automation/live2312/ledger.cjs
+          node automation/live2312/economics.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Live-2312
+          path: |
+            owner-receipt.json
+            economics.json
+            final-ledger.json
+            owner-activity.json
+            owner-activity.png
+            preservation.json
+            observation.log
+            sample.log
+            read-metrics.json
+            soak2311b/
+          if-no-files-found: error
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [verify, original-suite, owner, measurement]
+    if: always() && !cancelled()
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence/final
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52308146962
+          artifact-ids: '18056125604'
+          path: evidence/baseline
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52311303881
+          artifact-ids: '18058020596'
+          path: evidence/traces
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52309612379
+          artifact-ids: '18058976412'
+          path: evidence/first-preview
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52309612379
+          artifact-ids: '18054843344'
+          path: evidence/first-review-failure
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52312501523
+          artifact-ids: '18056892585'
+          path: evidence/legacy-first
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52313929917
+          artifact-ids: '18056744841'
+          path: evidence/markets-diagnosis
+      - uses: actions/download-artifact@v4
+        if: success() || failure()
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52312072068
+          artifact-ids: '18055474677'
+          path: evidence/activity-diagnosis
+      - name: Record the commit, all outcomes and evidence digests
+        if: always()
+        env:
+          OUTCOMES: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p evidence/code
+          cp -r reports/prommx-2312 evidence/docs
+          cp -r automation/live2312 evidence/code/
+          cp worker/parallel2312.mjs vault/{draft2312,finalized2312}.cjs automation/v5/test/Permissionless2312.t.sol evidence/code/
+          git rev-parse HEAD > evidence/COMMIT.txt
+          printf '%s\n' "$OUTCOMES" > evidence/outcomes.json
+          node automation/live2312/report.cjs
+          cd evidence
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          sha256sum -c SHA256SUMS --quiet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PROMMX-2.3.12-FINAL-EVIDENCES
+          path: evidence/
+          if-no-files-found: error
