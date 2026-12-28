@@ -1,0 +1,90 @@
+name: PROMMX 2312A public settlement readiness
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/readiness2312a.yml']
+permissions:
+  contents: read
+jobs:
+  canonical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Reconcile public finalized history locally and check available reserve
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/prep.log" 2>&1
+          node automation/live2312/ledger.cjs > "$RUNNER_TEMP/ledger.log" 2>&1
+          node <<'JS'
+          const assert=require('node:assert/strict')
+          const E=require('./vault/node_modules/ethers')
+          const {predict}=require('./vault/intent239.cjs')
+          const c=require('./automation/live239/release.json')
+          const {table}=require('./automation/live2312a/policy.cjs')
+          const {reconcile}=require('./automation/live2311/ledger2311a.cjs')
+          const h=require('./final-ledger.json')
+          const rows=h.changes.filter(x=>x.confirmed)
+          const ledger=reconcile(rows,h.finalized.balance,h.finalized.balance.nonce)
+          assert(h.complete&&ledger.native>=1619940000000000n&&String(h.pending)===String(ledger.nonce))
+          const rates=table(ledger,rows,h.gasPrices.map(BigInt).reduce((a,b)=>a>b?a:b))
+          assert(rates.every((v,i)=>v.fee>0n&&v.fee<=BigInt(c.executorFeeCaps[i])))
+          console.log('RESERVE_OK',h.complete,'BUDGET_OK',rates.length===2)
+          const owner='0x01dE545e8Fea5EcAAb78eC2C09E6D98117f7687d',trader=predict(c.router,c.implementation,owner)
+          const word=a=>a.slice(2).toLowerCase().padStart(64,'0')
+          const providers=['https://rpc.elysium.kinetiq.xyz','https://elysium.drpc.org']
+          let next=1
+          async function read(url,method,params){
+            assert(['eth_getBlockByNumber','eth_chainId','eth_getCode','eth_call','eth_getBalance','eth_getTransactionCount'].includes(method))
+            const id=next++
+            const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},redirect:'error',body:JSON.stringify({jsonrpc:'2.0',id,method,params}),signal:AbortSignal.timeout(5500)})
+            if(!r.ok)throw Error('RPC_HTTP')
+            const obj=await r.json()
+            if(obj.id!==id||obj.error||obj.result==null)throw Error('RPC_READ')
+            return obj.result
+          }
+          const both=(method,params)=>Promise.all(providers.map(u=>read(u,method,params)))
+          async function paired(method,params){
+            const [a,b]=await both(method,params)
+            if(typeof a!=='string'||a!==b)throw Error('DISAGREEMENT')
+            return a
+          }
+          async function check(){
+            if(BigInt(await paired('eth_chainId',[]))!==99901n)throw Error('CHAIN')
+            const target=E.toQuantity(Math.min(...(await both('eth_getBlockByNumber',['latest',false])).map(b=>Number(b.number))))
+            async function anchor(){
+              const [a,b]=await both('eth_getBlockByNumber',[target,false])
+              if(a.number!==target||a.hash!==b.hash||b.number!==target||!E.isHexString(a.hash,32))throw Error('HEAD')
+              return a.hash
+            }
+            const prev=await anchor()
+            const contracts=[[c.router,c.codeHash],[c.implementation,c.implementationHash],...Object.keys(c.expected).map(k=>[c[k],c.expected[k]])]
+            for(const [address,hash]of contracts){
+              const code=await paired('eth_getCode',[address,target])
+              if(E.keccak256(code)!==hash)throw Error('BYTECODE')
+              await new Promise(r=>setTimeout(r,350))
+            }
+            const clone=await paired('eth_getCode',[trader,target])
+            if(clone.toLowerCase()!=='0x363d3d373d3d3d363d73'+c.implementation.slice(2).toLowerCase()+'5af43d82803e903d91602b57fd5bf3')throw Error('ADAPTER')
+            async function uint(to,data){
+              const r=await paired('eth_call',[{to,data},target])
+              if(!E.isHexString(r,32))throw Error('ABI')
+              return BigInt(r)
+            }
+            const n=await uint(c.router,'0x7ecebe00'+word(owner))
+            if(n<7n)throw Error('INTENT_NONCE')
+            for(const to of c.tokens)await uint(to,'0xdd62ed3e'+word(owner)+word(trader))
+            for(const tag of [target,'pending'])if(BigInt(await paired('eth_getTransactionCount',[c.executor,tag]))!==ledger.nonce)throw Error('EXECUTOR_NONCE')
+            if(BigInt(await paired('eth_getBalance',[c.executor,target]))!==ledger.native||prev!==await anchor())throw Error('RECHECK')
+            console.log('CANONICAL',target,'BYTECODES',contracts.length,'ADAPTER_OK','NONCES_OK','ALLOWANCES_READ',c.tokens.length)
+          }
+          check().catch(e=>{console.log('CHECK_FAILED',/^[A-Z_]+$/.test(e.message)?e.message:'OTHER');process.exitCode=1})
+          JS
