@@ -1,0 +1,76 @@
+name: 2312A protected source and mainnet baseline
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/baseline2312a.yml']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5d0680e66b720050d108b5c5944077eb38282f5b
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Rebuild protected projects at their exact revisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "5d0680e66b720050d108b5c5944077eb38282f5b"
+          mkdir -p "$RUNNER_TEMP/rel"/{c,v,evidence}
+          out="$RUNNER_TEMP/rel"
+          git worktree add --detach "$out/legacy" 054fb31c5dccbf916affcf85501d2ee1282f676a
+          (
+            cd "$out/legacy"
+            npm ci --prefix vault --no-audit --no-fund
+            bash automation/live2311/build2311c.sh "$out/c"
+          )
+          npm ci --prefix vault --no-audit --no-fund
+          bash automation/live2312/build2312.sh "$out/v"
+          node automation/live2312/identity.cjs "$out/v"
+          git diff --exit-code 20ca619e61deb42e7f4c9404c7aa7417436f2094 HEAD -- automation worker vault monitor.js
+          git diff --stat 054fb31c5dccbf916affcf85501d2ee1282f676a HEAD > "$out/evidence/changes.txt"
+          git diff --exit-code 054fb31c5dccbf916affcf85501d2ee1282f676a HEAD -- automation/live2311/2311c.patch automation/live2311/build2311c.sh vault/rpc2311c.cjs worker/parallel2311c.mjs
+          cd "$out"
+          echo 'ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11  c/candidate.mjs' | sha256sum -c
+          echo '462e4f63a4723826b9ce31afd34db5cef70b0e1555b67dc8cbf945d52ce1a176  c/index.mjs' | sha256sum -c
+          echo '867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb  v/reader.js' | sha256sum -c
+          for pair in 'c prommx-2311c-preview' 'v prommx-2312-preview'; do
+            read -r dir host <<< "$pair"
+            curl -fsS --max-time 15 "https://$host.julenosinger.workers.dev/vault/forge-reader.js" > "$dir/live.js"
+            cmp "$dir/live.js" "$dir/reader.js"
+            curl -fsS --max-time 15 "https://$host.julenosinger.workers.dev/" > "$dir/index.html"
+          done
+          sha256sum {v,c}/{live.js,reader.js,index.mjs,index.html,candidate.mjs} | tee evidence/assets.txt
+      - name: Read canonical nonces and approval before any operation
+        shell: bash
+        run: |
+          node automation/v5/derive.cjs
+          node reports/prommx-2312/tools/incident.cjs
+          node automation/live2312/ledger.cjs
+          node automation/live2312/receipts.cjs
+          node automation/live2312/economics.cjs
+      - name: Verify both chains and protected HTTP assets
+        if: success() || failure()
+        shell: bash
+        run: |
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          node automation/live2311/preservation2311b.cjs
+          node automation/live2311/compare2311c.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Original-2312A
+          path: |
+            ${{ runner.temp }}/rel/evidence/
+            incident.json
+            owner-receipt.json
+            final-ledger.json
+            economics.json
+            preservation.json
