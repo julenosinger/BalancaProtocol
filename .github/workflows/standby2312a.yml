@@ -2,7 +2,7 @@ name: 2312A staged shared changes only
 on:
   push:
     branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
-    paths: ['.github/workflows/standby2312a.yml','automation/live2312a/policy.cjs','automation/live2312a/reliability.cjs','automation/live2312a/stage.cjs']
+    paths: ['.github/workflows/standby2312a.yml','automation/live2312a/policy.cjs','automation/live2312a/reliability.cjs','automation/live2312a/stage.cjs','automation/live2312a/service.test.cjs']
 permissions:
   contents: read
   actions: read

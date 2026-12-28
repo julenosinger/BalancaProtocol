@@ -13,30 +13,41 @@ const key='PROMMX_2312A_SINGLE_LANE_1'
 const active=env=>env.AUTHORIZED_2312A===key
 function sample(rows,buy){
  // The legacy relay rounds estimate * 115 / 100 up. Check the inverse.
- // Ignore first-use outliers after three finalized recurring samples.
+ // The submitted limit is not consumption. Map the raw estimate to paid
+ // units using the highest observed utilization in each direction.
  const group=rows.filter(x=>x.kind==='settle'&&x.confirmed===true&&x.buy===buy)
    .sort((a,b)=>a.block-b.block||a.nonce-b.nonce).slice(-3)
  check(group.length===3&&new Set(group.map(x=>x.hash)).size===3,'HISTORY')
- const units=group.map(x=>{
+ const rowsUsed=group.map(x=>{
   const gas=BigInt(x.gas),limit=BigInt(x.limit),estimated=limit*100n/115n
   check(gas>0n&&gas<=limit&&limit<=settleCaps.capUnits&&
    ceil(estimated*115n,100n)===limit,'HISTORY_LIMITS')
-  return max(gas,estimated)
- }).reduce(max)
- check(ceil(units*115n,100n)<=settleCaps.capUnits,'GAS_UNITS')
- return units
+  return {gas,estimated}
+ })
+ const peak=rowsUsed.map(x=>x.estimated).reduce(max)
+ const used=rowsUsed.map(x=>x.gas).reduce(max)
+ const utilization=rowsUsed.map(x=>ceil(x.gas*1000000n,x.estimated))
+ const high=utilization.reduce(max),low=utilization.reduce((x,y)=>x<y?x:y)
+ // Above a 1 percentage point spread fall back to the full estimate.
+ // The 1% switch is a provisional, conservative policy parameter.
+ const ratio=high-low>10000n?max(high,1000000n):high
+ const normalized=n=>ceil(BigInt(n)*BigInt(ratio),1000000n)
+ check(ceil(peak*115n,100n)<=settleCaps.capUnits,'GAS_UNITS')
+ return {peak,used,ratio,normalized}
 }
 function rate(ledger,rows,buy,price,ceiling=cap,g=null){
  check(typeof buy==='boolean'&&price>0n&&price<=settleCaps.capPrice,'GAS_PRICE')
- let units=sample(rows,buy)
+ const history=sample(rows,buy)
+ let raw=history.peak,units=max(history.used,history.normalized(raw))
  if(g){
   const n=BigInt(g.estimate),limit=BigInt(g.limit),p=BigInt(g.price),m=BigInt(g.maxFee)
   check(g.chain===c.chain&&!g.legacy&&n>0n&&p>0n&&p<=m&&m<=settleCaps.capPrice&&
    p<=price&&limit===ceil(n*115n,100n)&&limit<=settleCaps.capUnits&&
    m*limit===ceiling&&BigInt(g.ceiling)===ceiling&&n*p===BigInt(g.projected),'GAS_CAP')
-  units=n
+  raw=n
+  units=history.normalized(n)
  }
- const expected=g?BigInt(g.projected):BigInt(units)*BigInt(price)
+ const expected=BigInt(units)*BigInt(price)
  const {stress}=coverage(ledger,buy,expected,ceiling)
  let conversion=0n
  if(!buy){
@@ -49,7 +60,8 @@ function rate(ledger,rows,buy,price,ceiling=cap,g=null){
  const fee=max(normal,stress)
  check(fee<=BigInt(c.executorFeeCaps[+buy]),'FEE_CAP')
  if(buy&&ledger.usdc+fee>=batch)check(ledger.slots[1].cost+ceiling<=net,'BATCH_DEFICIT')
- return {units,price,expected,conversion,stress,fee,ceiling}
+ return {units,price,expected,conversion,stress,fee,ceiling,
+  estimate:raw,rawProjection:g?BigInt(g.projected):BigInt(raw)*BigInt(price),utilizationPpm:history.ratio}
 }
 function table(ledger,rows,price){
  return [false,true].map(side=>rate(ledger,rows,side,price))

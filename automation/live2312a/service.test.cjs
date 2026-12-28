@@ -48,7 +48,12 @@ test('pre-signature metering separates projection from authorized ceiling',()=>{
  const price=501050000n,n=670013n,l=(n*115n+99n)/100n,ceiling=l*price
  const g={estimate:n,price,limit:l,maxFee:price,ceiling,projected:n*price,chain:99901,legacy:false}
  const r=rate(ledger,f.records,false,price,ceiling,g)
- a.equal(r.expected,n*price);a.notEqual(r.expected,ceiling)
+ a.equal(r.rawProjection,n*price);a.notEqual(r.expected,ceiling)
+ a.equal(r.expected,((n*r.utilizationPpm+999999n)/1000000n)*price)
+ a(r.expected<r.rawProjection)
+ const outliers=f.records.map(x=>x.nonce===11?{...x,gas:'860000'}:x)
+ a(rate(ledger,outliers,false,price).utilizationPpm>=1000000n)
+ a.throws(()=>rate(ledger,f.records,false,price,cap+1n),/GAS_CAP/)
  for(const change of [{chain:99801},{projected:ceiling},{limit:l+1n},{maxFee:price+1n}])
   a.throws(()=>rate(ledger,f.records,false,price,ceiling,{...g,...change}),/GAS_CAP/)
 })
@@ -109,7 +114,7 @@ test('canonical queue admission binds current offer, owner, market, digest and e
    balances:async()=>({gas:ledger.native,amounts:[[ledger.whype],[ledger.usdc]],nonce:ledger.nonce,pending:ledger.nonce})}})
  const q=await views.offer(offer)
  a.equal(q.policy,'2312A');a.equal(q.until,offer.until)
- const i={owner,trader,receiver:owner,market:c.amm,tokenIn:c.tokens[0],tokenOut:c.tokens[1],buy:false,size:'1',maxIn:'1000000000000000',minOut:'1',maxPoolFee:'1',
+ const i={owner,trader,receiver:owner,market:c.amm,tokenIn:c.tokens[0],tokenOut:c.tokens[1],buy:false,size:String(1000000000000000n-BigInt(q.executorFees[0])),maxIn:'1000000000000000',minOut:'1',maxPoolFee:'1',
  executorFee:q.executorFees[0],nonce:'7',marketNonce:'3',validAfter:String(Math.floor(now/1000)),expires:String(Math.floor(now/1000)+300)}
  await a.rejects(views.admit({...i,nonce:'0'}),/FEE_POLICY/)
  await a.rejects(views.admit({...i,nonce:'6'}),/NONCE_CHANGED/)
