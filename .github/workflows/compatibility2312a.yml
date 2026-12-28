@@ -1,0 +1,39 @@
+name: PROMMX 2312A published compatibility reads
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/compatibility2312a.yml']
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify protected apps with spaced public GET requests only
+        run: |
+          node <<'JS'
+          const ids=["prommx-swap","prommx-2310-preview","prommx-2311-preview","prommx-2311a-preview","prommx-2311b-preview","prommx-2311c-preview","prommx-2312-preview","prommx-2312a-preview"]
+          const wait=n=>new Promise(r=>setTimeout(r,n))
+          const get=(id,url,standard)=>fetch('https://'+id+'.julenosinger.workers.dev'+url,{redirect:'error',signal:AbortSignal.timeout(8000),headers:standard?{'X-Standard-Price':'1'}:{}})
+          async function main(){
+            let ok=0,valid=0,offer=null
+            for(const id of ids){
+              const page=await get(id,'/').catch(()=>null)
+              const asset=await get(id,'/vault/forge-reader.js').catch(()=>null)
+              const html=await page?.text()||'',src=await asset?.text()||''
+              const up=page?.ok&&asset?.ok&&html.length>1000&&src.length>10000
+              if(up)ok++
+              const r=await get(id,'/intent/fees',true).catch(()=>null)
+              const body=await r?.json().catch(()=>null)
+              const fees=body?.executorFees
+              const live=r?.ok&&body?.chain===99901&&body?.router==='0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633'&&body.until>Date.now()&&body.policy!=='2312A'&&fees?.length===2&&fees.every((x,i)=>/^[1-9][0-9]*$/.test(x)&&BigInt(x)<=[800000000000000n,80000n][i])
+              if(live){valid++;offer=fees}
+              console.log('APP',id,!!up,page?.status,asset?.status,require('crypto').createHash('sha256').update(src).digest('hex'),r?.status,!!live)
+              await wait(3200)
+            }
+            console.log('STANDARDS',ok,valid,offer?.join('/'))
+            if(ok!==8||valid!==8)process.exitCode=1
+          }
+          main().catch(()=>{process.exitCode=1})
+          JS
