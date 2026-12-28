@@ -83,8 +83,36 @@ async function once(browser,name,width,buy,amount,history=false){
    row.review=await page.locator('#txReview').innerText()
    a.match(row.review,/Review swap intent|Review token approval/i)
    await page.locator('#txReview').screenshot({path:folder+'/'+name+'.png'})
-   await page.click('#txConfirm')
-   await page.waitForFunction(()=>window.rejected.length>0,null,{timeout:14000})
+   // Only in the rejecting adapter. A visible second approval review is
+   // not a wallet call. Never auto-confirm this branch in the application.
+   row.reviews=[]
+   const fields=()=>page.locator('#txReview dl dt').evaluateAll(items=>Object.fromEntries(items.map(dt=>[dt.textContent,dt.nextElementSibling.textContent])))
+   const before=await fields()
+   for(let step=0;step<3;step++){
+    if(step){
+     const dialog=await page.locator('#txReview').innerText()
+     const refreshed=await fields()
+     a.match(row.review,/Review token approval/i)
+     a.match(dialog,/Gas increased/)
+     a.deepEqual(await page.evaluate(()=>window.ethereum.request({method:'eth_accounts'})),[owner])
+     a.equal(refreshed['Previous gas cap'],before['Maximum approval gas cost'])
+     a(refreshed['Previous gas cap'])
+     for(const k of ['Network','Token','Spender · personal adapter','Approval','Current allowance']){
+      a(before[k]&&refreshed[k])
+      a.equal(refreshed[k],before[k])
+     }
+     row.reviews.push(dialog)
+     Object.assign(before,refreshed)
+    }
+    a.equal(await page.evaluate(()=>window.rejected.length),0)
+    await page.click('#txConfirm')
+    await page.waitForFunction(()=>window.rejected.length>0||
+     document.querySelector('#txReview[open] #txConfirm')?.offsetWidth>0||
+     document.querySelector('#txReview[open] #txCancel')?.innerText==='Close',null,{timeout:14000})
+    if(await page.evaluate(()=>window.rejected.length>0))break
+    a(await page.isVisible('#txReview[open] #txConfirm'),'No wallet call or refreshed review')
+   }
+   a.equal(await page.evaluate(()=>window.rejected.length),1)
    await page.waitForTimeout(700)
    if(name==='owner-sell'){
     await page.click('#txCancel')

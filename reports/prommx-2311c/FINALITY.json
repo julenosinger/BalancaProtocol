@@ -1,0 +1,68 @@
+{
+  "run": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52297900134/job/161737182373",
+  "head": {
+    "n": 32737366,
+    "anchor": "0x49ccc2c7df79caff4b348db232b949b6710b0abcd37ce88ffec64aae2b735c02",
+    "finalized": {
+      "number": 32736634,
+      "hash": "0x9a47858dc4ea8b8ba23b29f8953f8deab1275da9bd122098d56412928e643a33",
+      "balance": {
+        "whype": "684608283000000",
+        "usdc": "216160",
+        "native": "3364186858800000",
+        "nonce": "11"
+      }
+    },
+    "included": {
+      "whype": "684608283000000",
+      "usdc": "216160",
+      "native": "3364186858800000",
+      "nonce": "11"
+    },
+    "pending": 11
+  },
+  "settlements": [
+    {
+      "hash": "0x716141aed88b30f13a7112ec758cea8b33a2594d15e66709d5c5c2afcb49d89d",
+      "block": 32734738,
+      "blockHash": "0x60875886969123d4d7821662eb74893bf9e3e4f68a2f3b8a49dfb3579ea35297",
+      "nonce": 9,
+      "gas": "683706",
+      "price": "501000000",
+      "cost": "342536706000000",
+      "limit": "1008935",
+      "maxFee": "507000000",
+      "priority": "1000000",
+      "ceiling": "511530045000000",
+      "kind": "settle",
+      "buy": false,
+      "spent": "1000000000000000",
+      "received": "21501",
+      "poolFee": "22",
+      "fee": "684608283000000",
+      "confirmed": true,
+      "stage": "FINALIZED"
+    },
+    {
+      "hash": "0x5a3b519ad01c30b6bf785149abd23f9c0c52d21e00d5d5ef7e1ae8fee03b6d20",
+      "block": 32735691,
+      "blockHash": "0xd70541927791005fd91331178e2b7734a05bae5036d83040d43f4eccec2e803a",
+      "nonce": 10,
+      "gas": "676965",
+      "price": "501000000",
+      "cost": "339159465000000",
+      "limit": "999011",
+      "maxFee": "507000000",
+      "priority": "1000000",
+      "ceiling": "506498577000000",
+      "kind": "settle",
+      "buy": true,
+      "spent": "69413",
+      "received": "223541025782690",
+      "poolFee": "16",
+      "fee": "53900",
+      "confirmed": true,
+      "stage": "FINALIZED"
+    }
+  ]
+}
