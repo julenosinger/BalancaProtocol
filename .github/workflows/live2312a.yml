@@ -1,0 +1,147 @@
+name: PROMMX 2312A published browser and accounting
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/live2312a.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  owner:
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SOAK_BROWSER_SHA256: 'c2d752f7a20d62ba0cadb9cab7ea95765a7c207f9ad01494b9b8492146b56a4b'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/dist"
+          bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/dist"
+          curl -fsS --max-time 15 https://prommx-2312a-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          echo "$SOAK_BROWSER_SHA256  $RUNNER_TEMP/live.js" | sha256sum -c
+      - run: |
+          node automation/v5/derive.cjs
+          sed 's/prommx-2311c-preview/prommx-2312a-preview/g' automation/live2311/review2311c.browser.cjs > automation/live2311/review12.browser.cjs
+          node automation/live2311/review12.browser.cjs
+      - name: Merge two unsigned drafts on real public frames
+        if: success() || failure()
+        run: |
+          sed 's/prommx-2312-preview/prommx-2312a-preview/g' automation/live2312/drafts.browser.cjs > automation/live2312/draftA.cjs
+          node automation/live2312/draftA.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Owner-reads-2312
+          path: |
+            review-c/
+            draft-*.png
+            draft.json
+  measurement:
+    needs: owner
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 51
+    env:
+      SOAK_BROWSER_SHA256: 'c2d752f7a20d62ba0cadb9cab7ea95765a7c207f9ad01494b9b8492146b56a4b'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          mkdir "$RUNNER_TEMP/dist"
+          bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/dist"
+          curl -fsS --max-time 15 https://prommx-2312a-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/live.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          echo "$SOAK_BROWSER_SHA256  $RUNNER_TEMP/live.js" | sha256sum -c
+      - name: All 120 public price and balance observations
+        run: |
+          set -eo pipefail
+          sed -e 's/prommx-2311b-preview/prommx-2312a-preview/g' -e "s/fees.push({i,status:r.status()/fees.push({i,attempts:r.headers()['x-quote-attempts'],class:r.headers()['x-quote-class'],retry:r.headers()['retry-after'],status:r.status()/" automation/live2311/read2311b.cjs > automation/live2311/sample-c.cjs
+          node automation/live2311/sample-c.cjs --published | tee sample.log
+      - name: Keep original 1800 seconds of published Chromium acceptance criteria
+        if: success() || failure()
+        run: |
+          set -eo pipefail
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/live.js"
+          sed -e 's/prommx-2311b-preview/prommx-2312a-preview/g' -e "s/const entry={...loc(),path:u.pathname,status:res.status()/const entry={...loc(),path:u.pathname,class:res.headers()['x-quote-class'],attempts:res.headers()['x-quote-attempts'],retry:res.headers()['retry-after'],status:res.status()/" automation/live2311/soak2311b.cjs > automation/live2311/observe-c.cjs
+          node automation/live2311/observe-c.cjs | tee observation.log
+          curl -fsS --max-time 15 https://prommx-2312a-preview.julenosinger.workers.dev/vault/forge-reader.js -o "$RUNNER_TEMP/after.js"
+          cmp "$RUNNER_TEMP/dist/reader.js" "$RUNNER_TEMP/after.js"
+      - name: Second independent 120 observations after the soak
+        if: success() || failure()
+        run: |
+          set -eo pipefail
+          mv read-metrics.json first.json
+          node automation/live2311/sample-c.cjs --published | tee sample2.log
+      - name: Recheck protected UI and runtimes after observation
+        if: success() || failure()
+        run: |
+          node automation/v5/derive.cjs
+          PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          node automation/live2311/preservation2311b.cjs
+          node automation/live2311/compare2311c.cjs
+          for host in prommx-2312-preview prommx-2311c-preview; do
+            for file in / /vault/forge-reader.js; do
+              curl -fsS --max-time 15 "https://$host.julenosinger.workers.dev$file" > "$RUNNER_TEMP/http"
+              hash=$(sha256sum "$RUNNER_TEMP/http" | cut -d' ' -f1)
+              echo "$host $file $hash" | tee -a preserved.log
+              expect=dc09a5cf292e21252dd8a194b1ada7061b95100f10fd3bb0a973ea77a599af25
+              if [ "$file" != / ]; then
+                expect=867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb
+                if [ "$host" = prommx-2311c-preview ]; then expect=b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0; fi
+              fi
+              test "$expect" = "$hash"
+            done
+          done
+      - name: Confirm submitted user hash and Activity independently
+        if: success() || failure()
+        run: |
+          node automation/live2312/receipts.cjs
+          sed 's/prommx-2312-preview/prommx-2312a-preview/g' automation/live2312/active.browser.cjs > automation/live2312/activeA.cjs
+          node automation/live2312/activeA.cjs
+      - name: Confirm refusal, approved allowance and expiry using independent providers
+        if: success() || failure()
+        run: node reports/prommx-2312/tools/incident.cjs
+      - name: Finalized accounting after real-time observation
+        if: success() || failure()
+        run: |
+          node automation/live2312/ledger.cjs
+          node automation/live2312/economics.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Live-2312
+          path: |
+            owner-receipt.json
+            economics.json
+            final-ledger.json
+            incident.json
+            owner-activity.json
+            owner-activity.png
+            preservation.json
+            preserved.log
+            observation.log
+            first.json
+            sample2.log
+            sample.log
+            read-metrics.json
+            soak2311b/
+          if-no-files-found: error
+
+
