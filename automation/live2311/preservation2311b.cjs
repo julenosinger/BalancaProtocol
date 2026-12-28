@@ -15,7 +15,7 @@ async function read(url,method,params){
  const data=await fetch(url,{method:'POST',redirect:'error',signal:AbortSignal.timeout(9000),headers:{'Content-Type':'application/json'},
   body:JSON.stringify({method,params,id:1,jsonrpc:'2.0'})})
  const result=await data.json()
- if(!data.ok||result.id!==1||result.result==null||result.error)throw Error('READ '+method+' '+data.status+' '+(result.error?.code||''))
+ if(!data.ok||result.id!==1||result.result==null||result.error)throw Error('READ '+new URL(url).host+' '+method+' '+params.at(-1)+' '+data.status+' '+(result.error?.code||''))
  return result.result
 }
 async function chain(chainId,urls,entries){
@@ -61,7 +61,7 @@ async function chain(chainId,urls,entries){
   save()
   assert(hashes.every(h=>h===expected),'CONTRACT_DRIFT '+name)
   console.log('PROTECTED_CODE',chainId,height,name,address,expected,sha(bytes))
-  await pause(450)
+  await pause(650)
  }
  if(chainId===99801){
   const h=history.history[5]
@@ -134,7 +134,7 @@ async function run(){
  const pins=(c,hashes)=>['amm','proofs','mandate'].map(k=>[k,c[k],hashes[k]])
  for(const [name,verify] of [
   ['apps',apps],
-  ['mainnet',()=>chain(99901,live.rpc,[...pins(live,live.expected),...implementations(99901),['router',live.router,live.codeHash],
+  ['mainnet',()=>chain(99901,['https://rpc.elysium.kinetiq.xyz','https://elysium.drpc.org'],[...pins(live,live.expected),...implementations(99901),['router',live.router,live.codeHash],
    ['implementation',live.implementation,live.implementationHash],...live.tokens.map((a,i)=>[i?'USDC':'WHYPE',a,live.tokensHash[i]])])],
   ['testnet',()=>chain(99801,[test.rpc,'https://rpc-elysium-testnet.t.conduit.xyz'],[...pins(test,test.expectedRuntime),...implementations(99801)])]
  ]){
