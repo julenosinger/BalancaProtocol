@@ -90,3 +90,21 @@ test('429 establishes cooldown without immediate retry',async t=>{
  for(let i=0;i<2;i++)await a.rejects(request(url,q),/RPC_THROTTLED/)
  a.equal(n(),1)
 })
+
+test('responses detached from the selected block cannot authorize',async()=>{
+ await a.rejects(snapshot(ctx,true,async()=>{
+  const s=state();s.anchor='0x'+'ff'.repeat(32)
+  return s
+ }),/RPC_DIVERGENCE/)
+})
+test('no arbitration on a conflicting nonce, code or EVM exception',async()=>{
+ for(const err of ['RPC_NONCE','RPC_REVERT','RELEASE','RPC_DIVERGENCE']){
+  let reads=0
+  await a.rejects(snapshot(ctx,false,async p=>{
+   reads++
+   if(p.source===url)throw Object.assign(Error(err),{source:'PublicNode'})
+   return state()
+  }),new RegExp(err))
+  a.equal(reads,2)
+ }
+})

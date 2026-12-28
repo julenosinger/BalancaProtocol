@@ -187,6 +187,7 @@ function message(e,pt){
   return src+t('State changed or providers disagree. Review blocked. Check Activity.','Estado alterado ou provedores divergentes. Revisão bloqueada. Confira a Atividade.')
  if(/^RPC_|^GAS_RPC|^STALE_BLOCK/.test(e?.message)||['CALL_EXCEPTION','SERVER_ERROR','BAD_DATA'].includes(e?.code))
   return src+t('Review could not verify contract state. Check Activity before trying again.','A revisão não conseguiu verificar o contrato. Confira a Atividade antes de tentar novamente.')
+ if(e?.message==='MARKET_STALE')return t('Review paused. Refresh the market depth and check the order.','Revisão pausada. Atualize a profundidade de mercado e confira a ordem.')
  if(/^QUOTE_(THROTTLED|BUSY|UNAVAILABLE|STALE)$/.test(e?.message))
   return t('Waiting for fresh executor fees. Review again when ready.','Aguardando nova tarifa do executor. Revise novamente quando disponível.')
  return null

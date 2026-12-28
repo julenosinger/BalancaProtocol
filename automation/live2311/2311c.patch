@@ -71,7 +71,19 @@
    check(valid(),'ACCOUNT')
    return s
   }
-@@ -361,7 +347,7 @@
+@@ -346,7 +332,10 @@
+    [t('To AMM','Para o AMM')]:costs.tradedText,
+    [t('Estimated total debit','Débito total estimado')]:costs.totalText,
+    [t('Executor share of debit','Executor sobre o débito')]:costs.percentage,
+-   [t('Est. gas paid by executor','Gas estimado do executor')]:costs.gasText
++   [t('Est. gas paid by executor','Gas estimado do executor')]:costs.gasText,
++   ...(!quote.buy&&c.gasEstimateWei?.[0]!=null&&feeFor(c,false)>=c.gasEstimateWei[0]?{
++    [t('Included fee above gas estimate','Parcela da tarifa acima do gas estimado')]:label(feeFor(c,false)-c.gasEstimateWei[0],false)
++   }:{})
+   }:{}
+   const warn=costs?.warning?costs.warning+' ':''
+   for(let step=0;step<2&&s.allowance<quote.budget;step++){
+@@ -361,7 +350,7 @@
     }
     const i=terms(c,owner,quote,s),amount=s.allowance===0n?i.maxIn:'0'
     const tx={from:owner,to:i.tokenIn,data:erc.encodeFunctionData('approve',[s.trader,amount]),value:'0x0'}
@@ -80,7 +92,7 @@
     check(erc.decodeFunctionResult('approve',out)[0],'APPROVAL_SIMULATION')
     check(s.gas>=plan.cost,'GAS')
     tx.chainId=E.toQuantity(c.chain)
-@@ -373,7 +359,7 @@
+@@ -373,7 +362,7 @@
      maximum:t('Maximum approval gas cost','Gas máximo da aprovação'),
      notice:warn+t('This adapter is separate from the AMM. An approval is not a swap.','Este adaptador é separado do AMM. A aprovação não liquida o swap.')
     },async()=>{
@@ -89,7 +101,7 @@
      if(next.allowance>=quote.budget)return {...next,skip:true}
      check(next.allowance===s.allowance&&valid(),'ALLOWANCE_CHANGED')
      if(adaptive(ctx)){
-@@ -408,7 +394,7 @@
+@@ -408,7 +397,7 @@
     ui.close()
     s=await snapshot()
     if(row.stage==='APPROVAL_INCLUDED'){
@@ -98,17 +110,21 @@
      check(other.allowance===s.allowance&&s.block>=row.block&&other.block>=row.block&&blocks.every(b=>b?.hash===row.blockHash),'ALLOWANCE_CHANGED')
     }
     check(amount==='0'?s.allowance===0n:s.allowance>=quote.budget,'ALLOWANCE_CHANGED')
-@@ -440,7 +426,8 @@
+@@ -440,7 +429,12 @@
     data:payload,label:t('Sign intent','Assinar intenção')})
    if(!ok)return
    const intentAction=performance.now()
 -  const [,until]=await Promise.all([account(),ctx.recheck?.(i)])
-+  const [,until,freshState]=await Promise.all([account(),ctx.recheck?.(i),snapshot()])
++  // The dual RPC round trip can outlive the frame selected at the click.
++  // Validate the same economic limits against a current frame *after* it.
++  const freshState=await snapshot()
 +  RPC.matches(freshState,i)
++  const [,until]=await Promise.all([account(),ctx.recheck(i)])
++  check(Date.now()-freshState.timestamp*1000<15000,'STALE_BLOCK')
    if(ctx.phase)check(Date.now()+500<until,'QUOTE_STALE')
    check(valid(),'ACCOUNT')
    check(Date.now()+25000<Number(i.expires)*1000,'EXPIRED')
-@@ -452,7 +439,8 @@
+@@ -452,11 +446,14 @@
    const consent=performance.now()
    elapsed('intentWallet',prompt)
    const packet={intent:i,signature}
@@ -118,7 +134,13 @@
    check(verified===digest&&valid()&&Date.now()+20000<Number(i.expires)*1000,'EXPIRED')
    if(c.canonicalInclusion)check(Date.now()<c.feeExpiry,'FEE_EXPIRED')
    if(ctx.phase){
-@@ -466,7 +454,11 @@
+    const fresh=await ctx.recheck(i)
++   await account()
++   check(Date.now()-afterSignature.timestamp*1000<15000&&Date.now()<c.feeExpiry,'STALE_BLOCK')
+    check(valid()&&Date.now()+500<fresh&&Date.now()+20000<Number(i.expires)*1000,'QUOTE_STALE')
+   }
+   const row={uid:crypto.randomUUID(),...(dynamic&&c.gasEstimateWei?.[+i.buy]!=null?{gasProjection:String(c.gasEstimateWei[+i.buy])}:{}),startBlock:s.block,intent:i,consent:Date.now()-Math.round(performance.now()-consent),stage:'AUTHORIZED',at:Date.now(),id:digest}
+@@ -466,7 +463,11 @@
    catch{
     row.stage='DELIVERY_UNCERTAIN'
     save(row)
@@ -131,7 +153,7 @@
    }
    const result=await follow(row)
    if(result?.stage==='INCLUDED'){
-@@ -481,19 +473,19 @@
+@@ -481,19 +482,19 @@
   }finally{busy.delete(k)}
  }
  async function cancel(ctx,row,ui,pt=false){
@@ -158,7 +180,7 @@
   check(plan.cost<=balance,'GAS')
   const approved=await consentGas(ctx,tx,ui,t,args=>ui.ask(args),plan,{
    title:t('Cancel swap intent','Cancelar intenção de swap'),
-@@ -503,7 +495,7 @@
+@@ -503,7 +504,7 @@
    notice:t('The first included operation wins. Gas can be charged if the cancellation reverts. The token approval remains.',
     'A primeira operação incluída prevalece. Se o cancelamento reverter, pode haver cobrança de gas. A autorização do token permanece.')
   },async()=>{
@@ -243,7 +265,7 @@
   const prices=await pricing(c)
   if(!opts.valid())throw Error('ACCOUNT')
   const fee=BigInt(prices.executorFees[+opts.order.buy])
-@@ -243,8 +231,6 @@
+@@ -243,17 +231,19 @@
   const priced={...c,...prices}
   if(!prices.frame)throw Error('V5_FRAME')
   const ctx=connect(opts,priced)
@@ -251,8 +273,22 @@
 - warm=null
   if(stable)ctx.phase=phase
   if(parallel)ctx.recheck=async intent=>{
++  if(!opts.valid())throw Error('ACCOUNT')
++  if(opts.refreshDepth&&require('./depth237a.cjs').stale(opts.latest()))await opts.refreshDepth()
++  if(!opts.valid())throw Error('ACCOUNT')
    const active=await pricing(c),k=+intent.buy
-@@ -265,6 +251,7 @@
+   const pool=require('../automation/live239/execution-price.cjs').quote(active.frame,intent.buy,BigInt(intent.size))
+   if(stable){
+    const current=opts.latest?opts.latest():opts.view
+    const book=current&&require('./live-model.cjs').indicative(current,BigInt(intent.size),intent.buy)
+    if(!current?.atomic||current.chain!==c.chain||current.market?.address!==c.amm||current.market.paused!==false||
+-    current.market.fee!==10n||require('./depth237a.cjs').stale(current)||!book?.fee||
++    current.market.fee!==10n||require('./depth237a.cjs').stale(current)||!book?.fee)throw Error('MARKET_STALE')
++   if(
+     (!intent.buy&&(pool.value*10000n<book.value*9950n||pool.fee*10000n>book.fee*10050n+9999n))||
+     active.until<=Date.now()+500)throw Error('QUOTE_STALE')
+   }
+@@ -265,6 +255,7 @@
   ctx.metrics=history
   ctx.reviewStart=reviewStart
   try{
@@ -260,7 +296,7 @@
    phase('Reviewing')
    const run=()=>client.perform(ctx,client.estimate(priced,opts.order,opts.view),opts.ui,opts.pt)
    const result=await navigator.locks.request(ctx.k,{ifAvailable:true},l=>{
-@@ -273,7 +260,8 @@
+@@ -273,7 +264,8 @@
    })
    if(result){
     if(result.id)phase(({INCLUDED:'Included',FINALIZED:'Finalized',REVERTED:'Reverted',ATTEMPT_REVERTED:'Reverted',PENDING:'Submitted'})[result.stage]||'')
@@ -270,7 +306,7 @@
     if(document.getElementById('txReview').open)opts.ui.finish(message,result.stage!=='FINALIZED')
     opts.notify(message)
    }
-@@ -321,7 +309,7 @@
+@@ -321,7 +313,7 @@
    const scan=async()=>{
     const rows=await transport(profile,'/intent/activity/'+dest)
     if(!isCurrent()||!Array.isArray(rows))return
@@ -279,7 +315,7 @@
     try{
      for(const hint of rows.slice(-50).reverse()){
       if(!isCurrent()||!box.isConnected)return
-@@ -366,7 +354,7 @@
+@@ -366,7 +358,7 @@
   for(const x of local){
    if(x.intent?.owner!==owner||x.intent.market!==profile.amm)continue
    const line=document.createElement('div')
@@ -303,3 +339,14 @@
      if(!swap&&!prices)notice=msg
      put(target,msg);history()
      if(quote&&v5&&auto&&!job?.review&&/expired|unavailable|timeout|429|cooldown|throttled|busy/i.test(msg))retry(18000)
+--- a/vault/bundle-settlement239.cjs
++++ b/vault/bundle-settlement239.cjs
+@@ -37,7 +37,7 @@
+     ensure(view?.chain===c.chain&&view.atomic,t('Waiting for verified market data.','Aguardando dados verificados do mercado.'))
+     started=true
+     await require('./intent-route239.cjs').route({
+-     reviewStart,chain:c.chain,view,latest:()=>context().view,order:input(),owner:account,provider,valid,ui:TxReview,pt,
++     reviewStart,refreshDepth,chain:c.chain,view,latest:()=>context().view,order:input(),owner:account,provider,valid,ui:TxReview,pt,
+      notify:message=>put(target,message),refresh:async row=>{if(!valid())return;lastPoll=0;invalidate();if(row?.id)funds.reset();else funds.edited();await after();history()}
+     })
+     return

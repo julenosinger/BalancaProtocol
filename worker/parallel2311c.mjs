@@ -334,7 +334,7 @@ export default {
    {
     const f=await preferred(env,ctx)
     const ready=f.ok&&eligible(await f.json().catch(()=>null),Date.now())
-    return Response.json({phase:'2.3.11B',chains:[99901],execution:ready,approval:ready,relayer:ready,deployments:['0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633']},{headers})
+    return Response.json({phase:'2.3.11C',chains:[99901],execution:ready,approval:ready,relayer:ready,deployments:['0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633']},{headers})
    }
   if(u.pathname.startsWith('/api/')){
    if(!reads.has(u.pathname)||u.search.length>768)return new Response(null,{status:404})
@@ -358,7 +358,7 @@ export default {
   const asset=await app.fetch(req,{PROMMX_SCOPE:'PUBLIC_PROOFS_ONLY'},ctx)
   if(req.method!=='GET'||u.pathname!=='/vault/forge-reader.js')return asset
   const tagged=new Response(asset.body,asset)
-  tagged.headers.set('X-Prommx-Release','2311C.1')
+  tagged.headers.set('X-Prommx-Release','2311C.2')
   return tagged
  }
 }
