@@ -54,13 +54,17 @@ function control(source,emit=x=>console.log(JSON.stringify(x)),clock=Date.now){
  // Rolling starts limit above the normal verification burst. Never exceed the two
  // current connections. Short queue pressure is local BUSY, not upstream throttling.
  async function start(sleep){
-  guard()
-  starts=starts.filter(t=>t>clock()-1000)
-  if(starts.length>=12)await sleep(Math.max(1,starts[0]+1000-clock()))
-  guard()
-  starts=starts.filter(t=>t>clock()-1000)
-  if(starts.length>=12)throw Error('BUSY')
-  starts.push(clock())
+  const end=clock()+1000
+  for(let i=0;i<=2;i++){
+   guard()
+   const now=clock()
+   starts=starts.filter(t=>t>now-1000)
+   if(starts.length<12){starts.push(now);return}
+   const slot=starts[0]+1000
+   if(i===2||slot>end)break
+   await sleep(Math.max(1,slot-now))
+  }
+  throw Error('BUSY')
  }
  return {signal,run,guard,start,active}
 }

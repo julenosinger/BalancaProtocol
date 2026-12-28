@@ -1,0 +1,87 @@
+name: PROMMX 2312A approved RPC scheduling verification
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/scheduling2312a.yml']
+permissions:
+  contents: read
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 41f6a0ce62f779e7c51e04ea3de8d7fd2ac26cde
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test two simultaneous read slots offline in an ephemeral checkout only
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-fund --no-audit > "$RUNNER_TEMP/tools.log" 2>&1
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/derive.log" 2>&1
+          node <<'JS'
+          const {readFileSync,writeFileSync}=require('node:fs')
+          const path='./automation/live2312a/reliability.cjs'
+          const a=require('node:assert/strict')
+          const {build}=require('./automation/live2312a/stage.cjs')
+          const sha=txt=>require('node:crypto').createHash('sha256').update(txt).digest('hex')
+          const original=build()
+          a.equal(sha(original),'4b8b3698b08f03e390a1ef788c4e5dcec77d250316d0357fff18a864b0829f70')
+          const before=" async function start(sleep){\n  guard()\n  starts=starts.filter(t=>t>clock()-1000)\n  if(starts.length>=12)await sleep(Math.max(1,starts[0]+1000-clock()))\n  guard()\n  starts=starts.filter(t=>t>clock()-1000)\n  if(starts.length>=12)throw Error('BUSY')\n  starts.push(clock())\n }\n"
+          const after=" async function start(sleep){\n  const end=clock()+1000\n  for(let i=0;i<=2;i++){\n   guard()\n   const now=clock()\n   starts=starts.filter(t=>t>now-1000)\n   if(starts.length<12){starts.push(now);return}\n   const slot=starts[0]+1000\n   if(i===2||slot>end)break\n   await sleep(Math.max(1,slot-now))\n  }\n  throw Error('BUSY')\n }\n"
+          const src=readFileSync(path,'utf8')
+          a.equal(src.split(before).length,2)
+          const simulate=async function simulate(src,spacing=40,lag=0){
+          const m={exports:{}};m.exports=require(path)
+          let now=0;const pending=[],results=[],g=m.exports.control("KINETIQ",()=>{},()=>now)
+          for(let k=0;k<12;k++){await g.start(()=>{});results.push(now);now+=spacing}
+          const x=[0,1].map(()=>g.start(dt=>new Promise(r=>pending.push({then:now+dt,r}))).then(()=>{results.push(now);return 'ok'},e=>e.message))
+          for(let i=0;i<10&&pending.length;i++){
+           const t=Math.min(...pending.map(x=>x.then));now=t+lag;
+           for(let j=pending.length-1;j>=0;j--)if(pending[j].then<=now)pending.splice(j,1)[0].r()
+           await Promise.resolve();await Promise.resolve()
+          }
+          if(pending.length)throw Error("DID_NOT_DRAIN")
+          const outcome=await Promise.all(x)
+          const max=Math.max(...results.map(n=>results.filter(k=>k<=n&&k>n-1000).length))
+          return {outcome,max}
+          }
+          async function check(){
+            for(const [label,source]of [['released',src],['offline',src.replace(before,after)]]){
+              if(label==='offline')writeFileSync(path,source)
+              delete require.cache[require.resolve(path)]
+              let total=0,busy=0,peak=0
+              for(let spacing=0;spacing<=80;spacing+=2)for(let jitter=0;jitter<8;jitter++){
+                const q=await simulate(source,spacing,jitter)
+                total+=2
+                busy+=q.outcome.filter(x=>x==='BUSY').length
+                peak=Math.max(peak,q.max)
+              }
+              console.log('READ_WINDOW',label,total,busy,peak)
+              a(peak<=12)
+              if(label==='offline'){
+                a.equal(busy,0)
+                const bundle=build()
+                a.equal(sha(bundle),sha(build()))
+                a.equal(sha(bundle),'97a5ea4eceb680e25dbc3df4a056083674c73bcce200417eb74c2d9afb954e98')
+                let start=0,end=0
+                while(start<original.length&&bundle[start]===original[start])start++
+                while(end<original.length-start&&original.at(-end-1)===bundle.at(-end-1))end++
+                const replacement=bundle.slice(start,bundle.length-end)
+                a.equal(original.slice(0,start)+replacement+original.slice(original.length-end),bundle)
+                console.log('OFFLINE_HASH',sha(bundle))
+                console.log('DELTA_SIZE',start,end,replacement.length)
+                if(replacement.length<1800)console.log('PUBLIC_SCHEDULER',JSON.stringify(replacement))
+                else {
+                  const compressed=require('node:zlib').gzipSync(bundle).toString('base64')
+                  for(let i=0;i<compressed.length;i+=1400)console.log('PUBLIC_LIBRARY',i,compressed.slice(i,i+1400))
+                }
+              }
+            }
+          }
+          check().catch(()=>{process.exitCode=1})
+          JS
+          node --test automation/live2312a/*.test.cjs
