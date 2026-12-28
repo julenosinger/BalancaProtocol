@@ -1,0 +1,68 @@
+name: PROMMX 2312A first-use availability
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/first-use2312a.yml']
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 131bd463c46b5265918a6a9b76d10e20ace81274
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare unchanged historical checks for the target origin
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/install.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund >> "$RUNNER_TEMP/install.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/prep.log" 2>&1
+      - name: Observe the first-use price switch, no signature or intent
+        run: |
+          node <<'JS'
+          const fs=require('node:fs')
+          let src=fs.readFileSync('automation/live2311/review2311c.browser.cjs','utf8')
+          src=src.slice(0,src.indexOf('  const start=Date.now()')).replace('prommx-2311c-preview','prommx-2312a-preview')
+            .replace(/const owner='0x[a-fA-F0-9]{40}'/,"const owner=require('../../vault/node_modules/ethers').getAddress('0x0000000000000000000000000000000000001234')")
+            .replace("row.fees.push([r.status(),v.error||v.executorFees,r.headers()['x-quote-source']])",`
+              const standard=r.request().headers()['x-standard-price']==='1'
+              row.fees.push([standard,r.status(),r.ok()?v.policy==='2312A'?'2312A':'standard':/^[A-Z_]+$/.test(v.error)?v.error:'UNKNOWN'])
+              if(standard&&r.ok()&&!v.policy&&v.until>Date.now())row.returned=true
+            `)
+          if(!src.includes('row.returned=true')||!src.includes('000000001234')||!src.includes('route.abort()'))throw Error('SCOPE')
+          fs.writeFileSync('automation/live2311/first-use.cjs',src)
+          JS
+          cat >> automation/live2311/first-use.cjs <<'JS'
+            const start=Date.now()
+            row.ready=true
+            await page.click('#deskReview')
+            while(!row.returned&&Date.now()-start<30000)await page.waitForTimeout(100)
+            if(row.returned){
+              await page.waitForFunction(()=>document.querySelector('#liveQuoteStatus')?.dataset.quote==='Ready'&&!document.querySelector('#deskReview').disabled,null,{timeout:3500})
+              row.ms=Date.now()-start
+            }
+           }catch{row.timeout=true}
+           const wallet=await page.evaluate(()=>window.rejected?.length).catch(()=>-1)
+           await page.close()
+           console.log('FIRST_USE',JSON.stringify({name,ready:!!row.ready,returned:!!row.returned,ms:row.ms,fees:row.fees,errors:row.errors.length,blocked:row.blocked.length,wallet}))
+           if(!row.ms||row.errors.length||row.blocked.length||wallet!==0)process.exitCode=1
+          }
+          async function main(){
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome'})
+            try{
+              await once(browser,'sell',1440,false,'0.001')
+              await new Promise(r=>setTimeout(r,18000))
+              await once(browser,'buy',390,true,'0.09')
+            }finally{await browser.close()}
+          }
+          main().catch(()=>{process.exitCode=1})
+          JS
+          node automation/live2311/first-use.cjs
