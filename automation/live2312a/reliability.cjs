@@ -68,7 +68,7 @@ function proofFailure(b,response,emit=x=>console.log(JSON.stringify(x))){
  const safe=failure(b),detail=code(b?.error)
  const precise=detail&&/^RPC_(PUBLICNODE|KINETIQ)_(FINALITY|BLOCK|CHAIN|CODE|CALL)_THROTTLED$/.test(detail)
  const reason=b?.error==='BUSY'?'BUSY':precise?'RPC_THROTTLED':
-  response.status===429&&!detail?'SOURCE_UNAVAILABLE':safe.error
+  response.status===429&&(!detail||detail==='SERVICE_UNAVAILABLE')?'SOURCE_UNAVAILABLE':safe.error
  const retryAfterMs=Math.max(retry(response.headers.get('Retry-After')),Number.isSafeInteger(b?.retryAfterMs)?b.retryAfterMs:0)
  emit({event:'p2312a.proof',http:response.status,role:b?.role===safe.role?safe.role:null,
   stage:b?.stage===safe.stage?safe.stage:null,reason:detail||reason,retryAfterMs})

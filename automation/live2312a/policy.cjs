@@ -80,6 +80,11 @@ function validateOffer(grant,i,time){
  const bound=grant?.digest!=null
  if(!grant||grant.chain!==c.chain||grant.router!==c.router||grant.market!==c.amm||i.market!==c.amm||
   !Number.isSafeInteger(grant.until)||grant.until<=grant.at||grant.until>grant.at+12000||!/^0x[a-f0-9]{64}$/.test(grant.anchor))return false
+ // Authorization is constrained by the actual chain timestamp (whole seconds).
+ // Round down frame creation only to that second, never round up expiry.
+ const signed=Number(i.validAfter)*1000
+ if(!Number.isSafeInteger(signed)||!Number.isSafeInteger(grant.from)||grant.from>grant.at||
+    grant.until>grant.from+12000||signed<Math.floor(grant.from/1000)*1000||signed>=grant.until)return false
  if(bound){
   if(grant.digest!==require('../../vault/intent239.cjs').encode(c,i).digest||
    !Number.isSafeInteger(grant.accepted)||grant.accepted<grant.at||grant.accepted>=grant.until||grant.accepted>time)return false
@@ -105,7 +110,12 @@ function attach(deps){
   const item=one('SELECT packet FROM queue WHERE id=? AND '+pending,id)
   return item?JSON.parse(item.packet).policy2312a:null
  }
+ // A frame is immutable. Keep overlapping offers, drop only expired rows.
+ // Bind admission to the frame that covered the signed state timestamp.
  const entry=buy=>'2312a/offer/'+c.chain+'/'+c.router+'/'+Number(buy)
+ function validBook(buy,at){
+  return (get(entry(buy))||[]).filter(x=>x.until>at)
+ }
  async function snapshot(warm=false){
   check(rpcs.length===2&&rpcs[0]!==rpcs[1],'GAS_RPC')
   const swaps=deps.recent().map(x=>({...x})),extra={batch:deps.expenses('batch'),withdraw:deps.expenses('withdraw')}
@@ -147,15 +157,23 @@ function attach(deps){
   reserve()
   const at=time()
   Price.validate(legacy.frame,at)
-  check(legacy.chain===c.chain&&legacy.router===c.router&&legacy.until>at+1500,'OFFER_WINDOW')
+  check(legacy.chain===c.chain&&legacy.router===c.router&&legacy.until>at+1500&&legacy.until<=legacy.frame.until&&legacy.frame.at<=at,'OFFER_WINDOW')
   const executorFees=rates.map(v=>String(v.fee))
   check(executorFees.every((v,k)=>BigInt(v)<BigInt(legacy.executorFees[k])),'NO_SAVING')
-  rates.forEach((v,k)=>put(entry(!!k),{policy:key,side:!!k,fee:executorFees[k],at,until:legacy.until,chain:c.chain,router:c.router,market:c.amm,anchor:legacy.frame.hash,price:String(price),units:String(v.units)}))
-  return {...legacy,policy:"2312A",at,executorFees,units:rates.map(x=>String(x.units)),price:String(price)}
+  const books=rates.map((v,k)=>{
+   const list=validBook(!!k,at)
+   const row={policy:key,side:!!k,fee:executorFees[k],at,until:legacy.until,from:legacy.frame.at,chain:c.chain,router:c.router,
+    market:c.amm,anchor:legacy.frame.hash,price:String(price),units:String(v.units)}
+   check(list.length<24,'BUSY')
+   return [...list,row]
+  })
+  books.forEach((book,k)=>put(entry(!!k),book))
+  return {...legacy,policy:"2312A",at,executorFees,gasEstimateWei:rates.map(x=>String(x.expected)),units:rates.map(x=>String(x.units)),price:String(price)}
  }
  async function admit(i){
   reserve()
-  const grant=get(entry(i.buy))
+  const start=time()
+  const grant=validBook(i.buy,start).find(row=>validateOffer(row,i,start))
   check(validateOffer(grant,i,time()),'FEE_POLICY')
   const {ledger,rows,price,head}=await snapshot()
   check(i.trader===predict(c.router,c.implementation,i.owner),'TRADER')
@@ -171,7 +189,7 @@ function attach(deps){
   fence(ledger,i,price,cap,BigInt(grant.fee))
   reserve()
   const accepted=time()
-  check(validateOffer(grant,i,accepted)&&get(entry(i.buy))?.at===grant.at,'OFFER_WINDOW')
+  check(validateOffer(grant,i,accepted),'OFFER_WINDOW')
   return {...grant,accepted,digest:require('../../vault/intent239.cjs').encode(c,i).digest,nonce:String(ledger.nonce)}
  }
  async function protect(i,frame,g,balance,id){

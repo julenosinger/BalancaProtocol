@@ -78,7 +78,7 @@ test('concurrency shares only a matching pinned state and rebinds JSON RPC ids',
  a.equal(n,3);a.deepEqual(rows.flat().map(x=>x.id),[1,2,3,4])
 })
 test('proof busy, unknown 429 and precise quorum failure remain distinct',()=>{
- for(const [error,status,want] of [['BUSY',429,'BUSY'],['opaque',429,'SOURCE_UNAVAILABLE'],['RPC_KINETIQ_CALL_THROTTLED',409,'RPC_THROTTLED']]){
+ for(const [error,status,want] of [['BUSY',429,'BUSY'],['opaque',429,'SOURCE_UNAVAILABLE'],['SERVICE_UNAVAILABLE',429,'SOURCE_UNAVAILABLE'],['WRONG_CHAIN',429,'WRONG_CHAIN'],['RPC_KINETIQ_CALL_THROTTLED',409,'RPC_THROTTLED']]){
   const out=[],got=proofFailure({error,role:'reporter',stage:'gate',raw:'DO_NOT_LOG'},new Response(null,{status,headers:{'Retry-After':'5'}}),x=>out.push(x))
   a.equal(got.error,want);a.equal(got.retryAfterMs,5000)
   a(!JSON.stringify(out).includes('DO_NOT_LOG'))
@@ -118,7 +118,15 @@ test('canonical queue admission binds current offer, owner, market, digest and e
  executorFee:q.executorFees[0],nonce:'7',marketNonce:'3',validAfter:String(Math.floor(now/1000)),expires:String(Math.floor(now/1000)+300)}
  await a.rejects(views.admit({...i,nonce:'0'}),/FEE_POLICY/)
  await a.rejects(views.admit({...i,nonce:'6'}),/NONCE_CHANGED/)
- const grant=await views.admit(i)
+ const concurrent=views.admit(i)
+ now=at+2000
+ const q2=await views.offer({...offer,frame:{...offer.frame,at:now,hash:'0x'+'b'.repeat(64),until:now+8500},until:now+8500})
+ a.equal(q2.executorFees[0],q.executorFees[0])
+ a.equal(q.gasEstimateWei[0],String(BigInt(q.units[0])*BigInt(q.price)))
+ const grant=await concurrent
+ a.equal(grant.anchor,q.frame.hash)
+ a.equal(grant.until,q.until)
+ a.equal((await views.admit(i)).at,at)
  a.equal(grant.digest,encode(c,i).digest)
  now=q.until
  await a.rejects(views.admit(i),/FEE_POLICY/)
