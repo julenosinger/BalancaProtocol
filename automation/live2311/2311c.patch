@@ -54,15 +54,21 @@
   const {providers,c,owner,save,valid}=ctx,i=row.intent
   check(i.owner===owner&&(!row.id||encode(c,i).digest===row.id),'OWNER')
   const heights=await Promise.all(providers.map(async rpc=>{
-@@ -187,6 +172,7 @@
+@@ -187,9 +172,11 @@
   ]:[{address:i.tokenIn,topics:erc.encodeFilterTopics('Approval',[owner,i.trader])}]
   const scan=async rpc=>{
    const ref=await rpc.getBlock(stop)
+-  const rows=await Promise.all(filters.map(async filter=>(await rpc.getLogs({...filter,fromBlock:start,toBlock:stop}))
 +  check(ref?.number===stop&&hash(ref.hash)&&E.keccak256(await rpc.getCode(c.router,stop))===c.codeHash,'RELEASE')
-   const rows=await Promise.all(filters.map(async filter=>(await rpc.getLogs({...filter,fromBlock:start,toBlock:stop}))
++  const pages=await RPC.eventWindow(rpc,c,ref,start,filters)
++  const rows=pages.map(logs=>logs
     .filter(l=>!l.removed&&(row.id||erc.parseLog(l)?.args.value===BigInt(row.amount)))
-    .map(l=>l.transactionHash)))
-@@ -318,7 +304,7 @@
+-   .map(l=>l.transactionHash)))
++   .map(l=>l.transactionHash))
+   const nonce=row.id?String(await new E.Contract(c.router,iface,rpc).nonces(owner,{blockTag:stop})):null
+   check(ref.hash===(await rpc.getBlock(stop)).hash,'REORG')
+   return {anchor:ref.hash,time:ref.timestamp,nonce,rows}
+@@ -318,7 +305,7 @@
   }
   const snapshot=async(initial=false)=>{
    if(!providers?.length){await account();throw Error('RPC')}
@@ -71,7 +77,7 @@
    check(valid(),'ACCOUNT')
    return s
   }
-@@ -346,7 +332,10 @@
+@@ -346,7 +333,10 @@
     [t('To AMM','Para o AMM')]:costs.tradedText,
     [t('Estimated total debit','Débito total estimado')]:costs.totalText,
     [t('Executor share of debit','Executor sobre o débito')]:costs.percentage,
@@ -83,7 +89,7 @@
    }:{}
    const warn=costs?.warning?costs.warning+' ':''
    for(let step=0;step<2&&s.allowance<quote.budget;step++){
-@@ -361,7 +350,7 @@
+@@ -361,7 +351,7 @@
     }
     const i=terms(c,owner,quote,s),amount=s.allowance===0n?i.maxIn:'0'
     const tx={from:owner,to:i.tokenIn,data:erc.encodeFunctionData('approve',[s.trader,amount]),value:'0x0'}
@@ -92,7 +98,7 @@
     check(erc.decodeFunctionResult('approve',out)[0],'APPROVAL_SIMULATION')
     check(s.gas>=plan.cost,'GAS')
     tx.chainId=E.toQuantity(c.chain)
-@@ -373,7 +362,7 @@
+@@ -373,7 +363,7 @@
      maximum:t('Maximum approval gas cost','Gas máximo da aprovação'),
      notice:warn+t('This adapter is separate from the AMM. An approval is not a swap.','Este adaptador é separado do AMM. A aprovação não liquida o swap.')
     },async()=>{
@@ -101,7 +107,7 @@
      if(next.allowance>=quote.budget)return {...next,skip:true}
      check(next.allowance===s.allowance&&valid(),'ALLOWANCE_CHANGED')
      if(adaptive(ctx)){
-@@ -408,7 +397,7 @@
+@@ -408,7 +398,7 @@
     ui.close()
     s=await snapshot()
     if(row.stage==='APPROVAL_INCLUDED'){
@@ -110,7 +116,7 @@
      check(other.allowance===s.allowance&&s.block>=row.block&&other.block>=row.block&&blocks.every(b=>b?.hash===row.blockHash),'ALLOWANCE_CHANGED')
     }
     check(amount==='0'?s.allowance===0n:s.allowance>=quote.budget,'ALLOWANCE_CHANGED')
-@@ -440,7 +429,12 @@
+@@ -440,7 +430,12 @@
     data:payload,label:t('Sign intent','Assinar intenção')})
    if(!ok)return
    const intentAction=performance.now()
@@ -124,7 +130,7 @@
    if(ctx.phase)check(Date.now()+500<until,'QUOTE_STALE')
    check(valid(),'ACCOUNT')
    check(Date.now()+25000<Number(i.expires)*1000,'EXPIRED')
-@@ -452,11 +446,14 @@
+@@ -452,11 +447,14 @@
    const consent=performance.now()
    elapsed('intentWallet',prompt)
    const packet={intent:i,signature}
@@ -140,7 +146,7 @@
     check(valid()&&Date.now()+500<fresh&&Date.now()+20000<Number(i.expires)*1000,'QUOTE_STALE')
    }
    const row={uid:crypto.randomUUID(),...(dynamic&&c.gasEstimateWei?.[+i.buy]!=null?{gasProjection:String(c.gasEstimateWei[+i.buy])}:{}),startBlock:s.block,intent:i,consent:Date.now()-Math.round(performance.now()-consent),stage:'AUTHORIZED',at:Date.now(),id:digest}
-@@ -466,7 +463,11 @@
+@@ -466,7 +464,11 @@
    catch{
     row.stage='DELIVERY_UNCERTAIN'
     save(row)
@@ -153,7 +159,7 @@
    }
    const result=await follow(row)
    if(result?.stage==='INCLUDED'){
-@@ -481,19 +482,19 @@
+@@ -481,19 +483,19 @@
   }finally{busy.delete(k)}
  }
  async function cancel(ctx,row,ui,pt=false){
@@ -180,7 +186,7 @@
   check(plan.cost<=balance,'GAS')
   const approved=await consentGas(ctx,tx,ui,t,args=>ui.ask(args),plan,{
    title:t('Cancel swap intent','Cancelar intenção de swap'),
-@@ -503,7 +504,7 @@
+@@ -503,7 +505,7 @@
    notice:t('The first included operation wins. Gas can be charged if the cancellation reverts. The token approval remains.',
     'A primeira operação incluída prevalece. Se o cancelamento reverter, pode haver cobrança de gas. A autorização do token permanece.')
   },async()=>{

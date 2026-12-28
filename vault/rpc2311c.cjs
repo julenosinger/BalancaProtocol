@@ -175,6 +175,25 @@ async function cancelState(ctx,i){
  check(a===b,'RPC_DIVERGENCE')
  return a
 }
+// The archival state pair is not the log pair. dRPC accepts up to 100
+// blocks. For wider windows PublicNode serves indexed logs and headers,
+// while only Kinetiq and dRPC serve historical contract state.
+async function eventWindow(rpc,c,ref,start,filters){
+ check(Number.isSafeInteger(start)&&start>=0&&Number.isSafeInteger(ref.number)&&
+  ref.number>=start&&ref.number-start<1000&&filters.length>=1&&filters.length<=2,'RPC_RANGE')
+ const separate=rpc.source===ARCHIVE&&ref.number-start>=100
+ const reader=separate?new Reader(PUBLIC,c):rpc
+ try{
+  if(separate){
+   const [id,b]=await Promise.all([reader.send('eth_chainId',[]),reader.getBlock(ref.number)])
+   check(Number(id)===c.chain&&b?.hash===ref.hash,'RPC_DIVERGENCE')
+  }
+  const result=await Promise.all(filters.map(filter=>reader.getLogs({...filter,fromBlock:start,toBlock:ref.number})))
+  if(separate)check((await reader.getBlock(ref.number))?.hash===ref.hash,'RPC_REORG')
+  for(const entries of result)check(entries.every(l=>l.blockNumber>=start&&l.blockNumber<=ref.number&&!l.removed),'RPC_LOG')
+  return result
+ }finally{if(separate)reader.destroy()}
+}
 async function archive(ctx,row,scan){
  const providers=pair(ctx.c,true)
  try{return await scan({...ctx,providers},row)}
@@ -192,4 +211,4 @@ function message(e,pt){
   return t('Waiting for fresh executor fees. Review again when ready.','Aguardando nova tarifa do executor. Revise novamente quando disponível.')
  return null
 }
-module.exports={Reader,pair,snapshot,archive,anchor,cancelState,simulate,matches,message,request,classify}
+module.exports={eventWindow,Reader,pair,snapshot,archive,anchor,cancelState,simulate,matches,message,request,classify}

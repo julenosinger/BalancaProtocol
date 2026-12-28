@@ -27,7 +27,7 @@ ln -s "$root/vault/node_modules" "$out/vault/node_modules"
  grep -q 'https://elysium.drpc.org' "$1/candidate.mjs"
  sha256sum "$1/"{reader.js,index.mjs,candidate.mjs}
  if [[ "${2:-}" = check ]]; then
-  sed -e 's/prommx-2311b-preview/prommx-2311c-preview/g' -e 's/2311B\.2/2311C.2/g' automation/live2311/inspect2311b.cjs > automation/live2311/inspect-c.cjs
+  sed -e 's/prommx-2311b-preview/prommx-2311c-preview/g' -e 's/2311B\.2/2311C.3/g' automation/live2311/inspect2311b.cjs > automation/live2311/inspect-c.cjs
   node automation/live2311/inspect-c.cjs "$1/index.mjs"
   sed 's/prommx-2311b-preview/prommx-2311c-preview/g' automation/live2311/renewal2311b.browser.cjs > automation/live2311/cycles-c.cjs
   node automation/live2311/cycles-c.cjs "$1/candidate.mjs"

@@ -108,3 +108,21 @@ test('no arbitration on a conflicting nonce, code or EVM exception',async()=>{
   a.equal(reads,2)
  }
 })
+
+test('range endpoints are inclusive, with no skipped or duplicated log',async()=>{
+ const {eventWindow}=require('../../vault/rpc2311c.cjs')
+ const query={source:'https://elysium.drpc.org',getLogs:async({fromBlock,toBlock})=>{
+  a.equal(toBlock-fromBlock+1,100)
+  return [{blockNumber:fromBlock,removed:false},{blockNumber:toBlock,removed:false}]
+ }}
+ const out=await eventWindow(query,c,tip,24,[{}])
+ a.deepEqual(out[0].map(l=>l.blockNumber),[24,123])
+ await a.rejects(eventWindow(query,c,{...tip,number:1001},1,[{}]),/RPC_RANGE/)
+})
+test('removed or out of window logs block cursor advancement',async()=>{
+ const {eventWindow}=require('../../vault/rpc2311c.cjs')
+ for(const l of [{blockNumber:124},{blockNumber:22},{blockNumber:60,removed:true}]){
+  const query={source:c.rpc[1],getLogs:async()=>[l]}
+  await a.rejects(eventWindow(query,c,tip,24,[{}]),/RPC_LOG/)
+ }
+})

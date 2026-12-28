@@ -358,7 +358,7 @@ export default {
   const asset=await app.fetch(req,{PROMMX_SCOPE:'PUBLIC_PROOFS_ONLY'},ctx)
   if(req.method!=='GET'||u.pathname!=='/vault/forge-reader.js')return asset
   const tagged=new Response(asset.body,asset)
-  tagged.headers.set('X-Prommx-Release','2311C.2')
+  tagged.headers.set('X-Prommx-Release','2311C.3')
   return tagged
  }
 }
