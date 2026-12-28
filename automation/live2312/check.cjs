@@ -26,6 +26,31 @@ async function main(){
  cached=new Response('rate',{headers:{'X-Fee-Scope':'2312','X-Fee-Retry':'1'}})
  a.equal((await get(await run(3))).status,409)
  a.equal(calls,2)
+ // Read-only recovery is bounded, deduplicated and never applied to a veto.
+ cached=undefined
+ for(const [error,attempts,kind,after] of [
+   ['RPC_UNAVAILABLE',2,'transport'],['CANDLE_ROLLOVER',2,'candles'],
+   ['CONTEXT_UNAVAILABLE',2,'context'],['SOURCE_UNAVAILABLE',1,'source','7'],
+   ['NONCE_OR_FUNDS',1,'other'],['WRONG_CHAIN',1,'other'],['INVALID_SIGNATURE',1,'other']
+ ]){
+  const app=await run(error)
+  calls=0
+  env.EXECUTOR.fetch=async(u,opts)=>{
+   a.equal(opts.method,'GET')
+   a.equal(u,'https://private.invalid/intent/fees')
+   calls++
+   return Response.json({error,privateMarker:1},{status:409,headers:after?{'Retry-After':after}:{}})
+  }
+  const replies=await Promise.all(Array.from({length:8},()=>get(app)))
+  a.equal(calls,attempts)
+  a.equal(replies[0].headers.get('X-Quote-Class'),kind)
+  a.equal(Number(replies[0].headers.get('X-Quote-Attempts')),attempts)
+  if(after)a(Number(replies[0].headers.get('Retry-After'))>=Number(after))
+  for(const res of replies){
+   a([409,429].includes(res.status))
+   a.deepEqual(Object.keys(await res.json()),['error'])
+  }
+ }
  const seen=new Map()
  globalThis.fetch=async(url,opt)=>{
   const {id,method}=JSON.parse(opt.body)

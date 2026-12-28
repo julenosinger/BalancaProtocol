@@ -47,6 +47,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const jitter=()=>Math.floor(Math.random()*150)
 const transient=new Set(['STATE_CHANGED','STALE_READING','MARKET_CONTEXT_UNAVAILABLE',
  'MARKET_TIMEOUT','RPC_TIMEOUT','SOURCE_TIMEOUT','CANDLE_UNAVAILABLE','CANDLES_UNAVAILABLE'])
+// The lane normalizes several *read-only* source failures to 409.
+// Limit recovery to known sources. An unknown exception is never a reason to retry.
+const sourceFault=new Set(['RPC_UNAVAILABLE','CONTEXT_UNAVAILABLE','CANDLE_ROLLOVER',
+ 'STALE_CANDLES','STALE_BLOCK','HYPER_RPC_UNAVAILABLE','SOURCE_UNAVAILABLE'])
+function faultKind(reason){
+ if(reason==='RPC_THROTTLED')return 'rpc'
+ if(/THROTTLE|RATE_LIMIT/.test(reason))return 'rate'
+ if(/^(RPC_UNAVAILABLE|HYPER_RPC_UNAVAILABLE)$/.test(reason))return 'transport'
+ if(/^(CANDLE_ROLLOVER|STALE_CANDLES|CANDLES_UNAVAILABLE)$/.test(reason))return 'candles'
+ if(reason==='SOURCE_UNAVAILABLE')return 'source'
+ if(reason==='CONTEXT_UNAVAILABLE')return 'context'
+ if(/^(STALE_BLOCK|STALE_READING|STATE_CHANGED)$/.test(reason))return 'snapshot'
+ return 'other'
+}
 function expireSlot(){
  marketEpoch++
  samples.clear()
@@ -153,17 +167,18 @@ async function quote(env,ctx){
     const reason=String(body?.error||''),hint=retryHint(r)
     // Retry a single anonymous GET only on explicit, recoverable causes.
     // No automatic retry of a rate limit, uncertain fault or economic veto.
-    const retry=(r.status===409&&transient.has(reason))||
-     (r.status===503&&(reason==='SOURCE_UNAVAILABLE'||transient.has(reason)))
-    const delay=(r.status===409?175:500)+jitter()
+    const retry=(r.status===409||r.status===503)&&
+     (transient.has(reason)||(sourceFault.has(reason)&&failures===0&&
+       (reason!=='SOURCE_UNAVAILABLE'||r.status===503)))
+    const delay=(sourceFault.has(reason)?650:r.status===409?175:500)+jitter()
     if(attempts===1&&retry&&!hint&&deadline-now()>delay+900){
      await wait(delay)
      continue
     }
     const error=publicError(r.status,reason)
     const reply=rejectQuote([409,429,503].includes(r.status)?r.status:503,error,hint,attempts)
+    reply.headers.set('X-Quote-Class',faultKind(reason))
     if(error==='THROTTLED'||r.status===429){
-     reply.headers.set('X-Quote-Class',reason==='RPC_THROTTLED'?'rpc':'rate')
      ctx?.waitUntil?.(publishPause(cooled.until))
     }
     return reply
@@ -269,6 +284,12 @@ async function loadSample(path,item,env){
   return noSample(status,waitMs)
  }
  try{
+  // Dephase the pool's paired state reads from the first fee snapshot.
+  // Only a cold miss waits, and only while the concurrent fee read exists.
+  if(path==='/api/v5/pool'&&pendingUntil>now()){
+   await wait(Math.min(180,pendingUntil-now()))
+   if(samples.get(path)!==item||item.epoch!==marketEpoch)return noSample()
+  }
   const response=await env.PUBLIC_READ.fetch(new Request(base+path+'?network=mainnet',{
    method:'GET',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(14500)}))
   if(samples.get(path)!==item||now()>=item.lease)return noSample()
