@@ -1,0 +1,83 @@
+name: PROMMX 2312A historical UI and read-only browser validation
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/review-historical2312a.yml']
+permissions:
+  contents: read
+  actions: read
+env:
+  CHROME: /usr/bin/google-chrome
+jobs:
+  historical:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 308f26bfb14a618a2860ec9b5ab1070dbea36b11
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare the original suite at the release commit
+        id: prepare
+        run: |
+          test "$(git rev-parse HEAD)" = "308f26bfb14a618a2860ec9b5ab1070dbea36b11"
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17996460972
+          run-id: 52159857377
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/before
+      - name: Compare all 60 historical screenshots byte by byte
+        run: |
+          export PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901
+          PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node automation/test/ux231.cjs "$RUNNER_TEMP/checks239"
+          python3 - <<'PY'
+          import os, pathlib
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          a = {f.name:f.read_bytes() for f in (root/'before').rglob('*.png')}
+          b = {f.name:f.read_bytes() for f in (root/'checks239').rglob('*.png')}
+          diff = [f for f in a if a[f]!=b.get(f)]
+          print('VISUAL2310',len(a),len(b),'changed',diff)
+          assert len(a)==len(b)==60 and not diff
+          PY
+      - name: Run all nine original browser cases serially, including English and Portuguese
+        if: always() && steps.prepare.outcome == 'success' && !cancelled()
+        env:
+          PROMMX_PREVIEW: '1'
+        run: |
+          set -euo pipefail
+          public_check() {
+            local name="$1"
+            shift
+            if timeout 200 node "automation/test/$name.browser.cjs" "$@" > "$RUNNER_TEMP/$name.log" 2>&1; then
+              echo "PASS_239 $name"
+            else
+              echo "FAIL_239 $name"
+              grep -Eo 'RPC_THROTTLED|UNAVAILABLE|Unavailable|AssertionError|TimeoutError|THROTTLED|ECONNRESET|RPC_TIMEOUT|HTTP [45][0-9][0-9]|QUOTE_BUSY|RECEIPT_UNAVAILABLE|STALE' "$RUNNER_TEMP/$name.log" | sort | uniq -c || true
+              failed=1
+            fi
+          }
+          failed=0
+          # Allow the separate live fee window to finish before using public preview services.
+          sleep 105
+          public_check preview239
+          sleep 12
+          public_check margin-registered239 "$RUNNER_TEMP/registered"
+          public_check margin237 "$RUNNER_TEMP/margin"
+          public_check swap-cards
+          public_check balance238
+          sleep 12
+          public_check fee-proof --published
+          public_check ui-b
+          LANG_UI=pt public_check ui-b
+          sleep 25
+          public_check markets238
+          exit "$failed"
