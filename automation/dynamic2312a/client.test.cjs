@@ -156,3 +156,70 @@ test('independent path commits to the Info response separately from HyperEVM anc
  a.throws(()=>Signed.frame({...policy,chain:99801},p,stamp))
  a.throws(()=>Signed.frame(policy,{...p,candles:[rows.slice(1)]},stamp))
 })
+
+const cold=require('./startup.cjs')
+const money=require('../live2311/cost-policy.cjs')
+const coldCfg={chain:99901,pool,owner,market,mode:'SIGNED',startupPolicy:digest,firstNonce:9n,executor:'0x'+'44'.repeat(20)}
+function initial(){
+ return {...coldCfg,policyHash,reconciled:true,exclusive:true,pending:false,at:2000,native:money.cap+money.recycle+money.unwrap,
+  usdc:0n,whype:0n,approval:0n,output:0n,nonce:9n,pendingNonce:9n,receipts:[],
+  slots:[false,true].map(buy=>({buy,count:0,cost:0n,fees:0n}))}
+}
+function readers(){
+ const send=async(method,args)=>{
+  switch(method){
+   case 'eth_chainId':return ethers.toQuantity(99901)
+   case 'eth_getBlockByNumber':return {number:'0x18',hash,baseFeePerGas:'0x64'}
+   case 'eth_feeHistory':return {oldestBlock:'0x14',baseFeePerGas:Array(6).fill('0x64'),reward:Array(5).fill(['0x2'])}
+   case 'eth_maxPriorityFeePerGas':return '0x2'
+   case 'eth_gasPrice':return '0x66'
+   default:throw Error('read scope')
+  }
+ }
+ return [{origin:'unit A',rpc:{send}},{origin:'unit B',rpc:{send}}]
+}
+test('startup without receipts separates maximum exposure from gas estimates on both sides',async()=>{
+ const h=await cold.observeFees(readers(),()=>2000)
+ const state=initial()
+ a.equal(h.maxFee,102n)
+ const sell=cold.propose(coldCfg,state,false,h,2001),buy=cold.propose(coldCfg,state,true,h,2001)
+ a.equal(sell.fee,102n*money.settleCaps.capUnits+money.unwrap)
+ a.equal(buy.fee,(102n*money.settleCaps.capUnits*money.batch+money.net-1n)/money.net)
+ a.equal(sell.estimatedConsumption,null)
+ a.equal(buy.submissionEnabled,false)
+ a.equal(state.receipts.length,0)
+ a.throws(()=>cold.propose(coldCfg,state,true,h,17000))
+ a.throws(()=>cold.propose(coldCfg,state,true,{...h,maxFee:money.settleCaps.capPrice+1n},2001))
+ for(const diff of [{reconciled:false},{exclusive:false},{pending:true},{market:hash},{native:state.native-1n},
+  {nonce:8n},{pendingNonce:10n},{approval:1n},{output:1n},{policyHash:hash},{usdc:1n}])
+  a.throws(()=>cold.propose(coldCfg,{...state,...diff},false,h,2001))
+})
+test('receipt transition is per direction, contiguous, includes conversion and rejects historic markets',async()=>{
+ const h=await cold.observeFees(readers(),()=>2000)
+ const s=initial()
+ function append(buy,kind='settle'){
+  const r={...coldCfg,policyHash,kind,nonce:s.nonce++,buy,confirmed:true,reconciled:true,
+   hash:ethers.zeroPadValue(ethers.toBeHex(s.nonce),32),block:10+s.receipts.length,blockHash:digest,
+   cost:30000000n,gas:300000n,limit:345000n,fee:buy?100n:money.unwrap+30000000n}
+  s.receipts.push(r);s.pendingNonce=s.nonce
+  if(kind==='settle'){
+   const slot=s.slots[+buy]
+   slot.count++;slot.fees+=r.fee;slot.cost+=r.cost
+  }
+  return r
+ }
+ for(const side of [true,false]){
+  for(let i=0;i<3;i++){
+   a.equal(cold.propose(coldCfg,s,side,h,2001).mode,'STARTUP_MAXIMUM')
+   append(side)
+  }
+  a.equal(cold.propose(coldCfg,s,side,h,2001).mode,side?'Price2312A':'STARTUP_MAXIMUM')
+ }
+ append(false,'unwrap').converted=money.unwrap
+ a.equal(cold.propose(coldCfg,s,false,h,2001).mode,'Price2312A')
+ const last=s.receipts.at(-1)
+ last.market=hash
+ a.throws(()=>cold.propose(coldCfg,s,false,h,2001))
+ last.market=market;last.hash=s.receipts[1].hash
+ a.throws(()=>cold.propose(coldCfg,s,false,h,2001))
+})

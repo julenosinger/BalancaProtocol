@@ -3,6 +3,7 @@
 const E=require('../../vault/node_modules/ethers')
 const fs=require('node:fs'),a=require('node:assert/strict')
 const {route}=require('./client.cjs')
+const Startup=require('./startup.cjs')
 const Signed=require('./signed-source.cjs')
 const {observe}=require('./observation.cjs')
 const {spawn}=require('node:child_process')
@@ -15,7 +16,8 @@ async function run(chain,dir,exercise,native=false,signed=false){
  if(native)a.equal(chain,99901)
  const deployable=signed?artifact('SignedMainnetPropAMM','SignedMainnetPropAMM'):native?artifact('MainnetPropAMM','MainnetPropAMM'):artifact('DynamicMarket','DynamicMarket')
  const port=chain===99801?18545:18546
- const proc=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--chain-id',String(chain),'--silent'],{stdio:'ignore'})
+ const startup=signed&&!exercise
+ const proc=spawn('anvil',[...(startup?['--block-base-fee-per-gas','100000000','--gas-price','100000000']:[]),'--host','127.0.0.1','--port',String(port),'--chain-id',String(chain),'--silent'],{stdio:'ignore'})
  const p=new E.JsonRpcProvider('http://127.0.0.1:'+port,chain,{staticNetwork:true,cacheTimeout:-1,pollingInterval:40})
  let died=false
  proc.on('exit',()=>{died=true})
@@ -61,6 +63,20 @@ async function run(chain,dir,exercise,native=false,signed=false){
   }
   const client=route(config,p,deployable.abi)
   const rows=[],confirmedCalls=[]
+  // Two test transports share one local chain. This checks calldata and
+  // recovery logic only. Independent providers are an operational gate.
+  const providers=['test-local-A','test-local-B'].map(origin=>({origin,rpc:{send:(method,params)=>p.send(method,params)}}))
+  const state={chain,market:config.market,pool,executor:exec.address,policyHash:require('./mainnet.cjs').policyHash,
+   startupPolicy:word(222),reconciled:true,exclusive:true,pending:false,approval:0n,output:0n,receipts:[],
+   slots:[false,true].map(buy=>({buy,fees:0n,cost:0n,count:0}))}
+  if(startup)Object.assign(config,{firstNonce:BigInt(await p.getTransactionCount(exec.address)),startupPolicy:state.startupPolicy})
+  async function price(buy){
+   const h=await Startup.observeFees(providers)
+   Object.assign(state,{at:Date.now(),nonce:BigInt(await p.getTransactionCount(exec.address)),
+    pendingNonce:BigInt(await p.getTransactionCount(exec.address,'pending')),native:await p.getBalance(exec.address),
+    whype:await x.balanceOf(exec.address),usdc:await y.balanceOf(exec.address)})
+   return Startup.propose(config,state,buy,h,Date.now())
+  }
   const record=async(kind,tx)=>{
    const r=await tx.wait()
    a.equal(r.status,1)
@@ -87,9 +103,9 @@ async function run(chain,dir,exercise,native=false,signed=false){
     const header={chain:999,finalized:true,time:now}
     return Signed.frame(config,{revision:s.rev,action,buy,size,anchor:{chain:99901,hash:word(41),height:41n},
      info:{...observation,origin:'Info',provider:'fixture-a',responseHash:word(99),ordersTime:now,ordersHash:word(98),
-      header:{...header,hash:word(first),height:BigInt(first)}},
+      header:{...header,hash:E.id('fixture-999-'+first),height:BigInt(first)}},
      read:{...observation,origin:'L1Read',provider:'fixture-b',oracle:67000000n,marginBps:2000,
-      bid:67000000n,ask:67000000n,responseHash:word(97),header:{...header,hash:word(first+1),height:BigInt(first+1)}},
+      bid:67000000n,ask:67000000n,responseHash:word(97),header:{...header,hash:E.id('fixture-999-'+(first+1)),height:BigInt(first+1)}},
      book:{asset:159,coin:'HYPE',time:now,bids:[[67000000n,10n**18n]],asks:[[67000000n,10n**18n]],hedgeDepth:10n**18n,costBps:1},
      candles:[rows.slice(0,3),rows.slice(3)]},now)
    }
@@ -130,8 +146,10 @@ async function run(chain,dir,exercise,native=false,signed=false){
    order.deadline=sample.f.validUntil
    const q=await m.indicative(sample.f,buy,size)
    a.ok(q.input&&q.output)
-   Object.assign(order,{maxIn:q.input+2n,minOut:q.output,maxPoolFee:q.poolFee})
-   return {kind,order,...await proof(await m.action(order),s,size,buy)}
+   const offer=startup?await price(buy):null
+   if(offer)order.executorFee=offer.fee
+   Object.assign(order,{maxIn:q.input+order.executorFee,minOut:q.output,maxPoolFee:q.poolFee})
+   return {kind,order,offer,...await proof(await m.action(order),s,size,buy)}
   }
   async function execute(plan,ticket){
    await client.recheck(ticket,plan)
@@ -142,9 +160,33 @@ async function run(chain,dir,exercise,native=false,signed=false){
     await client.recheck(ticket,plan)
     const args=[plan.order,plan.f,plan.sig,sig]
     await m.connect(exec).settle.staticCall(...args)
-    tx=await m.connect(exec).settle(...args)
+    let overrides={}
+    if(startup){
+     const tx={chainId:99901,from:exec.address,to:pool,nonce:E.toQuantity(state.nonce),value:'0x0',data:m.interface.encodeFunctionData('settle',args)}
+     const input={cfg:config,state,offer:plan.offer,ticket,tx,abi:deployable.abi,providers}
+     const {gas,submissionEnabled}=await Startup.verifyExact(input)
+     a.equal(submissionEnabled,false)
+     a.ok(BigInt(gas.ceiling)<=plan.offer.ceiling)
+     await a.rejects(Startup.verifyExact({...input,offer:{...plan.offer,fee:plan.offer.fee+1n}}))
+     await a.rejects(Startup.verifyExact({...input,tx:{...tx,nonce:E.toQuantity(state.nonce+1n)}}))
+     overrides={gasLimit:gas.limit,maxFeePerGas:gas.maxFee,maxPriorityFeePerGas:gas.priority}
+    }
+    tx=await m.connect(exec).settle(...args,overrides)
    }else tx=await user.sendTransaction(ticket.tx)
    const r=await record(plan.kind==='swap'?(plan.order.buy?'buy':'sell'):plan.kind,tx)
+   if(startup&&plan.kind==='swap'){
+    a.ok(r.fee<=plan.offer.ceiling)
+    const slot=state.slots[+plan.order.buy]
+    slot.fees+=plan.offer.fee;slot.cost+=r.fee;slot.count++
+    // Finalize inside the disposable chain before the next pricing iteration.
+    await p.send('anvil_mine',['0x80','0x1'])
+    const final=await p.getBlock('finalized')
+    a.ok(final.number>=r.blockNumber)
+    state.receipts.push({chain,market:config.market,pool,executor:tx.from,policyHash:state.policyHash,
+     hash:r.hash,blockHash:r.blockHash,block:r.blockNumber,confirmed:true,reconciled:true,kind:'settle',
+     buy:plan.order.buy,gas:r.gasUsed,limit:tx.gasLimit,cost:r.fee,fee:plan.offer.fee,nonce:BigInt(tx.nonce)})
+    console.log('LOCAL_STARTUP_MAXIMUM',plan.order.buy?'buy':'sell',r.gasUsed.toString())
+   }
    const confirmed=client.receipt(ticket,r)
    confirmedCalls.push({ticket,binding,hash:r.hash})
    const after=await client.snapshot()
@@ -195,4 +237,4 @@ async function run(chain,dir,exercise,native=false,signed=false){
  }finally{p.destroy();proc.kill()}
 }
 module.exports=run
-if(require.main===module)(async()=>{for(const c of [99801,99901])await run(c,process.argv[2])})().catch(e=>{console.error(e.shortMessage||e.message,e.stack.split('\n').filter(s=>s.includes('/dynamic2312a/')).slice(-4));process.exitCode=1})
+if(require.main===module)(async()=>{for(const c of [99801,99901])await run(c,process.argv[2]);await run(99901,process.argv[2],null,false,true)})().catch(e=>{console.error(e.shortMessage||e.message,e.stack.split('\n').filter(s=>s.includes('/dynamic2312a/')).slice(-4));process.exitCode=1})
