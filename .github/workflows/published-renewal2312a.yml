@@ -1,0 +1,69 @@
+name: PROMMX 2312A published review read-only
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/published-renewal2312a.yml']
+permissions:
+  contents: read
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify the deployed reader and inactive wallet adapter across three screens
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/test/published-review2312a.cjs
+  fees:
+    needs: published
+    if: success() || failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Real anonymous fees, spaced beyond the last validity and retry intervals
+        shell: bash
+        run: |
+          sleep 15
+          node <<'JS'
+          const c=require('./automation/live239/release.json')
+          const delay=ms=>new Promise(r=>setTimeout(r,ms))
+          const url='https://prommx-2312a-preview.julenosinger.workers.dev/intent/fees'
+          const ok=[],attempts=8
+          let blocked=0
+          ;(async()=>{
+           for(let n=0;n<attempts;n++){
+            const start=Date.now()
+            const r=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)}).catch(()=>null)
+            const b=await r?.json().catch(()=>null),now=Date.now()
+            const valid=r?.ok&&b?.policy==='2312A'&&b.renewal===1&&b.chain===c.chain&&b.router===c.router&&b.frame.market===c.amm&&b.frame.plan===c.planHash&&
+              b.at>=b.frame.at&&b.at<=now+1500&&b.until>now+500&&b.until<=b.frame.until&&b.frame.until<=b.frame.at+12000&&b.until<=Number(b.frame.feed.time)*1000+15000&&
+              b.executorFees?.length===2&&b.executorFees.every((x,i)=>/^\d+$/.test(x)&&BigInt(x)>0n&&BigInt(x)<[684608283000000n,53900n][i])
+            if(valid)ok.push(b)
+            if(!valid&&r?.ok)blocked++
+            const category=r?.headers.get('X-Quote-Class')
+            console.log('LIVE_FEE',n+1,r?.status||0,!!valid,now-start,valid?b.until-now:0,valid?b.executorFees.join('/'):'-',/^(rpc|capacity|market|transport|integrity)$/.test(category)?category:'-')
+            const retry=r?.headers.get('retry-after')||'0'
+            const wait=/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-now
+            if(!Number.isFinite(wait)||wait>60000)break
+            if(n<attempts-1)await delay(Math.max(13300,wait+100))
+           }
+           const separate=ok.length>=2&&ok.every((b,n)=>!n||b.at>=ok[n-1].until)
+           console.log('VALID_GRANTS',ok.length,attempts,'SEPARATE',separate,'MISMATCHES',blocked)
+           if(!separate||blocked||ok.length!==attempts)process.exitCode=1
+          })().catch(()=>{process.exitCode=1})
+          JS
