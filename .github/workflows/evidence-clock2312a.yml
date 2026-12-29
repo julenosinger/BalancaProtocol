@@ -1,0 +1,51 @@
+name: PROMMX 2312A expiration fix evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/evidence-clock2312a.yml']
+permissions:
+  contents: read
+jobs:
+  public-record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate public measurements and package the complete windows
+        run: |
+          set -euo pipefail
+          cd reports/prommx-2312a/expiration
+          node <<'NODE'
+          const a=require('node:assert/strict'),d=require('./measurements.json')
+          a.equal(d.protected.length,7)
+          for(const app of d.protected){
+           a(app.unchanged)
+           a.equal(app.readerBefore,app.readerAfter)
+           a.equal(app.rootAfter,200)
+          }
+          a.equal(d.published.tests.length,d.runs.length*3)
+          a.equal(d.published.quotes.length,d.runs.length*8)
+          for(const run of d.runs){
+           const quotes=d.published.quotes.filter(q=>q.job===run.fees)
+           a.deepEqual(quotes.map(q=>q.sample),[1,2,3,4,5,6,7,8])
+           a.equal(d.published.tests.filter(t=>t.job===run.browser).length,3)
+          }
+          a.equal(d.published.valid,d.published.quotes.filter(q=>q.valid).length)
+          a.equal(d.published.wallet,d.published.tests.filter(t=>t.reason==='REJECTED_LOCALLY').length)
+          a.equal(d.published.tests.flatMap(t=>t.methods).filter(m=>!['eth_sendTransaction','eth_signTypedData_v4'].includes(m)).length,0)
+          a.equal(d.long.tests.length,3)
+          a(d.long.tests.every(t=>t.pause===35000))
+          a.equal(d.historical.lines.filter(l=>/^(PASS|FAIL)_239 /.test(l)).length,9)
+          a(Object.values(d.artifacts).every(x=>x.approved===x.active))
+          console.log('EVIDENCE_ONLY',d.published.valid,d.published.attempts,d.published.wallet,d.published.tested)
+          NODE
+          sha256sum README.md measurements.json > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2.3.12A-FINAL-EVIDENCES
+          path: |
+            reports/prommx-2312a/expiration/README.md
+            reports/prommx-2312a/expiration/measurements.json
+            reports/prommx-2312a/expiration/SHA256SUMS
+          if-no-files-found: error

@@ -1,0 +1,1273 @@
+{
+  "scope": "PROMMX 2.3.12A • revisão da expiração • medições parciais, sem certificação financeira",
+  "applicationSource": "308f26bfb14a618a2860ec9b5ab1070dbea36b11",
+  "network": 99901,
+  "preview": "https://prommx-2312a-preview.julenosinger.workers.dev/",
+  "artifacts": {
+    "policy2312a.mjs": {
+      "approved": "f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891",
+      "active": "f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891"
+    },
+    "candidate.mjs": {
+      "approved": "5b51c5422a4f3fd98e4becbc8da262713011eda86cec4afceead82661eee0dab",
+      "active": "5b51c5422a4f3fd98e4becbc8da262713011eda86cec4afceead82661eee0dab"
+    },
+    "index.js": {
+      "approved": "1926a541949442838a692d9a5f1c17cb842ee1f18eb6308b9807a6e6f07be47e",
+      "active": "1926a541949442838a692d9a5f1c17cb842ee1f18eb6308b9807a6e6f07be47e"
+    }
+  },
+  "reader": "c242cd797b259d1bd1ab6ea233d493ec110e3e3f013a9981b576355dd9134434",
+  "protected": [
+    {
+      "id": "prommx-swap",
+      "unchanged": true,
+      "rootBefore": 200,
+      "rootAfter": 200,
+      "readerBefore": "566f039638b560b1402933ceabae21442bd729f8b36a0b9a178263737b1b15a1",
+      "readerAfter": "566f039638b560b1402933ceabae21442bd729f8b36a0b9a178263737b1b15a1",
+      "feesBefore": 200,
+      "feesAfter": 200,
+      "modules": {
+        "candidate.mjs": "858e2976498f59653d00111f27923829bd4348ceba30a79f6036bdc651f809c1",
+        "index.js": "06a58632fe812cc39f8547ec685516ca9535579f990301dd09bff4a38af9cae4"
+      }
+    },
+    {
+      "id": "prommx-2310-preview",
+      "unchanged": true,
+      "rootBefore": 200,
+      "rootAfter": 200,
+      "readerBefore": "43f202bba63597e07bbed03661c1cd8e7ea0e19be1fa7ce7c7ca755016766f84",
+      "readerAfter": "43f202bba63597e07bbed03661c1cd8e7ea0e19be1fa7ce7c7ca755016766f84",
+      "feesBefore": 200,
+      "feesAfter": 200,
+      "modules": {
+        "candidate.mjs": "3cdfdfcdd1e687f618e323ffef815333ade567781f868b3b7fa60d864a17cfbe",
+        "index.js": "9539614d167559f131085b68c6d0bfef475ce07fd8c21da24c991b217df81fd6"
+      }
+    },
+    {
+      "id": "prommx-2311-preview",
+      "unchanged": true,
+      "rootBefore": 200,
+      "rootAfter": 200,
+      "readerBefore": "eaab551d44bbbd81e14ebde12e73e1076a26e08b49b798c87e9f994f2101a6a7",
+      "readerAfter": "eaab551d44bbbd81e14ebde12e73e1076a26e08b49b798c87e9f994f2101a6a7",
+      "feesBefore": 200,
+      "feesAfter": 200,
+      "modules": {
+        "candidate.mjs": "e260e30c169aa0982a396908b209b59e78b490daa16b976a9f7a9f36051998d0",
+        "index.js": "4daef27fc7cfbd8278174fa47753ab1b92ad879230436af6d4d0a314065170a3"
+      }
+    },
+    {
+      "id": "prommx-2311a-preview",
+      "unchanged": true,
+      "rootBefore": 200,
+      "rootAfter": 200,
+      "readerBefore": "965d2f9bc17893a891de6542164ea1b061bf44e7b4a02d41f34f33352dfed532",
+      "readerAfter": "965d2f9bc17893a891de6542164ea1b061bf44e7b4a02d41f34f33352dfed532",
+      "feesBefore": 409,
+      "feesAfter": 409,
+      "modules": {
+        "candidate.mjs": "a0cb815c1c83088c8eaf424ed464970b966cc5d507063a9786eee613e80e8253",
+        "index.js": "1d3f224e815a93cda36675d85d13b9ef53f2ac83b8412f22c1e38f292beaaf78"
+      }
+    },
+    {
+      "id": "prommx-2311b-preview",
+      "unchanged": true,
+      "rootBefore": 200,
+      "rootAfter": 200,
+      "readerBefore": "98f5bf3f7ea202c3817fc0bb55894a04d8f5e4063c78fb287299b03fbc8a675d",
+      "readerAfter": "98f5bf3f7ea202c3817fc0bb55894a04d8f5e4063c78fb287299b03fbc8a675d",
+      "feesBefore": 409,
+      "feesAfter": 409,
+      "modules": {
+        "candidate.mjs": "47c26355d11147534cbe155c4ac9951f151a83cf299efb048c2bb29867aa3082",
+        "index.js": "c7f49c8135ed9193127b7207bb88c946c7bbddd7858431ae4d54a5b0a9578414"
+      }
+    },
+    {
+      "id": "prommx-2311c-preview",
+      "unchanged": true,
+      "rootBefore": 200,
+      "rootAfter": 200,
+      "readerBefore": "b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0",
+      "readerAfter": "b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0",
+      "feesBefore": 409,
+      "feesAfter": 409,
+      "modules": {
+        "candidate.mjs": "ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11",
+        "index.js": "462e4f63a4723826b9ce31afd34db5cef70b0e1555b67dc8cbf945d52ce1a176"
+      }
+    },
+    {
+      "id": "prommx-2312-preview",
+      "unchanged": true,
+      "rootBefore": 200,
+      "rootAfter": 200,
+      "readerBefore": "867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb",
+      "readerAfter": "867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb",
+      "feesBefore": 409,
+      "feesAfter": 409,
+      "modules": {
+        "index.js": "f81cb03b27b0e5de8e0a0c699bea68febc952533d38dc234cc1e0afc1e54ada7",
+        "candidate.mjs": "be66e4cda08e917a422977499da5273d61f7e176845a777c85214acd52dfd39a"
+      }
+    }
+  ],
+  "compatibility": {
+    "jobs": [
+      162155959042,
+      162166845483
+    ],
+    "run": 52383742948,
+    "checks": "GET /, GET reader, GET standard fees with public opt-out only on 12A"
+  },
+  "pairedReadOnly": [
+    {
+      "job": 162161269088,
+      "result": [
+        "RESERVE_OK true BUDGET_OK true",
+        "CANONICAL 0x1f6fc3f BYTECODES 5 ADAPTER_OK NONCES_OK ALLOWANCES_READ 2"
+      ]
+    },
+    {
+      "job": 162167324216,
+      "result": [
+        "RESERVE_OK true BUDGET_OK true",
+        "CANONICAL 0x1f70753 BYTECODES 5 ADAPTER_OK NONCES_OK ALLOWANCES_READ 2"
+      ]
+    }
+  ],
+  "pairedRun": 52384210503,
+  "buildRuns": [
+    52420941384,
+    52420941285,
+    52422465051
+  ],
+  "buildResults": [
+    "TOTALS 179 3072 6144",
+    "# pass 1486",
+    "# fail 0",
+    "ℹ pass 47",
+    "ℹ fail 0",
+    "ℹ pass 39",
+    "ℹ fail 0"
+  ],
+  "simulationRun": 52420941298,
+  "simulations": [
+    "LOCAL_FIXTURE SELL open-409 2370 ms 1 reviews 1 local signatures 1 mock deliveries FINALIZED",
+    "LOCAL_FIXTURE SELL double-409 7572 ms 3 reviews 1 local signatures 1 mock deliveries FINALIZED",
+    "LOCAL_FIXTURE SELL change 22 ms 2 reviews 1 local signatures 1 mock deliveries FINALIZED",
+    "LOCAL_FIXTURE SELL signed-change 9 ms 1 reviews 1 local signatures 0 mock deliveries NOT_SENT",
+    "LOCAL_FIXTURE SELL pool-change 9 ms 1 reviews 1 local signatures 0 mock deliveries NOT_SENT",
+    "LOCAL_FIXTURE SELL uncertain 14 ms 1 reviews 1 local signatures 1 mock deliveries DELIVERY_UNCERTAIN",
+    "LOCAL_FIXTURE SELL original-window 13025 ms 2 reviews 1 local signatures 1 mock deliveries FINALIZED",
+    "LOCAL_FIXTURE SELL downgrade 13015 ms 1 reviews 1 local signatures 0 mock deliveries NOT_SENT",
+    "LOCAL_REVIEW_MS 16006",
+    "LOCAL_WALLET_MS 18001",
+    "LOCAL_FIXTURE SELL slow 34026 ms 1 reviews 1 local signatures 1 mock deliveries FINALIZED",
+    "LOCAL_REVIEW_MS 16001",
+    "LOCAL_WALLET_MS 18003",
+    "LOCAL_FIXTURE BUY slow 34023 ms 1 reviews 1 local signatures 1 mock deliveries FINALIZED"
+  ],
+  "runs": [
+    {
+      "run": 52423199879,
+      "browser": 162164091398,
+      "fees": 162165578635
+    },
+    {
+      "run": 52424202106,
+      "browser": 162167485406,
+      "fees": 162168490844
+    },
+    {
+      "run": 52423199879,
+      "browser": 162169772572,
+      "fees": 162171131424
+    }
+  ],
+  "published": {
+    "tested": 9,
+    "wallet": 2,
+    "delayed": 2,
+    "errors": 0,
+    "browserHTTP": 41,
+    "browserHTTP200": 12,
+    "calls": [
+      "eth_signTypedData_v4",
+      "eth_sendTransaction"
+    ],
+    "attempts": 24,
+    "valid": 9,
+    "failedRPC": 13,
+    "tests": [
+      {
+        "job": 162164091398,
+        "buy": false,
+        "width": 1440,
+        "pause": 16000,
+        "verified": 1,
+        "emissions": 1,
+        "renewal": false,
+        "openedMs": 1113,
+        "clicks": 3,
+        "transitions": [
+          "recheck",
+          "recover",
+          "recover",
+          "recover"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "BACKOFF_TIMEOUT_OTHER",
+        "fees": [
+          [
+            409,
+            null,
+            0,
+            0,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            null
+          ],
+          [
+            200,
+            "365802500000000",
+            10662,
+            10588,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ]
+        ]
+      },
+      {
+        "job": 162164091398,
+        "buy": true,
+        "width": 390,
+        "pause": 16000,
+        "verified": 1,
+        "emissions": 1,
+        "renewal": false,
+        "openedMs": 832,
+        "clicks": 4,
+        "transitions": [
+          "approval",
+          "approval",
+          "recover",
+          "recover"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "CONFIRM_OTHER",
+        "fees": [
+          [
+            200,
+            "40596",
+            10661,
+            10586,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ]
+        ]
+      },
+      {
+        "job": 162164091398,
+        "buy": false,
+        "width": 768,
+        "pause": 20000,
+        "verified": 1,
+        "emissions": 1,
+        "renewal": false,
+        "openedMs": 829,
+        "clicks": 1,
+        "transitions": [
+          "approval"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "CONFIRM_MARKET",
+        "fees": [
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            200,
+            "365839080250000",
+            10657,
+            10572,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            null
+          ]
+        ]
+      },
+      {
+        "job": 162167485406,
+        "clocks": [],
+        "depth": [
+          200,
+          200,
+          200
+        ],
+        "sources": [
+          [
+            "upstream",
+            null,
+            1,
+            null,
+            null
+          ],
+          [
+            "upstream",
+            null,
+            1,
+            null,
+            null
+          ],
+          [
+            "memory",
+            null,
+            0,
+            null,
+            null
+          ]
+        ],
+        "buy": false,
+        "width": 1440,
+        "pause": 16000,
+        "verified": 1,
+        "emissions": 3,
+        "renewal": true,
+        "openedMs": 893,
+        "clicks": 2,
+        "transitions": [
+          "recheck",
+          "sign"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [
+          "eth_signTypedData_v4"
+        ],
+        "reason": "REJECTED_LOCALLY",
+        "fees": [
+          [
+            200,
+            "365839080250000",
+            10651,
+            10572,
+            null
+          ],
+          [
+            200,
+            "365802500000000",
+            10746,
+            10669,
+            null
+          ],
+          [
+            200,
+            "365802500000000",
+            10746,
+            8613,
+            null
+          ]
+        ]
+      },
+      {
+        "job": 162167485406,
+        "clocks": [],
+        "depth": [
+          200,
+          200,
+          200
+        ],
+        "sources": [
+          [
+            "upstream",
+            null,
+            1,
+            null,
+            null
+          ],
+          [
+            "upstream",
+            null,
+            1,
+            null,
+            null
+          ],
+          [
+            "memory",
+            null,
+            0,
+            null,
+            null
+          ]
+        ],
+        "buy": true,
+        "width": 390,
+        "pause": 16000,
+        "verified": 1,
+        "emissions": 3,
+        "renewal": true,
+        "openedMs": 1331,
+        "clicks": 2,
+        "transitions": [
+          "approval",
+          "approval"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [
+          "eth_sendTransaction"
+        ],
+        "reason": "REJECTED_LOCALLY",
+        "fees": [
+          [
+            200,
+            "40596",
+            10669,
+            10594,
+            null
+          ],
+          [
+            200,
+            "40604",
+            10757,
+            10681,
+            null
+          ],
+          [
+            200,
+            "40604",
+            10757,
+            8200,
+            null
+          ]
+        ]
+      },
+      {
+        "job": 162167485406,
+        "clocks": [],
+        "depth": [
+          200,
+          200,
+          200,
+          200
+        ],
+        "sources": [
+          [
+            "upstream",
+            "snapshot",
+            2,
+            1,
+            "STALE"
+          ],
+          [
+            "upstream",
+            "snapshot",
+            2,
+            1,
+            "STALE"
+          ],
+          [
+            "upstream",
+            "rpc",
+            1,
+            9,
+            "THROTTLED"
+          ],
+          [
+            "upstream",
+            "rpc",
+            1,
+            13,
+            "THROTTLED"
+          ]
+        ],
+        "buy": false,
+        "width": 768,
+        "pause": 20000,
+        "verified": 1,
+        "emissions": 0,
+        "renewal": false,
+        "openedMs": null,
+        "clicks": 0,
+        "transitions": [],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "QUOTE_TIMEOUT_OTHER",
+        "fees": [
+          [
+            409,
+            null,
+            0,
+            0,
+            "STALE"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "STALE"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ]
+        ]
+      },
+      {
+        "job": 162169772572,
+        "buy": false,
+        "width": 1440,
+        "pause": 16000,
+        "verified": 1,
+        "emissions": 1,
+        "renewal": false,
+        "openedMs": 1358,
+        "clicks": 3,
+        "transitions": [
+          "recheck",
+          "recover",
+          "recover",
+          "recover"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "BACKOFF_TIMEOUT_OTHER",
+        "fees": [
+          [
+            409,
+            null,
+            0,
+            0,
+            "UNAVAILABLE"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "UNAVAILABLE"
+          ],
+          [
+            200,
+            "365985401250000",
+            10745,
+            10703,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ]
+        ]
+      },
+      {
+        "job": 162169772572,
+        "buy": true,
+        "width": 390,
+        "pause": 16000,
+        "verified": 1,
+        "emissions": 1,
+        "renewal": false,
+        "openedMs": 1841,
+        "clicks": 3,
+        "transitions": [
+          "approval",
+          "recover",
+          "recover",
+          "recover"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "BACKOFF_TIMEOUT_OTHER",
+        "fees": [
+          [
+            200,
+            "40600",
+            10537,
+            10496,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            "THROTTLED"
+          ]
+        ]
+      },
+      {
+        "job": 162169772572,
+        "buy": false,
+        "width": 768,
+        "pause": 20000,
+        "verified": 1,
+        "emissions": 1,
+        "renewal": false,
+        "openedMs": 1878,
+        "clicks": 1,
+        "transitions": [
+          "approval"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "CONFIRM_MARKET",
+        "fees": [
+          [
+            200,
+            "365802500000000",
+            10742,
+            10697,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            null
+          ]
+        ]
+      }
+    ],
+    "quotes": [
+      {
+        "job": 162165578635,
+        "sample": 1,
+        "http": 200,
+        "valid": true,
+        "ms": 3266,
+        "remainingMs": 10452,
+        "prices": "365802500000000/40596",
+        "kind": "-"
+      },
+      {
+        "job": 162165578635,
+        "sample": 2,
+        "http": 409,
+        "valid": false,
+        "ms": 1365,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162165578635,
+        "sample": 3,
+        "http": 409,
+        "valid": false,
+        "ms": 1307,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162165578635,
+        "sample": 4,
+        "http": 409,
+        "valid": false,
+        "ms": 1296,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162165578635,
+        "sample": 5,
+        "http": 200,
+        "valid": true,
+        "ms": 2690,
+        "remainingMs": 10567,
+        "prices": "365875660500000/40604",
+        "kind": "-"
+      },
+      {
+        "job": 162165578635,
+        "sample": 6,
+        "http": 200,
+        "valid": true,
+        "ms": 2782,
+        "remainingMs": 10476,
+        "prices": "365839080250000/40600",
+        "kind": "-"
+      },
+      {
+        "job": 162165578635,
+        "sample": 7,
+        "http": 409,
+        "valid": false,
+        "ms": 1329,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162165578635,
+        "sample": 8,
+        "http": 409,
+        "valid": false,
+        "ms": 1302,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162168490844,
+        "sample": 1,
+        "http": 200,
+        "valid": true,
+        "ms": 2914,
+        "remainingMs": 10526,
+        "prices": "365802500000000/40596",
+        "kind": "-"
+      },
+      {
+        "job": 162168490844,
+        "sample": 2,
+        "http": 200,
+        "valid": true,
+        "ms": 2565,
+        "remainingMs": 10653,
+        "prices": "365839080250000/40600",
+        "kind": "-"
+      },
+      {
+        "job": 162168490844,
+        "sample": 3,
+        "http": 409,
+        "valid": false,
+        "ms": 1270,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162168490844,
+        "sample": 4,
+        "http": 200,
+        "valid": true,
+        "ms": 3001,
+        "remainingMs": 10340,
+        "prices": "365839080250000/40600",
+        "kind": "-"
+      },
+      {
+        "job": 162168490844,
+        "sample": 5,
+        "http": 409,
+        "valid": false,
+        "ms": 380,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "transport"
+      },
+      {
+        "job": 162168490844,
+        "sample": 6,
+        "http": 409,
+        "valid": false,
+        "ms": 1305,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162168490844,
+        "sample": 7,
+        "http": 409,
+        "valid": false,
+        "ms": 1263,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162168490844,
+        "sample": 8,
+        "http": 200,
+        "valid": true,
+        "ms": 2588,
+        "remainingMs": 10679,
+        "prices": "365802500000000/40596",
+        "kind": "-"
+      },
+      {
+        "job": 162171131424,
+        "sample": 1,
+        "http": 200,
+        "valid": true,
+        "ms": 2965,
+        "remainingMs": 10586,
+        "prices": "365802500000000/40596",
+        "kind": "-"
+      },
+      {
+        "job": 162171131424,
+        "sample": 2,
+        "http": 409,
+        "valid": false,
+        "ms": 1518,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162171131424,
+        "sample": 3,
+        "http": 409,
+        "valid": false,
+        "ms": 496,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162171131424,
+        "sample": 4,
+        "http": 409,
+        "valid": false,
+        "ms": 1295,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162171131424,
+        "sample": 5,
+        "http": 200,
+        "valid": true,
+        "ms": 2604,
+        "remainingMs": 10679,
+        "prices": "365839080250000/40600",
+        "kind": "-"
+      },
+      {
+        "job": 162171131424,
+        "sample": 6,
+        "http": 409,
+        "valid": false,
+        "ms": 2348,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "-"
+      },
+      {
+        "job": 162171131424,
+        "sample": 7,
+        "http": 409,
+        "valid": false,
+        "ms": 1265,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      },
+      {
+        "job": 162171131424,
+        "sample": 8,
+        "http": 409,
+        "valid": false,
+        "ms": 1269,
+        "remainingMs": 0,
+        "prices": "-",
+        "kind": "rpc"
+      }
+    ]
+  },
+  "limits": "Nenhuma confirmação de carteira real. O adaptador rejeita os pedidos locais. As cotações não são recibos e os testes de entrega local utilizam uma simulação.",
+  "historical": {
+    "run": 52425425151,
+    "job": 162171622695,
+    "lines": [
+      "PASS 390 15",
+      "PASS 768 30",
+      "PASS 1440 45",
+      "PASS 1920 60",
+      "VISUAL2310 60 60 changed []",
+      "PASS_239 preview239",
+      "PASS_239 margin-registered239",
+      "PASS_239 margin237",
+      "PASS_239 swap-cards",
+      "PASS_239 balance238",
+      "PASS_239 fee-proof",
+      "PASS_239 ui-b",
+      "PASS_239 ui-b",
+      "PASS_239 markets238"
+    ]
+  },
+  "long": {
+    "run": 52426480396,
+    "browser": 162175155307,
+    "tested": 3,
+    "wallet": 1,
+    "delayed": 1,
+    "errors": 0,
+    "browserHTTP": 7,
+    "browserHTTP200": 5,
+    "calls": [
+      "eth_sendTransaction"
+    ],
+    "attempts": 0,
+    "valid": 0,
+    "failedRPC": 0,
+    "tests": [
+      {
+        "job": 162175155307,
+        "walletMs": 0,
+        "clocks": [],
+        "depth": [
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        "sources": [
+          [
+            "upstream",
+            null,
+            1,
+            null,
+            null
+          ],
+          [
+            "upstream",
+            "candles",
+            2,
+            2,
+            "NO_MARKET"
+          ]
+        ],
+        "buy": false,
+        "width": 1440,
+        "pause": 35000,
+        "verified": 1,
+        "emissions": 1,
+        "renewal": false,
+        "openedMs": 1376,
+        "clicks": 1,
+        "transitions": [
+          "recheck"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "CONFIRM_MARKET",
+        "fees": [
+          [
+            200,
+            "365875660500000",
+            10743,
+            10682,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            null
+          ]
+        ]
+      },
+      {
+        "job": 162175155307,
+        "walletMs": 18000.099999999977,
+        "clocks": [],
+        "depth": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        "sources": [
+          [
+            "upstream",
+            null,
+            1,
+            null,
+            null
+          ],
+          [
+            "upstream",
+            null,
+            1,
+            null,
+            null
+          ],
+          [
+            "memory",
+            null,
+            0,
+            null,
+            null
+          ]
+        ],
+        "buy": true,
+        "width": 390,
+        "pause": 35000,
+        "verified": 1,
+        "emissions": 3,
+        "renewal": true,
+        "openedMs": 1331,
+        "clicks": 2,
+        "transitions": [
+          "approval",
+          "approval"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [
+          "eth_sendTransaction"
+        ],
+        "reason": "REJECTED_LOCALLY",
+        "fees": [
+          [
+            200,
+            "40596",
+            10753,
+            10703,
+            null
+          ],
+          [
+            200,
+            "40604",
+            9034,
+            8984,
+            null
+          ],
+          [
+            200,
+            "40604",
+            9034,
+            6064,
+            null
+          ]
+        ]
+      },
+      {
+        "job": 162175155307,
+        "walletMs": 0,
+        "clocks": [],
+        "depth": [
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        "sources": [
+          [
+            "upstream",
+            null,
+            1,
+            null,
+            null
+          ],
+          [
+            "upstream",
+            "candles",
+            2,
+            2,
+            "NO_MARKET"
+          ]
+        ],
+        "buy": false,
+        "width": 768,
+        "pause": 35000,
+        "verified": 1,
+        "emissions": 1,
+        "renewal": false,
+        "openedMs": 1840,
+        "clicks": 1,
+        "transitions": [
+          "approval"
+        ],
+        "errors": 0,
+        "blocked": 0,
+        "methods": [],
+        "reason": "CONFIRM_MARKET",
+        "fees": [
+          [
+            200,
+            "365802500000000",
+            10749,
+            10699,
+            null
+          ],
+          [
+            409,
+            null,
+            0,
+            0,
+            null
+          ]
+        ]
+      }
+    ],
+    "quotes": []
+  },
+  "publication": {
+    "protectedConfigsSame": true,
+    "privateCodeOmitted": true,
+    "applicationConfigsSame": true,
+    "priceBindingPreserved": true
+  }
+}
