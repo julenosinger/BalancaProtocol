@@ -1,0 +1,124 @@
+'use strict'
+// This module is mounted only with an explicitly pinned adapter, outside the legacy route.
+function mount(adapter){
+ if(!adapter||![99801,99901].includes(adapter.chain))throw Error('Market unavailable')
+ const $=s=>document.querySelector(s)
+ const network=adapter.chain===99801?'testnet':'mainnet'
+ const status=document.createElement('section')
+ status.className='lp-assets'
+ status.id='dynamic2312a'
+ status.style.cssText='display:block;max-width:100%;min-width:0;overflow-wrap:anywhere;padding:16px'
+ status.innerHTML='<div class="lp-head"><strong>WHYPE / USDC · PMX-LP</strong></div>'+
+ '<small data-meta></small><p data-position></p><p data-hedge></p>'+
+ '<div data-actions class="lp-buttons" style="flex-wrap:wrap">'+
+ '<button data-kind="buy">Buy WHYPE</button><button data-kind="sell">Sell WHYPE</button>'+
+ '<button data-kind="join">Add Liquidity</button><button data-kind="exit">Remove Liquidity</button></div>'+
+ '<div data-form hidden><label><span data-unit></span> <input data-amount inputmode="decimal" style="max-width:100%"></label>'+
+ '<label data-usd hidden> USDC <input data-cash inputmode="decimal" style="max-width:100%"></label>'+
+ '<button data-full hidden>Max LP</button> <button data-review>Review</button></div>'+
+ '<div aria-live="polite" style="min-height:7rem"><p data-state></p><p data-terms></p></div>'+
+ '<button class="primary" data-accept disabled>Confirm</button> <button data-cancel>Cancel</button><p data-history></p>'
+ const el=k=>status.querySelector('[data-'+k+']')
+ let generation=0,timer,kind,offer,busy=false,attempt=0,closed=false
+ const buttons=[...status.querySelectorAll('[data-kind]')]
+ el('meta').textContent=adapter.label
+ const message=t=>{el('state').textContent=t}
+ function clear(){
+  clearTimeout(timer);generation++;offer=null;attempt=0
+  el('accept').disabled=true
+ }
+ function reset(){
+  clear();kind='';el('form').hidden=true;el('terms').textContent='';message('')
+ }
+ const current=()=>!closed&&$('#netSelect').value===network
+ function refresh(){
+  const id=generation
+  return adapter.state().then(v=>{
+   if(id!==generation||!current())return
+   el('position').textContent=v.balances
+   el('hedge').textContent=v.hedge
+   el('history').textContent=v.activity
+   el('full').onclick=()=>{el('amount').value=v.shares;change()}
+  }).catch(()=>{if(id===generation)message('Balances unavailable. Check the selected account.')})
+ }
+ function change(){
+  clear()
+  message(el('terms').textContent?'Reference only. Review the new amount.':'')
+ }
+ async function review(auto=false){
+  if(!current()||!kind||busy)return
+  if(!auto)clear()
+  el('accept').disabled=true;offer=null
+  const id=++generation
+  const past=el('terms').textContent
+  message(past?'Reference only. Checking fresh terms…':'Checking current terms…')
+  const amount=el('amount').value,cash=el('cash').value
+  let timeout
+  try{
+   const next=await Promise.race([adapter.review(kind,amount,cash),new Promise((_,reject)=>{
+    timeout=setTimeout(()=>reject(Error('Read timeout')),10000)
+   })])
+   if(!current()||generation!==id)return
+   if(next.until<=Date.now())throw Error('Expired')
+   el('terms').textContent=next.summary;offer=next;attempt=0
+   message(past&&past!==next.summary?'Terms changed. Review again before confirming.':'Review current terms.')
+   el('accept').textContent=next.action
+   el('accept').disabled=false
+   timer=setTimeout(()=>review(true),Math.max(1,next.until-Date.now()))
+  }catch(e){
+   if(id!==generation||!current())return
+   if(e.transient&&++attempt<=3){
+    const delay=Math.max(Number(e.retryAfterMs||0),500*2**attempt+Math.floor(Math.random()*300))
+    if(Number.isFinite(delay)&&delay<30000){
+     message('Reference only. Retrying the read in '+Math.ceil(delay/1000)+' s.')
+     timer=setTimeout(()=>review(true),delay)
+     return
+    }
+   }
+   message((past?'Reference only. ':'')+(e.publicReason||'No valid review. Check the amount, balance and market capacity.'))
+  }finally{clearTimeout(timeout)}
+ }
+ el('accept').onclick=async()=>{
+  if(!offer||busy||!current())return
+  if(offer.until<=Date.now())return review(true)
+  const ticket=offer
+  clear()
+  const id=generation
+  busy=true;message('Checking the selected account and transaction…')
+  try{
+   const result=await adapter.confirm(ticket.id,()=>id===generation&&current())
+   if(id===generation&&current()){
+    el('terms').textContent='';message(result)
+    await refresh()
+   }
+  }catch{if(id===generation)message('Check Activity and the wallet before continuing. No automatic resend.')}
+  finally{busy=false}
+ }
+ el('cancel').onclick=reset
+ el('review').onclick=()=>review()
+ el('amount').oninput=el('cash').oninput=change
+ buttons.forEach(b=>b.onclick=()=>{
+  if(busy||!current())return
+  reset();kind=b.dataset.kind
+  el('amount').value='';el('cash').value=''
+  el('unit').textContent=kind==='exit'?'PMX-LP':'WHYPE'
+  el('usd').hidden=kind!=='join';el('full').hidden=kind!=='exit'
+  el('form').hidden=false
+ })
+ function attach(){
+  reset();status.remove()
+  if(!current())return
+  const tab=$('#deskNav button[aria-pressed="true"]')?.id
+  const anchor={readTab:'#liquidityManager',homeTab:'#deskSwapPreview',tradeTab:'#swapPreview',eventsTab:'#manualHistory'}[tab]
+  if(!anchor||!$(anchor))return
+  $(anchor).before(status)
+  buttons.forEach(b=>b.hidden=tab==='eventsTab'||(tab==='readTab')!==['join','exit'].includes(b.dataset.kind))
+  el('accept').hidden=el('cancel').hidden=tab==='eventsTab'
+  refresh()
+ }
+ const events=['balanca-tab','balanca-network','balanca-wallet-change','balanca-wallet-session']
+ events.forEach(ev=>window.addEventListener(ev,attach))
+ attach()
+ return ()=>{closed=true;reset();status.remove();events.forEach(ev=>window.removeEventListener(ev,attach))}
+}
+module.exports={mount}
