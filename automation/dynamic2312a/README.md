@@ -4,13 +4,13 @@
 
 ## Escopo Mainnet de 29/12/2026
 
-O único alvo financeiro novo é MainnetPropAMM em 99901. O contrato base DynamicMarket e as duas redes Anvil permanecem apenas como referência e regressão local. Nenhuma implantação na Testnet. A construção do alvo cria ElysiumGate e exige um pin nativo válido. Os argumentos adicionais são a época do oráculo e o piso proporcional de margem aprovado para o mandato. A versão de implantação depende de auditoria e autorização.
+Os dois candidatos da 2.3.12A são exclusivos da rede 99901. Apenas o candidato nativo MainnetPropAMM depende do EL1Read. O contrato base DynamicMarket e as duas redes Anvil permanecem apenas como referência e regressão local. Nenhuma implantação na Testnet. A construção do alvo nativo cria ElysiumGate e exige um pin nativo válido. Os argumentos adicionais são a época do oráculo e o piso proporcional de margem aprovado para o mandato. A versão de implantação depende de auditoria e autorização.
 
 A sondagem pública usa eth_call em três RPCs. No primeiro ensaio, a verificação do fork falhou sem diagnóstico suficiente e a consulta de callbackBaseGas foi encaminhada à lane incorreta. A verificação posterior usa o Registry 0x3335 e um fork de leitura Paris com mineração e cache de armazenamento desativados. O fork confirmou a identidade da AMM histórica. Não reproduz o runtime de precompiles da rede. As chamadas dos três provedores a status, oracleCost, requireLive, height, oracle, bbo, precision, isLane e callbackBaseGas devolveram dados vazios. A biblioteca oficial também marca esses recursos pendentes. Não publicar uma rota apoiada em respostas vazias. Uma falha intermediária de CI devido a dois caminhos da árvore Git foi corrigida com uma movimentação sem mudança dos arquivos.
 
 O verificador exige o estado LIVE com idade máxima de dois segundos, época e altura consistentes, preço externo, precisão, melhores preços e posição nativa da conta segregada iguais aos valores conferidos independentemente. Cada consulta de dados exige orçamento readCost. A leitura de posições não executa hedge. As assinaturas não substituem os precompiles. A saída permanece independente do gate. O arquivo mainnet.cjs prepara leituras, comparação de identidades, descoberta de accessList, simulação e conciliação. Exige aprovação prévia da identidade e fontes independentes. Nenhum método envia transações. Não há endereço ou chave de hedge configurados, intenção de EL1Write emitida, confirmação de fill ou posição operacional atestada.
 
-A tarifa Price2312A preservada usa três liquidações confirmadas da direção correspondente. Os registros históricos não provam custo na curva nova. Falta validar a política de inicialização com autorização econômica específica. Nenhuma suposição de tarifa ou teto de gas do Anvil vale na Mainnet.
+A tarifa Price2312A preservada usa três liquidações confirmadas da direção correspondente. Os registros históricos não provam custo na curva nova. A proposta de inicialização abaixo aguarda validação e autorização econômica específicas. Nenhuma suposição de tarifa ou teto de gas do Anvil vale na Mainnet.
 
 O ensaio de plataforma executa workerd, SQLite real, 14 consumidores sintéticos, 22 leituras e oito contextos intercalados. Após reinicialização total em outro processo, verifica cabeçalho SQLite e persistência. Não carrega nenhum módulo financeiro privado. A segunda matriz em Chromium injeta respostas de precompiles exclusivamente em Anvil. Os relatórios LOCAL_BROWSER_FIXTURE e LOCAL_BROWSER são separados.
 
@@ -26,6 +26,24 @@ Fontes oficiais usadas nesta revisão
 - [EL1Write e callbacks](https://github.com/kinetiq-research/elysium-lib/blob/main/docs/EL1WRITE.md)
 
 Todo o trabalho até 29/12/2026 precede a janela de desenvolvimento do hackathon. Documentar as mudanças futuras durante a janela em commits identificados, separando a contribuição anterior. Nenhuma reivindicação de elegibilidade ou de implantação.
+
+## Alternativa de observações independentes
+
+SignedMainnetPropAMM tem implantação, endereço, mercado, domínio de provas e LP próprios. Não existe alternância automática entre as rotas. A operação pretendida usa uma única implantação escolhida e auditada. Os contratos históricos ficam segregados. O modo independente requer ArbSys em 0x64 para ancorar o bloco da Elysium. Não invoca EL1Read ou EL1Write.
+
+O construtor também recebe o compromisso da política, os mínimos proporcionais de margem e custo e a validade máxima de 1 a 15 segundos. Os valores usados nos testes são exclusivos das fixtures. O compromisso a autorizar deve incluir origens, normalização, conta, mandato de risco, preços, método de hedge e política de custos. Cada um dos quatro observadores precisa construir e verificar o mesmo registro canônico a partir de evidências independentes. A assinatura anterior faz parte da assinatura seguinte. A revisão de conta e a identidade da implantação impedem reutilizar a prova em outro mercado.
+
+O módulo signed-source.cjs distingue o horário da resposta Info e uma âncora HyperEVM obtida à parte. O campo infoBlock nesta modalidade é o compromisso da resposta, das ordens, da âncora e da identidade do mandato. Não afirma que Info inclua um bloco finalizado. A posição da segunda observação deve concordar. Ambas as leituras precisam de saldo de margem positivo, ausência de ordens abertas ou pendentes e reconciliação. A menor margem prevalece. Livro, oráculo e seis candles conferidos delimitam preço e profundidade. A origem mais antiga limita a validade, inclusive na virada do minuto.
+
+A viabilidade de inclusão precisa ser medida com a finalidade e a cadência reais das duas âncoras, a latência das quatro provas e a assinatura. Um desacordo do melhor preço ou atraso pode impedir a execução. Identificadores de provedor, flags de finalidade, hashes e assinaturas sem validação independente dos dados não estabelecem veracidade. A sondagem de métodos externos não atesta exposição. Não há hedge automático ou apenas presumido. A modalidade exige reconciliação de fills e margem próprios, operadores independentes e auditoria.
+
+## Inicialização econômica proposta, sem efeito no preço instalado
+
+startup.cjs exige um extrato exclusivo reconciliado, com nonce inicial registrado e sequência contígua, sem importar saldos ou históricos. O titular do Swap pode ter nonce zero. O saldo operacional nativo deve cobrir liquidação, reciclagem e conversão. Não há ordem de financiamento. Os registros de custo do executor nunca se tornam patrimônio dos LPs.
+
+Enquanto faltarem três liquidações do sentido, ou a primeira conversão confirmada na venda, a proposta explicita um valor máximo. Com U igual ao teto de unidades já definido para liquidação e P ao maior preço máximo contemporâneo verificado, C = U × P. O encargo proposto de venda é C + reserva de conversão. Na compra é ceil(C × lote / retorno líquido do lote). Limites de tarifa, custo acumulado e cobertura do lote continuam obrigatórios. As verificações usam inteiros. O preço máximo pode superar o custo consumido. Essa remuneração exige aprovação econômica e consentimento próprios. Não a apresentar como estimativa nem cobrar sem aprovação.
+
+O limite é fixado antes de provar a ação, dispensando recibos inexistentes. Depois do consentimento, o adaptador confere o digest do calldata, executa a estimativa da liquidação efetiva em duas fontes, inclui a reserva de 15% já prevista e exige eth_call, conferência de nonce, saldo e validade. Uma alta fora da revisão exige nova oferta. A proposta não envia ordens. Após o histórico necessário, a verificação volta ao cálculo de Price2312A com dados exclusivos da nova rota. Reciclagem, extrato real, autorização e integração privada continuam pendentes.
 
 ## Arquitetura
 
@@ -67,6 +85,10 @@ O pacote inclui logs locais, medições de gas em Anvil, capturas locais, fontes
 - O navegador histórico teve anteriormente 8/9 e posteriormente 9/9 no mesmo código. A falha original de margin-registered239 não fornece linha suficiente para atribuição conclusiva. O ensaio de disponibilidade pública continua separado do teste local.
 
 - A execução 52567515710 compilou a fonte de produção e parou ao compilar o teste adicional de cobertura. A conversão de uint256 para uint128 no valor de profundidade passou a exigir prova de faixa e conversão explícita no teste.
+
+- Na execução 52594480273, a função usada para sondar a HyperEVM conflitou com o nome de uma lista de provedores. O primeiro fork falhou na PublicNode e a verificação seguinte usou dRPC. O ensaio de tablet também recusou um hash de fixture HyperEVM igual à âncora Elysium. A sondagem foi corrigida, e as identidades de bloco locais agora incluem a rede. A execução 52594860343 passou antes da inclusão da nova prova de custos. A recusa de âncoras iguais permanece.
+- Nas execuções 52595574218 e 52596144526, a precificação inicial recusou o gas local. A segunda registrou 1.024.658.435 wei por unidade. A sugestão mínima de prioridade do Anvil persistia mesmo com o parâmetro de gas da cadeia de teste. A projeção agora segue a mediana de cinco blocos adotada pelo cálculo original quando há histórico completo, conserva o maior preço total contemporâneo e recusa históricos ou limites inválidos. Teto econômico preservado. A estimativa da chamada exata continua obrigatória.
+- A regressão histórica 52527237134, job 162744131276, teve 60 imagens iguais e 8/9 no navegador por AssertionError em fee-proof. O job histórico omitiu a linha da asserção. O diagnóstico independente 162749861707 fixou o hash do mesmo arquivo e passou em Rabby e MetaMask. A causa original continua indeterminada. Esses testes consultam recibos históricos da Testnet.
 
 ## Implantação e recuperação
 

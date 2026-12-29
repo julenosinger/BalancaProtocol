@@ -40,6 +40,17 @@ manifest.signedAlternative={name:'SignedMainnetPropAMM',chain:99901,authorized:f
  creationBytes:E.dataLength(creation),templateSHA256:hash(E.getBytes(template)),templateBytes:E.dataLength(template),
  immutableReferences:alt.deployedBytecode.immutableReferences,
  pending:['Dedicated hedge, four independent proofs, risk policy and cold-start fee review','Audit, authorization, installation and real receipts']}
+manifest.network='Elysium Mainnet 99901. No active route. No deployment approval.'
+manifest.native={name:'MainnetPropAMM',requires:['EL1Read LIVE','EL1Write and hedge verified separately'],fallback:false}
+manifest.release={chain:99901,selected:null,approved:false,deployer:null,nonce:null,predictedAddress:null,
+ roleAddresses:null,hedgeAccount:null,policy:null,constructorArguments:null,initcode:null,runtimeHash:null,
+ gasEstimate:null,maxCost:null,receipt:null,sharedChanges:[],financialWrites:[],
+ gates:['Independent security and economic reviews','Verified sources, candles and live hedge segregation',
+ 'Full private capacity rehearsal and authorization','Pin roles, deployer, nonce, initcode and both RPC budgets',
+ 'Owner authorization before installation','No source change during review, settlement or recovery'],
+ recovery:['Stop new admission only on affected market under approval','Preserve withdrawal, orders, queue, proofs, nonces and receipts',
+  'Reconcile original hashes before any further action','Restore only approved software. Finalized transfers are irreversible.']}
+write('deployment-readiness.json',manifest)
 write('build-only.json',manifest)
 console.log('PACKAGE_SIGNED',manifest.signedAlternative.creationSHA256,E.dataLength(creation),manifest.signedAlternative.templateSHA256,E.dataLength(template))
 console.log('PACKAGE_CREATION',manifest.creationSHA256,manifest.creationBytes)

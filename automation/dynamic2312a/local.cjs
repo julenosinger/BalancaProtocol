@@ -87,6 +87,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
   await record('local creation',m.deploymentTransaction())
   for(const asset of [x,y]) await (await asset.mint(user.address,10n**23n)).wait()
   let sequence=0
+  const packets=new WeakMap()
   function buildFrame(action,s,size=0n,buy=false){
    const first=++sequence*2
    const f={revision:s.rev,action,observed:s.now,validUntil:s.now+15n,height:41,anchor:word(41),
@@ -102,13 +103,16 @@ async function run(chain,dir,exercise,native=false,signed=false){
     const observation={market:config.market,account:roles[3],asset:159,time:now,free:10n**9n,pending:false,
      openOrders:0n,reconciled:true,position:0n}
     const header={chain:999,finalized:true,time:now}
-    return Signed.frame(config,{revision:s.rev,action,buy,size,anchor:{chain:99901,hash:word(41),height:41n},
+    const packet={revision:s.rev,action,buy,size,anchor:{chain:99901,hash:word(41),height:41n},
      info:{...observation,origin:'Info',provider:'fixture-a',responseHash:word(99),ordersTime:now,ordersHash:word(98),
       header:{...header,hash:E.id('fixture-999-'+first),height:BigInt(first)}},
      read:{...observation,origin:'L1Read',provider:'fixture-b',oracle:67000000n,marginBps:2000,
       bid:67000000n,ask:67000000n,responseHash:word(97),header:{...header,hash:E.id('fixture-999-'+(first+1)),height:BigInt(first+1)}},
      book:{asset:159,coin:'HYPE',time:now,bids:[[67000000n,10n**18n]],asks:[[67000000n,10n**18n]],hedgeDepth:10n**18n,costBps:1},
-     candles:[rows.slice(0,3),rows.slice(3)]},now)
+     candles:[rows.slice(0,3),rows.slice(3)]}
+    const frame=Signed.frame(config,packet,now)
+    packets.set(frame,packet)
+    return frame
    }
    Object.assign(f,observe({now,size,buy,observed:now,pages:[rows.slice(0,3),rows.slice(3)],bids:[[67000000n,10n**18n]],
     asks:[[67000000n,10n**18n]],oracle:67000000n,sourceChain:f.sourceChain,asset:f.asset,readBlock:f.readBlock}))
@@ -163,7 +167,17 @@ async function run(chain,dir,exercise,native=false,signed=false){
     await m.connect(exec).settle.staticCall(...args)
     let overrides={}
     if(startup){
-     const tx={chainId:99901,from:exec.address,to:pool,nonce:E.toQuantity(state.nonce),value:'0x0',data:m.interface.encodeFunctionData('settle',args)}
+     const localReaders=providers.map(({origin})=>({origin,rpc:new E.JsonRpcProvider('http://127.0.0.1:'+port,chain,
+      {staticNetwork:true,cacheTimeout:-1,pollingInterval:40})}))
+     try{
+      const service=require('./mainnet.cjs').mainnet(config,deployable.abi,localReaders)
+      const packet=packets.get(plan.f)
+      const review=await service.checkSigned(plan,packet,packet.info.time)
+      a.equal(review.ticket.digest,ticket.digest)
+      a.equal(review.submissionEnabled,false)
+      await a.rejects(service.checkSigned(plan,{...packet,read:{...packet.read,openOrders:1n}},packet.info.time))
+     }finally{localReaders.forEach(s=>s.rpc.destroy())}
+     const tx={chainId:E.toQuantity(99901),from:exec.address,to:pool,nonce:E.toQuantity(state.nonce),value:'0x0',data:m.interface.encodeFunctionData('settle',args)}
      const input={cfg:config,state,offer:plan.offer,ticket,tx,abi:deployable.abi,providers}
      const {gas,submissionEnabled}=await Startup.verifyExact(input)
      a.equal(submissionEnabled,false)

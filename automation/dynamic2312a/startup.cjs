@@ -73,13 +73,17 @@ async function observeFees(providers,clock=Date.now){
  check(providers.length===2&&providers[0].rpc!==providers[1].rpc&&providers[0].origin!==providers[1].origin,'Gas sources')
  const at=clock()
  const rows=await Promise.all(providers.map(async({rpc})=>{
-  const [chain,head,gas,tip,h]=await Promise.all([rpc.send('eth_chainId',[]),rpc.send('eth_getBlockByNumber',['latest',false]),
-   rpc.send('eth_gasPrice',[]),rpc.send('eth_maxPriorityFeePerGas',[]),rpc.send('eth_feeHistory',['0x5','latest',[50]])])
+  const [chain,head,gas,h]=await Promise.all([rpc.send('eth_chainId',[]),rpc.send('eth_getBlockByNumber',['latest',false]),
+   rpc.send('eth_gasPrice',[]),rpc.send('eth_feeHistory',['0x5','latest',[50]])])
   const block=BigInt(head.number),end=BigInt(h.oldestBlock)+4n
   check(BigInt(chain)===99901n&&word(head.hash)&&BigInt(head.baseFeePerGas)>0n&&BigInt(gas)>0n&&
    end<=block+3n&&end+3n>=block&&h.reward.length===5&&h.baseFeePerGas.length===6,'Gas head')
   const max=(a,b)=>a>b?a:b
-  const priority=h.reward.map(x=>BigInt(x[0])).reduce(max,BigInt(tip))
+  // Same five-block median as Gas.quote. A suggested tip is not an
+  // additional charge on top of the live total price. Require actual rewards.
+  const rewards=h.reward.map(x=>BigInt(x[0]))
+  check(rewards.every(n=>n>=0n),'Gas reward')
+  const priority=rewards.sort((a,b)=>a<b?-1:a>b?1:0)[2]
   return {block,hash:head.hash,maxFee:max(BigInt(gas),priority+max(BigInt(head.baseFeePerGas),BigInt(h.baseFeePerGas[5])))}
  }))
  rows.sort((a,b)=>a.block<b.block?-1:1)

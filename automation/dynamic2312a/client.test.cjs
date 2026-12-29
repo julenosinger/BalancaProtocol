@@ -276,3 +276,16 @@ test('ambiguous handoff remains locked even with a fresh review',async()=>{
  a.equal(w.count(),1)
  a.equal(w.journal.size,1)
 })
+
+test('cold-start fee history does not double count suggested tips or ignore high actual prices',async()=>{
+ const p=readers()
+ const send=p[0].rpc.send
+ p[0].rpc.send=(name,args)=>name==='eth_maxPriorityFeePerGas'?'0x3b9aca00':send(name,args)
+ const h=await cold.observeFees(p,()=>2000)
+ a.equal(h.maxFee,102n)
+ p[1].rpc.send=(name,args)=>name==='eth_gasPrice'?'0x3b9aca00':send(name,args)
+ const expensive=await cold.observeFees(p,()=>2000)
+ a.throws(()=>cold.propose(coldCfg,initial(),true,expensive,2001),/Gas observation/)
+ p[1].rpc.send=async(name,args)=>name==='eth_getBlockByNumber'?{...await send(name,args),hash:digest}:send(name,args)
+ await a.rejects(cold.observeFees(p,()=>2000),/reorg/)
+})
