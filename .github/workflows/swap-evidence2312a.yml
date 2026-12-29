@@ -39,6 +39,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PROMMX-2.3.12A-SWAP-OPERATIONAL-RECOVERY-EVIDENCES
-          path: evidence/
+          path: ${{ runner.temp }}/public-2312a-swap/
           if-no-files-found: error
           retention-days: 30

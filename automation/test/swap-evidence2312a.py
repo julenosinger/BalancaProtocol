@@ -2,7 +2,7 @@
 import hashlib,json,re,sys,shutil
 from pathlib import Path
 inputs=Path(sys.argv[1])
-out=Path('evidence')
+out=inputs.parent/'public-2312a-swap'
 out.mkdir(exist_ok=False)
 def save(name, value):
     dest = out/name
