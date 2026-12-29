@@ -109,15 +109,19 @@ async function observeFees(providers,clock=Date.now){
   providers[0].origin.toLowerCase()!==providers[1].origin.toLowerCase(),'Gas sources')
  const at=clock()
  const rows=await Promise.all(providers.map(async({rpc})=>{
-  const [chain,head,gas,h]=await Promise.all([rpc.send('eth_chainId',[]),rpc.send('eth_getBlockByNumber',['latest',false]),
-   rpc.send('eth_gasPrice',[]),rpc.send('eth_feeHistory',['0x5','latest',[50]])])
+  // Pin history to the same head even when rate limiting spaces out reads.
+  const [chain,head]=await Promise.all([rpc.send('eth_chainId',[]),rpc.send('eth_getBlockByNumber',['latest',false])])
+  check(BigInt(chain)===99901n&&word(head.hash)&&BigInt(head.number)>=4n,'Gas head')
+  const [gas,h]=await Promise.all([rpc.send('eth_gasPrice',[]),rpc.send('eth_feeHistory',['0x5',E.toQuantity(head.number),[50]])])
   const quantity=v=>typeof v==='string'&&/^0x(?:0|[1-9a-f][0-9a-f]*)$/i.test(v)
   check([chain,head.number,head.baseFeePerGas,gas,h.oldestBlock].every(quantity)&&Array.isArray(h.reward)&&
    h.reward.every(row=>Array.isArray(row)&&row.length===1&&quantity(row[0]))&&Array.isArray(h.baseFeePerGas)&&
    h.baseFeePerGas.every(quantity),'Gas reward')
   const block=BigInt(head.number),end=BigInt(h.oldestBlock)+4n
-  check(BigInt(chain)===99901n&&word(head.hash)&&BigInt(head.baseFeePerGas)>0n&&BigInt(gas)>0n&&
-   end<=block+3n&&end+3n>=block&&h.reward.length===5&&h.baseFeePerGas.length===6,'Gas head')
+  check(BigInt(head.baseFeePerGas)>0n&&BigInt(gas)>0n,'Gas price')
+  check(h.reward.length===5&&h.baseFeePerGas.length===6,'Gas history length')
+  check(end===block,'Gas history height')
+  check(BigInt(h.baseFeePerGas[4])===BigInt(head.baseFeePerGas),'Gas history base')
   const max=(a,b)=>a>b?a:b
   // Same five-block median as Gas.quote. A suggested tip is not an
   // additional charge on top of the live total price. Require actual rewards.

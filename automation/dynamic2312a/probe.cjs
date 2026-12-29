@@ -94,7 +94,7 @@ async function externalReads(){
  return out
 }
 function publicError(e){
- return /^(RPC_-?[0-9]+|HTTP_[0-9]+|HALTED|THROTTLED|TRANSPORT|Finalized unavailable|Parent mismatch|Header time|Gas head|Gas reorg|Gas reward)$/.test(e.message)?e.message:'UNVERIFIED'
+ return /^(RPC_-?[0-9]+|HTTP_[0-9]+|HALTED|THROTTLED|TRANSPORT|Finalized unavailable|Parent mismatch|Header time|Gas head|Gas price|Gas history (?:height|length|base)|Gas reorg|Gas reward)$/.test(e.message)?e.message:'UNVERIFIED'
 }
 // Two origins only. Serialize requests within each origin, stop on throttling.
 // This never constructs a quote, reads an account or sends a transaction.

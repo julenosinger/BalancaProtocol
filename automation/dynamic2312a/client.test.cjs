@@ -450,15 +450,15 @@ test('signed admission reads raw HYPE data, two finalized headers and an exclusi
 })
 
 test('gas cost, transaction ceiling and reviewed compensation stay separate before receipts exist',()=>{
- const g={chain:99901,legacy:false,estimate:300000n,limit:345000n,price:100n,maxFee:110n,ceiling:37950000n,projected:30000000n}
+ const g={chain:99901,legacy:false,estimate:300000n,limit:345000n,price:500000000n,maxFee:500100000n,ceiling:172534500000000n,projected:150000000000000n}
  for(const buy of [true,false]){
-  const offer=cold.propose(coldCfg,initial(),buy,{chain:99901,sources:['A','B'],block:1n,hash,maxFee:110n,at:2000},2000)
+  const offer=cold.propose(coldCfg,initial(),buy,{chain:99901,sources:['A','B'],block:1n,hash,maxFee:500100000n,at:2000},2000)
   const estimate=cold.measuredCost(offer,g)
   a.equal(estimate.status,'GAS_REVIEW')
   a.equal(estimate.actualCost,null);a.equal(estimate.submissionEnabled,false)
   a.ok(offer.fee>estimate.fullCoverage&&estimate.ceiling<offer.ceiling)
   a.equal(offer.fee,estimate.reviewedFee)
-  for(const diff of [{maxFee:111n},{chain:99801},{limit:344000n},{projected:10n}])
+  for(const diff of [{maxFee:500100001n},{chain:99801},{limit:344000n},{projected:10n}])
    a.throws(()=>cold.measuredCost(offer,{...g,...diff}),/GAS_REVIEW/)
  }
 })
@@ -483,4 +483,30 @@ test('a final revert needs both sources and a closed expired intent with gas rec
  a.equal(done.submissionEnabled,false);a.equal(s.getItem(key),undefined)
  a.equal(JSON.parse(s.getItem(key+'/failed/'+hash)).cost,'10')
  await a.rejects(closeReverted(s,key,first,second,async()=>row))
+})
+
+test('sub-micro USDC estimates both round up to one atomic unit and still cannot activate a fee',()=>{
+ const g={chain:99901,legacy:false,estimate:300000n,limit:345000n,price:100n,maxFee:110n,ceiling:37950000n,projected:30000000n}
+ const offer=cold.propose(coldCfg,initial(),true,{chain:99901,sources:['A','B'],block:1n,hash,maxFee:110n,at:2000},2000)
+ const comparison=cold.measuredCost(offer,g)
+ a.equal(offer.fee,1n)
+ a.equal(comparison.fullCoverage,1n)
+ a.equal(comparison.status,'ECONOMIC_AUTHORIZATION_REQUIRED')
+ a.equal(comparison.submissionEnabled,false)
+ a.ok(comparison.ceiling<offer.ceiling)
+})
+test('feeHistory is pinned to the observed RPC height even if latest advances before the history request',async()=>{
+ const p=readers()
+ for(const origin of p){
+  const raw=origin.rpc.send
+  origin.rpc.send=async(method,args)=>{
+   if(method==='eth_feeHistory')a.equal(args[1],'0x18')
+   return raw(method,args)
+  }
+ }
+ const h=await cold.observeFees(p,()=>2000)
+ a.equal(h.block,24n)
+ const send=p[1].rpc.send
+ p[1].rpc.send=async(m,args)=>m==='eth_feeHistory'?{...await send(m,args),oldestBlock:'0x15'}:send(m,args)
+ await a.rejects(cold.observeFees(p,()=>2000),/Gas history height/)
 })
