@@ -1,0 +1,78 @@
+name: PROMMX 2312A reproduce approved offer library
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/offer-install-check2312a.yml']
+permissions:
+  contents: read
+jobs:
+  library:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 308f26bfb14a618a2860ec9b5ab1070dbea36b11
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Rebuild the public calculation module from the pinned source only
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "b1fdd01e2042b9a649cf82e27d2315054c33a9c8fbac868ed3d4a54dfe76ad03  automation/live2312a/policy.cjs" | sha256sum -c -
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/policy2312a.mjs"
+          node --check "$RUNNER_TEMP/policy2312a.mjs"
+          echo "f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891  $RUNNER_TEMP/policy2312a.mjs" | sha256sum -c -
+          node --check automation/test/built-grant.cjs
+          node automation/test/built-grant.cjs "$RUNNER_TEMP/policy2312a.mjs"
+          node --test automation/live2312a/*.test.cjs
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/check.mjs"
+          cmp "$RUNNER_TEMP/check.mjs" "$RUNNER_TEMP/policy2312a.mjs"
+          node <<'JS'
+          const fs=require('node:fs')
+          const hash=require('node:crypto').createHash('sha256').update(fs.readFileSync('automation/live2312a/reliability.cjs')).digest('hex')
+          console.log('GOVERNOR',hash)
+          JS
+      - name: Compare the two pinned public builds without Cloudflare access
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --quiet e87594bfc2e5accd12053f8b120622cb77c20cfc HEAD -- automation/live2312a/reliability.cjs automation/live2312a/stage.cjs vault/gas2311.cjs
+          git show e87594bfc2e5accd12053f8b120622cb77c20cfc:automation/live2312a/policy.cjs > automation/live2312a/policy.cjs
+          echo "3d7812cfe5091c4280ae8c6c83e6d70a2eab000c888052d7585c1f6a8358a633  automation/live2312a/policy.cjs" | sha256sum -c -
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/before.mjs"
+          git restore automation/live2312a/policy.cjs
+          node - "$RUNNER_TEMP/before.mjs" "$RUNNER_TEMP/policy2312a.mjs" <<'JS'
+          const fs=require('node:fs'),crypto=require('node:crypto'),z=require('node:zlib')
+          const [a,b]=process.argv.slice(2).map(f=>fs.readFileSync(f,'utf8'))
+          const sha=s=>crypto.createHash('sha256').update(s).digest('hex')
+          if(sha(a)!=='97a5ea4eceb680e25dbc3df4a056083674c73bcce200417eb74c2d9afb954e98'||sha(b)!=='f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891')throw Error('ARTIFACT_DRIFT')
+          const table=new Map(),ops=[]
+          for(let i=0;i+40<=a.length;i+=16){
+           const key=a.slice(i,i+40)
+           if(!table.has(key))table.set(key,i)
+          }
+          let p=0
+          for(let j=0;j+40<=b.length;){
+           const i=table.get(b.slice(j,j+40))
+           if(i===undefined){j++;continue}
+           let back=0
+           while(j>p+back&&i>back&&a[i-back-1]===b[j-back-1])back++
+           if(j-back>p)ops.push(b.slice(p,j-back))
+           let n=40
+           while(j+n<b.length&&i+n<a.length&&b[j+n]===a[i+n])n++
+           ops.push([i-back,i+n])
+           j+=n;p=j
+          }
+          if(p<b.length)ops.push(b.slice(p))
+          const encoded=z.gzipSync(Buffer.from(JSON.stringify(ops)),{level:9}).toString('base64')
+          const decoded=JSON.parse(z.gunzipSync(Buffer.from(encoded,'base64'))).map(x=>typeof x==='string'?x:a.slice(...x)).join('')
+          if(decoded!==b)throw Error('Delta mismatch')
+          console.log('LIBRARY_DELTA_LENGTH',encoded.length)
+          for(let i=0;i<encoded.length;i+=1400)console.log('LIBRARY_DELTA',i,encoded.slice(i,i+1400))
+          JS
