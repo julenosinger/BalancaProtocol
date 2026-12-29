@@ -32,3 +32,9 @@ jobs:
           set -euo pipefail
           forge build --use 0.8.30 --skip test --sizes
           forge test --use 0.8.30 -vv | tee "$RUNNER_TEMP/evidence/foundry.txt"
+      - name: Client and isolated EVM integration
+        working-directory: automation/dynamic2312a
+        run: |
+          set -euo pipefail
+          node --test client.test.cjs | tee "$RUNNER_TEMP/evidence/client.txt"
+          node local.cjs "$RUNNER_TEMP/evidence"

@@ -87,14 +87,14 @@ library Inventory {
         if(q.riskBps+FEE>=LIMIT) return q;
         // One side of the book gives the worst verified price for the full claimed depth.
         // Keep at least one atomic unit in each reserve. No amount constant.
-        uint256 liquidity=buy ? x-1 : Math.mulDiv(y-1,W,f.bid);
+        uint256 liquidity=buy ? x : Math.mulDiv(y,W,f.bid);
+        uint256 available=buy ? x-1 : Math.mulDiv(y-1,W,f.bid);
         uint256 depth=buy ? f.askDepth : f.bidDepth;
         uint256 scale=Math.min(depth,liquidity);
         uint256 budget=LIMIT-FEE-q.riskBps;
-        // impact in bp = ceil(size * 100 / scale). Keep headroom for multiplicative
-        // fee interaction. The final rounded book bound remains mandatory.
+        // impact in bp = ceil(size * 100 / scale). Keep headroom for integer rounding. The final rounded book bound remains mandatory.
         if(budget<=1||scale==0) return q;
-        q.capacity=Math.min(Math.min(Math.min(room,f.hedgeDepth),scale),Math.mulDiv(scale,budget-1,100));
+        q.capacity=Math.min(Math.min(Math.min(room,f.hedgeDepth),available),Math.mulDiv(scale,budget-1,100));
         if(size==0||size>q.capacity) return q;
         q.impactBps=up(size,100,scale);
         uint256 p=buy ? f.ask : f.bid;

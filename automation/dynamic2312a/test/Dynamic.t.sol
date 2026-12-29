@@ -107,7 +107,7 @@ contract DynamicTest is Fixture {
         vm.expectRevert();m.firm(o,f,sig);
         f=frame(m.action(o));f.ask=80e6;sig=attest(f);
         vm.expectRevert();m.firm(o,f,sig);
-        f=frame(m.action(o));f.readPosition=0;sig=attest(f);
+        f=frame(m.action(o));f.readPosition=-1;sig=attest(f);
         vm.expectRevert();m.firm(o,f,sig);
         f=frame(m.action(o));sig=attest(f);
         vm.warp(DEAD+1);

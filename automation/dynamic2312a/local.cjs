@@ -1,0 +1,130 @@
+'use strict'
+// No external RPC, funded account or private key. Runs only against a disposable Anvil fixture.
+const E=require('../../vault/node_modules/ethers')
+const fs=require('node:fs'),a=require('node:assert/strict')
+const {route}=require('./client.cjs')
+const {spawn}=require('node:child_process')
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+const artifact=(file,name)=>JSON.parse(fs.readFileSync('out/'+file+'.sol/'+name+'.json'))
+const deployable=artifact('DynamicMarket','DynamicMarket')
+const word=n=>E.zeroPadValue(E.toBeHex(n),32)
+async function run(chain,dir,exercise){
+ const port=chain===99801?18545:18546
+ const proc=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--chain-id',String(chain),'--silent'],{stdio:'ignore'})
+ const p=new E.JsonRpcProvider('http://127.0.0.1:'+port,chain,{staticNetwork:true,cacheTimeout:-1,pollingInterval:40})
+ let died=false
+ proc.on('exit',()=>{died=true})
+ try{
+  await wait(800)
+  a.equal(died,false)
+  a.match(await p.send('web3_clientVersion',[]),/anvil/i)
+  a.equal(Number(await p.send('eth_chainId',[])),chain)
+  a.equal(await p.getBlockNumber(),0)
+  const [deployer,user,exec,second]=await p.listAccounts()
+  const proofKeys=Array.from({length:4},()=>E.Wallet.createRandom())
+  const testnet=chain===99801
+  const [base,usd,legacy]=testnet?
+   ['0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234','0x7D29d8047B905000459c0E80c34a26CeedcB47b2','0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC']:
+   ['0xbA876237B0F021A6c6D852d6c26E107997cC5E81','0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65','0xC80648b76312C2F0D8867811e0a4488F6CA001F6']
+  async function create(art,args){
+   const c=await new E.ContractFactory(art.abi,art.bytecode.object,deployer).deploy(...args)
+   return c.waitForDeployment()
+  }
+  async function fixture(name,args,addr){
+   const art=artifact('Fixture',name)
+   const c=await create(art,args)
+   await p.send('anvil_setCode',[addr,await p.getCode(c.target)])
+   return new E.Contract(addr,art.abi,deployer)
+  }
+  const x=await fixture('LocalAsset',[18],base)
+  const y=await fixture('LocalAsset',[6],usd)
+  await fixture('Reference',[],legacy)
+  await fixture('LocalArb',[],E.getAddress(E.dataSlice(word(100),12)))
+  const m=await create(deployable,[[base,usd,deployer.address,second.address,...proofKeys.map(w=>w.address)],[E.dataSlice(word(80),12)]])
+  const pool=m.target
+  const config={chain,base,usd,pool,market:await m.market(),owner:user.address,executor:exec.address,codeHash:E.keccak256(await p.getCode(pool))}
+  const client=route(config,p,deployable.abi)
+  const rows=[]
+  const record=async(kind,tx)=>{
+   const r=await tx.wait()
+   a.equal(r.status,1)
+   rows.push({kind,gas:String(r.gasUsed),block:r.blockNumber})
+   return r
+  }
+  await record('local creation',m.deploymentTransaction())
+  for(const asset of [x,y]) await (await asset.mint(user.address,10n**23n)).wait()
+  let sequence=0
+  async function proof(action,s){
+   const first=++sequence*2
+   const f={revision:s.rev,action,observed:s.now,validUntil:s.now+15n,height:41,anchor:word(41),
+    sourceChain:testnet?998:999,asset:testnet?135:159,first,second:first+1,infoBlock:word(first),readBlock:word(first+1),
+    book:word(first),candles:word(1234),bid:67000000,ask:67000000,oracle:67000000,bidDepth:10n**18n,askDepth:10n**18n,
+    infoPosition:0,readPosition:0,freeInfo:10n**9n,freeRead:10n**9n,hedgeDepth:10n**18n,openOrders:0,
+    volatilityBps:2,costBps:1,marginBps:2000}
+   const enc=E.AbiCoder.defaultAbiCoder().encode([m.interface.getFunction('firm').inputs[1]],[f])
+   const sig=[]
+   let prev=E.ZeroHash
+   for(let i=0;i<4;i++){
+    prev=await m.digest(i,E.keccak256(enc),prev)
+    sig.push(proofKeys[i].signingKey.sign(prev).serialized)
+   }
+   return {f,sig}
+  }
+  async function plan(kind,buy,size,cash){
+   const s=await client.snapshot()
+   if(kind==='exit')return {kind,shares:size,deadline:s.now+90n}
+   if(kind==='join')return {kind,a:size,b:cash,...await proof(await m.JOIN(),s)}
+   const order={owner:user.address,executor:exec.address,buy,size,nonce:s.nonce,deadline:s.now+15n,
+    maxIn:0n,minOut:1n,maxPoolFee:0n,executorFee:2n}
+   const sample=await proof(E.ZeroHash,s)
+   const q=await m.indicative(sample.f,buy,size)
+   a.ok(q.input&&q.output)
+   Object.assign(order,{maxIn:q.input+2n,minOut:q.output,maxPoolFee:q.poolFee})
+   return {kind,order,...await proof(await m.action(order),s)}
+  }
+  async function execute(plan,ticket){
+   await client.recheck(ticket,plan)
+   let tx
+   if(plan.kind==='swap'){
+    const sig=await user.signTypedData(ticket.domain,ticket.types,ticket.message)
+    await client.recheck(ticket,plan)
+    const args=[plan.order,plan.f,plan.sig,sig]
+    await m.connect(exec).settle.staticCall(...args)
+    tx=await m.connect(exec).settle(...args)
+   }else tx=await user.sendTransaction(ticket.tx)
+   const r=await record(plan.kind==='swap'?(plan.order.buy?'buy':'sell'):plan.kind,tx)
+   const confirmed=client.receipt(ticket,r)
+   const after=await client.snapshot()
+   a.equal(after.rev,confirmed.revision)
+   if(plan.kind==='swap'){
+    a.equal(after.nonce,ticket.s.nonce+1n)
+    a.equal(plan.order.buy?after.a-ticket.s.a:after.b-ticket.s.b,ticket.q.output)
+    a.equal(plan.order.buy?ticket.s.b-after.b:ticket.s.a-after.a,ticket.total)
+   }
+   return confirmed
+  }
+  const start=await plan('join',false,40000000000000000n,2680000n)
+  const first=await client.review(start)
+  a.equal(first.approvals.length,2)
+  for(const approval of first.approvals)await record('approval',await user.sendTransaction(approval))
+  await execute(start,await client.review(start))
+  for(const asset of [x,y])await (await asset.connect(user).approve(pool,10n**19n)).wait()
+  for(const buy of [false,true]){
+   const swap=await plan('swap',buy,10n**15n)
+   const ticket=await client.review(swap)
+   a.equal(ticket.approvals.length,0)
+   await execute(swap,ticket)
+  }
+  if(exercise) await exercise({client,plan,execute,config,m})
+  for(const part of [2n,1n]){
+   const exit=await plan('exit',false,(await client.snapshot()).shares/part)
+   await execute(exit,await client.review(exit))
+  }
+  const end=await client.snapshot()
+  a.equal(end.supply+end.x+end.y,0n)
+  fs.writeFileSync(dir+'/local-'+chain+'.json',JSON.stringify({localOnly:true,chain,rows},null,2))
+  console.log('LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))
+ }finally{p.destroy();proc.kill()}
+}
+module.exports=run
+if(require.main===module)(async()=>{for(const c of [99801,99901])await run(c,process.argv[2])})().catch(e=>{console.error(e.shortMessage||e.message,e.stack.split('\n').filter(s=>s.includes('/dynamic2312a/')).slice(-4));process.exitCode=1})
