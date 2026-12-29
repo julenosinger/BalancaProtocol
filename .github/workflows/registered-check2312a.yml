@@ -1,0 +1,36 @@
+name: PROMMX 2312A isolated historic assertion location
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/registered-check2312a.yml']
+permissions:
+  contents: read
+concurrency:
+  group: observe-public-2312a
+  cancel-in-progress: false
+jobs:
+  registration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          export PROMMX_PREVIEW=1
+          log="$RUNNER_TEMP/registration.log"
+          if timeout 200 node automation/test/margin-registered239.browser.cjs "$RUNNER_TEMP/registered" > "$log" 2>&1; then
+            echo PASS_239_ISOLATED
+          else
+            echo FAIL_239_ISOLATED
+            grep -Eo 'margin-registered239.browser.cjs:[0-9]+:[0-9]+|AssertionError|TimeoutError|RPC_THROTTLED|ECONNRESET' "$log" | sort -u || true
+            exit 1
+          fi
