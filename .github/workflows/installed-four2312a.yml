@@ -1,0 +1,39 @@
+name: PROMMX 2312A installed four-case smoke (reject only)
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/installed-four2312a.yml']
+permissions:
+  contents: read
+concurrency:
+  group: observe-public-2312a
+  cancel-in-progress: false
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      READER_SHA256: 'f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify installed reader, buy and sell in two browser widths
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/test/installed-four2312a.cjs
+          node automation/test/generated-isolation.cjs
+          node automation/test/generated-installed.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-four-${{ github.run_id }}-${{ github.run_attempt }}
+          path: observed/
+          if-no-files-found: error
+          retention-days: 14
