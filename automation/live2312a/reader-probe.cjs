@@ -32,7 +32,7 @@ async function probe(browser,buy,width,amount,pause){
  page.on('response',async r=>{
   if(new URL(r.url()).pathname!=='/intent/fees')return
   const b=await r.json().catch(()=>null)
-  fees.push([r.status(),b?.policy==='2312A'?b.executorFees?.[+buy]:null,b?.until-b?.at||0])
+  fees.push([r.status(),b?.policy==='2312A'?b.executorFees?.[+buy]:null,b?.until-b?.at||0,b?.until-Date.now()||0,['THROTTLED','BUSY','STALE','UNAVAILABLE','INCONSISTENT'].includes(b?.error)?b.error:null])
  })
  await page.addInitScript(owner=>{
   window.calls=[]
@@ -79,8 +79,8 @@ async function probe(browser,buy,width,amount,pause){
   a.equal(injected,1);a.equal(blocked+errors,0)
   reason='REJECTED_LOCALLY';passed=true
  }catch{
-  const note=await page.locator('#txReview').innerText({timeout:1000}).catch(()=>'')
-  reason+='_'+(['Waiting for fresh','State changed','Review could not','Gas increased','Updated terms','Fee unavailable','Review paused','Review expired','gas ceiling','Insufficient','QUOTE_STALE','RPC_'].find(v=>note.includes(v))||'OTHER')
+  const note=await page.evaluate(()=>['v4Message','txReview','liveQuoteStatus','deskReview'].map(id=>document.getElementById(id)?.textContent).join(' ')).catch(()=>'')
+  reason+='_'+(['Waiting for fresh','State changed','Review could not','Gas increased','Updated terms','Fee unavailable','Review paused','Review expired','gas ceiling','Insufficient','QUOTE_STALE','RPC_','GAS_','BUDGET','V5_','DEPTH','MARKET','ACCOUNT','STALE','BALANCE','OBSOLETE','Selection changed','PENDING','Wallet or pending','FEE_POLICY','RELEASE','OVERSIZE','GAS','THROTTLED','Waiting for verified','UNAVAILABLE'].find(v=>note.includes(v))||'OTHER')
  }finally{
   const methods=await page.evaluate(()=>window.calls||[]).catch(()=>[])
   console.log('READ_ONLY_ADAPTER',JSON.stringify({buy,width,pause,openedMs:opened?opened-started:null,clicks,errors,blocked,methods,reason,fees}))

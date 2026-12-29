@@ -2,7 +2,7 @@ name: PROMMX 2312A candidate browser with public reads only
 on:
   push:
     branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
-    paths: ['.github/workflows/reader-probe2312a.yml']
+    paths: ['automation/live2312a/reader-probe.cjs', '.github/workflows/reader-probe2312a.yml']
 permissions:
   contents: read
 jobs:

@@ -22,6 +22,12 @@ edit(rpc,' if(/^QUOTE_(THROTTLED|BUSY|UNAVAILABLE|STALE)$/.test(e?.message))',[
 edit(route,'return lastFee?.until>Date.now()+500?lastFee:null','return !failures&&lastFee?.until>Date.now()+500?lastFee:null')
 edit(route,'lastFee={frame,gasEstimateWei:',"lastFee={frame,policy:r.policy==='2312A'?'2312A':'legacy',gasEstimateWei:")
 edit(route,"lastFee={frame,policy:","lastFee={frame,renewal:r.policy==='2312A'&&r.renewal===1?1:0,policy:")
+edit(route," const prices=await pricing(c)",` const entering=generation
+ const prices=await require('./preflight2312a.cjs').fees({
+  read:()=>inflight||pricing(c),valid:()=>entering===generation&&opts.valid(),
+  cooldown:()=>Math.max(0,blockedUntil-performance.now()),
+  stage:()=>opts.notify(opts.pt?'Conferindo a tarifa do executor…':'Checking the executor fee…')
+ })`)
 edit(route,'if(parallel)ctx.recheck=async intent=>{',`const epoch=generation
  const checked=require('./review2312a.cjs')
  const valid=()=>epoch===generation&&opts.valid()&&Date.now()+500<priced.feeExpiry
@@ -35,6 +41,7 @@ edit(route,'if(parallel)ctx.recheck=async intent=>{',`const epoch=generation
   if(!valid())throw Error('OBSOLETE')
   if(opts.refreshDepth&&require('./depth237a.cjs').stale(latest()))await opts.refreshDepth()
   const active=await checked.obtain(source,force,lead)
+  if(opts.refreshDepth&&require('./depth237a.cjs').stale(latest()))await opts.refreshDepth()
   if(!valid()||failures||active!==lastFee||active.policy!==prices.policy)throw Error('QUOTE_STALE')
   return active
  }
@@ -46,10 +53,12 @@ edit(route,'if(parallel)ctx.recheck=async intent=>{',`const epoch=generation
  if(parallel)ctx.recheck=async(intent,force=false,frame=null,reviewed=null)=>{`)
 edit(route,'  const active=await pricing(c),k=+intent.buy',`  let active=frame||await obtain(true,3000)
   if(!force){
+   const unchanged=slot=>reviewed&&checked.same(reviewed,client.estimate({...c,...slot},opts.order,latest()),intent)
+   if(!unchanged(active))throw Error('NEW_REVIEW')
    const renewed=await checked.independent(priced,active,intent,{...source,next:()=>obtain(false,3200)})
    if(renewed!==active)ctx.repeatChecks=true
    active=renewed
-   if(!reviewed||!checked.same(reviewed,client.estimate({...c,...active},opts.order,latest()),intent))throw Error('NEW_REVIEW')
+   if(ctx.repeatChecks&&!unchanged(active))throw Error('NEW_REVIEW')
   }
   if(!valid()||failures||active!==lastFee||active.policy!==prices.policy||active.until<=Date.now()+(force?1500:2500))throw Error('QUOTE_STALE')
   if(!checked.allows(priced,active,intent,Date.now(),force?1500:2500))throw Error('NEW_REVIEW')
