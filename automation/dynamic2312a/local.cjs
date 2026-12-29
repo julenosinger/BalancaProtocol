@@ -3,6 +3,7 @@
 const E=require('../../vault/node_modules/ethers')
 const fs=require('node:fs'),a=require('node:assert/strict')
 const {route}=require('./client.cjs')
+const {observe}=require('./observation.cjs')
 const {spawn}=require('node:child_process')
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const artifact=(file,name)=>JSON.parse(fs.readFileSync('out/'+file+'.sol/'+name+'.json'))
@@ -61,6 +62,11 @@ async function run(chain,dir,exercise){
     book:word(first),candles:word(1234),bid:67000000,ask:67000000,oracle:67000000,bidDepth:10n**18n,askDepth:10n**18n,
     infoPosition:0,readPosition:0,freeInfo:10n**9n,freeRead:10n**9n,hedgeDepth:10n**18n,openOrders:0,
     volatilityBps:2,costBps:1,marginBps:2000}
+   // Exercise the same candle normalization and depth calculation as the observer.
+   const now=Number(s.now)*1000,end=Math.floor(now/60000)*60000
+   const rows=Array.from({length:6},(_,i)=>({s:'HYPE',i:'1m',t:end-360000+60000*i,T:end-300001+60000*i,c:i===0?'66.99':'67'}))
+   Object.assign(f,observe({now,observed:now,pages:[rows.slice(0,3),rows.slice(3)],bids:[[67000000n,10n**18n]],
+    asks:[[67000000n,10n**18n]],oracle:67000000n,sourceChain:f.sourceChain,asset:f.asset,readBlock:f.readBlock}))
    const enc=E.AbiCoder.defaultAbiCoder().encode([m.interface.getFunction('firm').inputs[1]],[f])
    const sig=[]
    let prev=E.ZeroHash
@@ -71,12 +77,19 @@ async function run(chain,dir,exercise){
    return {f,sig}
   }
   async function plan(kind,buy,size,cash){
-   const s=await client.snapshot()
+   let s=await client.snapshot()
+   if(kind!=='exit'&&s.now%60n>=55n){
+    // Wait for a fresh closed interval before making a new, short-lived test offer.
+    await wait(Math.max(0,Number((s.now/60n+1n)*60000n)-Date.now()+100))
+    await p.send('evm_mine',[])
+    s=await client.snapshot()
+   }
    if(kind==='exit')return {kind,shares:size,deadline:s.now+90n}
    if(kind==='join')return {kind,a:size,b:cash,...await proof(await m.JOIN(),s)}
    const order={owner:user.address,executor:exec.address,buy,size,nonce:s.nonce,deadline:s.now+15n,
     maxIn:0n,minOut:1n,maxPoolFee:0n,executorFee:2n}
    const sample=await proof(E.ZeroHash,s)
+   order.deadline=sample.f.validUntil
    const q=await m.indicative(sample.f,buy,size)
    a.ok(q.input&&q.output)
    Object.assign(order,{maxIn:q.input+2n,minOut:q.output,maxPoolFee:q.poolFee})

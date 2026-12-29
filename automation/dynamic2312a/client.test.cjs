@@ -21,14 +21,40 @@ test('timeout never retransmits and requires agreement on intent, receipt and bl
  await a.rejects(deliver({store,key,digest,send}),/lost response/)
  await a.rejects(deliver({store,key,digest,send}),/Reconcile/)
  a.equal(calls,1)
- const r={digest,hash,gas:1n,cost:5n,block:hash,revision:3n,kind:'swap'}
+ const r={source:'first',digest,hash,gas:1n,cost:5n,block:hash,revision:3n,kind:'swap'}
  for(const diff of [{gas:2n},{digest:hash},{block:digest},{revision:2n},{cost:6n},{hash:digest}])
-   a.throws(()=>reconcile(store,key,r,{...r,...diff}))
- reconcile(store,key,r,{...r})
+   a.throws(()=>reconcile(store,key,r,{...r,source:'second',...diff}))
+ a.throws(()=>reconcile(store,key,r,{...r}))
+ reconcile(store,key,r,{...r,source:'second'})
  a.equal(map.size,0)
 })
 test('journal failure prevents delivery',async()=>{
  let sent=false
  await a.rejects(deliver({store:{getItem:()=>null,setItem:()=>{throw Error('storage')}},key,digest,send:()=>{sent=true}}))
  a.equal(sent,false)
+})
+
+const {observe}=require('./observation.cjs')
+const end=600000
+const rows=Array.from({length:6},(_,i)=>({s:'HYPE',i:'1m',c:'67',t:end-360000+i*60000,T:end-300001+i*60000}))
+const source={pages:[rows],observed:end+1000,now:end+2100,sourceChain:998,asset:135,readBlock:hash,
+ bids:[[67000000n,100n],[66900000n,200n],[60000000n,400n]],asks:[[67010000n,100n]],oracle:67000000n}
+test('two complementary reads of the same closed interval, with bounded external depth',()=>{
+ const today=observe(source)
+ a.deepEqual(observe({...source,pages:[rows.slice(0,4),rows.slice(3)]}),today)
+ a.equal(today.bidDepth,300n)
+ a.equal(today.bid,66900000n)
+ a.equal(today.askDepth,100n)
+ a.equal(today.volatilityBps,0n)
+})
+test('freshness, conflicts, missing rows and minute turnover stop pricing',()=>{
+ a.throws(()=>observe({...source,pages:[rows.slice(1)]}),/INCOMPLETE/)
+ a.throws(()=>observe({...source,pages:[rows,[{...rows[0],c:'69'}]]}),/CONFLICT/)
+ a.throws(()=>observe({...source,observed:end-1}),/Expired/)
+ a.throws(()=>observe({...source,now:end+16000}),/Expired/)
+ a.equal(observe({...source,observed:end+55000,now:end+56000}).validUntil,659n)
+})
+test('no mixed chains, empty books, crossed or unordered depth',()=>{
+ for(const diff of [{asset:159},{asks:[]},{asks:[[66999999n,1n]]},{bids:[...source.bids].reverse()},{readBlock:'0x'}])
+  a.throws(()=>observe({...source,...diff}))
 })

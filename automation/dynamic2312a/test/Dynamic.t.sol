@@ -5,7 +5,51 @@ import {Fixture} from "./Fixture.sol";
 import {DynamicMarket} from "../src/DynamicMarket.sol";
 import {Inventory} from "../src/Inventory.sol";
 
+contract ContractWallet {
+    bytes32 internal authorized;
+    function set(bytes32 intent) external {authorized=intent;}
+    function isValidSignature(bytes32 d,bytes memory) external view returns(bytes4) {
+        return d==authorized?bytes4(0x1626ba7e):bytes4(0xffffffff);
+    }
+}
+
 contract DynamicTest is Fixture {
+    function testSmartWalletExactDigestOnly() public {
+        ContractWallet account=new ContractWallet();
+        fund(address(account));
+        (DynamicMarket.Order memory o,Inventory.Frame memory f)=order(true,1e15);
+        o.owner=address(account);f.action=m.action(o);
+        bytes[4] memory sig=attest(f);
+        (,bytes32 d)=m.firm(o,f,sig);
+        vm.expectRevert("wallet");m.settle(o,f,sig,"");
+        account.set(d);
+        m.settle(o,f,sig,"");
+        require(m.nonces(address(account))==1);
+    }
+
+    function testSignedTermsStayBoundAfterReserveChange() public {
+        (DynamicMarket.Order memory o,Inventory.Frame memory f)=order(true,1e15);
+        bytes[4] memory sig=attest(f);
+        (,bytes32 d)=m.firm(o,f,sig);
+        bytes memory user=sign(5,d);
+        add(lp,4e16,2680000);
+        vm.expectRevert("changed");m.settle(o,f,sig,user);
+        require(m.nonces(trader)==0);
+    }
+
+    function testPartialRedeemSurvivesGuardianToggle() public {
+        uint256 rev=m.capitalRevision();
+        m.halt(true);m.halt(false);m.halt(true);
+        m.exit(1e16,1e16,670000,rev,DEAD);
+        require(m.x()==3e16&&m.y()==2010000);
+    }
+
+    function testHistoricalSizeIsNotANewCeiling() public {
+        add(lp,36e16,24120000);
+        trade(false,5e16);trade(true,5e16);
+        require(m.x()==4e17);
+    }
+
     function testBothDirectionsAndFees() public {
         uint256 y=m.y();
         trade(false,1e15);

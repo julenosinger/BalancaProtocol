@@ -81,7 +81,7 @@ function route(config,provider,abi) {
    (old.kind==='swap'?old.digest===next.digest:old.tx.data===next.tx.data),'Review again')
   return next
  }
- function receipt(ticket,r){
+ function receipt(ticket,r,source){
   assert(r.status===1&&same(r.to,pool),'Unconfirmed')
   const names={swap:'Settled',join:'Joined',exit:'Exited'}
   const rows=r.logs.filter(l=>same(l.address,pool)).map(l=>m.interface.parseLog(l))
@@ -93,7 +93,7 @@ function route(config,provider,abi) {
    t.input===ticket.q.input&&t.output===ticket.q.output&&t.executorFee===BigInt(ticket.message.executorFee)&&
    t.poolFee===ticket.q.poolFee,'Settlement mismatch')
   else assert(t.shares===ticket.n&&t.amountBase===ticket.a&&t.amountUSD===ticket.b,'Liquidity mismatch')
-  return {kind:ticket.kind,digest:ticket.digest||E.keccak256(ticket.tx.data),hash:r.hash,block:r.blockHash,gas:r.gasUsed,cost:r.fee,revision:t.revision}
+  return {source,kind:ticket.kind,digest:ticket.digest||E.keccak256(ticket.tx.data),hash:r.hash,block:r.blockHash,gas:r.gasUsed,cost:r.fee,revision:t.revision}
  }
  return {snapshot,review,recheck,receipt,key}
 }
@@ -107,6 +107,7 @@ async function deliver({store,key,digest,send}) {
  return hash
 }
 function reconcile(store,key,a,b) {
+ assert(a.source&&b.source&&a.source!==b.source,'Distinct providers required')
  const previous=JSON.parse(store.getItem(key)||'null')
  assert(previous&&a.hash===b.hash&&E.isHexString(a.hash,32)&&a.block===b.block&&a.block&&a.gas===b.gas&&
   a.revision===b.revision&&a.cost===b.cost&&a.kind===b.kind&&(!previous.hash||a.hash===previous.hash)&&

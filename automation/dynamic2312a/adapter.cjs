@@ -42,7 +42,7 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
    const values=kind==='swap'?direction+' · AMM '+fmtIn(t.q.input)+' · Receive '+fmtOut(t.q.output)+
     ' · Pool fee '+u(t.q.poolFee)+' USDC · Executor '+fmtIn(t.message.executorFee)+
     ' · Maximum debit '+fmtIn(t.message.maxIn)+' · Minimum received '+fmtOut(t.message.minOut)+
-    ' · Price impact '+t.q.impactBps+' bp · Inventory '+t.q.skewBps+' bp · Risk including inventory '+t.q.riskBps+
+    ' · Quoted output buffer '+((t.q.output-BigInt(t.message.minOut))*10000n/t.q.output)+' bp · Price impact '+t.q.impactBps+' bp · Inventory '+t.q.skewBps+' bp · Risk including inventory '+t.q.riskBps+
     ' bp · Capacity '+w(t.q.capacity)+' WHYPE':
     kind+' · '+w(t.a)+' WHYPE + '+u(t.b)+' USDC · '+w(t.n)+' PMX-LP'
    pending={id,p,t,until}
@@ -75,6 +75,10 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
     const send=await authorize(t,p,approval)
     await guard()
     if(!approval)await client.recheck(t,p)
+    else {
+     const fresh=await client.review(p)
+     if(fresh.approvals[0]?.data!==approval.data||fresh.approvals[0]?.to!==approval.to)throw Error('Allowance changed')
+    }
     await guard()
     const digest=approval?E.keccak256(approval.data):t.digest||E.keccak256(t.tx.data)
     await deliver({key,store,digest,send})
