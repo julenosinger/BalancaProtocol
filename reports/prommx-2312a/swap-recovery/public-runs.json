@@ -1,0 +1,186 @@
+{
+  "status": "OPEN",
+  "newCandidate": "247de7557e8f10a397496e0ae0965ae28ed15baa",
+  "runs": [
+    {
+      "commit": "29bcc2aadc6eed4153affc006543ba43fc940f61",
+      "name": "PROMMX 2312A verify public AMM and reserve",
+      "run": 52524961861,
+      "job": 162503591282,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52524961861"
+    },
+    {
+      "commit": "29bcc2aadc6eed4153affc006543ba43fc940f61",
+      "name": "PROMMX 2312A isolated preview",
+      "run": 52524961724,
+      "job": 162503590710,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52524961724"
+    },
+    {
+      "commit": "29bcc2aadc6eed4153affc006543ba43fc940f61",
+      "name": "PROMMX 2312A delayed review and wallet (offline)",
+      "run": 52524961726,
+      "job": 162503590779,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52524961726"
+    },
+    {
+      "commit": "29bcc2aadc6eed4153affc006543ba43fc940f61",
+      "name": "PROMMX 2312A recovery checks",
+      "run": 52524961835,
+      "job": 162503591146,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52524961835"
+    },
+    {
+      "commit": "a337d775bc120dfe19e7823938ad411ac6aac6a5",
+      "name": "PROMMX 2312A integrated network reads",
+      "run": 52525707322,
+      "job": 162506165002,
+      "outcome": "failure",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52525707322"
+    },
+    {
+      "commit": "a337d775bc120dfe19e7823938ad411ac6aac6a5",
+      "name": "PROMMX 2312A read budget candidate offline only",
+      "run": 52525707089,
+      "job": 162506165173,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52525707089"
+    },
+    {
+      "commit": "9e391c87cc97fd2ba8a95d3d44dd701f4059b625",
+      "name": "PROMMX 2312A integrated network reads",
+      "run": 52526152455,
+      "job": 162507627822,
+      "outcome": "failure",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52526152455"
+    },
+    {
+      "commit": "9e391c87cc97fd2ba8a95d3d44dd701f4059b625",
+      "name": "PROMMX 2312A read budget candidate offline only",
+      "run": 52526152408,
+      "job": 162507627900,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52526152408"
+    },
+    {
+      "commit": "9e391c87cc97fd2ba8a95d3d44dd701f4059b625",
+      "name": "PROMMX 2312A review full regression",
+      "run": 52526152430,
+      "job": 162507628291,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52526152430"
+    },
+    {
+      "commit": "cc5eba2646d8fdfee7eda7d146a020a067046661",
+      "name": "PROMMX 2312A read budget candidate offline only",
+      "run": 52526316188,
+      "job": 162508188366,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52526316188"
+    },
+    {
+      "commit": "cc5eba2646d8fdfee7eda7d146a020a067046661",
+      "name": "PROMMX 2312A integrated network reads",
+      "run": 52526316219,
+      "job": 162508187865,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52526316219"
+    },
+    {
+      "commit": "cc5eba2646d8fdfee7eda7d146a020a067046661",
+      "name": "PROMMX 2312A candidate mobile buy against published APIs (mixed)",
+      "run": 52526316493,
+      "job": 162508188997,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52526316493"
+    },
+    {
+      "commit": "cc5eba2646d8fdfee7eda7d146a020a067046661",
+      "name": "PROMMX 2312A review full regression",
+      "run": 52526316144,
+      "job": 162508187340,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52526316144"
+    },
+    {
+      "commit": "c9e1f09415f157afde753454bdd8046130444353",
+      "name": "PROMMX 2312A historical UI and read-only browser validation",
+      "run": 52527237134,
+      "job": 162511294673,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527237134"
+    },
+    {
+      "commit": "c9e1f09415f157afde753454bdd8046130444353",
+      "name": "PROMMX 2312A read budget candidate offline only",
+      "run": 52527237039,
+      "job": 162511294642,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527237039"
+    },
+    {
+      "commit": "c9e1f09415f157afde753454bdd8046130444353",
+      "name": "PROMMX 2312A integrated network reads",
+      "run": 52527237195,
+      "job": 162511294418,
+      "outcome": "failure",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527237195"
+    },
+    {
+      "commit": "c9e1f09415f157afde753454bdd8046130444353",
+      "name": "PROMMX 2312A review full regression",
+      "run": 52527237023,
+      "job": 162511294114,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527237023"
+    },
+    {
+      "commit": "247de7557e8f10a397496e0ae0965ae28ed15baa",
+      "name": "PROMMX 2312A read budget candidate offline only",
+      "run": 52527472610,
+      "job": 162512097927,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527472610"
+    },
+    {
+      "commit": "247de7557e8f10a397496e0ae0965ae28ed15baa",
+      "name": "PROMMX 2312A review full regression",
+      "run": 52527472776,
+      "job": 162512098596,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527472776"
+    },
+    {
+      "commit": "247de7557e8f10a397496e0ae0965ae28ed15baa",
+      "name": "PROMMX 2312A integrated network reads",
+      "run": 52527472757,
+      "job": 162512098251,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527472757"
+    }
+  ],
+  "otherChecks": [
+    {
+      "job": 162502190543,
+      "gate": "finality",
+      "outcome": "failure",
+      "reason": "EXECUTOR_NONCE"
+    },
+    {
+      "job": 162509271056,
+      "gate": "finality",
+      "outcome": "success"
+    },
+    {
+      "job": 162502981306,
+      "gate": "historical offers",
+      "outcome": "failure",
+      "offers": 6,
+      "total": 7
+    }
+  ]
+}

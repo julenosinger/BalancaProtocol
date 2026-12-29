@@ -1,0 +1,44 @@
+name: PROMMX 2312A public swap recovery evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/swap-evidence2312a.yml','reports/prommx-2312a/swap-recovery/**','automation/test/swap-evidence2312a.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: 18148260291
+          run-id: 52526316493
+          path: ${{ runner.temp }}/inputs/mixed
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: 18146311793
+          run-id: 52524961835
+          path: ${{ runner.temp }}/inputs/local
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: 18145923964
+          run-id: 52435329034
+          path: ${{ runner.temp }}/inputs/history
+      - name: Select public metrics, scrub PNG metadata and verify counts
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 automation/test/swap-evidence2312a.py "$RUNNER_TEMP/inputs"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2.3.12A-SWAP-OPERATIONAL-RECOVERY-EVIDENCES
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 30
