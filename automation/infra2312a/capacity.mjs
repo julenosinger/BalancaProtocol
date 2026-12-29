@@ -1,7 +1,16 @@
 // Private Service Binding only. The coordinator receives no request payload, account or URL.
-const sources=new Set(['PUBLICNODE','KINETIQ','DRPC','HYPER_INFO','HYPER_EVM'])
+const sources=new Set(['PUBLICNODE','KINETIQ','DRPC','HYPER_INFO','HYPER_EVM','KINETIQ_TEST','HYPER_INFO_TEST','HYPER_EVM_TEST'])
 const uuid=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/.test(s)
-export function decide(s,x,now){
+// Cost is the number of logical reads, including each member of a JSON-RPC batch.
+// These ceilings are upper bounds in tests. Installation requires lower or equal
+// values per actual provider contract. Do not copy a per-isolate rate into each worker.
+export function decide(s,x,now,limits={}){
+ const maxStarts=limits.starts??12,slots=limits.slots??2
+ if(!Number.isSafeInteger(maxStarts)||maxStarts<1||maxStarts>12||
+    !Number.isSafeInteger(slots)||slots<1||slots>2)return {why:'CONFIG',wait:1000}
+ const weight=x.weight??1
+ const candle=x.candle===true
+
  s.starts=s.starts.filter(t=>t>now-1000)
  s.busy=s.busy.filter(v=>v.end>now)
  s.q=s.q.filter(v=>v.end>now)
@@ -12,6 +21,14 @@ export function decide(s,x,now){
   const l=s.busy.find(v=>v.id===x.id)
   if(!l)return {closed:false}
   s.busy=s.busy.filter(v=>v.id!==x.id)
+  // A partial snapshot does not prove that the order book is unavailable.
+  // A real provider limit applies to all operations, including a concurrent book read.
+  if(l.candle&&!x.limited&&!x.wait){
+   if(x.partial){
+    s.gaps=Math.min(6,(s.gaps||0)+1)
+    if(s.gaps>=2)s.candleUntil=Math.max(s.candleUntil||0,now+Math.min(12000,350*2**(s.gaps-1))+Math.floor(Math.random()*100))
+   }else if(!x.failed&&!x.inconclusive&&(s.candleUntil||0)<=now){s.gaps=0;s.candleUntil=0}
+  }
   if(x.limited||x.wait>0||x.failed&&(s.errors>=2||l.probe)){
    s.errors=Math.min(s.errors+1,8)
    const ms=Number.isSafeInteger(x.wait)&&x.wait>0?x.wait:0
@@ -22,36 +39,42 @@ export function decide(s,x,now){
   return {closed:true}
  }
  if(x.op!=='start'||![0,1,2].includes(x.rank))return fail('SCOPE',1000)
+ if(!Number.isSafeInteger(weight)||weight<1||weight>maxStarts)return fail('WEIGHT',1000)
  if(s.until>now)return fail('OPEN',s.until-now)
+ if(candle&&s.candleUntil>now){s.q=s.q.filter(v=>v.id!==x.id);return fail('CANDLE_PAUSE',s.candleUntil-now)}
  if(s.busy.some(v=>v.id===x.id))return fail('DUPLICATE',1000)
  if(s.busy.some(v=>v.probe))return fail('PROBING',500)
  let item=s.q.find(v=>v.id===x.id)
+ if(item&&(item.rank!==x.rank||item.weight!==weight||item.candle!==candle))return fail('SCOPE',1000)
  if(!item){
   if(s.q.length>=(x.rank===0?24:18))return fail('QUEUE_FULL',800)
-  item={id:x.id,rank:x.rank,end:now+1000}
+  item={id:x.id,rank:x.rank,weight,candle,end:now+1000}
   s.q.push(item)
   s.q.sort((a,b)=>a.rank-b.rank)
  }
- const rate=s.starts.length>=12?s.starts[0]+1000-now:0
- if(rate||s.busy.length>=2||s.q[0]!==item){
+ const idx=s.starts.length+weight-maxStarts-1
+ const rate=idx>=0?s.starts[idx]+1000-now:0
+ if(rate||s.busy.length>=slots||s.q[0]!==item){
   if(now+rate>=item.end){s.q=s.q.filter(v=>v.id!==x.id);return fail('BUSY',rate)}
   return {again:Math.max(rate,55+Math.floor(Math.random()*30))}
  }
  s.q.shift()
- s.starts.push(now)
+ for(let i=0;i<weight;i++)s.starts.push(now)
  const probe=s.until>0
- s.busy.push({id:x.id,gen:s.until,probe,end:now+12500})
+ s.busy.push({id:x.id,candle,gen:s.until,probe,end:now+12500})
  return {admit:true,probe}
 }
 export class ReadBudget {
- constructor(ctx){this.ctx=ctx}
+ constructor(ctx,env){this.ctx=ctx;this.env=env}
  async fetch(req){
   const x=await req.json()
+  const limits=this.env?.READ_LIMITS?.[x.source]
+  if(this.env&&(!limits||!Number.isSafeInteger(limits.starts)||!Number.isSafeInteger(limits.slots)))return Response.json({why:'CONFIG',wait:1000})
   const end=Date.now()+1000
   for(;;){
    const result=await this.ctx.storage.transaction(async t=>{
     const s=await t.get('quota')||{starts:[],busy:[],q:[],until:0,errors:0}
-    const out=decide(s,x,Date.now())
+    const out=decide(s,x,Date.now(),limits)
     await t.put('quota',s)
     return out
    })

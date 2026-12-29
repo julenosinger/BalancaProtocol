@@ -16,9 +16,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Verify protected paths against the installed 12A baseline
+        run: |
+          set -euo pipefail
+          git diff --exit-code --stat 4b74280e49f7265ab22e2c0eaef79cc4ff24bfe6 HEAD -- automation/live239 automation/live2310 automation/live2311 automation/live2312 automation/v5 automation/participation235 market balances review.js index.html dashboard.css monitor.js 'worker/parallel231[01]*' worker/parallel2312.mjs vault ':(exclude)vault/modal2312a.cjs'
       - name: Prepare the original suite at the release commit
         id: prepare
         run: |

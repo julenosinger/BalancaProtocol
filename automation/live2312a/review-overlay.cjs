@@ -265,4 +265,39 @@ module.exports=function(edit,ui){
  edit(ui,' function review(args){\n  if(repaint',` function review(args){
   if(!valid())return false
   if(repaint`)
+ guards(edit,dialog,route)
 }
+function guards(edit,dialog,route){
+ // Preserve the classified cause and the remaining monotonic delay, never a raw response.
+ edit(route,'let standardOnly=false',"let standardOnly=false,lastCategory=''")
+ edit(route,'return Promise.reject(Error(lastCause))',"return Promise.reject(Object.assign(Error(lastCause),{category:lastCategory,retryMs:Math.max(0,Math.ceil(blockedUntil-performance.now()))}))")
+ edit(route,'   lastCause=/^QUOTE_',`   lastCategory=/^(integrity|inconsistent|divergence|unsupported|missing|market-absent|paused|candles|capacity|rpc|rate|transport|source|context|snapshot|market|other)$/.test(error?.category)?error.category:''
+   lastCause=/^QUOTE_`)
+ // The extension keeps the request lock. Only off-chain signatures can be discarded.
+ edit(dialog,'  if(active.watch)back.hidden=true',`  if(active.watch){
+   active.signing=payload.method==='eth_signTypedData_v4'
+   active.pt=document.documentElement.lang==='pt-BR'
+   back.hidden=!active.signing
+   if(active.signing)back.textContent=active.pt?'Cancelar entrega':'Cancel delivery'
+  }`)
+ edit(dialog,'  if(active?.watch&&!providerBusy){',`  if(active?.watch&&active.signing&&providerBusy){
+   active.discarded=true
+   active.watch.cancel()
+   back.textContent=active.pt?'Ocultar':'Hide'
+   active.hide=true
+   stage(active.pt?'Entrega cancelada. Recuse o pedido na carteira.':'Delivery cancelled. Reject the request in your wallet.',true)
+   return
+  }
+  if(active?.watch&&!providerBusy){`)
+ edit(dialog,'   timer=setTimeout(()=>{',`   timer=setTimeout(()=>{
+    if(active?.discarded)return
+    if(active?.signing){stage(active.pt?'Aguardando assinatura. Você pode cancelar a entrega.':'Waiting for signature. You can cancel delivery.');return}`)
+ edit(dialog,'   const value=await result',`   const value=await result
+   if(active?.discarded)throw Error('DISCARDED')`)
+ edit(dialog,'   if(Number(e?.code)===4001||Number(e?.code)===-32002)throw e',`   if(active?.discarded)throw Error(active.pt?'Entrega cancelada. Nada enviado.':'Delivery cancelled. Nothing sent.')
+   if(Number(e?.code)===4001||Number(e?.code)===-32002)throw e`)
+ edit(dialog,'   if(active?.hide){active.hide=false;',`   if(active?.discarded)close()
+   else if(active?.signing){active.signing=false;back.textContent=active.pt?'Cancelar':'Cancel'}
+   if(active?.hide){active.hide=false;`)
+}
+

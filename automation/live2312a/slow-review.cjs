@@ -138,4 +138,26 @@ async function run(buy,mode){
 ;(async()=>{
  for(const mode of ['open-409','double-409','change','signed-change','pool-change','uncertain','original-window','downgrade','slow'])await run(false,mode)
  await run(true,'slow')
+ const M=require('../../vault/modal2312a.cjs')
+ const old=Object.getOwnPropertyDescriptor(globalThis,'performance')
+ let now=performance.now()
+ try{
+  Object.defineProperty(globalThis,'performance',{configurable:true,value:{now:()=>now}})
+  for(const [code,category,transient] of [['NO_MARKET','market-absent',false],['NO_MARKET','paused',false],['UNAVAILABLE','transport',true],['NO_MARKET','candles',true]]){
+   now+=60000
+   route.detach(true)
+   let calls=0
+   globalThis.fetch=async(_,o)=>{
+    a.equal(o.method,'GET')
+    calls++
+    return Response.json({error:code},{status:409,headers:{'Retry-After':'15','X-Quote-Class':category}})
+   }
+   const matches=e=>e.message==='QUOTE_'+code&&e.category===category&&M.transient(e)===transient
+   await a.rejects(route.pricing(c),matches)
+   now+=1000
+   await a.rejects(route.pricing(c),e=>matches(e)&&e.retryMs>=14000&&e.retryMs<14500)
+   a.equal(calls,1)
+  }
+ }finally{Object.defineProperty(globalThis,'performance',old)}
+ console.log('COOLDOWN_CLASSES_2312A PASS')
 })().catch(e=>{console.error('FIXTURE_FAILED',e.code||String(e.message).replace(/0x[a-f0-9]+/ig,'[redacted]').slice(0,90),e.stack.split('\n').filter(x=>x.includes('.cjs:')).slice(0,5));process.exitCode=1})

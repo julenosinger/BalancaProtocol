@@ -103,11 +103,11 @@ function harness(){
    children:[],append(...rows){this.children.push(...rows)},replaceChildren(){this.children=[]},
    querySelector:q=>nodes[q]??=element()}
  }
- const document={createElement:element,body:element()}
- const ui=require('node:vm').runInNewContext(code+'\nTxReview',{document,window:{ethereum:{}},
+ const wallet={},document={createElement:element,body:element(),documentElement:{lang:"en"}}
+ const ui=require('node:vm').runInNewContext(code+'\nTxReview',{document,window:{ethereum:wallet},setTimeout(fn,ms){a.equal(ms,45000);at.warn=fn;return fn},clearTimeout(){at.warn=null},
   Date:{now:()=>at.ms},setInterval(fn){at.tick=fn;return fn},clearInterval(fn){if(fn===at.tick)at.tick=null}})
  async function step(now){at.ms=now;at.tick?.();await flush();at.tick?.()}
- return {ui,nodes,step,show(opt){
+ return {ui,nodes,step,wallet,warn:()=>at.warn(),show(opt){
   return ui.ask({watch:M.monitor({until:12000,deadline:180000,clock:()=>at.ms,cooldown:()=>0,
    valid:()=>true,jitter:()=>0,...opt}),rows:{Amount:'1'},expires:180000,data:{},label:'Sign intent',valid:()=>true})
  }}
@@ -154,4 +154,43 @@ test('a running review expires automatically at 180 seconds',async()=>{
  a.equal(await answer,false)
  a(nodes['#txConfirm'].hidden)
  a.match(nodes['[role=status]'].textContent,/expired/)
+})
+
+for(const late of [false,true])test('discard pending signature '+(late?'after':'before')+' 45s keeps the lock and blocks delivery',async()=>{
+ const {ui,nodes,show,wallet,warn}=harness()
+ let cancelled=0,posts=0,reply
+ const answer=show({cancel:()=>cancelled++})
+ nodes['#txConfirm'].onclick()
+ a.equal(await answer,true)
+ wallet.request=()=>new Promise(r=>{reply=r})
+ const pending=ui.handoff(wallet,{method:'eth_signTypedData_v4'}).then(()=>posts++)
+ if(late)warn()
+ a.equal(nodes['#txCancel'].hidden,false)
+ nodes['#txCancel'].onclick()
+ if(!late)warn()
+ a.match(nodes['[role=status]'].textContent,/Delivery cancelled/)
+ a.equal(cancelled,1)
+ a.throws(()=>ui.start('Second review'),/open review/)
+ nodes['#txCancel'].onclick()
+ reply('discard')
+ await a.rejects(pending,/Nothing sent/)
+ a.equal(posts,0)
+ ui.start('New review')
+ ui.close()
+})
+test('pending token transaction remains under wallet control',async()=>{
+ const {ui,nodes,show,wallet}=harness()
+ let cancelled=0,reply
+ const answer=show({cancel:()=>cancelled++})
+ nodes['#txConfirm'].onclick()
+ a.equal(await answer,true)
+ wallet.request=()=>new Promise(r=>{reply=r})
+ const result=ui.handoff(wallet,{method:'eth_sendTransaction'})
+ a.equal(nodes['#txCancel'].hidden,true)
+ nodes['#txCancel'].onclick()
+ const hash='0x'+'ab'.repeat(32)
+ reply(hash)
+ a.equal(await result,hash)
+ a.equal(cancelled,0)
+ ui.close()
 })

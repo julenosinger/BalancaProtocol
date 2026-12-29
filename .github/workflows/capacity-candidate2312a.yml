@@ -23,7 +23,15 @@ jobs:
           set -euo pipefail
           npm ci --prefix vault --no-audit --no-fund
           node automation/v5/derive.cjs
-          node --test automation/infra2312a/*.test.mjs
+          node --test automation/infra2312a/*.test.mjs automation/infra2312a/adapt.test.cjs
+          for name in guarded capacity; do
+            for copy in first second; do
+              vault/node_modules/.bin/esbuild "automation/infra2312a/$name.mjs" --bundle --platform=browser --target=es2022 --format=esm --minify --outfile="$RUNNER_TEMP/$name-$copy.mjs"
+            done
+            cmp "$RUNNER_TEMP/$name-first.mjs" "$RUNNER_TEMP/$name-second.mjs"
+            node --check "$RUNNER_TEMP/$name-first.mjs"
+            sha256sum "$RUNNER_TEMP/$name-first.mjs"
+          done
           sha256sum automation/infra2312a/{capacity.mjs,guarded.mjs}
           cp automation/infra2312a/{policy.cjs,reliability.cjs,governor.test.cjs,discovery.test.cjs} automation/live2312a/
           node --test automation/live2312a/*.test.cjs
