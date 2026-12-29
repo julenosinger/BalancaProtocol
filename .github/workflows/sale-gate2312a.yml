@@ -1,0 +1,36 @@
+name: PROMMX 2312A sale gate diagnosis (no prompts)
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/sale-gate2312a.yml']
+permissions:
+  contents: read
+concurrency:
+  group: observe-public-2312a
+  cancel-in-progress: false
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      READER_SHA256: 'f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify unchanged eligibility code and check the sale floor on the installed reader
+        shell: bash
+        run: |
+          set -euo pipefail
+          git diff --exit-code --quiet ea25b16c510dfad6fc1e60f102dd40ef3f186d82 HEAD -- vault/renew2311a.cjs vault/intent239-ui.cjs vault/intent-route239.cjs vault/live-model.cjs automation/live239/execution-price.cjs automation/v5/economics232.cjs
+          echo SALE_PATH_UNCHANGED
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules:$PWD/vault/node_modules"
+          node automation/test/installed-four2312a.cjs
+          node automation/test/sale-gate2312a.cjs
+          node automation/test/generated-sale.cjs
