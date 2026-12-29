@@ -33,6 +33,11 @@ contract LocalAsset is ERC20 {
     }
 }
 
+contract Reference {
+    function account() external pure returns(address){return address(80);}
+    function hedgeMandate() external view returns(address){return address(this);}
+}
+
 contract LocalArb {
     function arbChainID() external view returns(uint256) {return block.chainid;}
     function arbBlockNumber() external pure returns(uint256) {return 42;}
@@ -53,6 +58,7 @@ abstract contract Fixture {
     function setUp() public virtual {
         vm.chainId(99801);
         vm.warp(100000);
+        vm.etch(0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC,address(new Reference()).code);
         vm.etch(address(100),address(new LocalArb()).code);
         vm.etch(address(a),address(new LocalAsset(18)).code);
         vm.etch(address(b),address(new LocalAsset(6)).code);
@@ -84,17 +90,17 @@ abstract contract Fixture {
         f.asset=135;
         f.first=m.lastSource()+1;
         f.second=f.first+1;
-        f.infoBlock=bytes32(uint256(1));
-        f.readBlock=bytes32(uint256(2));
+        f.infoBlock=bytes32(uint256(f.first));
+        f.readBlock=bytes32(uint256(f.second));
         f.candles=keccak256("six closed samples");
-        f.book=keccak256("fixture book");
+        f.book=keccak256(abi.encode(f.second,"fixture book"));
         f.oracle=67e6;
         f.bid=67e6;
         f.ask=67e6;
         f.bidDepth=1000e18;
         f.askDepth=1000e18;
         f.hedgeDepth=1000e18;
-        f.infoPosition=-int128(uint128(m.x()));
+        f.infoPosition=0;
         f.readPosition=f.infoPosition;
         f.freeInfo=100000e6;
         f.freeRead=f.freeInfo;

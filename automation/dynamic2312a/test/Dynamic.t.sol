@@ -23,7 +23,7 @@ contract DynamicTest is Fixture {
             require(m.indicative(frame(0),false,1e15).capacity==k*first);
             require(m.indicative(frame(0),true,1e15*k).input!=0);
             require(m.indicative(frame(0),false,1e15*k).output!=0);
-            uint256 rev=m.revision();
+            uint256 rev=m.capitalRevision();
             vm.prank(lp);m.exit(s,4e16*(k-1),2680000*(k-1),rev,DEAD);
         }
         add(lp,4e16,2680000);
@@ -50,14 +50,14 @@ contract DynamicTest is Fixture {
         vm.prank(lp);m.transfer(address(this),s/2);
         m.halt(true);
         vm.warp(200000);
-        uint256 rev=m.revision();
+        uint256 rev=m.capitalRevision();
         vm.prank(lp);m.exit(s/2,2e16,1340000,rev,200001);
-        m.exit(m.balanceOf(address(this)),6e16,4020000,m.revision(),200001);
+        m.exit(m.balanceOf(address(this)),6e16,4020000,m.capitalRevision(),200001);
         require(m.totalSupply()==0&&m.x()==0&&m.y()==0);
         vm.expectRevert();m.exit(1,0,0,rev+2,200001);
     }
     function testDonationAndRebootstrap() public {
-        m.exit(m.totalSupply(),4e16,2680000,m.revision(),DEAD);
+        m.exit(m.totalSupply(),4e16,2680000,m.capitalRevision(),DEAD);
         a.transfer(address(m),1e18);b.transfer(address(m),100e6);
         uint256 s=add(lp,4e16,100e6);
         require(m.x()==4e16&&m.y()==2680000&&s==4e16);
@@ -124,6 +124,16 @@ contract DynamicTest is Fixture {
         vm.prank(trader);m.cancel(0);
         vm.expectRevert();m.firm(o,f,sig);
     }
+    function testConsumedBookAndUncoveredJoin() public {
+        bytes32 used=frame(0).book;
+        trade(false,1e15);
+        (DynamicMarket.Order memory o,Inventory.Frame memory f)=order(true,1e15);
+        f.book=used;
+        bytes[4] memory sig=attest(f);
+        vm.expectRevert("book spent");m.firm(o,f,sig);
+        f=frame(m.JOIN());f.freeInfo=1;sig=attest(f);
+        vm.expectRevert("coverage");m.join(4e16,2680000,1,DEAD,f,sig);
+    }
     function testDomainAndHedgeSegregation() public {
         DynamicMarket other=new DynamicMarket(roles,excluded);
         Inventory.Frame memory f=frame(m.JOIN());f.revision=0;
@@ -140,7 +150,7 @@ contract DynamicTest is Fixture {
         uint128 dx=1e14+uint128(raw%40e18);
         uint256 s=add(lp,dx,5000e6);
         uint256 p=1+fraction%s;
-        uint256 rev=m.revision();
+        uint256 rev=m.capitalRevision();
         vm.prank(lp);m.exit(p,0,0,rev,DEAD);
         if(s>p) {vm.prank(lp);m.exit(s-p,0,0,rev+1,DEAD);}
         require(m.x()>=4e16&&m.y()>=2680000);

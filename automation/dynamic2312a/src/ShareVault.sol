@@ -82,6 +82,10 @@ abstract contract ShareVault is ERC20,ReentrancyGuard,Evidence {
         uint256 b;
         (shares,a,b)=previewJoin(maxBase,maxUSD,f.oracle);
         require(shares>=minShares,"dilution");
+        uint256 cover=Inventory.coverage(f);
+        int256 residual=int256(x+a)+f.infoPosition;
+        require(cover!=0&&residual<=int256(cover)&&residual>=-int256(cover),"coverage");
+        ++capitalRevision;
         _move(base,msg.sender,address(this),a);
         _move(usd,msg.sender,address(this),b);
         x+=a;
@@ -104,13 +108,14 @@ abstract contract ShareVault is ERC20,ReentrancyGuard,Evidence {
     function exit(uint256 shares,uint256 minBase,uint256 minUSD,uint256 expected,uint64 deadline)
         external nonReentrant returns(uint256 a,uint256 b)
     {
-        require(expected==revision&&block.timestamp<=deadline,"changed");
+        require(expected==capitalRevision&&block.timestamp<=deadline,"changed");
         (a,b)=previewExit(shares);
         require(a>=minBase&&b>=minUSD,"minimum");
         _burn(msg.sender,shares);
         x-=a;
         y-=b;
         ++revision;
+        ++capitalRevision;
         _move(base,address(this),msg.sender,a);
         _move(usd,address(this),msg.sender,b);
         _backed();

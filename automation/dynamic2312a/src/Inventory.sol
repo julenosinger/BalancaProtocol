@@ -65,13 +65,18 @@ library Inventory {
         skew=a>=b ? int256(Math.mulDiv(a-b,D,a+b)) : -int256(Math.mulDiv(b-a,D,a+b));
     }
 
+    function coverage(Frame memory f) internal pure returns(uint256) {
+        uint256 margin=Math.min(f.freeInfo,f.freeRead);
+        uint256 cost=uint256(f.volatilityBps)+f.costBps;
+        return Math.min(f.hedgeDepth,Math.mulDiv(margin,W*D,uint256(f.ask)*(f.marginBps+cost)));
+    }
+
     // A new trade must fit BOTH a verified order-book band and the segregated hedge mandate.
     // The full spot balance enters residual risk. No margin credits in the cash vault.
     function quote(uint256 x,uint256 y,Frame memory f,bool buy,uint256 size) internal pure returns(Quote memory q) {
         if(x==0||y==0||f.openOrders!=0||f.infoPosition!=f.readPosition) return q;
-        uint256 margin=Math.min(f.freeInfo,f.freeRead);
+        uint256 cover=coverage(f);
         uint256 cost=uint256(f.volatilityBps)+f.costBps;
-        uint256 cover=Math.min(f.hedgeDepth,Math.mulDiv(margin,W*D,uint256(f.ask)*(f.marginBps+cost)));
         int256 residual=int256(x)+f.infoPosition;
         if(cover==0||residual>int256(cover)||residual< -int256(cover)) return q;
         uint256 room=uint256(int256(cover)+(buy?residual:-residual));

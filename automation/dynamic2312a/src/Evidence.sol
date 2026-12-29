@@ -11,12 +11,16 @@ interface ArbAnchor {
     function arbBlockHash(uint256) external view returns(bytes32);
 }
 
+interface LegacyPool { function hedgeMandate() external view returns(address); }
+interface LegacyMandate { function account() external view returns(address); }
+
 abstract contract Evidence is EIP712 {
     bytes32 public immutable market;
     address public immutable hedge;
     address public immutable guardian;
     address[4] public observers; // witness, reconciler, reporter, verifier
     uint256 public revision;
+    uint256 public capitalRevision;
     bool public paused;
     uint64 public lastSource;
     bytes32 constant TYPEHASH=keccak256("Attestation(bytes32 market,uint8 role,bytes32 frame,bytes32 previous)");
@@ -29,6 +33,9 @@ abstract contract Evidence is EIP712 {
         }
         require(excluded.length!=0,"segregation");
         for(uint256 i;i<excluded.length;++i) require(excluded[i]!=address(0)&&excluded[i]!=roles[3],"hedge reuse");
+        address old=block.chainid==99901?0xC80648b76312C2F0D8867811e0a4488F6CA001F6:0xf68265Ee107d6ABFC9f03Bf1E6268be0eDf1c3aC;
+        address existing=LegacyMandate(LegacyPool(old).hedgeMandate()).account();
+        require(existing!=address(0)&&excluded[0]==existing,"legacy account");
         guardian=roles[2];
         hedge=roles[3];
         for(uint256 i;i<4;++i) observers[i]=roles[4+i];

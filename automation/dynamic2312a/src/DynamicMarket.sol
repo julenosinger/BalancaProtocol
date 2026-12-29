@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
+import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Inventory} from "./Inventory.sol";
 import {ShareVault} from "./ShareVault.sol";
@@ -22,6 +23,7 @@ contract DynamicMarket is ShareVault {
     }
     bytes32 constant ORDER=keccak256("Order(address owner,address executor,bool buy,uint128 size,uint256 maxIn,uint256 minOut,uint256 maxPoolFee,uint256 executorFee,uint256 nonce,uint64 deadline,bytes32 frame)");
     mapping(address=>uint256) public nonces;
+    mapping(bytes32=>bool) public consumed;
     event Settled(bytes32 indexed intent,address indexed owner,uint256 indexed nonce,bool buy,uint256 input,
         uint256 output,uint256 poolFee,uint256 executorFee,uint256 revision);
     event Cancelled(address indexed owner,uint256 nonce);
@@ -59,6 +61,7 @@ contract DynamicMarket is ShareVault {
             &&(o.owner!=o.executor||o.executorFee==0),"parties");
         require(o.nonce==nonces[o.owner]&&o.deadline>=block.timestamp&&o.deadline<=f.validUntil,"order");
         bytes32 frame=_verify(f,signatures,action(o));
+        require(!consumed[f.book],"book spent");
         _backed();
         q=indicative(f,o.buy,o.size);
         require(q.input!=0&&q.output!=0&&o.minOut!=0,"capacity or precision");
@@ -71,7 +74,10 @@ contract DynamicMarket is ShareVault {
     {
         require(msg.sender==o.executor,"executor");
         (Inventory.Quote memory q,bytes32 intent)=firm(o,f,signatures);
-        require(SignatureChecker.isValidSignatureNow(o.owner,intent,consent),"consent");
+        if(o.owner.code.length==0) require(ECDSA.recover(intent,consent)==o.owner,"consent");
+        else require(IERC1271(o.owner).isValidSignature(intent,consent)==IERC1271.isValidSignature.selector,"wallet");
+        consumed[f.book]=true;
+        ++capitalRevision;
         ++nonces[o.owner];
         ++revision;
         lastSource=f.second;
