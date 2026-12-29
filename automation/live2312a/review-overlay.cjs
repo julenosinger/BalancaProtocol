@@ -2,18 +2,20 @@
 // Only applied in the disposable 12A tree. Keep the original paired RPC,
 // approval, tracking and one-shot delivery code outside read recovery.
 module.exports=function(edit,ui){
- edit(ui," let reviewed=false\n"," let reviewed=false,repaint=false\n")
+ edit(ui," let reviewed=false\n"," let reviewed=false,repaint=false,presented=null\n")
  edit(ui,'  const answer=ui.ask(args)',`  if(repaint&&!args.prepared){
    ui.start(args.title,true)
    args.prepared=true
    repaint=false
   }
+  presented=args
   const answer=ui.ask(args)`)
  edit(ui,"  check(s.balance>=quote.budget,'BALANCE')",`  const R=require('./review2312a.cjs')
   let revised=false,approvals=0
   const deadline=Date.now()+180000
   const changed=t('Updated terms. Review all values and confirm again. ','Termos atualizados. Confira os valores e confirme novamente. ')
   const confirmPlan=async(i,state,approval)=>{
+   try{
    const {active,next}=await ctx.plan(true)
    const compatible=R.same(quote,next,i)&&R.allows(c,active,i,Date.now(),1500)
    if(!compatible)return null
@@ -21,6 +23,16 @@ module.exports=function(edit,ui){
    check(valid()&&Date.now()<deadline&&Date.now()-state.timestamp*1000<15000,'STALE_BLOCK')
    if(!approval)RPC.matches(state,i)
    return until
+   }catch(error){
+    if(!valid()||Date.now()>=deadline||!/^QUOTE_(THROTTLED|STALE|TIMEOUT|BUSY|UNAVAILABLE)$/.test(error.message))throw error
+    // No old consent survives a failed read. Only a user request for a
+    // new review can resume, without invoking any wallet method.
+    ui.start(presented.title,true)
+    const again=await ui.ask({...presented,prepared:true,data:null,expires:deadline,actionState:null,
+     label:t('Refresh review','Atualizar revisão'),
+     notice:t('Reference only. Fee unavailable. Refresh to check again before confirming.','Somente referência. Tarifa indisponível. Atualize para conferir antes de confirmar.')})
+    return again===true?null:false
+   }
   }
   // No automatic confirmation. One fresh user action per iteration.
   for(let round=0;round<8;round++){
@@ -42,6 +54,7 @@ module.exports=function(edit,ui){
  edit(ui,'     if(s.allowance>=quote.budget)break','     if(s.allowance>=quote.budget)continue')
  edit(ui,'   if(next.skip){ui.close();s=next;break}',"   if(next.skip){ui.close();s=next;continue}")
  edit(ui,"    const until=await ctx.recheck(i,true)",`    const until=await confirmPlan(i,next,true)
+    if(until===false)return
     if(until==null){repaint=revised=true;continue}`)
  edit(ui,"   elapsed('approvalRequest',approvalAction)","   approvals++\n   elapsed('approvalRequest',approvalAction)")
  edit(ui,"   check(amount==='0'?s.allowance===0n:s.allowance>=quote.budget,'ALLOWANCE_CHANGED')",`   check(amount==='0'?s.allowance===0n:s.allowance>=quote.budget,'ALLOWANCE_CHANGED')
@@ -62,12 +75,20 @@ module.exports=function(edit,ui){
  edit(ui,'expires:Math.min(Date.now()+180000,Number(i.expires)','expires:Math.min(deadline,Number(i.expires)')
  edit(ui,'  if(!ok)return\n  const intentAction=',"  if(ok!==true)return\n  const intentAction=")
  edit(ui,'  const until=await ctx.recheck(i,true)\n  await account()',`  const until=await confirmPlan(i,freshState,false)
+  if(until===false)return
   if(until==null){repaint=revised=true;continue}
   await account()
   check(Date.now()<deadline&&Date.now()+1000<until,'REVIEW_EXPIRED')`)
  edit(ui,"  const packet={intent:i,signature}",`  const packet=Object.freeze({intent:i,signature})
   try{`)
- edit(ui,"   const fresh=await ctx.recheck(i)",`   const fresh=await ctx.recheck(i,false)
+ edit(ui,'  const [verified,,afterSignature]=await','  let [verified,,afterSignature]=await')
+ edit(ui,"   const fresh=await ctx.recheck(i)",`   const fresh=await ctx.recheck(i,false,null,quote)
+   if(ctx.repeatChecks){
+    const [verifiedAgain,,stateAgain]=await Promise.all([verifyNow(c,packet,providers),account(),snapshot()])
+    RPC.matches(stateAgain,i)
+    check(verifiedAgain===digest&&valid(),'SIGNATURE')
+    afterSignature=stateAgain
+   }
    check(encode(c,packet.intent).digest===digest,'SIGNATURE')`)
  edit(ui,"   check(valid()&&Date.now()+500<fresh&&Date.now()+20000<Number(i.expires)*1000,'QUOTE_STALE')",`   check(valid()&&Date.now()+2000<fresh&&Date.now()+20000<Number(i.expires)*1000,'QUOTE_STALE')
   }

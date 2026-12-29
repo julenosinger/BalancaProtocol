@@ -49,6 +49,22 @@ async function obtain(io,force,lead){
  }
  throw Error('QUOTE_STALE')
 }
+// The edge may publish its next slot while the reviewed offer is still
+// open. Such a slot cannot replace that offer. Wait for one more issue,
+// never re-send, and let the caller verify account, signature and state again.
+async function independent(p,live,i,io){
+ const now=io.clock||Date.now
+ if(p.policy!=='2312A'||live.policy!==p.policy||p.renewal!==1||live.renewal!==1||
+    !original(p,i)||original(live,i)||live.feeExpiry-300000>=p.until||
+    live.executorFees[+i.buy]!==i.executorFee)return live
+ const wait=live.until-now()+50
+ check(io.valid()&&Number.isSafeInteger(wait)&&wait>0&&wait<=12050&&
+   now()+wait+25000<Math.min(p.feeExpiry,Number(i.expires)*1000),'NEW_REVIEW')
+ io.stage()
+ await (io.sleep||delay)(wait)
+ check(io.valid(),'OBSOLETE')
+ return io.next()
+}
 async function align(source,s,snapshot,valid,sleep=delay){
  if(source.policy!=='2312A')return s
  if(s.timestamp<Math.floor(source.frame.at/1000)){
@@ -61,4 +77,4 @@ async function align(source,s,snapshot,valid,sleep=delay){
  check(s.timestamp>=Math.floor(source.frame.at/1000),'STALE_BLOCK')
  return s
 }
-module.exports={allows,same,obtain,align}
+module.exports={allows,same,obtain,align,independent}

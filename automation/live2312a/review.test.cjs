@@ -50,3 +50,20 @@ test('late common block must advance with unchanged nonces',async()=>{
  await a.rejects(align({...s,timestamp:11,nonce:8n}),/NONCE_CHANGED/)
  a.equal((await align({...s,timestamp:11})).timestamp,11)
 })
+test('overlap at 11s: wait for the next independent issuance after a 17s wallet',async()=>{
+ const p=frame(10000),b=frame(21000),next=frame(33100)
+ const actions=[],io={clock:()=>27000,valid:()=>true,stage:()=>{},sleep:async n=>actions.push(n),next:()=>{actions.push('read');return next}}
+ a(!R.allows(p,b,i,27000,2500))
+ const out=await R.independent(p,b,i,io)
+ a(R.allows(p,out,i,34000,2500))
+ a.deepEqual(actions,[6050,'read'])
+ await a.rejects(R.independent(p,b,i,{...io,valid:()=>false}),/NEW_REVIEW/)
+ a.equal(await R.independent(p,{...b,renewal:0},i,io).then(x=>x.renewal),0)
+ a.deepEqual(actions,[6050,'read'])
+})
+test('after wallet, never wait out a changed fee or pass an expiring signature',async()=>{
+ const p=frame(10000),b=frame(21000),other={...b,executorFees:['101','200']}
+ const io={clock:()=>27000,valid:()=>true,stage:()=>a.fail(),next:()=>a.fail()}
+ a.equal(await R.independent(p,other,i,io),other)
+ await a.rejects(R.independent(p,b,{...i,expires:'50'},io),/NEW_REVIEW/)
+})

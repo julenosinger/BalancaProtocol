@@ -43,8 +43,14 @@ edit(route,'if(parallel)ctx.recheck=async intent=>{',`const epoch=generation
   const next=client.estimate({...c,...active},opts.order,latest())
   return {active,next}
  }
- if(parallel)ctx.recheck=async(intent,force=false,frame=null)=>{`)
-edit(route,'  const active=await pricing(c),k=+intent.buy',`  const active=frame||await obtain(true,3000)
+ if(parallel)ctx.recheck=async(intent,force=false,frame=null,reviewed=null)=>{`)
+edit(route,'  const active=await pricing(c),k=+intent.buy',`  let active=frame||await obtain(true,3000)
+  if(!force){
+   const renewed=await checked.independent(priced,active,intent,{...source,next:()=>obtain(false,3200)})
+   if(renewed!==active)ctx.repeatChecks=true
+   active=renewed
+   if(!reviewed||!checked.same(reviewed,client.estimate({...c,...active},opts.order,latest()),intent))throw Error('NEW_REVIEW')
+  }
   if(!valid()||failures||active!==lastFee||active.policy!==prices.policy||active.until<=Date.now()+(force?1500:2500))throw Error('QUOTE_STALE')
   if(!checked.allows(priced,active,intent,Date.now(),force?1500:2500))throw Error('NEW_REVIEW')
   const k=+intent.buy`)

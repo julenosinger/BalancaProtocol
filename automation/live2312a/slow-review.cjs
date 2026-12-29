@@ -6,7 +6,12 @@ const c=require('../live239/release.json'),RPC=require('../../vault/rpc2311c.cjs
 const {verify,erc,iface,predict}=require('../../vault/intent239.cjs')
 const {selectGrant,validateOffer}=require('./policy.cjs')
 const {quote}=require('../live239/execution-price.cjs')
-const sleep=n=>new Promise(r=>setTimeout(r,n))
+async function sleep(n){
+ const wall=Date.now()+n,end=performance.now()+n
+ do{
+  await new Promise(r=>setTimeout(r,Math.max(1,Math.ceil(end-performance.now()))))
+ }while(Date.now()<wall||performance.now()<end)
+}
 const origin='https://prommx-2312a-preview.julenosinger.workers.dev'
 const seconds=()=>Math.floor(Date.now()/1000)
 const hash='0x'+'cd'.repeat(32),anchor='0x'+'ab'.repeat(32)
@@ -19,7 +24,7 @@ async function run(buy,mode){
  const slow=mode==='slow'
  const w=E.Wallet.createRandom(),owner=w.address,trader=predict(c.router,c.implementation,owner)
  const logs=[],local=new Map(),journal=[],issued=[]
- let signs=0,posts=0,asks=0,digest,receipt,live,reads=0,atReview,walletAt
+ let cache,signs=0,posts=0,asks=0,digest,receipt,live,reads=0,atReview,walletAt
  const provider={request:async({method})=>{a(['eth_chainId','eth_accounts'].includes(method));return method==='eth_chainId'?99901:[owner]}}
  globalThis.localStorage={getItem:k=>local.get(k),setItem:(k,v)=>{local.set(k,v);journal.push(JSON.parse(v)[0].stage)}}
  const reader=()=>({send:async()=>99901,getBlockNumber:async()=>44,getCode:async()=>'0x',
@@ -32,15 +37,20 @@ async function run(buy,mode){
   adapter:'0x363d3d373d3d3d363d73'+c.implementation.slice(2).toLowerCase()+'5af43d82803e903d91602b57fd5bf3'})
  function emit(abi,address,name,args){logs.push({address,...abi.encodeEventLog(abi.getEvent(name),args)})}
  function offer(){
+  const changed=mode==='change'&&asks||mode==='signed-change'&&signs
+  const poolChanged=mode==='pool-change'&&signs
+  if(cache&&cache.until>Date.now()&&cache.changed===!!changed&&cache.poolChanged===!!poolChanged)return Response.json(cache.data)
   const at=Date.now(),until=at+12000
   const frame={at,until,hash:anchor,market:c.amm,chain:c.chain,plan:c.planHash,height:100+reads++,
    feed:{mark:'69000000',oracle:'69000000',depth:'1000000000000000000',funding:'0',time:String(seconds()),spread:'1',volatility:'1',slippage:'1'},
    state:{maxSize:c.maxSize,economicExposure:'0',target:'0',whype:'10000000000000000',usdc:'1000000'}}
-  const changed=mode==='change'&&asks||mode==='signed-change'&&signs
+  if(poolChanged)frame.feed.oracle=frame.feed.mark='69005000'
   const executorFees=[changed?'366000000000000':'365802500000000','40596']
   live={at,from:at,until,anchor,chain:c.chain,router:c.router,market:c.amm,policy:'PROMMX_2312A_SINGLE_LANE_1',side:buy,fee:executorFees[+buy],frame}
   issued.push(live)
-  return Response.json({renewal:1,at,until,policy:'2312A',executorFees,chain:c.chain,router:c.router,frame})
+  const data={renewal:1,at,until,policy:'2312A',executorFees,chain:c.chain,router:c.router,frame}
+  cache={changed:!!changed,poolChanged:!!poolChanged,data,until}
+  return Response.json(data)
  }
  globalThis.fetch=async(url,opts)=>{
   if(url===origin+'/intent/fees'&&opts.method==='GET')return offer()
@@ -69,7 +79,7 @@ async function run(buy,mode){
    asks++
    a.equal(signs,0)
    a(asks<=2)
-   if(asks===1&&slow){atReview=Date.now();await sleep(16000);a(Date.now()>=atReview+16000)}
+   if(asks===1&&slow){atReview=Date.now();await sleep(16000);a(Date.now()>=atReview+16000);console.log('LOCAL_REVIEW_MS',Date.now()-atReview)}
    if(asks===2){a.equal(mode,'change');a.match(args.notice,/Updated terms/);a.match(args.rows['Executor fee · included'],/0.000366/)}
    return true
   },
@@ -80,7 +90,7 @@ async function run(buy,mode){
    const typed=JSON.parse(params[1])
    digest=E.TypedDataEncoder.hash(typed.domain,{SwapIntent:typed.types.SwapIntent},typed.message)
    walletAt=Date.now()
-   if(slow){await sleep(18000);a(Date.now()>=walletAt+18000)}
+   if(slow){await sleep(18000);a(Date.now()>=walletAt+18000);console.log('LOCAL_WALLET_MS',Date.now()-walletAt)}
    return w.signTypedData(typed.domain,{SwapIntent:typed.types.SwapIntent},typed.message)
   }}
  const latest=()=>{
@@ -90,7 +100,7 @@ async function run(buy,mode){
  route.detach(true)
  const start=Date.now()
  const call=route.route({owner,provider,valid:()=>true,ui,chain:c.chain,order:{buy,budget:buy?90000n:1000000000000000n},latest,view:latest(),notify(){},refresh:async()=>{}})
- if(mode==='signed-change'){
+ if(mode==='signed-change'||mode==='pool-change'){
   await a.rejects(call,/Signed locally. Not sent/)
   a.equal(posts,0);a.equal(journal.length,0)
  }else{
@@ -103,6 +113,6 @@ async function run(buy,mode){
  console.log('LOCAL_FIXTURE',buy?'BUY':'SELL',mode,Date.now()-start,'ms',asks,'reviews',signs,'local signatures',posts,'mock deliveries',journal.at(-1)||'NOT_SENT')
 }
 ;(async()=>{
- for(const mode of ['change','signed-change','uncertain','slow'])await run(false,mode)
+ for(const mode of ['change','signed-change','pool-change','uncertain','slow'])await run(false,mode)
  await run(true,'slow')
 })().catch(e=>{console.error('FIXTURE_FAILED',e.code||String(e.message).replace(/0x[a-f0-9]+/ig,'[redacted]').slice(0,90),e.stack.split('\n').filter(x=>x.includes('.cjs:')).slice(0,5));process.exitCode=1})

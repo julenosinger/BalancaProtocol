@@ -1,0 +1,84 @@
+name: PROMMX 2312A review full regression
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/review-regression2312a.yml']
+permissions:
+  contents: read
+jobs:
+  totals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Test dependencies and public Testnet replay
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/npm.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 typescript@5.9.3 eslint@9.39.1 @types/node@24.10.1 --no-audit --no-fund > "$RUNNER_TEMP/tools.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          export BALANCA_MANIFEST="$RUNNER_TEMP/replay.json" RPC_CAPTURE="$RUNNER_TEMP/history.json"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/deps.log" 2>&1
+          node automation/test/v4-history233b.cjs > "$RUNNER_TEMP/public-testnet.log" 2>&1
+          echo "BALANCA_MANIFEST=$BALANCA_MANIFEST" >> "$GITHUB_ENV"
+          echo "RPC_CAPTURE=$RPC_CAPTURE" >> "$GITHUB_ENV"
+      - name: Solidity tests, fuzz and invariant totals
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          for dir in automation/v5 automation/participation235; do
+            (cd "$dir" && forge test --use 0.8.30 -vv) >> "$RUNNER_TEMP/foundry.log" 2>&1
+          done
+          python3 - <<'PY'
+          import re,os,pathlib
+          data=(pathlib.Path(os.environ["RUNNER_TEMP"])/'foundry.log').read_text()
+          def total(p):
+              return sum(int(x) for x in re.findall(p,data))
+          passed=total(r'Ran \d+ test suites? in .*?: (\d+) tests? passed')
+          fuzz=total(r'testFuzz[^\n]*?\(runs: (\d+),')
+          calls=total(r'invariant\w*\(\) \(runs: \d+, calls: (\d+)')
+          print('TOTALS',passed,fuzz,calls)
+          assert passed>=179 and fuzz>=3072 and calls>=6144
+          PY
+      - name: Full Node suite, report only counts
+        run: |
+          set -euo pipefail
+          rc=0
+          git ls-files -z '*.test.cjs' '*.test.js' '*.test.mjs' | xargs -0 node --test --test-reporter=tap --test-concurrency=2 > "$RUNNER_TEMP/tests.tap" 2>&1 || rc=$?
+          grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' "$RUNNER_TEMP/tests.tap"
+          if [ "$rc" != 0 ]; then
+            python3 - <<'PY'
+          import re,pathlib,os,collections
+          raw=(pathlib.Path(os.environ['RUNNER_TEMP'])/'tests.tap').read_text()
+          codes=re.findall(r"^ +code: '(ERR_[A-Z_]+|MODULE_NOT_FOUND|ENOENT|ETIMEDOUT)'",raw,re.M)
+          print('Failure classes',dict(collections.Counter(codes)))
+          PY
+          fi
+          test "$rc" -eq 0
+          awk '/^# pass [0-9]+$/{if($3>=1473)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
+      - name: Static analysis, candidate build and isolated browser tests
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node automation/live2312a/lint.cjs "$RUNNER_TEMP/tools" | tee "$RUNNER_TEMP/static.log"
+          mkdir "$RUNNER_TEMP/rebuild"
+          bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/rebuild" check > "$RUNNER_TEMP/ui.log" 2>&1
+          grep -E '^ℹ (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/ui.log"
+          git diff --quiet e87594bfc2e5accd12053f8b120622cb77c20cfc HEAD -- automation/v5 automation/participation235 automation/live2311 automation/live2312 vault/rpc2311c.cjs automation/live2312a/reliability.cjs automation/live2312a/stage.cjs
+          echo "b1fdd01e2042b9a649cf82e27d2315054c33a9c8fbac868ed3d4a54dfe76ad03  automation/live2312a/policy.cjs" | sha256sum -c -
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/first.mjs"
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/second.mjs"
+          cmp "$RUNNER_TEMP/first.mjs" "$RUNNER_TEMP/second.mjs"
+          echo "f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891  $RUNNER_TEMP/first.mjs" | sha256sum -c -
