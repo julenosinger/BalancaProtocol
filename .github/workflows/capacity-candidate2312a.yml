@@ -1,0 +1,36 @@
+name: PROMMX 2312A read budget candidate offline only
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['automation/infra2312a/**','.github/workflows/capacity-candidate2312a.yml']
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify bounded shared reads and build twice without deployment
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          node --test automation/infra2312a/*.test.mjs
+          sha256sum automation/infra2312a/{capacity.mjs,guarded.mjs}
+          cp automation/infra2312a/{policy.cjs,reliability.cjs,governor.test.cjs,discovery.test.cjs} automation/live2312a/
+          node --test automation/live2312a/*.test.cjs
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/first.mjs"
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/second.mjs"
+          cmp "$RUNNER_TEMP/first.mjs" "$RUNNER_TEMP/second.mjs"
+          PROMMX_DISCOVERY_MODULE="$RUNNER_TEMP/first.mjs" node --test automation/live2312a/discovery.test.cjs
+          node automation/test/built-grant.cjs "$RUNNER_TEMP/first.mjs"
+          npm install --prefix "$RUNNER_TEMP/tools" typescript@5.9.3 eslint@9.39.1 @types/node@24.10.1 --no-audit --no-fund
+          node automation/live2312a/lint.cjs "$RUNNER_TEMP/tools"
