@@ -1,4 +1,5 @@
 'use strict'
+const {failure}=require('./recover.cjs')
 // This module is mounted only with an explicitly pinned adapter, outside the legacy route.
 function mount(adapter){
  if(!adapter||![99801,99901].includes(adapter.chain))throw Error('Market unavailable')
@@ -19,7 +20,7 @@ function mount(adapter){
  '<div aria-live="polite" style="min-height:7rem"><p data-state></p><p data-terms></p></div>'+
  '<button class="primary" data-accept disabled>Confirm</button> <button data-cancel>Cancel</button><p data-history></p>'
  const el=k=>status.querySelector('[data-'+k+']')
- let generation=0,timer,kind,offer,busy=false,attempt=0,closed=false
+ let notBefore=0,started=0,generation=0,timer,kind,offer,busy=false,attempt=0,closed=false
  const buttons=[...status.querySelectorAll('[data-kind]')]
  el('meta').textContent=adapter.label
  const message=t=>{el('state').textContent=t}
@@ -48,8 +49,16 @@ function mount(adapter){
  }
  async function review(auto=false){
   if(!current()||!kind||busy)return
-  if(!auto)clear()
+  if(Date.now()<notBefore){
+   message('Reference only. Please wait for the provider retry interval.')
+   return
+  }
+  if(!auto){clear();started=Date.now()}
+  if(auto&&Date.now()-started>=210000){
+   clear();message('Reference only. Review closed after 210 seconds. No order was sent.');return
+  }
   el('accept').disabled=true;offer=null
+  clearTimeout(timer)
   const id=++generation
   const past=el('terms').textContent
   message(past?'Reference only. Checking fresh terms…':'Checking current terms…')
@@ -58,7 +67,7 @@ function mount(adapter){
   let timeout
   try{
    const next=await Promise.race([adapter.review(kind,amount,cash),new Promise((_,reject)=>{
-    timeout=setTimeout(()=>reject(Error('Read timeout')),10000)
+    timeout=setTimeout(()=>reject(Error('QUOTE_TIMEOUT')),10000)
    })])
    if(!current()||generation!==id)return
    if(next.until<=Date.now()+500)throw Error('Expired')
@@ -67,8 +76,10 @@ function mount(adapter){
    el('accept').textContent=next.action
    el('accept').disabled=false
    timer=setTimeout(()=>review(true),Math.max(1,next.until-Date.now()))
-  }catch(e){
+  }catch(error){
    if(id!==generation||!current())return
+   const e=failure(error)
+   notBefore=Math.max(notBefore,Date.now()+e.retryAfterMs)
    if(e.transient&&++attempt<=3){
     const delay=Math.max(Number(e.retryAfterMs||0),500*2**attempt+Math.floor(Math.random()*300))
     if(Number.isFinite(delay)&&delay<30000){
@@ -77,8 +88,11 @@ function mount(adapter){
      return
     }
    }
-   message((past?'Reference only. ':'')+(e.publicReason||'No valid review. Check the amount, balance and market capacity.'))
-  }finally{clearTimeout(timeout);el('review').disabled=false}
+   message((past?'Reference only. ':'')+e.publicReason+
+     (e.retryAfterMs>=30000?' Provider retry interval applies.':'')+
+     (error?.code==='CAPACITY'&&error?.available?' Current maximum '+error.available+' WHYPE.':''))
+   clearTimeout(timer)
+  }finally{clearTimeout(timeout);if(id===generation)el('review').disabled=false}
  }
  el('accept').onclick=async()=>{
   if(!offer||busy||!current())return

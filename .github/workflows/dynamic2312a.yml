@@ -30,6 +30,8 @@ jobs:
           path: ${{ runner.temp }}/mainnet-read.json
           if-no-files-found: error
   market:
+    needs: evidence
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 14
     steps:
@@ -75,6 +77,10 @@ jobs:
           set -euo pipefail
           export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
           node automation/dynamic2312a/runtime.cjs | tee "$RUNNER_TEMP/evidence/runtime.txt"
+      - uses: actions/download-artifact@v4
+        with:
+          name: mainnet-read
+          path: ${{ runner.temp }}/evidence
       - name: Public source, local reports and unconfigured bytecode
         working-directory: automation/dynamic2312a
         run: |

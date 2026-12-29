@@ -2,6 +2,26 @@
 
 **Sem autorização de implantação.** Este diretório é independente dos contratos e aplicativos em uso. O script de build cria uma cópia descartável do preview e injeta apenas o módulo de montagem. Não existe entrada por URL para habilitar o mercado. Não há endereço financeiro configurado. O ensaio no Chromium usa uma ponte local para Anvil e bloqueia solicitações externas.
 
+## Escopo Mainnet de 29/12/2026
+
+O único alvo financeiro novo é MainnetPropAMM em 99901. O contrato base DynamicMarket e as duas redes Anvil permanecem apenas como referência e regressão local. Nenhuma implantação na Testnet. A construção do alvo cria ElysiumGate e exige um pin nativo válido. Os argumentos adicionais são a época do oráculo e o piso proporcional de margem aprovado para o mandato. A versão de implantação depende de auditoria e autorização.
+
+A sondagem pública usa eth_call em três RPCs. No primeiro ensaio, a verificação do fork falhou sem diagnóstico suficiente e a consulta de callbackBaseGas foi encaminhada à lane incorreta. A verificação posterior usa o Registry 0x3335 e um fork de leitura Paris com mineração e cache de armazenamento desativados. O fork confirmou a identidade da AMM histórica. Não reproduz o runtime de precompiles da rede. As chamadas dos três provedores a status, oracleCost, requireLive, height, oracle, bbo, precision, isLane e callbackBaseGas devolveram dados vazios. A biblioteca oficial também marca esses recursos pendentes. Não publicar uma rota apoiada em respostas vazias. Uma falha intermediária de CI devido a dois caminhos da árvore Git foi corrigida com uma movimentação sem mudança dos arquivos.
+
+O verificador exige o estado LIVE com idade máxima de dois segundos, época e altura consistentes, preço externo, precisão, melhores preços e posição nativa da conta segregada iguais aos valores conferidos independentemente. Cada consulta de dados exige orçamento readCost. A leitura de posições não executa hedge. As assinaturas não substituem os precompiles. A saída permanece independente do gate. O arquivo mainnet.cjs prepara leituras, comparação de identidades, descoberta de accessList, simulação e conciliação. Exige aprovação prévia da identidade e fontes independentes. Nenhum método envia transações. Não há endereço ou chave de hedge configurados, intenção de EL1Write emitida, confirmação de fill ou posição operacional atestada.
+
+A tarifa Price2312A preservada usa três liquidações confirmadas da direção correspondente. Os registros históricos não provam custo na curva nova. Falta validar a política de inicialização com autorização econômica específica. Nenhuma suposição de tarifa ou teto de gas do Anvil vale na Mainnet.
+
+O ensaio de plataforma executa workerd, SQLite real, 14 consumidores sintéticos, 22 leituras e oito contextos intercalados. Após reinicialização total em outro processo, verifica cabeçalho SQLite e persistência. Não carrega nenhum módulo financeiro privado. A segunda matriz em Chromium injeta respostas de precompiles exclusivamente em Anvil. Os relatórios LOCAL_BROWSER_FIXTURE e LOCAL_BROWSER são separados.
+
+Fontes oficiais usadas nesta revisão
+
+- [Rede e pendências](https://github.com/kinetiq-research/elysium-lib/blob/main/docs/QUICKSTART.md)
+- [EL1Read e declarações EIP-2930](https://github.com/kinetiq-research/elysium-lib/blob/main/docs/EL1READ.md)
+- [EL1Write e callbacks](https://github.com/kinetiq-research/elysium-lib/blob/main/docs/EL1WRITE.md)
+
+Todo o trabalho até 29/12/2026 precede a janela de desenvolvimento do hackathon. Documentar as mudanças futuras durante a janela em commits identificados, separando a contribuição anterior. Nenhuma reivindicação de elegibilidade ou de implantação.
+
 ## Arquitetura
 
 DynamicMarket é simultaneamente o contrato de liquidação, o único destinatário de allowances, o vault de dois ativos e o ERC-20 PMX-LP daquele mercado. Não há mint externo, proxy, método de saque da administração, empréstimo ou ordem de hedge. O administrador de pausa pode suspender entradas e swaps. O titular conserva o resgate proporcional durante a pausa. O evento e o endereço do contrato distinguem participações de pools diferentes, ainda que tenham o mesmo símbolo.
@@ -19,7 +39,7 @@ Use X em wei WHYPE, Y em micro-USDC, P em micro-USDC por WHYPE, W = 10^18 e D = 
 - O encargo de inventário por direção é ceil(20 × desvio adverso / D) em pb. O custo de risco soma essa parcela, volatilidade e custos de execução. A participação LP nas receitas é incorporada às reservas. A taxa de pool é 10 pb em USDC, arredondada para cima. O acumulador histórico da taxa não representa saldo adicional nem receita individual. Os parâmetros da nova curva são propostas para análise econômica. Nenhum parâmetro do Price2312A é alterado.
 - O residual é X mais a posição perpétua com sinal. A cobertura é o mínimo entre profundidade de hedge e floor(margem livre conservadora × W × D / (ask × (margem em pb + volatilidade + custo))). As duas posições devem coincidir e a menor margem prevalece. Ordens abertas, risco fora do mandato, fonte antiga e dados divergentes interrompem a negociação. Uma saída continua possível mesmo que a redução do spot exija reavaliar uma posição externa. O capital do hedge deve permanecer fora deste vault.
 - Escala é o menor valor entre profundidade do lado e reserva negociável em WHYPE. A compra usa X e a venda usa floor(YW/bid). Impacto em pb = ceil(100 × quantidade / escala). O teto indicativo é o menor entre sala residual por direção, profundidade de hedge, reserva disponível preservando uma unidade mínima e floor(escala × (50 − 10 − risco − 1)/100). O termo final reserva espaço de arredondamento. Abaixo de zero não há oferta. Arredondamento em quantias muito pequenas ainda pode impedir uma execução dentro do teto.
-- A compra arredonda o valor do livro para cima, a venda para baixo. O custo da AMM soma risco, impacto e taxa de pool. A compra não pode superar floor(quantidade × ask × 10050/(W × D)). A venda precisa atingir ceil(quantidade × bid × 9950/(W × D)). A verificação incide na perna da pool. O consentimento cobre também a remuneração externa. Nenhum valor indicativo habilita liquidação.
+- A referência por ordem pondera somente os níveis efetivamente consumidos pela quantidade da ordem, com arredondamento do preço unitário favorável ao usuário. O hash continua cobrindo a faixa verificada do livro. A compra arredonda o valor do livro para cima, a venda para baixo. O custo da AMM soma risco, impacto e taxa de pool. A compra não pode superar floor(quantidade × ask × 10050/(W × D)). A venda precisa atingir ceil(quantidade × bid × 9950/(W × D)). A verificação incide na perna da pool. O consentimento cobre também a remuneração externa. Nenhum valor indicativo habilita liquidação.
 
 ## Evidência e segurança
 
@@ -43,6 +63,6 @@ O pacote inclui logs locais, medições de gas em Anvil, capturas locais, fontes
 
 ## Implantação e recuperação
 
-Preparação para Testnet 99801 apenas. Faltam validar papéis, conta de hedge exclusiva, identidade da pool protegida, construtor, deployer e nonce atual. Calcular endereço CREATE, initcode completo, hash previsto do runtime, gas contemporâneo e custo máximo antes de solicitar autorização. Confirmar bytecodes e estado em duas fontes. Preservar filas, ofertas, direitos, nonces e reservas. Nenhuma ativação automática. Testar a cadeia de provas, saldos, duas direções, depósitos, resgates, taxas e reconciliação antes de discutir Mainnet. Exigir auditoria independente.
+Preparação técnica para Mainnet 99901 apenas. Faltam validar papéis, conta de hedge exclusiva, identidade da pool protegida, construtor, deployer e nonce atual. Calcular endereço CREATE, initcode completo, hash previsto do runtime, gas contemporâneo e custo máximo antes de solicitar autorização. Confirmar bytecodes e estado em duas fontes. Preservar filas, ofertas, direitos, nonces e reservas. Nenhuma ativação automática. Testar a cadeia de provas, saldos, duas direções, depósitos, resgates, taxas e reconciliação antes de aceitar a operação. Exigir auditoria independente.
 
 Diante de regressão, interromper ativações adicionais e reconciliar pendências. Suspender apenas novas entradas no mercado afetado mediante autorização, manter resgates e preservar dados. Reverter o roteamento permitido e os módulos autorizados em ordem inversa, conservando as versões anteriores. Transações finalizadas não são reversíveis. Nenhum fluxo migra reservas automaticamente.

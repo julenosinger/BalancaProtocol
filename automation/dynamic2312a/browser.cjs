@@ -11,7 +11,7 @@ async function check(){
  const dir=process.argv[3]
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome'})
  try{
-  for(const chain of [99801,99901]){
+  for(const [chain,native] of [[99801,false],[99901,false],[99901,true]]){
    const net=chain===99801?'testnet':'mainnet'
    await run(chain,dir,async({client,plan,execute,config,m,buildFrame})=>{
     const journal=new Map(),activity=[]
@@ -21,7 +21,7 @@ async function check(){
      const q=buy=>m.indicative(f,buy,0,s.at)
      return {oracle:f.oracle,buy:(await q(true)).capacity,sell:(await q(false)).capacity,residual:s.x,hedge:'Local fixture only'}
     }
-    const api=adapter({config,client,plan,info,label:'LOCAL EVM TEST',store,estimate:async(t,p)=>{
+    const api=adapter({config,client,plan,info,label:native?'LOCAL EVM · PRECOMPILE FIXTURES':'LOCAL EVM TEST',store,estimate:async(t,p)=>{
       if(p.kind==='swap')return 'executor · local test'
       return String(await m.runner.provider.estimateGas(t.tx))+' units'
     },session:async()=>client.key,history:async()=>activity.join(' / '),exclusive:async(k,f)=>f(),
@@ -64,7 +64,7 @@ async function check(){
       if(op==='join')await panel.locator('[data-cash]').fill('0.2')
       await panel.locator('[data-review]').click()
       await page.waitForFunction(()=>!document.querySelector('#dynamic2312a [data-accept]')?.disabled && document.querySelector('#dynamic2312a [data-terms]')?.textContent)
-      await panel.screenshot({path:path.join(dir,chain+'-'+width+'-'+op+'.png'),animations:'disabled'})
+      await panel.screenshot({path:path.join(dir,(native?'fixture-':'')+chain+'-'+width+'-'+op+'.png'),animations:'disabled'})
       await panel.locator('[data-accept]').click()
       await page.waitForFunction(()=>document.querySelector('#dynamic2312a [data-state]')?.textContent.startsWith('Submitted'))
       await page.waitForFunction(()=>!document.querySelector('#dynamic2312a [data-kind="buy"]').disabled)
@@ -73,12 +73,12 @@ async function check(){
       a.equal(journal.size,1)
       journal.clear()
       a.deepEqual(errors,[])
-      console.log('LOCAL_BROWSER',chain,width,op,activity.length)
+      console.log(native?'LOCAL_BROWSER_FIXTURE':'LOCAL_BROWSER',chain,width,op,activity.length)
      }
      await page.evaluate(()=>window.detach())
      await page.close()
     }
-   })
+   },native)
   }
  }finally{await browser.close()}
 }

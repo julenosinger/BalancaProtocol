@@ -7,9 +7,11 @@ const {observe}=require('./observation.cjs')
 const {spawn}=require('node:child_process')
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const artifact=(file,name)=>JSON.parse(fs.readFileSync('out/'+file+'.sol/'+name+'.json'))
-const deployable=artifact('DynamicMarket','DynamicMarket')
+
 const word=n=>E.zeroPadValue(E.toBeHex(n),32)
-async function run(chain,dir,exercise){
+async function run(chain,dir,exercise,native=false){
+ if(native)a.equal(chain,99901)
+ const deployable=native?artifact('MainnetPropAMM','MainnetPropAMM'):artifact('DynamicMarket','DynamicMarket')
  const port=chain===99801?18545:18546
  const proc=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--chain-id',String(chain),'--silent'],{stdio:'ignore'})
  const p=new E.JsonRpcProvider('http://127.0.0.1:'+port,chain,{staticNetwork:true,cacheTimeout:-1,pollingInterval:40})
@@ -31,8 +33,8 @@ async function run(chain,dir,exercise){
    const c=await new E.ContractFactory(art.abi,art.bytecode.object,deployer).deploy(...args)
    return c.waitForDeployment()
   }
-  async function fixture(name,args,addr){
-   const art=artifact('Fixture',name)
+  async function fixture(name,args,addr,unit='Fixture'){
+   const art=artifact(unit,name)
    const c=await create(art,args)
    await p.send('anvil_setCode',[addr,await p.getCode(c.target)])
    return new E.Contract(addr,art.abi,deployer)
@@ -41,7 +43,12 @@ async function run(chain,dir,exercise){
   const y=await fixture('LocalAsset',[6],usd)
   await fixture('Reference',[],legacy)
   await fixture('LocalArb',[],E.getAddress(E.dataSlice(word(100),12)))
-  const m=await create(deployable,[[base,usd,deployer.address,second.address,...proofKeys.map(w=>w.address)],[E.dataSlice(word(80),12)]])
+  if(native){
+   await fixture('PinFixture',[],E.dataSlice(word(0xe15),12),'Mainnet.t')
+   for(const site of [0x813,0x8f1,0x807,0x80e])await fixture('NativeFixture',[],E.dataSlice(word(site),12),'Mainnet.t')
+  }
+  const roles=[base,usd,deployer.address,native?E.dataSlice(word(88),12):second.address,...proofKeys.map(w=>w.address)]
+  const m=await create(deployable,[roles,[E.dataSlice(word(80),12)],...(native?[7,2000]:[])])
   const pool=m.target
   const config={chain,base,usd,pool,market:await m.market(),owner:user.address,executor:exec.address,codeHash:E.keccak256(await p.getCode(pool))}
   const client=route(config,p,deployable.abi)
@@ -158,8 +165,8 @@ async function run(chain,dir,exercise){
   const [firstCall,other]=confirmedCalls
   await a.rejects(client.inspect(firstCall.ticket,firstCall.binding,other.hash,'local'))
   console.log('LOCAL_FINALIZED',chain,confirmedCalls.length)
-  fs.writeFileSync(dir+'/local-'+chain+'.json',JSON.stringify({localOnly:true,chain,rows},null,2))
-  console.log('LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))
+  fs.writeFileSync(dir+'/local-'+(native?'fixture-':'')+chain+(exercise?'-browser':'')+'.json',JSON.stringify({localOnly:true,chain,rows},null,2))
+  console.log(native?'LOCAL_MOCK_NATIVE':'LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))
  }finally{p.destroy();proc.kill()}
 }
 module.exports=run

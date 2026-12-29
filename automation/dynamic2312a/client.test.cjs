@@ -74,3 +74,44 @@ test('book price uses only executable levels, depth remains independent of order
 test('a valid time interval cannot straddle the next candle',()=>{
  a.throws(()=>checkFrame({observed:55,validUntil:62},56n),/Expired/)
 })
+
+const {failure}=require('./recover.cjs')
+test('read errors are distinct from risk, simulation and delivery errors',()=>{
+ for(const code of ['QUOTE_STALE','QUOTE_BUSY','QUOTE_TIMEOUT','INCOMPLETE_CANDLES','CANDLE_ROLLOVER','RPC_THROTTLED','TRANSPORT'])
+  a.ok(failure({code}).transient)
+ for(const code of ['CALL_EXCEPTION','GAS_REVIEW','V5_BOOK_LIMIT','INSOLVENT','DELIVERY_UNCERTAIN','NO_MARKET','CONFLICTING_CANDLES'])
+  a.ok(!failure({code,status:503}).transient)
+ a.ok(!failure({status:409}).transient)
+ a.ok(failure({status:409,code:'NO_MARKET',temporaryCandles:true}).transient)
+ a.ok(!failure(Error('missing revert data')).transient)
+ a.equal(failure({status:429,retryAfter:'92'}).retryAfterMs,92000)
+ a.equal(failure({status:503,retryAfter:'Thu, 01 Jan 1970 00:01:06 GMT'},5000).retryAfterMs,61000)
+})
+
+const {validateList,hedgeCheck,mainnet,compatibleFee,policyHash}=require('./mainnet.cjs')
+const ethers=require('../../vault/node_modules/ethers')
+test('native declarations cover market and long position inputs, otherwise stop',()=>{
+ const list=[0x807,0x80e,0x8f1,0xe16].map(i=>({address:ethers.zeroPadValue(ethers.toBeHex(i),20),storageKeys:[ethers.zeroPadValue('0x9f',32)]}))
+ a.equal(validateList(list).length,4)
+ for(let i=0;i<4;i++)a.throws(()=>validateList(list.filter((_,j)=>j!==i)))
+ a.throws(()=>mainnet({chain:99801},[],[]))
+})
+test('external observations stop for stale or inconsistent position, shared account or pending orders',()=>{
+ const r={origin:'Info',provider:'a',account:owner,position:-1n,openOrders:0n,epoch:7,sourceBlock:42,
+  asset:159,market,chain:999,observed:90n,pending:false,margin:10n,finalized:true}
+ const q={...r,provider:'b',origin:'L1Read',margin:9n}
+ const marketCfg={chain:99901,market,hedge:owner,excluded:[pool],epoch:7}
+ a.deepEqual(hedgeCheck(marketCfg,r,q,100n),{position:-1n,margin:9n})
+ for(const diff of [{observed:80n},{position:1n},{account:pool},{openOrders:1n},{pending:true},{chain:998},{provider:'a'},{margin:0n}])
+  a.throws(()=>hedgeCheck(marketCfg,r,{...q,...diff},100n))
+ a.throws(()=>hedgeCheck({...marketCfg,excluded:[owner]},r,q,100n))
+})
+test('Price2312A never reuses historical-market fees and never increases signed charges',()=>{
+ const t={message:{buy:true,executorFee:2n,maxIn:9n},total:9n,q:{input:7n},digest,deadline:12n}
+ const quote={market,chain:99901,policyHash,digest,validUntil:12n,fee:2n,gasCeiling:9n,input:7n}
+ const h=[1,2,3].map(i=>({market,chain:99901,confirmed:true,buy:true,policyHash,hash:ethers.zeroPadValue(ethers.toBeHex(i),32)}))
+ a.doesNotThrow(()=>compatibleFee(h,quote,t,{market},10n))
+ a.throws(()=>compatibleFee(h.map(x=>({...x,market:hash})),quote,t,{market},10n))
+ a.throws(()=>compatibleFee(h,{...quote,fee:3n},t,{market},10n))
+ a.throws(()=>compatibleFee(h,quote,t,{market},13n))
+})

@@ -69,7 +69,15 @@ function route(config,provider,abi) {
   assert(kind==='swap','Unsupported route')
   const o=plan.order
   assert(same(o.owner,owner)&&same(o.executor,cfg.executor)&&BigInt(o.nonce)===s.nonce,'Wrong parties or nonce')
-  const [q,digest]=await m.firm(o,f,sig,s.at)
+  let q,digest
+  try{[q,digest]=await m.firm(o,f,sig,s.at)}
+  catch(e){
+   if(e.reason==='capacity or precision'){
+    const hint=await m.indicative(f,o.buy,o.size,s.at)
+    if(hint.capacity<BigInt(o.size))throw Object.assign(Error('Capacity'),{code:'CAPACITY',available:E.formatUnits(hint.capacity,18)})
+   }
+   throw e
+  }
   const tuple=m.interface.getFunction('firm').inputs[1]
   const frame=E.keccak256(E.AbiCoder.defaultAbiCoder().encode([tuple],[f]))
   const message={...o,frame}
