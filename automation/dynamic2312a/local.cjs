@@ -159,7 +159,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
   async function execute(plan,ticket){
    await client.recheck(ticket,plan)
    const binding=await client.bind(ticket)
-   let tx
+   let tx,comparison
    if(plan.kind==='swap'){
     const sig=await user.signTypedData(ticket.domain,ticket.types,ticket.message)
     await client.recheck(ticket,plan)
@@ -179,7 +179,13 @@ async function run(chain,dir,exercise,native=false,signed=false){
      }finally{localReaders.forEach(s=>s.rpc.destroy())}
      const tx={chainId:E.toQuantity(99901),from:exec.address,to:pool,nonce:E.toQuantity(state.nonce),value:'0x0',data:m.interface.encodeFunctionData('settle',args)}
      const input={cfg:config,state,offer:plan.offer,ticket,tx,abi:deployable.abi,providers}
-     const {gas,submissionEnabled}=await Startup.verifyExact(input)
+     const verified=await Startup.verifyExact(input)
+     const {gas,submissionEnabled}=verified
+     comparison=verified.comparison
+     a.equal(comparison.submissionEnabled,false)
+     a.equal(comparison.actualCost,null)
+     a.ok(comparison.projected<=comparison.ceiling)
+     a.equal(comparison.status,comparison.reviewedFee===comparison.fullCoverage?'ECONOMIC_AUTHORIZATION_REQUIRED':'GAS_REVIEW')
      a.equal(submissionEnabled,false)
      a.ok(BigInt(gas.ceiling)<=plan.offer.ceiling)
      await a.rejects(Startup.verifyExact({...input,offer:{...plan.offer,fee:plan.offer.fee+1n}}))
@@ -190,7 +196,10 @@ async function run(chain,dir,exercise,native=false,signed=false){
    }else tx=await user.sendTransaction(ticket.tx)
    const r=await record(plan.kind==='swap'?(plan.order.buy?'buy':'sell'):plan.kind,tx)
    if(startup&&plan.kind==='swap'){
-    a.ok(r.fee<=plan.offer.ceiling)
+    a.ok(r.fee<=comparison.ceiling&&comparison.ceiling<=plan.offer.ceiling)
+    const measurement={localOnly:true,buy:plan.order.buy,...comparison,actualCost:r.fee,units:r.gasUsed}
+    console.log('COST_MEASUREMENT',JSON.stringify(measurement,(_,v)=>typeof v==='bigint'?String(v):v))
+    rows.at(-1).cost=JSON.parse(JSON.stringify(measurement,(_,v)=>typeof v==='bigint'?String(v):v))
     const slot=state.slots[+plan.order.buy]
     slot.fees+=plan.offer.fee;slot.cost+=r.fee;slot.count++
     // Finalize inside the disposable chain before the next pricing iteration.
@@ -230,6 +239,31 @@ async function run(chain,dir,exercise,native=false,signed=false){
    const ticket=await client.review(swap)
    a.equal(ticket.approvals.length,0)
    await execute(swap,ticket)
+  }
+  if(startup){
+   // Isolated negative case after the successful samples. No production path
+   // submits an expired order. Reproduce a previously pending tx mined late.
+   const next=await plan('swap',false,10n**15n)
+   const t=await client.review(next),binding=await client.bind(t)
+   const consent=await user.signTypedData(t.domain,t.types,t.message)
+   const call=m.interface.encodeFunctionData('settle',[next.order,next.f,next.sig,consent])
+   const snapshot=await client.snapshot()
+   await p.send('evm_setAutomine',[false])
+   const stalled=await exec.sendTransaction({to:pool,data:call,gasLimit:1000000n})
+   await p.send('evm_setNextBlockTimestamp',[Number(t.deadline+2n)])
+   await p.send('evm_mine',[])
+   await p.send('evm_setAutomine',[true])
+   const failed=await p.getTransactionReceipt(stalled.hash)
+   a.equal(failed.status,0)
+   await p.send('anvil_mine',['0x100','0x1'])
+   await a.rejects(client.inspect(t,binding,stalled.hash,'local'))
+   const proof=await client.reverted(binding,stalled.hash,'local')
+   a.equal(proof.outcome,'REVERTED');a.equal(proof.cost,failed.fee)
+   await a.rejects(client.reverted({...binding,digest:word(77)},stalled.hash,'local'))
+   const after=await client.snapshot()
+   for(const k of ['x','y','supply','shares','a','b','nonce','fee','rev'])a.equal(after[k],snapshot[k])
+   rows.push({kind:'reverted',gas:String(failed.gasUsed),cost:String(failed.fee),block:failed.blockNumber})
+   console.log('LOCAL_REVERT_FINAL',String(failed.gasUsed),String(failed.fee))
   }
   if(exercise) await exercise({client,plan,execute,config,m,buildFrame})
   for(const part of [2n,1n]){

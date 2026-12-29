@@ -15,7 +15,7 @@ for(const n of files){
  write(n+'.sol',fs.readFileSync('src/'+n+'.sol','utf8'))
 }
 write('ElysiumGate.abi.json',JSON.parse(fs.readFileSync('out/MainnetPropAMM.sol/ElysiumGate.json')).abi)
-for(const file of ['startup.cjs','signed-source.cjs','test/Signed.t.sol','mainnet.cjs','recover.cjs','runtime.cjs','test/Mainnet.t.sol','probe.cjs','observation.cjs','client.cjs','adapter.cjs','panel.cjs','foundry.toml','README.md','client.test.cjs','test/Fixture.sol','test/Dynamic.t.sol','test/Accounting.t.sol','local.cjs','browser.cjs','build.sh','package.cjs'])
+for(const file of ['evidence-read.cjs','startup.cjs','signed-source.cjs','test/Signed.t.sol','mainnet.cjs','recover.cjs','runtime.cjs','test/Mainnet.t.sol','probe.cjs','observation.cjs','client.cjs','adapter.cjs','panel.cjs','foundry.toml','README.md','client.test.cjs','test/Fixture.sol','test/Dynamic.t.sol','test/Accounting.t.sol','local.cjs','browser.cjs','build.sh','package.cjs'])
  if(fs.existsSync(file))write(path.basename(file),fs.readFileSync(file,'utf8'))
 write('creation.hex',bytecode)
 write('runtime-template.hex',runtime)
@@ -40,6 +40,8 @@ manifest.signedAlternative={name:'SignedMainnetPropAMM',chain:99901,authorized:f
  creationBytes:E.dataLength(creation),templateSHA256:hash(E.getBytes(template)),templateBytes:E.dataLength(template),
  immutableReferences:alt.deployedBytecode.immutableReferences,
  pending:['Dedicated hedge, four independent proofs, risk policy and cold-start fee review','Audit, authorization, installation and real receipts']}
+manifest.signedAlternative.activation={enabled:false,proofs:4,queueIntegrated:false,readBudgetIntegrated:false,
+ verifiedHedge:false,initialCompensationApproved:false,releaseAudit:null,requires:'signedAdmission plus authoritative private review and settlement checks'}
 manifest.network='Elysium Mainnet 99901. No active route. No deployment approval.'
 manifest.native={name:'MainnetPropAMM',requires:['EL1Read LIVE','EL1Write and hedge verified separately'],fallback:false}
 manifest.release={chain:99901,selected:null,approved:false,deployer:null,nonce:null,predictedAddress:null,

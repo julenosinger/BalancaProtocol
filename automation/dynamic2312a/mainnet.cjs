@@ -1,7 +1,7 @@
 'use strict'
 // Read paths only. No endpoint, addresses of an unverified market, funding or write method.
 const E=require('../../vault/node_modules/ethers')
-const {route,reconcile}=require('./client.cjs')
+const {route,reconcile,closeReverted}=require('./client.cjs')
 const policyHash='f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891'
 const requireThat=(v,message)=>{if(!v)throw Error(message)}
 const addr=n=>E.getAddress(E.zeroPadValue(E.toBeHex(n),20))
@@ -95,6 +95,21 @@ function mainnet(config,abi,sources){
   requireThat(ids[0]===ids[1],'Fork mismatch')
   return height
  }
+ async function signedAdmission(plan,action,inputs,clock=Date.now){
+  requireThat(signed&&['join','swap'].includes(plan.kind),'Signed route only')
+  const height=await identity()
+  const historic='0xC80648b76312C2F0D8867811e0a4488F6CA001F6'
+  await Promise.all(sources.map(async({rpc})=>{
+   const legacy=new E.Contract(historic,['function hedgeMandate() view returns(address)'],rpc)
+   const mandate=await legacy.hedgeMandate({blockTag:height})
+   const who=await new E.Contract(mandate,['function account() view returns(address)'],rpc).account({blockTag:height})
+   requireThat(same(who,config.excluded[0])&&!same(who,config.hedge),'Hedge reassigned')
+  }))
+  const {packet,frame}=await require('./evidence-read.cjs').collect(config,action,inputs,clock)
+  const result=await checkSigned(plan,packet,clock())
+  requireThat(BigInt(clock())<frame.validUntil*1000n,'Expired evidence')
+  return result
+ }
  async function checkSigned(plan,packet,now=Date.now()){
   const started=performance.now()
   requireThat(signed&&['join','swap'].includes(plan.kind),'Signed route only')
@@ -156,6 +171,16 @@ function mainnet(config,abi,sources){
   reconcile(store,key,a,b)
   return a
  }
- return {identity,checkSigned,simulate,resolve}
+ async function resolveReverted(store,hash,inspectQueue,exclusive){
+  const key=clients[0].key
+  return exclusive(key,async()=>{
+   const record=JSON.parse(store.getItem(key)||'null')
+   requireThat(record&&(!record.hash||record.hash===hash),'Original order required')
+   await identity()
+   const [a,b]=await Promise.all(clients.map((client,i)=>client.reverted(record,hash,sources[i].origin)))
+   return closeReverted(store,key,a,b,inspectQueue)
+  })
+ }
+ return {identity,checkSigned,signedAdmission,simulate,resolve,resolveReverted}
 }
 module.exports={mainnet,validateList,hedgeCheck,compatibleFee,policyHash}

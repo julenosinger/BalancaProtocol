@@ -135,6 +135,38 @@ function route(config,provider,abi) {
   assert(confirmed===pending,'Reconcile wallet nonce first')
   return {...proof,digest:callIdentity(tx,pending),kind:approval?'approval':ticket.kind,nonce:pending}
  }
+ async function reverted(record,hash,source){
+  assert(E.isHexString(hash,32)&&hash!==E.ZeroHash&&record&&(!record.hash||record.hash===hash)&&
+   ['swap','join','exit','approval'].includes(record.kind),'Original delivery required')
+  const [r,tx,final,network]=await Promise.all([provider.getTransactionReceipt(hash),provider.getTransaction(hash),
+   provider.getBlock('finalized'),provider.send('eth_chainId',[])])
+  assert(BigInt(network)===BigInt(chain)&&r?.status===0&&tx?.hash===hash&&r.hash===hash&&r.logs.length===0&&
+   tx.chainId===BigInt(chain)&&tx.blockHash===r.blockHash&&tx.blockNumber===r.blockNumber&&
+   final?.number>=r.blockNumber&&tx.value===0n&&same(tx.to,r.to)&&same(tx.from,r.from)&&r.gasUsed>0n,'Revert not final')
+  const [canonical,after]=await Promise.all([provider.getBlock(r.blockNumber),provider.getTransactionCount(tx.from,r.blockNumber)])
+  assert(canonical?.hash===r.blockHash&&after>tx.nonce,'Reorg or sender nonce')
+  let orderNonce=null
+  if(record.kind==='swap'){
+   assert(same(tx.from,cfg.executor)&&same(tx.to,pool),'Executor mismatch')
+   const args=m.interface.decodeFunctionData('settle',tx.data)
+   const order=args[0].toObject()
+   assert(m.interface.encodeFunctionData('settle',args)===tx.data&&same(order.owner,owner)&&same(order.executor,cfg.executor)&&
+    BigInt(final.timestamp)>order.deadline,'Unexpired or unrelated order')
+   const frame=E.keccak256(E.AbiCoder.defaultAbiCoder().encode([m.interface.getFunction('settle').inputs[1]],[args[1]]))
+   assert(E.TypedDataEncoder.hash(domain,types,{...order,frame})===record.digest,'Wrong failed intent')
+   orderNonce=order.nonce
+   const [settled,current,pending]=await Promise.all(['finalized','latest','pending'].map(blockTag=>m.nonces(owner,{blockTag})))
+   assert(settled===orderNonce&&current===orderNonce&&pending===orderNonce,'Investigate other settlements')
+  }else{
+   assert(same(tx.from,owner)&&record.nonce===tx.nonce&&record.digest===callIdentity(tx,tx.nonce),'Wrong failed transaction')
+   if(record.kind==='approval'){
+    const [spender]=token(tx.to).interface.decodeFunctionData('approve',tx.data)
+    assert((same(tx.to,cfg.base)||same(tx.to,cfg.usd))&&same(spender,pool),'Wrong failed approval')
+   }else assert(same(tx.to,pool)&&m.interface.parseTransaction({data:tx.data})?.name===record.kind,'Wrong LP action')
+  }
+  return {source,outcome:'REVERTED',key,kind:record.kind,digest:record.digest,hash,block:r.blockHash,gas:r.gasUsed,
+   cost:r.fee,txNonce:tx.nonce,orderNonce}
+ }
  async function inspect(ticket,record,hash,source){
   const [r,tx,final,network]=await Promise.all([provider.getTransactionReceipt(hash),provider.getTransaction(hash),
    provider.getBlock('finalized'),provider.send('eth_chainId',[])])
@@ -172,7 +204,7 @@ function route(config,provider,abi) {
   else assert(t.shares===ticket.n&&t.amountBase===ticket.a&&t.amountUSD===ticket.b,'Liquidity mismatch')
   return {source,kind:ticket.kind,digest:ticket.digest||E.keccak256(ticket.tx.data),hash:r.hash,block:r.blockHash,gas:r.gasUsed,cost:r.fee,revision:t.revision}
  }
- return {snapshot,review,recheck,receipt,bind,inspect,key}
+ return {snapshot,review,recheck,receipt,bind,inspect,reverted,key}
 }
 // Acquire an exclusive browser lock before entering. Never persist signed packets.
 async function deliver({store,key,digest,send,kind,nonce,result,rev}) {
@@ -184,11 +216,35 @@ async function deliver({store,key,digest,send,kind,nonce,result,rev}) {
  return hash
 }
 function reconcile(store,key,a,b) {
- assert(a.source&&b.source&&a.source!==b.source,'Distinct providers required')
+ assert(!a.outcome&&!b.outcome&&a.source&&b.source&&a.source.trim().toLowerCase()!==b.source.trim().toLowerCase(),'Distinct providers required')
  const previous=JSON.parse(store.getItem(key)||'null')
  assert(previous&&(!previous.kind||previous.kind===a.kind)&&a.hash===b.hash&&E.isHexString(a.hash,32)&&a.block===b.block&&a.block&&a.gas===b.gas&&
   a.revision===b.revision&&a.cost===b.cost&&a.kind===b.kind&&(!previous.hash||a.hash===previous.hash)&&
   a.digest===previous.digest&&a.digest===b.digest,'Independent confirmation missing')
  store.removeItem(key)
 }
-module.exports={route,identity,deliver,reconcile,checkFrame}
+// A failed transaction and a closed financial intent are different facts.
+// Call under the same exclusive lock used for delivery. Never send anything.
+async function closeReverted(store,key,a,b,inspectQueue){
+ const raw=store.getItem(key),original=JSON.parse(raw||'null')
+ assert(original&&a.outcome==='REVERTED'&&a.key===key&&a.source&&b.source&&
+  a.source.trim().toLowerCase()!==b.source.trim().toLowerCase()&&
+  ['outcome','key','kind','digest','hash','block','gas','cost','txNonce','orderNonce'].every(k=>a[k]===b[k])&&
+  original.kind===a.kind&&original.digest===a.digest&&(!original.hash||original.hash===a.hash)&&
+  E.isHexString(a.block,32)&&E.isHexString(a.hash,32)&&a.gas>0n&&a.cost>=0n,'Reversion not independently verified')
+ if(a.kind==='swap'){
+  const row=await inspectQueue(key,a.digest)
+  assert(row?.status==='EXPIRED'&&row.pending===false&&row.key===key&&row.digest===a.digest&&row.hash===a.hash&&
+   row.txNonce===a.txNonce&&row.orderNonce===a.orderNonce&&row.cost===a.cost&&row.gasReconciled===true,'Reconcile original queue first')
+ }
+ assert(store.getItem(key)===raw,'Delivery changed')
+ const archive=key+'/failed/'+a.hash
+ const entry=JSON.stringify({outcome:a.outcome,kind:a.kind,digest:a.digest,hash:a.hash,block:a.block,
+  gas:String(a.gas),cost:String(a.cost),nonce:a.txNonce})
+ assert(!store.getItem(archive)||store.getItem(archive)===entry,'Conflicting journal')
+ store.setItem(archive,entry)
+ assert(store.getItem(archive)===entry&&store.getItem(key)===raw,'Journal failure')
+ store.removeItem(key)
+ return {status:'REVERTED',submissionEnabled:false}
+}
+module.exports={closeReverted,route,identity,deliver,reconcile,checkFrame}

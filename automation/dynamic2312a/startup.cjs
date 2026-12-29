@@ -137,6 +137,19 @@ async function observeFees(providers,clock=Date.now){
 
 // Post-consent dry run only. Neither this function nor a success return
 // transfers a signed order to a queue or enables a write.
+function measuredCost(offer,g){
+ const estimate=BigInt(g.estimate),price=BigInt(g.price),projected=estimate*price
+ const limit=BigInt(g.limit),maxFee=BigInt(g.maxFee),ceiling=limit*maxFee
+ check(g.chain===99901&&!g.legacy&&estimate>0n&&price>0n&&price<=maxFee&&maxFee<=settleCaps.capPrice&&
+  limit===ceil(estimate*115n,100n)&&limit<=settleCaps.capUnits&&projected===BigInt(g.projected)&&
+  ceiling===BigInt(g.ceiling)&&ceiling<=offer.ceiling&&maxFee<=offer.maxFee,'GAS_REVIEW')
+ // The proof commits to an exact fee. Never replace it, transmit it here or
+ // treat excess safety headroom as verified income.
+ const fullCoverage=cover(offer.buy,ceiling)
+ return Object.freeze({projected,ceiling,conversionReserve:offer.buy?0n:unwrap,fullCoverage,
+  reviewedFee:offer.fee,actualCost:null,submissionEnabled:false,
+  status:offer.fee!==fullCoverage?'GAS_REVIEW':'ECONOMIC_AUTHORIZATION_REQUIRED'})
+}
 async function verifyExact({cfg,state,offer,ticket,tx,abi,providers,clock=Date.now}){
  const now=clock(),o=ticket.message
  check(cfg.mode==='SIGNED'&&providers.length===2&&BigInt(tx.chainId)===99901n&&
@@ -171,7 +184,7 @@ async function verifyExact({cfg,state,offer,ticket,tx,abi,providers,clock=Date.n
  }
  const done=clock()
  check(nowOk(offer.at,done)&&ticket.deadline*1000n>BigInt(done),'Expired review')
- return {gas:g,fee:offer.fee,submissionEnabled:false}
+ return {gas:g,fee:offer.fee,comparison:measuredCost(offer,g),submissionEnabled:false}
 }
 // The original estimator is only reachable with real same-route samples,
 // including a confirmed conversion for WHYPE sales. Never fabricate a row.
@@ -189,4 +202,4 @@ function standardRate(cfg,state,ticket,quote,g,now){
  check(estimate.fee===quote.fee&&BigInt(g.ceiling)<=quote.gasCeiling,'GAS_REVIEW')
  return {estimate,submissionEnabled:false}
 }
-module.exports={inspect,propose,observeFees,verifyExact,standardRate}
+module.exports={measuredCost,inspect,propose,observeFees,verifyExact,standardRate}

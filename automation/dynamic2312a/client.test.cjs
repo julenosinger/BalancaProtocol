@@ -400,3 +400,87 @@ test('the third receipt transitions through the actual Price2312A function on bo
   a.throws(()=>cold.standardRate(coldCfg,state,ticket,quote,g,2001),/Settlement totals/)
  }
 })
+
+test('signed admission reads raw HYPE data, two finalized headers and an exclusive reconciled account',async()=>{
+ const {collect,infoState}=require('./evidence-read.cjs')
+ const abi=ethers.AbiCoder.defaultAbiCoder()
+ const policy={mode:'SIGNED',chain:99901,hedge:owner,excluded:[pool],market,mandate:hash,maxAge:15,
+  infoProvider:'a',readProvider:'c',headerProviders:['b','c'],minimumCostBps:1,minimumMarginBps:2000}
+ const stamp=end+4000
+ const act={revision:0n,buy:false,size:10n,action:digest,second:21n,anchor:{chain:99901,height:40n,hash:market}}
+ const response={time:stamp,withdrawable:'0.1',assetPositions:[{position:{coin:'HYPE',szi:'-0.01'}}]}
+ const book={coin:'HYPE',time:stamp,levels:[[{px:'67',sz:'2'}],[{px:'67.01',sz:'1'}]]}
+ const info={origin:'a',async read({type,user}){
+  if(type!=='l2Book')a.equal(user,owner)
+  return JSON.stringify({l2Book:book,openOrders:[],clearinghouseState:response}[type])
+ }}
+ const top={number:'0x15',timestamp:ethers.toQuantity(stamp/1000),hash:digest,parentHash:hash}
+ const lower={number:'0x14',timestamp:ethers.toQuantity(stamp/1000-1),hash}
+ const ledger={market,account:owner,chain:99901,time:stamp,exclusive:true,pending:false,position:-(10n**16n),
+  legacyAccount:pool,anchor:market,reconciled:true,openOrders:0n}
+ let divergence=false
+ function transport(origin){
+  return {origin,rpc:{async send(m,params){
+   if(m==='eth_chainId')return '0x3e7'
+   if(m==='eth_getBlockByNumber')return params[0]==='0x14'?(divergence&&origin==='b'?{...lower,hash:market}:lower):top
+   a.equal(m,'eth_call');a.equal(params[1],'0x15')
+   switch(Number(params[0].to)){
+    case 0x80a:return abi.encode(['tuple(string,uint32,uint8,uint8,bool)'],[['HYPE',1,2,10,false]])
+    case 0x807:return abi.encode(['uint64'],[670000])
+    case 0x80e:return abi.encode(['uint64','uint64'],[670000,670100])
+    case 0x813:return abi.encode(['int64','uint64','int64','uint32','bool'],[-1,1,0,1,false])
+    case 0x803:return abi.encode(['uint64'],[100000])
+    default:throw Error('Unexpected read')
+   }
+  }}}
+ }
+ const inputs={info,registry:async()=>ledger,sources:[transport('b'),transport('c')],closedCandles:async()=>[rows],
+  risk:async x=>({...x,mandate:hash,marginBps:2000,costBps:2,hedgeDepth:10n**18n})}
+ const read=()=>collect(policy,act,inputs,()=>stamp+50)
+ const r=await read()
+ a.equal(r.submissionEnabled,false);a.equal(r.frame.readPosition,-(10n**16n))
+ a.equal(r.frame.freeInfo,100000n);a.equal(r.frame.ask,67010000n)
+ a.throws(()=>infoState(JSON.stringify(response),'[{}]'),/Outstanding/)
+ a.throws(()=>infoState(JSON.stringify({...response,assetPositions:[{position:{coin:'BTC'}}]}),'[]'),/Other asset/)
+ divergence=true;await a.rejects(read(),/Header fork/);divergence=false
+ ledger.exclusive=false;await a.rejects(read(),/Hedge reconciliation/);ledger.exclusive=true
+ response.assetPositions[0].position.szi='-0.02';await a.rejects(read(),/Hedge reconciliation/)
+ response.assetPositions[0].position.szi='-0.01'
+ book.levels[0][0].px='66.99';await a.rejects(read(),/Book conflict/)
+})
+
+test('gas cost, transaction ceiling and reviewed compensation stay separate before receipts exist',()=>{
+ const g={chain:99901,legacy:false,estimate:300000n,limit:345000n,price:100n,maxFee:110n,ceiling:37950000n,projected:30000000n}
+ for(const buy of [true,false]){
+  const offer=cold.propose(coldCfg,initial(),buy,{chain:99901,sources:['A','B'],block:1n,hash,maxFee:110n,at:2000},2000)
+  const estimate=cold.measuredCost(offer,g)
+  a.equal(estimate.status,'GAS_REVIEW')
+  a.equal(estimate.actualCost,null);a.equal(estimate.submissionEnabled,false)
+  a.ok(offer.fee>estimate.fullCoverage&&estimate.ceiling<offer.ceiling)
+  a.equal(offer.fee,estimate.reviewedFee)
+  for(const diff of [{maxFee:111n},{chain:99801},{limit:344000n},{projected:10n}])
+   a.throws(()=>cold.measuredCost(offer,{...g,...diff}),/GAS_REVIEW/)
+ }
+})
+
+test('a final revert needs both sources and a closed expired intent with gas reconciled',async()=>{
+ const {closeReverted}=require('./client.cjs')
+ const journal=new Map(),s={getItem:k=>journal.get(k),setItem:(k,v)=>journal.set(k,v),removeItem:k=>journal.delete(k)}
+ const first={source:'a',outcome:'REVERTED',key,kind:'swap',digest,hash,block:digest,gas:5n,cost:10n,txNonce:4,orderNonce:1n}
+ const second={...first,source:'b'}
+ const row={...first,status:'EXPIRED',pending:false,gasReconciled:true}
+ const pending=JSON.stringify({digest,kind:'swap',status:'DELIVERY_UNCERTAIN'})
+ s.setItem(key,pending)
+ a.throws(()=>reconcile(s,key,first,second))
+ for(const change of [{cost:9n},{hash:digest},{source:'A'},{orderNonce:2n}]){
+  await a.rejects(closeReverted(s,key,first,{...second,...change},async()=>row))
+ }
+ for(const change of [{pending:true},{status:'FINALIZED'},{gasReconciled:false},{txNonce:3}]){
+  await a.rejects(closeReverted(s,key,first,second,async()=>({...row,...change})))
+  a.equal(s.getItem(key),pending)
+ }
+ const done=await closeReverted(s,key,first,second,async()=>row)
+ a.equal(done.submissionEnabled,false);a.equal(s.getItem(key),undefined)
+ a.equal(JSON.parse(s.getItem(key+'/failed/'+hash)).cost,'10')
+ await a.rejects(closeReverted(s,key,first,second,async()=>row))
+})
