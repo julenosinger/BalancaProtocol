@@ -9,7 +9,7 @@ const origin='https://prommx-2312a-preview.julenosinger.workers.dev'
 const pin='7924e337bc8fcead1ad98fe9d9f02c215287180de8d5ea0ea78e1f741f8da18d'
 const data={start:new Date().toISOString(),reader:pin,nav:[],protected:[],candles:[]}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
-const digest=x=>createHash('sha256').update(x).digest('hex')
+const digest=x=>createHash('sha256').update(x instanceof ArrayBuffer?new Uint8Array(x):x).digest('hex')
 const get=(url,headers)=>fetch(url,{headers,signal:AbortSignal.timeout(9000),redirect:'manual',cache:'no-store'})
 const waitFor=r=>{
  const s=r.headers.get('retry-after')
@@ -17,10 +17,12 @@ const waitFor=r=>{
  const ms=/^\d+$/.test(s)?Number(s)*1000:Date.parse(s)-Date.now()
  return Number.isSafeInteger(ms)?Math.max(0,ms):Infinity
 }
+const failure=e=>['ERR_ASSERTION','ERR_INVALID_ARG_TYPE','ECONNRESET'].includes(e?.code)?e.code:e?.name==='TimeoutError'?'TIMEOUT':'CHECK_FAILED'
 async function navigation(){
  const r=await get(origin+'/vault/forge-reader.js')
  a.equal(r.status,200)
- a.equal(digest(await r.arrayBuffer()),pin)
+ data.actualReader=digest(await r.arrayBuffer())
+ a.equal(data.actualReader,pin)
  const page=await get(origin+'/')
  a.equal(page.status,200)
  const html=await page.text()
@@ -77,7 +79,7 @@ async function navigation(){
     await check('mainnet')
     a.equal(row.errors+row.writes+row.mainOnTest,0)
     row.ok=true
-   }catch{row.failedAfter=row.checks}
+   }catch(e){row.failure=failure(e);row.failedAfter=row.checks}
    finally{await p.close();console.log('NAV',JSON.stringify(row))}
   }
  }finally{await browser.close()}
@@ -112,7 +114,7 @@ async function compare(){
    row.ms=Date.now()-start
    row.offer=!!(r.ok&&v?.chain===99901&&v.router==='0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633'&&
     v.until>Date.now()&&v.policy!=='2312A'&&v.executorFees?.length===2&&v.executorFees.every((x,i)=>/^[1-9][0-9]*$/.test(x)&&BigInt(x)<=[800000000000000n,80000n][i]))
-  }catch{row.failed=true;next=Math.max(next,Date.now()+15000)}
+  }catch(e){row.failure=failure(e);row.failed=true;next=Math.max(next,Date.now()+15000)}
   finally{console.log('HISTORICAL',JSON.stringify(row))}
  }
  return next
@@ -140,7 +142,7 @@ async function atOffset(offset){
 }
 ;(async()=>{
  fs.mkdirSync('audit',{recursive:true})
- try{await navigation()}catch{data.navigationFailed=true}
+ try{await navigation()}catch(e){data.navigationFailed=true;data.failure=failure(e)}
  const next=await compare()
  if(next-Date.now()<=60000){
   await sleep(Math.max(0,next-Date.now()))
