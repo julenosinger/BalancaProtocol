@@ -44,11 +44,13 @@ jobs:
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/images"
           "$RUNNER_TEMP/images/bin/python" -m pip install --only-binary=:all: Pillow==11.3.0
-          "$RUNNER_TEMP/images/bin/python" automation/test/observed-report2312a.py "$RUNNER_TEMP/inputs"
+          mkdir "$RUNNER_TEMP/assembly"
+          cd "$RUNNER_TEMP/assembly"
+          "$RUNNER_TEMP/images/bin/python" "$GITHUB_WORKSPACE/automation/test/observed-report2312a.py" "$RUNNER_TEMP/inputs"
           (cd evidence && sha256sum --check SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: PROMMX-2.3.12A-OPERATIONAL-COMPLETION-EVIDENCES
-          path: evidence/
+          path: ${{ runner.temp }}/assembly/evidence/
           if-no-files-found: error
           retention-days: 30
