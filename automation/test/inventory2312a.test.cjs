@@ -90,7 +90,12 @@ test('independent hypothetical hedge and margin gates cannot override price prot
  const f=frame(excess)
  a.throws(()=>risk(f,false,0n),/REDUCTION_ONLY/)
  risk(f,true,0n)
- const pos=-9n*10n**16n
+ // A sale reduces a net short, but worsens a net long. Test both
+ // signs under a deficit before testing the excess-inventory veto.
+ const short=-(excess+2n*cap)
+ a(risk(f,false,short,0n).output>0n)
+ a.throws(()=>risk(f,true,short,0n),/INSUFFICIENT_MARGIN/)
+ const pos=-(excess-2n*cap)
  risk(f,false,pos)
  a.throws(()=>preview(f),/V5_BOOK_LIMIT/)
  a.throws(()=>risk(f,false,pos,0n),/INSUFFICIENT_MARGIN/)
