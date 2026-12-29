@@ -24,21 +24,39 @@ module.exports=function(edit,ui){
    if(!approval)RPC.matches(state,i)
    return until
    }catch(error){
-    if(!valid()||Date.now()>=deadline||!/^QUOTE_(THROTTLED|STALE|TIMEOUT|BUSY|UNAVAILABLE)$/.test(error.message))throw error
-    // No old consent survives a failed read. Only a user request for a
-    // new review can resume, without invoking any wallet method.
-    ui.start(presented.title,true)
-    const again=await ui.ask({...presented,prepared:true,data:null,expires:deadline,actionState:null,
-     label:t('Refresh review','Atualizar revisão'),
-     notice:t('Reference only. Fee unavailable. Refresh to check again before confirming.','Somente referência. Tarifa indisponível. Atualize para conferir antes de confirmar.')})
-    return again===true?null:false
+    return await recover(error)?null:false
    }
+  }
+  const recover=async error=>{
+   if(!presented||!valid()||Date.now()>=deadline||!/^QUOTE_(THROTTLED|STALE|TIMEOUT|BUSY|UNAVAILABLE)$/.test(error.message))throw error
+   // Erase the previous confirmation. An explicit recovery is only a GET.
+   // Keep rows visible and the market/wallet generation locked in this modal.
+   const label=t('Refresh review','Atualizar revisão')
+   const notice=t('Reference only. Refresh the fee, then confirm the current terms.','Somente referência. Atualize a tarifa e depois confirme os termos atuais.')
+   ui.start(presented.title,true)
+   const again=await ui.ask({...presented,prepared:true,data:null,expires:deadline,label,notice,
+    actionState:()=>({mode:'renew',label,notice,clock:t('Next read in ','Próxima leitura em ')+Math.ceil(ctx.cooldown()/1000)+'s'})})
+   if(again!==true)return false
+   const pause=Math.ceil(ctx.cooldown())
+   if(pause>0){
+    check(Number.isSafeInteger(pause)&&pause<=12000&&Date.now()+pause+100<deadline,'REVIEW_EXPIRED')
+    ui.stage(t('Waiting for the fee service. No wallet request.','Aguardando o serviço de tarifas. Nenhum pedido à carteira.'))
+    await wait(pause+45)
+   }
+   check(valid()&&Date.now()<deadline,'REVIEW_EXPIRED')
+   return true
   }
   // No automatic confirmation. One fresh user action per iteration.
   for(let round=0;round<8;round++){
   check(valid()&&Date.now()<deadline,'REVIEW_EXPIRED')
   if(round||c.until<=Date.now()+2200||s.timestamp<Math.floor(c.frame.at/1000)){
-   const {active,next}=await ctx.plan()
+   let latest
+   try{latest=await ctx.plan()}catch(error){
+    if(!await recover(error))return
+    repaint=revised=true
+    continue
+   }
+   const {active,next}=latest
    Object.assign(c,active)
    quote=next
    const state=await snapshot()
@@ -60,6 +78,7 @@ module.exports=function(edit,ui){
  edit(ui,"   check(amount==='0'?s.allowance===0n:s.allowance>=quote.budget,'ALLOWANCE_CHANGED')",`   check(amount==='0'?s.allowance===0n:s.allowance>=quote.budget,'ALLOWANCE_CHANGED')
    // Even when approval takes minutes the allowance is checked again, and
    // the swap always receives its own newly priced, explicit consent.
+   presented=null
    revised=true
    continue`)
  edit(ui,"  const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)",`  const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)

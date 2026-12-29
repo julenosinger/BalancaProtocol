@@ -11,7 +11,7 @@ const rpc=[...c.rpc,'https://elysium.drpc.org']
 async function probe(browser,buy,width,amount,pause){
  const page=await browser.newPage({viewport:{width,height:930},serviceWorkers:'block'})
  let injected=0,blocked=0,errors=0,started=0,opened=0,clicks=0,passed=false,reason='OPEN'
- const fees=[]
+ const transitions=[],fees=[]
  page.on('pageerror',()=>{errors++})
  await page.route('**/*',route=>{
   const r=route.request(),u=new URL(r.url())
@@ -67,6 +67,8 @@ async function probe(browser,buy,width,amount,pause){
    a(await page.isVisible('#txReview[open] #txConfirm'))
    const fields=await page.locator('#txReview dl').innerText()
    a.match(fields,/99901/);a.match(fields,/fee|Fee/)
+   const button=await page.locator('#txConfirm').innerText()
+   transitions.push(/refresh/i.test(button)?'recover':/recheck/i.test(button)?'recheck':/intent/i.test(button)?'sign':'approval')
    clicks++
    await page.click('#txConfirm')
    await page.waitForFunction(()=>window.calls.length>0||document.querySelector('#txReview[open] #txConfirm')?.offsetWidth>0||
@@ -83,7 +85,7 @@ async function probe(browser,buy,width,amount,pause){
   reason+='_'+(['Waiting for fresh','State changed','Review could not','Gas increased','Updated terms','Fee unavailable','Review paused','Review expired','gas ceiling','Insufficient','QUOTE_STALE','RPC_','GAS_','BUDGET','V5_','DEPTH','MARKET','ACCOUNT','STALE','BALANCE','OBSOLETE','Selection changed','PENDING','Wallet or pending','FEE_POLICY','RELEASE','OVERSIZE','GAS','THROTTLED','Waiting for verified','UNAVAILABLE'].find(v=>note.includes(v))||'OTHER')
  }finally{
   const methods=await page.evaluate(()=>window.calls||[]).catch(()=>[])
-  console.log('READ_ONLY_ADAPTER',JSON.stringify({buy,width,pause,openedMs:opened?opened-started:null,clicks,errors,blocked,methods,reason,fees}))
+  console.log('READ_ONLY_ADAPTER',JSON.stringify({buy,width,pause,openedMs:opened?opened-started:null,clicks,transitions,errors,blocked,methods,reason,fees}))
   await page.close()
  }
  return passed

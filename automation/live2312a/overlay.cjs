@@ -45,6 +45,7 @@ edit(route,'if(parallel)ctx.recheck=async intent=>{',`const epoch=generation
   if(!valid()||failures||active!==lastFee||active.policy!==prices.policy)throw Error('QUOTE_STALE')
   return active
  }
+ ctx.cooldown=source.cooldown
  ctx.plan=async(force=false)=>{
   const active=await obtain(force,force?2200:2600)
   const next=client.estimate({...c,...active},opts.order,latest())

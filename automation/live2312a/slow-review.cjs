@@ -24,7 +24,7 @@ async function run(buy,mode){
  const slow=mode==='slow'
  const w=E.Wallet.createRandom(),owner=w.address,trader=predict(c.router,c.implementation,owner)
  const logs=[],local=new Map(),journal=[],issued=[]
- let initialFailures=0,cache,signs=0,posts=0,asks=0,digest,receipt,live,reads=0,atReview,walletAt
+ let lastBlocked=0,initialFailures=0,cache,signs=0,posts=0,asks=0,digest,receipt,live,reads=0,atReview,walletAt
  const provider={request:async({method})=>{a(['eth_chainId','eth_accounts'].includes(method));return method==='eth_chainId'?99901:[owner]}}
  globalThis.localStorage={getItem:k=>local.get(k),setItem:(k,v)=>{local.set(k,v);journal.push(JSON.parse(v)[0].stage)}}
  const reader=()=>({send:async()=>99901,getBlockNumber:async()=>44,getCode:async()=>'0x',
@@ -54,6 +54,12 @@ async function run(buy,mode){
  }
  globalThis.fetch=async(url,opts)=>{
   if(url===origin+'/intent/fees'&&opts.method==='GET'){
+   if(mode==='double-409'&&asks>0&&initialFailures<2){
+    initialFailures++
+    lastBlocked=Date.now()
+    return Response.json({error:'THROTTLED'},{status:409,headers:{'Retry-After':initialFailures===2?'5':'1'}})
+   }
+   if(mode==='double-409'&&lastBlocked)a(Date.now()>=lastBlocked+5000)
    if(mode==='open-409'&&initialFailures===0){
     initialFailures++
     return Response.json({error:'THROTTLED'},{status:409,headers:{'Retry-After':'1'}})
@@ -84,17 +90,24 @@ async function run(buy,mode){
   async ask(args){
    asks++
    a.equal(signs,0)
-   a(asks<=2)
+   a(asks<=(mode==='double-409'?3:2))
    if(asks===1&&slow){atReview=Date.now();await sleep(16000);a(Date.now()>=atReview+16000);console.log('LOCAL_REVIEW_MS',Date.now()-atReview)}
    if(asks===1&&mode==='original-window')await sleep(13000)
-   if(asks===2&&mode==='original-window'){a.match(args.notice,/Updated terms/);a.equal(args.prepared,true)}
+   if(mode==='double-409'&&asks===2){
+    a.equal(args.label,'Refresh review')
+    a.equal(args.data,null)
+    a.equal(args.prepared,true)
+    a.equal(initialFailures,2)
+   }
+   else if(asks===3&&mode==='double-409'){a.match(args.notice,/Updated terms/);a(args.data)}
+   else if(asks===2&&mode==='original-window'){a.match(args.notice,/Updated terms/);a.equal(args.prepared,true)}
    else if(asks===2){a.equal(mode,'change');a.match(args.notice,/Updated terms/);a.match(args.rows['Executor fee · included'],/0.000366/)}
    return true
   },
   async handoff(wallet,{method,params}){
    a.equal(method,'eth_signTypedData_v4')
    a.equal(++signs,1)
-   a.equal(asks,mode==='change'||mode==='original-window'?2:1)
+   a.equal(asks,mode==='double-409'?3:mode==='change'||mode==='original-window'?2:1)
    const typed=JSON.parse(params[1])
    digest=E.TypedDataEncoder.hash(typed.domain,{SwapIntent:typed.types.SwapIntent},typed.message)
    walletAt=Date.now()
@@ -123,6 +136,6 @@ async function run(buy,mode){
  console.log('LOCAL_FIXTURE',buy?'BUY':'SELL',mode,Date.now()-start,'ms',asks,'reviews',signs,'local signatures',posts,'mock deliveries',journal.at(-1)||'NOT_SENT')
 }
 ;(async()=>{
- for(const mode of ['open-409','change','signed-change','pool-change','uncertain','original-window','downgrade','slow'])await run(false,mode)
+ for(const mode of ['open-409','double-409','change','signed-change','pool-change','uncertain','original-window','downgrade','slow'])await run(false,mode)
  await run(true,'slow')
 })().catch(e=>{console.error('FIXTURE_FAILED',e.code||String(e.message).replace(/0x[a-f0-9]+/ig,'[redacted]').slice(0,90),e.stack.split('\n').filter(x=>x.includes('.cjs:')).slice(0,5));process.exitCode=1})

@@ -25,6 +25,8 @@ jobs:
           node automation/v5/derive.cjs
           node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/policy2312a.mjs"
           node --check "$RUNNER_TEMP/policy2312a.mjs"
+          echo "f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891  $RUNNER_TEMP/policy2312a.mjs" | sha256sum -c -
+          node automation/test/built-grant.cjs "$RUNNER_TEMP/policy2312a.mjs"
           node --test automation/live2312a/*.test.cjs
           node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/check.mjs"
           cmp "$RUNNER_TEMP/check.mjs" "$RUNNER_TEMP/policy2312a.mjs"
