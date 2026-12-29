@@ -38,6 +38,24 @@ jobs:
           artifact-ids: 18149015098
           run-id: 52528884813
           path: ${{ runner.temp }}/inputs/live
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: 18148967449
+          run-id: 52531820648
+          path: ${{ runner.temp }}/inputs/smoke
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: 18150890300
+          run-id: 52532324531
+          path: ${{ runner.temp }}/inputs/protected
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          artifact-ids: 18150555451
+          run-id: 52532324531
+          path: ${{ runner.temp }}/inputs/weight
       - name: Select public metrics, scrub PNG metadata and verify counts
         run: |
           python3 -m pip install --quiet Pillow

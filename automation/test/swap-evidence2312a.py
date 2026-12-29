@@ -74,6 +74,61 @@ for item in live['browsers']:
 save('installed/390.json',published)
 for shot in (inputs/'live').rglob('390.png'):
     screenshot(shot,'installed/390-before-connect.png')
+# Post-installation records. This is a separate cohort, without substituted JavaScript.
+s=json.loads(one('smoke','metrics.json').read_text())
+assert s['mode']=='installed-smoke/reject-only' and s['adapter']=='reject-only'
+assert s['expected']=='f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11'
+after=fields(s,'start end mode adapter expected failure planned')
+after['browsers']=[]
+for item in s['browsers']:
+    assert item['width'] in [1440,390] and item['pause']==16000
+    assert item['amount']==('0.09' if item['buy'] else '0.001')
+    assert set(item.get('calls',[]))<={'eth_sendTransaction','eth_signTypedData_v4','OTHER'}
+    b=fields(item,'width buy amount pause calls verified clicks passed errors blocked reason balanceP95 balanceN openedMs reads observerDelay transitions safetyStop renewal')
+    for key in ('first','warm','restored'):
+        b[key]=fields(item.get(key) or {},'ms requests firstValid recovered reused')
+    b['fees']=[fields(x,'n start valid error category status ms source attempts wait remaining') for x in item['fees']]
+    b['rpc']=[fields(x,'rpc method start ms ok status') for x in item['samples']]
+    b['visual']=fields(item.get('visual') or {},'visualSamples loss shrinks unsafe min max modalMin modalMax')
+    after['browsers'].append(b)
+    name=str(b['width'])+('-buy' if b['buy'] else '-sell')+'.png'
+    for screen in (inputs/'smoke').rglob(name):
+        screenshot(screen,'after-ui/without-connection/'+name)
+save('after-ui/smoke.json',after)
+from math import ceil
+def summary(rows,valid):
+    ok=[row for row in rows if valid(row)]
+    ms=sorted(row['ms'] for row in ok if type(row.get('ms')) in [int,float])
+    return dict(total=len(rows),valid=len(ok),failed=len(rows)-len(ok),validTimes=len(ms),
+                successP95=ms[ceil(.95*len(ms))-1] if ms else None)
+rpc={}
+for case in after['browsers']:
+    for entry in case['rpc']:
+        assert entry['method'].startswith('eth_') or entry['method'] in ('balanceOf','nonces')
+        key=str(entry['rpc'])+'/'+entry['method']
+        rpc.setdefault(key,[]).append(entry)
+fees=[f for b in after['browsers'] for f in b['fees']]
+assert len(after['browsers'])==4 and len(fees)==34
+save('after-ui/attempts.json',{
+    'providerIndex':['PublicNode','Kinetiq','dRPC'],
+    'rpcByProviderMethod':{k:summary(rows,lambda x:x.get('ok')) for k,rows in rpc.items()},
+    'firstFeeByScenario':summary([f for f in fees if f['n']==1],lambda f:f['valid']),
+    'laterFees':summary([f for f in fees if f['n']>1],lambda f:f['valid']),
+    'feeBySource':{source:summary([f for f in fees if f['source']==source],lambda f:f['valid']) for source in ('upstream','memory')},
+    'settled':False})
+print('PACKAGE_RPC',json.dumps({k:summary(rows,lambda x:x.get('ok')) for k,rows in rpc.items()}))
+
+h=json.loads(one('protected','report.json').read_text())
+assert h['reader']==s['expected']
+save('after-ui/protected.json',{**fields(h,'start end verified reader actualReader legacyPaths navigationFailed failure'),
+ 'protected':[fields(o,'id status offer staticOK ms hash failure failed deferred') for o in h['protected']],
+ 'candles':[fields(o,'second status valid closed ms error') for o in h['candles']],
+ 'nav':[fields(o,'width ok checks errors mainOnTest writes failure') for o in h['nav']]})
+probes=json.loads(one('weight','pressure.json').read_text())
+assert len(probes)==6
+save('isolated/pressure.json',[fields(o,'network scenario attempted deniedCandles firstDenied wait criticalWait') for o in probes])
+shutil.copyfile(base/'INSTALLATION.md',out/'INSTALLATION.md')
+shutil.copyfile(base/'post-runs.json',out/'post-runs.json')
 files=sorted(p for p in out.rglob('*') if p.is_file())
 for p in files:
     if p.suffix!='.png':

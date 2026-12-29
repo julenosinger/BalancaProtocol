@@ -1,0 +1,176 @@
+{
+  "status": "OPEN",
+  "branch": "feature/prommx-2.3.12a-shared-infrastructure-reliability",
+  "application": "247de7557e8f10a397496e0ae0965ae28ed15baa",
+  "priorHead": "d26483b848eb4829a0c1495650aaa711d38af22a",
+  "preview": "https://prommx-2312a-preview.julenosinger.workers.dev/",
+  "readerSHA256": "f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11",
+  "settled": false,
+  "acceptanceWindows": 0,
+  "installedSmokeCommit": "c00cf382d38cba5e4c8c5dd1cebd71115cf1bad8",
+  "isolationCommit": "ede53ccac608a29e2a1772811cf3d465bde84f64",
+  "saleDiagnosisCommit": "0e682e39e707c078d9c49dee8bbeff7f331a6cb7",
+  "saleDiagnosis": {
+    "separateFromSmoke": true,
+    "units": "micro-USDC",
+    "rows": [
+      {
+        "width": 390,
+        "height": 33162014,
+        "withinCap": true,
+        "cashCovered": true,
+        "skewBps": 100,
+        "edgeBps": 113,
+        "bookMicro": "42612",
+        "poolMicro": "42152",
+        "minimumMicro": "42399",
+        "gapBps": 107,
+        "belowMinimum": true,
+        "statusLimit": true,
+        "enabled": false,
+        "ready": false,
+        "category": "V5_BOOK_LIMIT"
+      },
+      {
+        "width": 390,
+        "height": 33162098,
+        "withinCap": true,
+        "cashCovered": true,
+        "skewBps": 100,
+        "edgeBps": 113,
+        "bookMicro": "42604",
+        "poolMicro": "42140",
+        "minimumMicro": "42391",
+        "gapBps": 108,
+        "belowMinimum": true,
+        "statusLimit": true,
+        "enabled": false,
+        "ready": false,
+        "category": "V5_BOOK_LIMIT"
+      },
+      {
+        "width": 1440,
+        "height": 33162225,
+        "withinCap": true,
+        "cashCovered": true,
+        "skewBps": 100,
+        "edgeBps": 113,
+        "bookMicro": "42566",
+        "poolMicro": "42097",
+        "minimumMicro": "42354",
+        "gapBps": 110,
+        "belowMinimum": true,
+        "statusLimit": true,
+        "enabled": false,
+        "ready": false,
+        "category": "V5_BOOK_LIMIT"
+      },
+      {
+        "width": 1440,
+        "height": 33162307,
+        "withinCap": true,
+        "cashCovered": true,
+        "skewBps": 100,
+        "edgeBps": 113,
+        "bookMicro": "42637",
+        "poolMicro": "42168",
+        "minimumMicro": "42424",
+        "gapBps": 109,
+        "belowMinimum": true,
+        "statusLimit": true,
+        "enabled": false,
+        "ready": false,
+        "category": "V5_BOOK_LIMIT"
+      }
+    ],
+    "cases": [
+      {
+        "width": 390,
+        "verified": 1,
+        "errors": 0,
+        "blocked": 0,
+        "reads": 2,
+        "valid": 2,
+        "matched": 2,
+        "enabled": false,
+        "calls": 0
+      },
+      {
+        "width": 1440,
+        "verified": 1,
+        "errors": 0,
+        "blocked": 0,
+        "reads": 2,
+        "valid": 2,
+        "matched": 2,
+        "enabled": false,
+        "calls": 0
+      }
+    ]
+  },
+  "runs": [
+    {
+      "id": 52531820648,
+      "job": 162526951058,
+      "type": "published-four",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52531820648/job/162526951058"
+    },
+    {
+      "id": 52532324531,
+      "job": 162531227145,
+      "type": "isolated-capacity",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52532324531/job/162531227145"
+    },
+    {
+      "id": 52532324531,
+      "job": 162531227717,
+      "type": "protected-offers",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52532324531/job/162531227717"
+    },
+    {
+      "id": 52534035583,
+      "job": 162534552636,
+      "type": "published-sale-diagnostics",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52534035583/job/162534552636"
+    },
+    {
+      "id": 52527472776,
+      "job": 162529729182,
+      "type": "candidate-regression",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527472776/job/162529729182"
+    },
+    {
+      "id": 52524961861,
+      "job": 162535932778,
+      "type": "reserve-verification",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52524961861/job/162535932778"
+    },
+    {
+      "id": 52429145388,
+      "job": 162535438963,
+      "type": "finality-verification",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52429145388/job/162535438963"
+    },
+    {
+      "id": 52527237134,
+      "job": 162511294673,
+      "type": "historical-original",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527237134/job/162511294673"
+    },
+    {
+      "id": 52527237134,
+      "job": 162535653843,
+      "type": "historical-rerun",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527237134/job/162535653843"
+    }
+  ]
+}
