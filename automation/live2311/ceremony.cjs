@@ -31,7 +31,8 @@ function build(revised){
   assert.equal(s.compilationTarget['src/'+file+'.sol'],name)
   for(const [relative,input] of Object.entries(m.sources)){
    const source=path.resolve(root,relative)
-   assert([root+'/src/',path.resolve(root,'../../vault')+'/'].some(dir=>source.startsWith(dir)))
+   const srcDir=path.resolve(root,'src'),vaultDir=path.resolve(root,'../../vault')
+   assert([srcDir,vaultDir].some(dir=>source===dir||source.startsWith(dir+path.sep)))
    assert(source.endsWith('.sol'))
    const content=fs.readFileSync(source)
    assert.equal(E.keccak256(content),input.keccak256,'stale source '+relative)
