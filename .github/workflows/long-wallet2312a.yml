@@ -1,0 +1,36 @@
+name: PROMMX 2312A 35 second review and rejecting wallet
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/long-wallet2312a.yml']
+permissions:
+  contents: read
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify the deployed reader and inactive wallet adapter across three screens
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          # Additional copy, preserving every assertion of the shorter diagnostic.
+          node <<'NODE'
+          const fs=require('node:fs')
+          let src=fs.readFileSync('automation/test/review-clock2312a.cjs','utf8')
+          const changes=[["window.calls=[]","window.calls=[];window.adapterElapsed=0"],["window.calls.push(method)","window.calls.push(method)\n   const prompt=performance.now()\n   if(['eth_sendTransaction','eth_signTypedData_v4'].includes(method))await new Promise(r=>setTimeout(r,18000))\n   window.adapterElapsed=performance.now()-prompt"],["const calls=await page.evaluate(()=>window.calls)","const calls=await page.evaluate(()=>window.calls)\n  if(calls.length){\n   reason='PROMPT'\n   await page.waitForFunction(()=>window.adapterElapsed>=17900,null,{timeout:20000})\n   await page.waitForTimeout(700)\n   a.deepEqual(await page.evaluate(()=>window.calls),calls)\n  }"],["console.log('DIAGNOSTIC_REVIEW',JSON.stringify({clocks","const walletMs=await page.evaluate(()=>window.adapterElapsed||0).catch(()=>0)\n  console.log('DIAGNOSTIC_REVIEW',JSON.stringify({walletMs,clocks"],["[false,1440,'0.001',16000],[true,390,'0.09',16000],[false,768,'0.002',20000]","[false,1440,'0.001',35000],[true,390,'0.09',35000],[false,768,'0.002',35000]"],["setTimeout(r,16000)","setTimeout(r,35000)"]]
+          for(const [a,b] of changes){
+            if(src.split(a).length!==2) throw Error('diagnostic source changed')
+            src=src.replace(a,b)
+          }
+          fs.writeFileSync('automation/test/long-reject2312a.cjs',src,{flag:'wx'})
+          NODE
+          node automation/test/long-reject2312a.cjs
