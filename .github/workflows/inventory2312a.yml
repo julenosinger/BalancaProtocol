@@ -1,0 +1,38 @@
+name: PROMMX 2312A inventory and book compatibility
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['automation/test/inventory2312a.test.cjs','automation/test/Inventory2312a.t.sol','.github/workflows/inventory2312a.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Isolated price gates, conservation and immutable target
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          node --test automation/test/inventory2312a.test.cjs
+      - name: Execute generated V5 core in a local Foundry test
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          cp automation/test/Inventory2312a.t.sol automation/v5/test/Inventory2312a.t.sol
+          cd automation/v5
+          forge test --use 0.8.30 --match-contract InventoryCompatibilityTest -vv
