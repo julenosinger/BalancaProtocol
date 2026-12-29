@@ -22,6 +22,10 @@ ln -s "$root/vault/node_modules" "$out/vault/node_modules"
  done
  node automation/live2312a/overlay.cjs
  node automation/v5/derive.cjs
+ if [[ "${2:-}" = review ]]; then
+  node automation/live2312a/slow-review.cjs
+  exit 0
+ fi
  export PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901 PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901
  node vault/bundle-settlement239.cjs
  PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$1/candidate.mjs"

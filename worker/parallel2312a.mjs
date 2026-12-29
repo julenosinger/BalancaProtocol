@@ -193,7 +193,10 @@ async function quote(env,ctx){
    }
    if(env.PRICE_2312A&&body?.policy!=='2312A')return rejectQuote(409,'INCONSISTENT',0,attempts)
    const value=sanitize(body)
-   if(env.PRICE_2312A)value.policy='2312A'
+   if(env.PRICE_2312A){
+    value.policy='2312A'
+    if(body.renewal===1)value.renewal=1
+   }
    const clock=now()
    if(clock>=deadline)return rejectQuote(503,'TIMEOUT',0,attempts)
    if(!eligible(value,clock))return rejectQuote(409,'STALE',0,attempts)

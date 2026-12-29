@@ -21,21 +21,38 @@ edit(rpc,' if(/^QUOTE_(THROTTLED|BUSY|UNAVAILABLE|STALE)$/.test(e?.message))',[
 ].join('\n'))
 edit(route,'return lastFee?.until>Date.now()+500?lastFee:null','return !failures&&lastFee?.until>Date.now()+500?lastFee:null')
 edit(route,'lastFee={frame,gasEstimateWei:',"lastFee={frame,policy:r.policy==='2312A'?'2312A':'legacy',gasEstimateWei:")
-edit(route,'if(parallel)ctx.recheck=async intent=>{',[
- 'const epoch=generation',
- ' if(parallel)ctx.recheck=async(intent,force=false)=>{',
- '  const valid=()=>epoch===generation&&opts.valid()&&Date.now()+500<prices.feeExpiry',
- "  if(!valid())throw Error('OBSOLETE')",
- '  const get=renew=>inflight||pricing(c,renew)',
- "  const active=force?await require('./preflight2312a.cjs').fees({",
- '   valid,read:get,cooldown:()=>Math.max(0,blockedUntil-performance.now()),',
- "   stage:()=>opts.ui?.stage?.(opts.pt?'Aguardando a tarifa atual do executor…':'Checking current executor fee…')",
- '  }):await get(false)'
-].join('\n'))
-edit(route,'  const active=await pricing(c),k=+intent.buy',[
- "  if(!valid()||failures||active!==lastFee||active.policy!==prices.policy||active.until<=Date.now()+500)throw Error('QUOTE_STALE')",
- '  const k=+intent.buy'
-].join('\n'))
+edit(route,"lastFee={frame,policy:","lastFee={frame,renewal:r.policy==='2312A'&&r.renewal===1?1:0,policy:")
+edit(route,'if(parallel)ctx.recheck=async intent=>{',`const epoch=generation
+ const checked=require('./review2312a.cjs')
+ const valid=()=>epoch===generation&&opts.valid()&&Date.now()+500<priced.feeExpiry
+ const source={
+  valid,policy:prices.policy,cached:()=>schedule(c),read:renew=>inflight||pricing(c,renew),
+  cooldown:()=>Math.max(0,blockedUntil-performance.now()),
+  stage:()=>opts.ui?.stage?.(opts.pt?'Conferindo tarifa e mercado…':'Checking current fee and market…')
+ }
+ const latest=()=>opts.latest?opts.latest():opts.view
+ async function obtain(force,lead){
+  if(!valid())throw Error('OBSOLETE')
+  if(opts.refreshDepth&&require('./depth237a.cjs').stale(latest()))await opts.refreshDepth()
+  const active=await checked.obtain(source,force,lead)
+  if(!valid()||failures||active!==lastFee||active.policy!==prices.policy)throw Error('QUOTE_STALE')
+  return active
+ }
+ ctx.plan=async(force=false)=>{
+  const active=await obtain(force,force?2200:2600)
+  const next=client.estimate({...c,...active},opts.order,latest())
+  return {active,next}
+ }
+ if(parallel)ctx.recheck=async(intent,force=false,frame=null)=>{`)
+edit(route,'  const active=await pricing(c),k=+intent.buy',`  const active=frame||await obtain(true,3000)
+  if(!valid()||failures||active!==lastFee||active.policy!==prices.policy||active.until<=Date.now()+(force?1500:2500))throw Error('QUOTE_STALE')
+  if(!checked.allows(priced,active,intent,Date.now(),force?1500:2500))throw Error('NEW_REVIEW')
+  const k=+intent.buy`)
+edit(route,'  const run=()=>client.perform(ctx,client.estimate(priced,opts.order,opts.view),opts.ui,opts.pt)',`  const run=async()=>{
+   const {active,next}=await ctx.plan()
+   Object.assign(priced,active)
+   return client.perform(ctx,next,opts.ui,opts.pt)
+  }`)
 edit(ui,'const until=await ctx.recheck(i)','const until=await ctx.recheck(i,true)')
 edit(ui,"     await account()\n     check(Date.now()+500<until",[
  '     await account()',
@@ -80,8 +97,7 @@ edit(route,' if(!drop)return\n generation++',' if(!drop)return\n standardOnly=fa
 edit(route,'const pre=early&&!usedEarly','const pre=!standardOnly&&early&&!usedEarly')
 edit(route,"...(body?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})",
  "...(body?{headers:{'Content-Type':'application/json',...(c.policy==='legacy'?{'X-Standard-Price':'1'}:{})},body:JSON.stringify(body)}:standardOnly&&url==='/intent/fees'?{headers:{'X-Standard-Price':'1'}}:{})")
-edit(route," const epoch=generation\n if(parallel)ctx.recheck=",[
- ' const epoch=generation',
+edit(route," if(parallel)ctx.recheck=",[
  " ctx.firstUse=()=>{",
  "  if(!opts.valid()||epoch!==generation)throw Error('OBSOLETE')",
  "  detach(true);standardOnly=true;usedEarly=true",
@@ -94,17 +110,7 @@ edit(ui,"  require('./preflight2312a.cjs').covered(c,s)",[
  "  if(initial&&ctx.firstUse&&require('./preflight2312a.cjs').firstUse(c,s))ctx.firstUse()",
  "  require('./preflight2312a.cjs').covered(c,s)"
 ].join('\n'))
-edit(route,"  const k=+intent.buy\n  const pool=",[
- "  require('./preflight2312a.cjs').validFrame(prices,intent,Date.now(),force?2000:800)",
- "  const k=+intent.buy",
- "  const pool="
-].join('\n'))
-edit(route,"  return active.until\n }","  return prices.policy==='2312A'?Math.min(prices.until,active.until):active.until\n }")
-edit(ui,"  const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)",[
- "  const i=terms(c,owner,quote,s),{payload,digest}=encode(c,i)",
- "  require('./preflight2312a.cjs').validFrame(c,i,Date.now(),2000)"
-].join('\n'))
-
+require('./review-overlay.cjs')(edit,ui)
 }
 if(require.main===module)overlay(edit)
 module.exports=overlay
