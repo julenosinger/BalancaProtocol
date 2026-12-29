@@ -20,7 +20,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "08f74156a8598cff3df6137bf417519e233508c6ebc139a5d595494cf780e056  automation/live2312a/policy.cjs" | sha256sum -c -
+          echo "b1fdd01e2042b9a649cf82e27d2315054c33a9c8fbac868ed3d4a54dfe76ad03  automation/live2312a/policy.cjs" | sha256sum -c -
           npm ci --prefix vault --no-audit --no-fund
           node automation/v5/derive.cjs
           node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/policy2312a.mjs"

@@ -63,3 +63,11 @@ test('prefer the longest eligible live window and preserve original admission',(
  a.equal(selectGrant([row(60000),fresh],[issued],i,now).until,fresh.until)
  a.equal(selectGrant([fresh],[issued],{...i,expires:String(epoch/1000+302)},now),null)
 })
+test('an overlapping issue is never a replacement, including after the original lapses',()=>{
+ const {i,issued,row}=example()
+ const early=row(11000),next=row(12000)
+ a.equal(selectGrant([early,issued],[issued],i,epoch+11750),issued)
+ a.equal(selectGrant([early],[issued],i,epoch+13000),null)
+ a.equal(validateOffer({...early,origin:issued},i,epoch+13000),false)
+ a.equal(selectGrant([next],[issued],i,epoch+13000).at,next.at)
+})

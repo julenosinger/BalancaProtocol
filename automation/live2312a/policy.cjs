@@ -94,7 +94,7 @@ function selectGrant(live,history,i,now){
   if(validateOffer(row,i,now))return row
   if(!row.frame||row.frame.hash!==row.anchor||row.frame.at!==row.from||
      row.until>row.frame.until||row.until>Number(row.frame.feed.time)*1000+15000)continue
-  const origin=history.find(x=>x.at<row.at&&x.from<row.from&&covers(x,i)&&now<x.at+300000)
+  const origin=history.find(x=>x.until<=row.at&&x.from<row.from&&covers(x,i)&&now<x.at+300000)
   if(!origin)continue
   const grant={...row,origin}
   if(!validateOffer(grant,i,now))continue
@@ -115,7 +115,7 @@ function validateOffer(grant,i,time){
  const source=grant.origin??grant
  if(!covers(source,i))return false
  if(grant.origin!=null&&(
-    source.at>=grant.at||source.from>=grant.from||time>=source.at+300000||
+    source.until>grant.at||source.from>=grant.from||time>=source.at+300000||
     Number(i.validAfter)*1000>time||Number(i.expires)-Number(i.validAfter)>300||
     source.digest!=null||source.origin!=null))return false
  if(bound){
