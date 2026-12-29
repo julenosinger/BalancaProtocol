@@ -56,6 +56,24 @@ assert len(legacy)==7 and sum(x['offer'] for x in legacy)==6
 save('installed/before.json',{**fields(audit,'start end verified reader'),'protected':legacy,
      'candles':[fields(x,'second status valid closed ms') for x in audit['candles']],
      'navigation':[fields(x,'width ok') for x in audit['nav']]})
+# Preserve every attempt in the separately pinned, unmodified published baseline.
+live=json.loads(one('live','metrics.json').read_text())
+assert live['mode']=='published/reject-only' and live['adapter']=='reject-only' and live['expected']==audit['reader']
+published=fields(live,'start end mode adapter expected failure')
+published['browsers']=[]
+for item in live['browsers']:
+    assert item['width']==390 and item['buy'] and item['amount']=='0.09' and item['pause']==16000
+    assert set(item.get('calls',[]))<={'eth_sendTransaction','eth_signTypedData_v4','OTHER'}
+    b=fields(item,'width buy amount pause calls verified clicks passed errors blocked reason balanceP95 balanceN openedMs reads observerDelay transitions safetyStop')
+    for key in ('first','warm','restored'):
+        b[key]=fields(item.get(key) or {},'ms requests firstValid recovered reused')
+    b['fees']=[fields(x,'n start valid error category status ms source attempts wait remaining') for x in item['fees']]
+    b['rpc']=[fields(x,'rpc method start ms ok status') for x in item['samples']]
+    b['visual']=fields(item.get('visual') or {},'visualSamples loss shrinks unsafe min max modalMin modalMax')
+    published['browsers'].append(b)
+save('installed/390.json',published)
+for shot in (inputs/'live').rglob('390.png'):
+    screenshot(shot,'installed/390-before-connect.png')
 files=sorted(p for p in out.rglob('*') if p.is_file())
 for p in files:
     if p.suffix!='.png':

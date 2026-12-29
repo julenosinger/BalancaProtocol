@@ -161,6 +161,14 @@
       "job": 162512098251,
       "outcome": "success",
       "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527472757"
+    },
+    {
+      "commit": "248b424b679c51b8bab66f327055c6fd178cde00",
+      "name": "PROMMX 2312A published mobile read-only baseline",
+      "run": 52528884813,
+      "job": 162516893299,
+      "outcome": "success",
+      "link": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52528884813"
     }
   ],
   "otherChecks": [
@@ -187,6 +195,11 @@
       "gate": "packaging",
       "outcome": "failure",
       "reason": "FileExistsError for the repository evidence folder. No files overwritten."
+    },
+    {
+      "job": 162516019090,
+      "gate": "packaging before published mobile baseline",
+      "outcome": "success"
     }
   ]
 }
