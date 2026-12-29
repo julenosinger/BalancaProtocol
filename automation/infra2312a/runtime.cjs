@@ -9,7 +9,7 @@ async function sample(network,role){
  let leaks=0
  const name='balanca-'+role+'-'+network
  const mf=new Miniflare({workers:[
-  {name:'probe',modules:true,script:'export default {async fetch(r,e){return Response.json(await e.ROLE.sample())}}',
+  {name:'probe',compatibilityDate:'2026-07-01',modules:true,script:'export default {async fetch(r,e){return Response.json(await e.ROLE.sample())}}',
    serviceBindings:{ROLE:{name,entrypoint:'V5Read'}}},
   {name,modules:true,scriptPath:path.join(dir,name+'.mjs'),compatibilityDate:'2026-07-01',
    bindings:{CHAIN_ID:main?'99901':'99801',AUTOMATION_ENABLED:'false',AUTO_HEDGE_ENABLED:'false',DRY_RUN:'true',MAX_DAILY_WRITES:'0'},
