@@ -66,6 +66,8 @@ O pacote inclui logs locais, medições de gas em Anvil, capturas locais, fontes
 - Na execução 52553712170, a operação local 17 terminou e, na revisão seguinte, o teste recebeu a confirmação da compra. O controle continuou desabilitado além do prazo na atualização posterior. A consulta de exibição criava um plano de swap que podia aguardar a virada de minuto. A exibição agora usa uma observação sem criar ordem. A atualização de tela não mantém a ação financeira em espera. O ensaio de fronteira avança somente o relógio da EVM descartável e exige que o frame anterior tenha vencido.
 - O navegador histórico teve anteriormente 8/9 e posteriormente 9/9 no mesmo código. A falha original de margin-registered239 não fornece linha suficiente para atribuição conclusiva. O ensaio de disponibilidade pública continua separado do teste local.
 
+- A execução 52567515710 compilou a fonte de produção e parou ao compilar o teste adicional de cobertura. A conversão de uint256 para uint128 no valor de profundidade passou a exigir prova de faixa e conversão explícita no teste.
+
 ## Implantação e recuperação
 
 Preparação técnica para Mainnet 99901 apenas. Faltam validar papéis, conta de hedge exclusiva, identidade da pool protegida, construtor, deployer e nonce atual. Calcular endereço CREATE, initcode completo, hash previsto do runtime, gas contemporâneo e custo máximo antes de solicitar autorização. Confirmar bytecodes e estado em duas fontes. Preservar filas, ofertas, direitos, nonces e reservas. Nenhuma ativação automática. Testar a cadeia de provas, saldos, duas direções, depósitos, resgates, taxas e reconciliação antes de aceitar a operação. Exigir auditoria independente.

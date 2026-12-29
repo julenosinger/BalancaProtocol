@@ -102,7 +102,8 @@ contract NativeTest is Fixture {
         require(before==uint256(1e6)*1e18*10000/(uint256(67335000)*2003));
         f.ask=67335000;
         require(Inventory.coverage(f)==before);
-        f.bidDepth=before/2;
+        require(before/2<=type(uint128).max);
+        f.bidDepth=uint128(before/2);
         require(Inventory.coverage(f)==before/2);
         f.askDepth=1;
         require(Inventory.coverage(f)==1);
