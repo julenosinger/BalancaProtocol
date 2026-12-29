@@ -64,7 +64,7 @@ export function decide(s,x,now,limits={}){
  if(item&&(item.rank!==x.rank||item.weight!==weight||item.candle!==candle||item.units!==units))return fail('SCOPE',1000)
  if(!item){
   if(s.q.length>=(x.rank===0?24:18))return fail('QUEUE_FULL',800)
-  item={id:x.id,rank:x.rank,weight,candle,...(metered?{units}:{}),end:now+1000}
+  item={id:x.id,rank:x.rank,weight,candle,...(metered?{units}:{}),end:now+(metered?2000:1000)}
   s.q.push(item)
   s.q.sort((a,b)=>a.rank-b.rank)
  }
@@ -88,7 +88,7 @@ export class ReadBudget {
   const limits=this.env?.READ_LIMITS?.[x.source]
   if(this.env&&(!limits||!Number.isSafeInteger(limits.starts)||!Number.isSafeInteger(limits.slots)))return Response.json({why:'CONFIG',wait:1000})
   if(this.env&&x.source.startsWith('HYPER_INFO')&&!Number.isSafeInteger(limits.unitsPerMinute))return Response.json({why:'CONFIG',wait:1000})
-  const end=Date.now()+1000
+  const end=Date.now()+(limits?.unitsPerMinute?2000:1000)
   for(;;){
    const result=await this.ctx.storage.transaction(async t=>{
     const s=await t.get('quota')||{starts:[],busy:[],q:[],until:0,errors:0}

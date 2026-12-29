@@ -26,10 +26,11 @@ jobs:
             node automation/infra2312a/compose.cjs "$RUNNER_TEMP/$n-in" "$RUNNER_TEMP/$n"
           done
           diff -qr "$RUNNER_TEMP/one" "$RUNNER_TEMP/two"
-          node --test automation/infra2312a/snapshots.test.mjs
+          node --test automation/infra2312a/snapshots.test.mjs automation/infra2312a/installed.test.cjs
       - name: Deny provider access at the shared binding for both networks
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 --no-audit --no-fund
           export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/infra2312a/cluster.cjs "$RUNNER_TEMP/one"
           node automation/infra2312a/runtime.cjs "$RUNNER_TEMP/one"

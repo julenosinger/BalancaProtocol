@@ -110,7 +110,7 @@ export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),e
   const caller=init?.signal??(url instanceof Request?url.signal:null)
   const rank=['proof','review','executor'].includes(role)||labels.some(m=>['eth_getTransactionReceipt','eth_estimateGas','eth_getTransactionCount'].includes(m))?0:role==='public'?2:1
   const gate=async p=>{
-   const r=await binding().fetch('https://capacity.invalid/read',{method:'POST',body:JSON.stringify({source,id,...p}),signal:AbortSignal.timeout(1400)})
+   const r=await binding().fetch('https://capacity.invalid/read',{method:'POST',body:JSON.stringify({source,id,...p}),signal:AbortSignal.timeout(2400)})
    if(!r.ok)throw Error('CAPACITY_DOWN')
    return r.json()
   }
@@ -121,7 +121,7 @@ export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),e
    if(t.admit!==true){
     reason=['OPEN','PROBING','BUSY','QUEUE_FULL','CANDLE_PAUSE','WEIGHT','CONFIG'].includes(t.why)?t.why:'BUSY'
     wait=Number.isSafeInteger(t.wait)?t.wait:1000
-    throw Object.assign(Error(reason==='OPEN'?'RPC_THROTTLED':reason==='CANDLE_PAUSE'?'CANDLES_UNAVAILABLE':'BUSY'),{localBudget:true,retryMs:wait,wait2312:wait})
+    throw Object.assign(Error(reason==='OPEN'?'RPC_THROTTLED':reason==='CANDLE_PAUSE'?'CANDLES_UNAVAILABLE':'BUSY'),{localBudget:true,retryMs:wait,wait2312:wait,retryAfter:String(Math.ceil(wait/1000))})
    }
    acquired=true
    caller?.throwIfAborted()

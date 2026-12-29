@@ -2,7 +2,7 @@ name: PROMMX 2312A historical UI and read-only browser validation
 on:
   push:
     branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
-    paths: ['.github/workflows/heritage-clock2312a.yml']
+    paths: ['vault/modal2312a.cjs','.github/workflows/heritage-clock2312a.yml']
 permissions:
   contents: read
   actions: read
