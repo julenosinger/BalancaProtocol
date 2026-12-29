@@ -24,6 +24,7 @@ function mount(adapter){
  el('meta').textContent=adapter.label
  const message=t=>{el('state').textContent=t}
  function clear(){
+  el('review').disabled=false
   clearTimeout(timer);generation++;offer=null;attempt=0
   el('accept').disabled=true
  }
@@ -52,6 +53,7 @@ function mount(adapter){
   const id=++generation
   const past=el('terms').textContent
   message(past?'Reference only. Checking fresh terms…':'Checking current terms…')
+  el('review').disabled=true
   const amount=el('amount').value,cash=el('cash').value
   let timeout
   try{
@@ -59,7 +61,7 @@ function mount(adapter){
     timeout=setTimeout(()=>reject(Error('Read timeout')),10000)
    })])
    if(!current()||generation!==id)return
-   if(next.until<=Date.now())throw Error('Expired')
+   if(next.until<=Date.now()+500)throw Error('Expired')
    el('terms').textContent=next.summary;offer=next;attempt=0
    message(past&&past!==next.summary?'Terms changed. Review again before confirming.':'Review current terms.')
    el('accept').textContent=next.action
@@ -76,7 +78,7 @@ function mount(adapter){
     }
    }
    message((past?'Reference only. ':'')+(e.publicReason||'No valid review. Check the amount, balance and market capacity.'))
-  }finally{clearTimeout(timeout)}
+  }finally{clearTimeout(timeout);el('review').disabled=false}
  }
  el('accept').onclick=async()=>{
   if(!offer||busy||!current())return
@@ -84,7 +86,7 @@ function mount(adapter){
   const ticket=offer
   clear()
   const id=generation
-  busy=true;message('Checking the selected account and transaction…')
+  busy=true;buttons.forEach(b=>b.disabled=true);message('Checking the selected account and transaction…')
   try{
    const result=await adapter.confirm(ticket.id,()=>id===generation&&current())
    if(id===generation&&current()){
@@ -92,7 +94,7 @@ function mount(adapter){
     await refresh()
    }
   }catch{if(id===generation)message('Check Activity and the wallet before continuing. No automatic resend.')}
-  finally{busy=false}
+  finally{busy=false;buttons.forEach(b=>b.disabled=false)}
  }
  el('cancel').onclick=reset
  el('review').onclick=()=>review()

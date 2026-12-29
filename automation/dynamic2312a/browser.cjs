@@ -46,7 +46,10 @@ async function check(){
       return route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())})
      })
      await page.exposeFunction('fixtureView',()=>api.state())
-     await page.exposeFunction('fixtureReview',(k,x,y)=>api.review(k,x,y))
+     await page.exposeFunction('fixtureReview',async(k,x,y)=>{
+      try{return await api.review(k,x,y)}
+      catch(e){console.log('REVIEW_FAILURE',k,e.shortMessage||e.name);throw e}
+     })
      await page.exposeFunction('fixtureDone',async id=>api.confirm(id,()=>true))
      await page.goto(origin+'/#'+net+'/overview')
      await page.waitForFunction(n=>document.querySelector('#netSelect').value===n&&document.querySelector('#homeTab').getAttribute('aria-pressed')==='true',net)
@@ -54,6 +57,7 @@ async function check(){
      const panel=page.locator('#dynamic2312a')
      for(const op of ['sell','buy','join','exit']){
       if(op==='join')await page.locator('#readTab').click()
+      console.log('REVIEW_START',chain,width,op)
       const before=activity.length
       await panel.locator('[data-kind="'+op+'"]').click()
       await panel.locator('[data-amount]').fill(op==='join'?'0.002':'0.001')
@@ -63,6 +67,7 @@ async function check(){
       await panel.screenshot({path:path.join(dir,chain+'-'+width+'-'+op+'.png'),animations:'disabled'})
       await panel.locator('[data-accept]').click()
       await page.waitForFunction(()=>document.querySelector('#dynamic2312a [data-state]')?.textContent.startsWith('Submitted'))
+      await page.waitForFunction(()=>!document.querySelector('#dynamic2312a [data-kind="buy"]').disabled)
       a.equal(activity.length,before+1)
       // Only the local test process can release the fixture after its own mined receipt.
       a.equal(journal.size,1)
