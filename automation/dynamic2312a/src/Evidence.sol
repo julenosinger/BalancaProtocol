@@ -48,7 +48,7 @@ abstract contract Evidence is EIP712 {
         emit Halt(value,++revision);
     }
 
-    function digest(uint8 role,bytes32 frame,bytes32 previous) public view returns(bytes32) {
+    function digest(uint8 role,bytes32 frame,bytes32 previous) public view virtual returns(bytes32) {
         return _hashTypedDataV4(keccak256(abi.encode(TYPEHASH,market,role,frame,previous)));
     }
 

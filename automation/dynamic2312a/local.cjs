@@ -9,9 +9,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const artifact=(file,name)=>JSON.parse(fs.readFileSync('out/'+file+'.sol/'+name+'.json'))
 
 const word=n=>E.zeroPadValue(E.toBeHex(n),32)
-async function run(chain,dir,exercise,native=false){
+async function run(chain,dir,exercise,native=false,signed=false){
+ if(signed){a.equal(chain,99901);a.equal(native,false)}
  if(native)a.equal(chain,99901)
- const deployable=native?artifact('MainnetPropAMM','MainnetPropAMM'):artifact('DynamicMarket','DynamicMarket')
+ const deployable=signed?artifact('SignedMainnetPropAMM','SignedMainnetPropAMM'):native?artifact('MainnetPropAMM','MainnetPropAMM'):artifact('DynamicMarket','DynamicMarket')
  const port=chain===99801?18545:18546
  const proc=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--chain-id',String(chain),'--silent'],{stdio:'ignore'})
  const p=new E.JsonRpcProvider('http://127.0.0.1:'+port,chain,{staticNetwork:true,cacheTimeout:-1,pollingInterval:40})
@@ -48,9 +49,15 @@ async function run(chain,dir,exercise,native=false){
    for(const site of [0x813,0x80a,0x807,0x80e])await fixture('NativeFixture',[],E.dataSlice(word(site),12),'Mainnet.t')
   }
   const roles=[base,usd,deployer.address,native?E.dataSlice(word(88),12):second.address,...proofKeys.map(w=>w.address)]
-  const m=await create(deployable,[roles,[E.dataSlice(word(80),12)],...(native?[7,2000]:[])])
+  const m=await create(deployable,[roles,[E.dataSlice(word(80),12)],...(signed?[word(123),2000,1,15]:native?[7,2000]:[])])
   const pool=m.target
   const config={chain,base,usd,pool,market:await m.market(),owner:user.address,executor:exec.address,codeHash:E.keccak256(await p.getCode(pool))}
+  if(signed){
+   Object.assign(config,{mode:'SIGNED',mandate:word(123),minimumMarginBps:2000,minimumCostBps:1,maxAge:15,hedge:roles[3],observers:roles.slice(4),guardian:roles[2]})
+   a.equal(await m.MODE(),E.id('PROMMX_2312A_INDEPENDENT_OBSERVATIONS'))
+   a.equal(await m.mandate(),config.mandate)
+   a.equal(await p.getCode(E.dataSlice(word(0xe15),12)),'0x')
+  }
   const client=route(config,p,deployable.abi)
   const rows=[],confirmedCalls=[]
   const record=async(kind,tx)=>{
@@ -165,8 +172,8 @@ async function run(chain,dir,exercise,native=false){
   const [firstCall,other]=confirmedCalls
   await a.rejects(client.inspect(firstCall.ticket,firstCall.binding,other.hash,'local'))
   console.log('LOCAL_FINALIZED',chain,confirmedCalls.length)
-  fs.writeFileSync(dir+'/local-'+(native?'fixture-':'')+chain+(exercise?'-browser':'')+'.json',JSON.stringify({localOnly:true,chain,rows},null,2))
-  console.log(native?'LOCAL_MOCK_NATIVE':'LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))
+  fs.writeFileSync(dir+'/local-'+(signed?'signed-':native?'fixture-':'')+chain+(exercise?'-browser':'')+'.json',JSON.stringify({localOnly:true,chain,rows},null,2))
+  console.log(signed?'LOCAL_SIGNED':native?'LOCAL_MOCK_NATIVE':'LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))
  }finally{p.destroy();proc.kill()}
 }
 module.exports=run

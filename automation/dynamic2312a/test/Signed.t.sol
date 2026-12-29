@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+import {Fixture,LocalAsset,Reference} from "./Fixture.sol";
+import {DynamicMarket} from "../src/DynamicMarket.sol";
+import {SignedMainnetPropAMM} from "../src/SignedMainnetPropAMM.sol";
+import {Inventory} from "../src/Inventory.sol";
+
+contract SignedTest is Fixture {
+    bytes32 constant POLICY=keccak256("local test policy");
+    function setUp() public override {
+        super.setUp();
+        vm.chainId(99901);
+        a=LocalAsset(0xbA876237B0F021A6c6D852d6c26E107997cC5E81);
+        b=LocalAsset(0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65);
+        roles[0]=address(a);roles[1]=address(b);
+        vm.etch(address(a),address(new LocalAsset(18)).code);
+        vm.etch(address(b),address(new LocalAsset(6)).code);
+        vm.etch(0xC80648b76312C2F0D8867811e0a4488F6CA001F6,address(new Reference()).code);
+        m=new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15);
+        fund(trader);fund(address(this));fund(lp);
+    }
+    function observation(bytes32 act) internal view returns(Inventory.Frame memory f){
+        f=frame(act);f.sourceChain=999;f.asset=159;
+        f.infoBlock=keccak256(abi.encode(f.first,POLICY));f.readBlock=keccak256(abi.encode(f.second,POLICY));
+    }
+    function capital(uint128 x) internal {
+        Inventory.Frame memory f=observation(m.JOIN());
+        bytes[4] memory sig=attest(f);
+        m.join(x,uint128(uint256(x)*67e6/1e18),x,DEAD,f,sig);
+    }
+    function swap(bool buy,uint128 size) internal {
+        (DynamicMarket.Order memory o,)=order(buy,size);
+        Inventory.Frame memory f=observation(m.action(o));f.pricedSize=size;
+        bytes[4] memory sig=attest(f);
+        (Inventory.Quote memory q,bytes32 d)=m.firm(o,f,sig);
+        uint256 w=a.balanceOf(trader);uint256 u=b.balanceOf(trader);
+        bytes memory consent=sign(5,d);
+        m.settle(o,f,sig,consent);
+        require(buy? a.balanceOf(trader)-w==q.output && u-b.balanceOf(trader)==q.input+o.executorFee :
+            b.balanceOf(trader)-u==q.output && w-a.balanceOf(trader)==q.input+o.executorFee);
+        require(buy?q.input<=q.bookBound:q.output>=q.bookBound);
+        require(m.x()==a.balanceOf(address(m))&&m.y()==b.balanceOf(address(m)));
+        vm.expectRevert("order");m.settle(o,f,sig,consent);
+    }
+    function testSignedBothDirectionsAtEveryScale() public {
+        uint128[4] memory factors=[uint128(2),10,100,1000];
+        for(uint256 i;i<factors.length;i++){
+            uint128 k=factors[i];
+            capital(4e16);capital(4e16*(k-1));
+            (uint256 target,int256 skew)=m.state(67e6);
+            require(skew==0&&target==4e16*k);
+            swap(false,1e15*k);swap(true,1e15*k);
+            uint256 h=m.totalSupply()/2;
+            m.exit(h,1,1,m.capitalRevision(),DEAD);
+            m.halt(true);
+            m.exit(m.totalSupply(),1,1,m.capitalRevision(),DEAD);
+            require(m.totalSupply()==0&&m.x()==0&&m.y()==0);
+            m.halt(false);
+        }
+        require(m.nonces(trader)==8);
+    }
+    function testSignedMandateAndNetwork() public {
+        vm.expectRevert("mandate");new SignedMainnetPropAMM(roles,excluded,0,2000,1,15);
+        vm.expectRevert("mandate");new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,16);
+        vm.chainId(99801);
+        roles[0]=0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234;
+        roles[1]=0x7D29d8047B905000459c0E80c34a26CeedcB47b2;
+        vm.expectRevert("Mainnet only");new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15);
+    }
+    function testSignedNoSubstitution() public {
+        Inventory.Frame memory f=observation(m.JOIN());
+        bytes[4] memory sig=attest(f);
+        DynamicMarket other=new SignedMainnetPropAMM(roles,excluded,keccak256("another"),2000,1,15);
+        vm.expectRevert("proof");other.firmJoin(4e16,2680000,f,sig);
+        f.book=bytes32(uint256(91));
+        vm.expectRevert("proof");m.firmJoin(4e16,2680000,f,sig);
+        sig=attest(f);sig[1]=sig[0];
+        vm.expectRevert("proof");m.firmJoin(4e16,2680000,f,sig);
+        require(m.totalSupply()==0);
+    }
+    function testSignedRiskFailures() public {
+        Inventory.Frame memory f=observation(m.JOIN());f.marginBps=1999;
+        bytes[4] memory sig=attest(f);
+        vm.expectRevert("policy bounds");m.firmJoin(4e16,2680000,f,sig);
+        f.marginBps=2000;f.costBps=0;sig=attest(f);
+        vm.expectRevert("policy bounds");m.firmJoin(4e16,2680000,f,sig);
+        f.costBps=1;f.freeRead=0;sig=attest(f);
+        vm.expectRevert("unverified depth");m.firmJoin(4e16,2680000,f,sig);
+        f.freeRead=1;sig=attest(f);
+        vm.expectRevert("coverage");m.firmJoin(4e16,2680000,f,sig);
+        f.openOrders=1;sig=attest(f);
+        vm.expectRevert("hedge");m.firmJoin(4e16,2680000,f,sig);
+        f.openOrders=0;f.infoPosition=-1;f.readPosition=-1;sig=attest(f);
+        vm.expectRevert("entry position");m.firmJoin(4e16,2680000,f,sig);
+    }
+    function testSignedOldObservationAndDelayedConsent() public {
+        capital(4e16);
+        (DynamicMarket.Order memory o,)=order(false,1e15);
+        Inventory.Frame memory f=observation(m.action(o));f.pricedSize=o.size;f.first=m.lastSource();
+        bytes[4] memory sig=attest(f);
+        vm.expectRevert("evidence");m.firm(o,f,sig);
+        f.first=m.lastSource()+1;sig=attest(f);
+        (,bytes32 d)=m.firm(o,f,sig);
+        bytes memory consent=sign(5,d);
+        vm.warp(DEAD+1);
+        vm.expectRevert("order");m.settle(o,f,sig,consent);
+        require(m.nonces(trader)==0&&!m.consumed(f.book));
+    }
+}

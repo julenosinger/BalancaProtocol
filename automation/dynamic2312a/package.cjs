@@ -8,14 +8,14 @@ const build=JSON.parse(fs.readFileSync('out/MainnetPropAMM.sol/MainnetPropAMM.js
 const bytecode=build.bytecode.object
 const runtime=build.deployedBytecode.object
 if(E.dataLength(runtime)>24576||E.dataLength(bytecode)>49152)throw Error('size')
-const files=['MainnetPropAMM','DynamicMarket','Inventory','Evidence','ShareVault']
+const files=['SignedMainnetPropAMM','MainnetPropAMM','DynamicMarket','Inventory','Evidence','ShareVault']
 for(const n of files){
  const d=JSON.parse(fs.readFileSync('out/'+n+'.sol/'+n+'.json'))
  write(n+'.abi.json',d.abi)
  write(n+'.sol',fs.readFileSync('src/'+n+'.sol','utf8'))
 }
 write('ElysiumGate.abi.json',JSON.parse(fs.readFileSync('out/MainnetPropAMM.sol/ElysiumGate.json')).abi)
-for(const file of ['mainnet.cjs','recover.cjs','runtime.cjs','test/Mainnet.t.sol','probe.cjs','observation.cjs','client.cjs','adapter.cjs','panel.cjs','foundry.toml','README.md','client.test.cjs','test/Fixture.sol','test/Dynamic.t.sol','test/Accounting.t.sol','local.cjs','browser.cjs','build.sh','package.cjs'])
+for(const file of ['test/Signed.t.sol','mainnet.cjs','recover.cjs','runtime.cjs','test/Mainnet.t.sol','probe.cjs','observation.cjs','client.cjs','adapter.cjs','panel.cjs','foundry.toml','README.md','client.test.cjs','test/Fixture.sol','test/Dynamic.t.sol','test/Accounting.t.sol','local.cjs','browser.cjs','build.sh','package.cjs'])
  if(fs.existsSync(file))write(path.basename(file),fs.readFileSync(file,'utf8'))
 write('creation.hex',bytecode)
 write('runtime-template.hex',runtime)
@@ -30,7 +30,18 @@ const manifest={status:'DEVELOPMENT_ONLY',commit:process.env.GITHUB_SHA,network:
  'Confirm accounts, roles, chain and nonce before computing initcode, predicted address, live runtime hash, gas and total cost.',
  'New market has no reserves until voluntary new deposits. No automatic migrations or hedge orders.'],
  transactions:[],authorized:false}
+const alt=JSON.parse(fs.readFileSync('out/SignedMainnetPropAMM.sol/SignedMainnetPropAMM.json'))
+const creation=alt.bytecode.object,template=alt.deployedBytecode.object
+if(E.dataLength(template)>24576||E.dataLength(creation)>49152)throw Error('Signed size')
+write('signed-creation.hex',creation)
+write('signed-runtime-template.hex',template)
+manifest.signedAlternative={name:'SignedMainnetPropAMM',chain:99901,authorized:false,nativeFallback:false,
+ constructor:alt.abi.find(x=>x.type==='constructor'),creationSHA256:hash(E.getBytes(creation)),
+ creationBytes:E.dataLength(creation),templateSHA256:hash(E.getBytes(template)),templateBytes:E.dataLength(template),
+ immutableReferences:alt.deployedBytecode.immutableReferences,
+ pending:['Dedicated hedge, four independent proofs, risk policy and cold-start fee review','Audit, authorization, installation and real receipts']}
 write('build-only.json',manifest)
+console.log('PACKAGE_SIGNED',manifest.signedAlternative.creationSHA256,E.dataLength(creation),manifest.signedAlternative.templateSHA256,E.dataLength(template))
 console.log('PACKAGE_CREATION',manifest.creationSHA256,manifest.creationBytes)
 console.log('PACKAGE_TEMPLATE',manifest.templateSHA256,E.dataLength(runtime))
 write('SHA256SUMS',fs.readdirSync(dir).sort().map(n=>hash(fs.readFileSync(path.join(dir,n)))+'  '+n+'\n').join(''))

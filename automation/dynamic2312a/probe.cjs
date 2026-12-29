@@ -61,6 +61,36 @@ function decode(tag,result,words){
  if(tag==='precision')return v[0]+v[1]===6n&&v[2]&&v[3]?'SHAPE_OK':'INVALID_DEPTH'
  return v.every(x=>x>0n)?'SHAPE_OK':'ZERO'
 }
+// These observations establish method availability only. No account or trading endpoint.
+async function sources(){
+ const h=provider('https://rpc.hyperliquid.xyz/evm')
+ const out={eligible:false,chain:false}
+ const read=async(at,data)=>h('eth_call',[{to:address(at),data},'latest'])
+ let stage='chain'
+ try{
+  if(BigInt(await h('eth_chainId',[]))!==999n)throw Error('CHAIN')
+  out.chain=true
+  stage='height'
+  out.height=decode('height',await read(0x809,'0x'),1)
+  stage='asset'
+  const raw=await read(0x80a,hype)
+  out.asset=decode('perpAsset',raw,8)
+  if(out.asset!=='SHAPE_OK')return out
+  stage='oracle'
+  out.oracle=decode('oracle',await read(0x807,hype),1)
+  stage='bbo'
+  out.bbo=decode('bbo',await read(0x80e,hype),2)
+  stage='book'
+  const r=await fetch('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'content-type':'application/json'},
+   body:JSON.stringify({type:'l2Book',coin:'HYPE'}),signal:AbortSignal.timeout(6500)})
+  if(!r.ok){out.book='HTTP_'+r.status;return out}
+  const b=await r.json()
+  const age=Date.now()-b.time
+  out.book=b.coin==='HYPE'&&Number.isSafeInteger(b.time)&&age>=0&&age<15000&&b.levels?.length===2&&
+    b.levels.every(x=>x.length&&E.parseUnits(x[0].sz,18)>0n)&&E.parseUnits(b.levels[0][0].px,6)<=E.parseUnits(b.levels[1][0].px,6)?'SHAPE_OK':'STALE_OR_INVALID'
+ }catch(e){out.failed=stage;out.reason=/^(RPC_-?[0-9]+|HTTP_[0-9]+|HALTED|THROTTLED|TRANSPORT)$/.test(e.message)?e.message:'UNVERIFIED'}
+ return out
+}
 async function main(){
  const sources=[]
  for(const url of rpc){
@@ -80,6 +110,17 @@ async function main(){
    const code=await call('eth_getCode',[vault,height])
    if(code==='0x')throw Error('NO_LEGACY')
    report.legacy=E.keccak256(code)
+   const arb=async(sig,input='')=>call('eth_call',[{to:address(100),data:selector(sig)+input},'latest'])
+   try{
+    const cid=await arb('arbChainID()'),n=await arb('arbBlockNumber()')
+    if(E.isHexString(cid,32)&&BigInt(cid)===99901n&&E.isHexString(n,32)&&BigInt(n)>0n){
+     const at=BigInt(n)-1n
+     const hash=await arb('arbBlockHash(uint256)',encode(['uint256'],[at]).slice(2))
+     const canonical=(await call('eth_getBlockByNumber',[E.toQuantity(at),false])).hash
+     report.arb=E.isHexString(hash,32)&&BigInt(hash)!==0n&&hash===canonical?'MATCH':'MISMATCH'
+    }else report.arb='MISSING'
+   }catch(e){report.arb='UNVERIFIED'}
+   console.log('SOURCES_ANCHOR',report.provider,report.arb)
    for(const [key,to,data,words] of checks){
     await wait(350)
     const start=Date.now()
@@ -127,6 +168,8 @@ async function main(){
   console.log('FORK_READ',report.provider,common,result.fork)
   if(result.fork)break
  }
+ result.alternative=await sources()
+ console.log('SOURCES_HYPEREVM',JSON.stringify(result.alternative))
  fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2))
  if(!result.fork)process.exitCode=1
 }
