@@ -120,7 +120,7 @@ module.exports=function(edit,ui){
  }finally{busy.delete(k)}`)
  // New code applies to the disposable 12A build only.
  const dialog='../review.js',route='intent-route239.cjs'
- edit(dialog,'return {start,stage,finish,ask,confirm,refresh,failure,handoff,close}', 'return {start,stage,finish,ask,confirm,refresh,failure,handoff,close,readGuard:true}')
+ edit(dialog,'return {start,stage,finish,ask,confirm,refresh,failure,handoff,close}', 'return {start,stage,finish,ask,confirm,refresh,failure,handoff,close,readGuard:true,seal(){if(active?.watch){active.watch.stop();active.watch=null;back.hidden=true}}}')
  edit(dialog,'notice,prepared=false})','notice,prepared=false,watch})')
  edit(dialog,'  const t=active\n  q(\'#txBadge\')',`  const t=active
   t.watch=watch
@@ -195,7 +195,7 @@ module.exports=function(edit,ui){
   throw Object.assign(Error('QUOTE_'+String(code)),{category,retryMs:`)
  edit(route,"  if(index!==generation)throw error",`  if(index!==generation)throw error
   if(error?.name==='TimeoutError')error=Error('QUOTE_TIMEOUT')
-  else if(error?.name==='TypeError'&&/Failed to fetch|NetworkError|Load failed/i.test(error.message))error=Error('QUOTE_UNAVAILABLE')`)
+  else if(error?.name==='TypeError'&&/Failed to fetch|NetworkError|Load failed/i.test(error.message))error=Object.assign(Error('QUOTE_UNAVAILABLE'),{category:'transport'})`)
  edit(route,' ctx.cooldown=source.cooldown',` ctx.cooldown=source.cooldown
  ctx.peek=async live=>{
   if(!valid()||!live())throw Error('OBSOLETE')
@@ -255,4 +255,14 @@ module.exports=function(edit,ui){
    if(repeat||ctx.repeatChecks){`)
  edit(route,"lastCause=/^QUOTE_(BUSY|THROTTLED|STALE|UNAVAILABLE)$","lastCause=/^QUOTE_(BUSY|THROTTLED|STALE|UNAVAILABLE|NO_MARKET|TIMEOUT)$")
  edit(ui,'  check(Date.now()<deadline&&Date.now()+1000<until,', '  check(valid()&&Date.now()<deadline&&Date.now()+1000<until,')
+ edit(ui,'  const delivery=performance.now()',`  ui.seal?.()
+  const delivery=performance.now()`)
+ edit(ui,' const M=require(\'./modal2312a.cjs\')',` const M=require('./modal2312a.cjs')
+ ctx.reviewLive=valid`)
+ edit(route,'const valid=()=>epoch===generation&&opts.valid()&&Date.now()',`const valid=()=>epoch===generation&&opts.valid()&&(!ctx.reviewLive||ctx.reviewLive())&&Date.now()`)
+ edit(route,"if(['QUOTE_BUSY','QUOTE_THROTTLED'].includes(e?.message)&&!sample.deferred",`if(require('./modal2312a.cjs').transient(e)&&!sample.deferred`)
+ edit('preflight2312a.cjs','if(!/^QUOTE_(BUSY|THROTTLED|TIMEOUT|STALE)$/.test(e.message))throw e',`if(!require('./modal2312a.cjs').transient(e))throw e`)
+ edit(ui,' function review(args){\n  if(repaint',` function review(args){
+  if(!valid())return false
+  if(repaint`)
 }

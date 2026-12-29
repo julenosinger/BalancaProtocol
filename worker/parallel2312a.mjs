@@ -44,7 +44,9 @@ function eligible(v,now){
 // Deliberately no module-scoped IO promises, wallet data or Response instances.
 // An isolate owns at most a single upstream read. Other requests await its
 // data-only result on their own clocks. Cancellation cannot orphan the slot.
-let slot=null,lease=0,pendingUntil=0,cooled=null,failures=0,writeUntil=0,writers=0
+// A standard opt-out cannot replace or grant the discounted schedule.
+const slots=[null,null]
+let lease=0,pendingUntil=0,cooled=null,failures=0,writeUntil=0,writers=0
 const now=()=>Date.now()
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const jitter=()=>Math.floor(Math.random()*150)
@@ -55,6 +57,12 @@ const transient=new Set(['STATE_CHANGED','STALE_READING','MARKET_CONTEXT_UNAVAIL
 const sourceFault=new Set(['RPC_UNAVAILABLE','CONTEXT_UNAVAILABLE','CANDLE_ROLLOVER',
  'STALE_CANDLES','STALE_BLOCK','HYPER_RPC_UNAVAILABLE','SOURCE_UNAVAILABLE'])
 function faultKind(reason){
+ if(/^(BAD_CANDLES|CONFLICTING_CANDLES|SOURCE_IDENTITY_MISMATCH)$/.test(reason))return 'integrity'
+ if(/^(MARKET_NOT_FOUND|UNKNOWN_MARKET)$/.test(reason))return 'market-absent'
+ if(/^(MARKET_PAUSED|AMM_PAUSED)$/.test(reason))return 'paused'
+ if(/^(CANDLES_TIMEOUT|CANDLES_THROTTLED|INCOMPLETE_CANDLES|CANDLE_UNAVAILABLE)$/.test(reason))return 'candles'
+ if(/^(PRICE_DIVERGENCE|DIVERGENCE|RPC_DIVERGENCE)$/.test(reason))return 'divergence'
+ if(/^(RPC_UNSUPPORTED|UNSUPPORTED_METHOD)$/.test(reason))return 'unsupported'
  if(/^(BUSY|QUOTE_BUSY)$/.test(reason))return 'capacity'
  if(reason==='RPC_THROTTLED')return 'rpc'
  if(/THROTTLE|RATE_LIMIT/.test(reason))return 'rate'
@@ -68,11 +76,12 @@ function faultKind(reason){
 function expireSlot(){
  marketEpoch++
  samples.clear()
- slot=null
+ slots.fill(null)
  lease++
  pendingUntil=0
 }
 function publicError(status,reason){
+ if(/^(integrity|divergence)$/.test(faultKind(reason)))return 'INCONSISTENT'
  if(/THROTTLE|RATE_LIMIT/.test(reason))return 'THROTTLED'
  if(/BUSY/.test(reason))return 'BUSY'
  if(status===429)return 'THROTTLED'
@@ -89,10 +98,10 @@ function retryHint(r){
  const ms=/^\d+$/.test(value)?Number(value)*1000:Date.parse(value)-now()
  return Number.isFinite(ms)&&ms>0?ms:0
 }
-function denied(error,status,until,source,attempts){
+function denied(error,status,until,source,attempts,category='other'){
  return Response.json({error},{status,headers:{...headers,
   'Retry-After':String(Math.max(1,Math.ceil((until-now())/1000))),
-  'X-Quote-Source':source,'X-Quote-Attempts':String(attempts)}})
+  'X-Quote-Class':category,'X-Quote-Source':source,'X-Quote-Attempts':String(attempts)}})
 }
 function accepted(value,source,attempts){
  return Response.json(value,{headers:{...headers,'X-Quote-Until':String(value.until),
@@ -101,14 +110,14 @@ function accepted(value,source,attempts){
 function lost(){
  return denied('STALE',409,now()+500,'invalidated',0)
 }
-function rejectQuote(status,error,hint,attempts){
+function rejectQuote(status,error,hint,attempts,category='other'){
  const rate=error==='THROTTLED'||status===429||error==='BUSY'
  const pause=error==='BUSY'?750:rate?2200:error==='STALE'?450:1000
  const until=now()+Math.max(hint,Math.min(12000,pause*2**Math.min(failures++,4))+jitter())
  // Never reuse an older offer after a newer validation failed.
- slot=null
- cooled={until,error}
- return denied(error,status,until,'upstream',attempts)
+ slots.fill(null)
+ cooled={until,error,category}
+ return denied(error,status,until,'upstream',attempts,category)
 }
 // Only share a provider's negative rate signal between isolates at this PoP.
 // Never persist a price, an account, an authorization, or a signed payload.
@@ -122,13 +131,13 @@ async function pauseUntil(){
   const r=await globalThis.caches?.default?.match(key)
   if(!r||r.headers.get('X-Fee-Scope')!=='2312A')return 0
   const stop=Number(r.headers.get('X-Fee-Retry'))
-  return Number.isSafeInteger(stop)&&stop>now()&&stop<=now()+60000?stop:0
+  return Number.isSafeInteger(stop)&&stop>now()&&stop<=now()+86400000?stop:0
  }catch{return 0}
 }
 async function publishPause(stop){
  try{
-  const end=Math.min(stop,now()+60000)
-  const ttl=Math.ceil((end-now())/1000)
+  const end=stop
+  const ttl=Math.min(86400,Math.ceil((end-now())/1000))
   if(ttl<=0)return
   await globalThis.caches?.default?.put(key,new Response('rate',{headers:{
    'Cache-Control':'public, max-age='+ttl,'X-Fee-Scope':'2312A','X-Fee-Retry':String(end)}}))
@@ -141,9 +150,10 @@ async function quote(env,ctx){
   const clock=now()
   if(writers&&clock<writeUntil)return denied('BUSY',429,clock+500,'writing',0)
   if(joined&&arrival!==lease)return lost()
-  if(cooled&&clock<cooled.until)return denied(cooled.error,429,cooled.until,'backoff',0)
+  if(cooled&&clock<cooled.until)return denied(cooled.error,429,cooled.until,'backoff',0,cooled.category)
   // The deployed lane starts a new frame when fewer than 1500 ms remain.
   // Returning its previous frame here would suppress a requested renewal.
+  const slot=slots[+!!env.PRICE_2312A]
   if(slot&&(slot.policy==='2312A')===!!env.PRICE_2312A&&eligible(slot,clock)&&slot.until>=clock+(joined&&pendingUntil===0?650:1500))
    return accepted(slot,joined?'joined':'memory',0)
   if(clock>=deadline)return denied('BUSY',429,clock+500,'waiting',0)
@@ -153,13 +163,13 @@ async function quote(env,ctx){
  }
  const id=++lease
  pendingUntil=deadline+100
- let attempts=0,prior=slot
+ let attempts=0,prior=slots[+!!env.PRICE_2312A]
  try{
   const stop=await pauseUntil()
   if(id!==lease)return lost()
   if(stop>now()){
    cooled={until:stop,error:'THROTTLED'}
-   slot=null
+   slots.fill(null)
    return denied('THROTTLED',429,stop,'edge-backoff',0)
   }
   for(;;){
@@ -184,7 +194,7 @@ async function quote(env,ctx){
      continue
     }
     const error=publicError(r.status,reason)
-    const reply=rejectQuote([409,429,503].includes(r.status)?r.status:503,error,hint,attempts)
+    const reply=rejectQuote([409,429,503].includes(r.status)?r.status:503,error,hint,attempts,faultKind(reason))
     reply.headers.set('X-Quote-Class',faultKind(reason))
     if(error==='THROTTLED'){
      ctx?.waitUntil?.(publishPause(cooled.until))
@@ -192,6 +202,7 @@ async function quote(env,ctx){
     return reply
    }
    if(env.PRICE_2312A&&body?.policy!=='2312A')return rejectQuote(409,'INCONSISTENT',0,attempts)
+   if(!body?.frame?.state||!body.frame.feed)return rejectQuote(409,'INCONSISTENT',0,attempts,'integrity')
    const value=sanitize(body)
    if(env.PRICE_2312A){
     value.policy='2312A'
@@ -199,7 +210,7 @@ async function quote(env,ctx){
    }
    const clock=now()
    if(clock>=deadline)return rejectQuote(503,'TIMEOUT',0,attempts)
-   if(!eligible(value,clock))return rejectQuote(409,'STALE',0,attempts)
+   if(!eligible(value,clock))return rejectQuote(409,'STALE',0,attempts,'snapshot')
    // The external observation can expire before the signed fee window.
    // Shorten its display lifetime only. No expiry is ever extended.
    value.until=Math.min(value.until,Number(value.frame.feed.time)*1000+15000)
@@ -215,14 +226,18 @@ async function quote(env,ctx){
     continue
    }
    if(value.until<=clock+650)return rejectQuote(409,'STALE',0,attempts)
-   slot=value
+   const other=slots[+!env.PRICE_2312A]
+   if(other&&other.frame.height===value.frame.height&&other.frame.hash!==value.frame.hash)
+    return rejectQuote(409,'INCONSISTENT',0,attempts,'integrity')
+   if(other&&other.frame.hash!==value.frame.hash)slots[+!env.PRICE_2312A]=null
+   slots[+!!env.PRICE_2312A]=value
    cooled=null
    failures=0
    return accepted(value,attempts===1?'upstream':'recovered',attempts)
   }
  }catch(e){
   if(id!==lease)return lost()
-  return rejectQuote(503,e?.name==='TimeoutError'?'TIMEOUT':'NO_MARKET',0,attempts)
+  return rejectQuote(503,e?.name==='TimeoutError'?'TIMEOUT':'UNAVAILABLE',0,attempts,'transport')
  }finally{if(id===lease)pendingUntil=0}
 }
 // PUBLIC_READ returns only the fixed V5 deployment and public market.

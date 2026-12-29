@@ -67,7 +67,7 @@ jobs:
           PY
           fi
           test "$rc" -eq 0
-          awk '/^# pass [0-9]+$/{if($3>=1473)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
+          awk '/^# pass [0-9]+$/{if($3>=1486)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
       - name: Static analysis, candidate build and isolated browser tests
         if: success() || failure()
         run: |

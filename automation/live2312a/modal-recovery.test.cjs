@@ -83,3 +83,75 @@ test('post-wallet price read is bounded and requires repeated state verification
  await a.rejects(M.afterWallet({...args,check:async()=>{calls++;throw Error('NEW_REVIEW')}}),/NEW_REVIEW/)
  a.equal(calls,1)
 })
+test('unknown vetoes are not transport failures',()=>{
+ a(!M.transient(Error('QUOTE_UNAVAILABLE')))
+ a(M.transient(Object.assign(Error('QUOTE_UNAVAILABLE'),{category:'transport'})))
+})
+// Exercise the same review.js source in the ordinary repository and
+// in the disposable overlay build. No provider or external network.
+function harness(){
+ const src=require('node:path').join(__dirname,'../../review.js')
+ let code=require('node:fs').readFileSync(src,'utf8')
+ if(!code.includes('readGuard:true'))require('./review-overlay.cjs')((file,from,to)=>{
+  if(file!=='../review.js')return
+  a.equal(code.split(from).length,2)
+  code=code.replace(from,()=>to)
+ },'intent239-ui.cjs')
+ const nodes={},at={ms:0}
+ function element(){
+  return {dataset:{},setAttribute(){},focus(){},showModal(){this.open=true},close(){this.open=false},
+   children:[],append(...rows){this.children.push(...rows)},replaceChildren(){this.children=[]},
+   querySelector:q=>nodes[q]??=element()}
+ }
+ const document={createElement:element,body:element()}
+ const ui=require('node:vm').runInNewContext(code+'\nTxReview',{document,window:{ethereum:{}},
+  Date:{now:()=>at.ms},setInterval(fn){at.tick=fn;return fn},clearInterval(fn){if(fn===at.tick)at.tick=null}})
+ async function step(now){at.ms=now;at.tick?.();await flush();at.tick?.()}
+ return {ui,nodes,step,show(opt){
+  return ui.ask({watch:M.monitor({until:12000,deadline:180000,clock:()=>at.ms,cooldown:()=>0,
+   valid:()=>true,jitter:()=>0,...opt}),rows:{Amount:'1'},expires:180000,data:{},label:'Sign intent',valid:()=>true})
+ }}
+}
+test('dialog holds its rows on a 409 and automatically wakes at zero',async()=>{
+ const {ui,nodes,show,step}=harness()
+ const answer=show({error:Object.assign(Error('QUOTE_NO_MARKET'),{category:'candles',retryMs:26000}),
+  read:async()=>({same:true,until:38000})})
+ a(nodes['#txConfirm'].disabled)
+ const row=nodes.dl.children[1]
+ nodes['#txConfirm'].onclick()
+ await step(26000)
+ a(nodes['#txConfirm'].disabled)
+ await step(26200)
+ a.equal(nodes.dl.children[1],row)
+ a.equal(await answer,ui.refresh)
+ a(nodes['#txConfirm'].hidden)
+})
+test('changed terms cannot resolve the old consent as true',async()=>{
+ const {ui,nodes,show,step}=harness()
+ const answer=show({read:async()=>({same:false,until:24000})})
+ await step(12000)
+ a.match(nodes['#txConfirm'].textContent,/Review updated/)
+ nodes['#txConfirm'].onclick()
+ a.equal(await answer,ui.refresh)
+})
+test('cancel is available through checking and sealed at delivery',async()=>{
+ for(const seal of [false,true]){
+  const {ui,nodes,show}=harness()
+  let cancelled=false
+  const answer=show({cancel(){cancelled=true}})
+  nodes['#txConfirm'].onclick()
+  a.equal(await answer,true)
+  a(!nodes['#txCancel'].hidden)
+  if(seal)ui.seal()
+  nodes['#txCancel'].onclick()
+  a.equal(cancelled,!seal)
+ }
+})
+test('a running review expires automatically at 180 seconds',async()=>{
+ const {nodes,show,step}=harness()
+ const answer=show({})
+ await step(180000)
+ a.equal(await answer,false)
+ a(nodes['#txConfirm'].hidden)
+ a.match(nodes['[role=status]'].textContent,/expired/)
+})

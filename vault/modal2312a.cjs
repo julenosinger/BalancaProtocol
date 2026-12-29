@@ -11,6 +11,7 @@ const causes={
  MARKET_STALE:['Stale market depth','Profundidade vencida']
 }
 function transient(e){
+ if(e?.message==='QUOTE_UNAVAILABLE'&&!['transport','source','market','context'].includes(e.category))return false
  return Object.hasOwn(causes,e?.message)&&!['integrity','inconsistent','divergence','unsupported','missing','market-absent','paused'].includes(e.category)
 }
 function reason(e,pt){
@@ -55,6 +56,8 @@ function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.n
   if(state==='failed')return {end:why+t('. Recovery stopped. No wallet request. Start a new review.','. Recuperação interrompida. Nenhum pedido à carteira. Abra uma nova revisão.')}
   if(state==='reprice')return {reprice:true}
   if(state==='ready'&&now+2000<until)return {ready:true,didRenew,changed,remaining:Math.ceil((until-now)/1000)}
+  if(typeof document!=='undefined'&&document.hidden)return {blocked:true,clock:t('Paused','Pausada'),
+   notice:t('Reference only. The offer will be checked on return.','Somente referência. A oferta será conferida no retorno.')}
   if(state!=='reading'){
    // Wait for the former slot to end. Joining the expiring slot cannot extend it.
    const remaining=Math.max(next-now,Math.ceil(cooldown()))
