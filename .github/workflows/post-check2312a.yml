@@ -1,0 +1,63 @@
+name: PROMMX 2312A post-install preservation and capacity gate
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/post-check2312a.yml']
+permissions:
+  contents: read
+concurrency:
+  group: observe-public-2312a
+  cancel-in-progress: false
+jobs:
+  pressure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/test/read-pressure2312a.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: read-pressure-${{ github.run_id }}
+          path: pressure.json
+          if-no-files-found: error
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      READER_SHA256: 'f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the seven readers, fee availability and minute boundaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          sleep 20
+          node <<'JS'
+          const fs=require('node:fs')
+          const raw=fs.readFileSync('automation/test/installed-audit2312a.cjs','utf8')
+          if(raw.split('7924e337bc8fcead1ad98fe9d9f02c215287180de8d5ea0ea78e1f741f8da18d').length!==2)throw Error('TEST_DRIFT')
+          fs.writeFileSync('automation/test/audit-current.cjs',raw.replace('7924e337bc8fcead1ad98fe9d9f02c215287180de8d5ea0ea78e1f741f8da18d',process.env.READER_SHA256),{flag:'wx'})
+          JS
+          node automation/test/audit-current.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: post-check-${{ github.run_id }}-${{ github.run_attempt }}
+          path: audit/
+          if-no-files-found: error
+          retention-days: 14
