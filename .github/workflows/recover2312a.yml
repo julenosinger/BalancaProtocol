@@ -1,0 +1,49 @@
+name: PROMMX 2312A recovery checks
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/recover2312a.yml','automation/live2312a/**','vault/modal2312a.cjs','worker/parallel2312a.mjs']
+permissions:
+  contents: read
+env:
+  CHROME: /usr/bin/google-chrome
+jobs:
+  public-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Isolated UI, original 2311C and 2312 tests, recovery and network removal
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 miniflare@4.20260730.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/v5/derive.cjs
+          export PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901
+          PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node worker/build.cjs > "$RUNNER_TEMP/protected.mjs"
+          sha256sum "$RUNNER_TEMP/protected.mjs"
+          node automation/live2312/stage.cjs --build "$RUNNER_TEMP/policy.mjs"
+          node --check "$RUNNER_TEMP/policy.mjs"
+          mkdir "$RUNNER_TEMP/release" "$RUNNER_TEMP/c"
+          bash automation/live2311/build2311c.sh "$RUNNER_TEMP/c"
+          echo "ee254205af4dfecb544cb44032ed1f1fe5d732cdcd7492bab2eb60d6828cde11  $RUNNER_TEMP/c/candidate.mjs" | sha256sum -c
+          set -eo pipefail
+          bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/release" check | tee "$RUNNER_TEMP/release/build.log"
+          bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/release" review
+          node automation/live2312a/delta.cjs "$RUNNER_TEMP/c/candidate.mjs" "$RUNNER_TEMP/release/candidate.mjs" "$RUNNER_TEMP/release/index.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verified-public-preview
+          path: |
+            ${{ runner.temp }}/release/network-shots
+            ${{ runner.temp }}/release/cycles-c
+          if-no-files-found: warn

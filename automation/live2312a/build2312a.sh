@@ -21,6 +21,7 @@ ln -s "$root/vault/node_modules" "$out/vault/node_modules"
   sed -i 's/prommx-2312-preview/prommx-2312a-preview/g' "$file"
  done
  node automation/live2312a/overlay.cjs
+ node automation/live2312a/networks.cjs
  node automation/v5/derive.cjs
  if [[ "${2:-}" = review ]]; then
   node automation/live2312a/slow-review.cjs
@@ -36,6 +37,7 @@ ln -s "$root/vault/node_modules" "$out/vault/node_modules"
  grep -q 'https://elysium.drpc.org' "$1/candidate.mjs"
  sha256sum "$1/"{reader.js,index.mjs,candidate.mjs}
  if [[ "${2:-}" = check ]]; then
+  node automation/live2312a/networks.browser.cjs "$1/candidate.mjs" "$1/network-shots"
   sed -e 's/prommx-2311b-preview/prommx-2312a-preview/g' -e 's/2311B\.2/2312A.1/g' automation/live2311/inspect2311b.cjs > automation/live2311/inspect-c.cjs
   node automation/live2311/inspect-c.cjs "$1/index.mjs"
   sed 's/prommx-2311b-preview/prommx-2312a-preview/g' automation/live2311/renewal2311b.browser.cjs > automation/live2311/cycles-c.cjs

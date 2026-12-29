@@ -118,4 +118,141 @@ module.exports=function(edit,ui){
   }
   throw Error(t('Terms keep changing. No swap sent. Start a new review.','Termos variando. Nenhum swap enviado. Abra uma nova revisão.'))
  }finally{busy.delete(k)}`)
+ // New code applies to the disposable 12A build only.
+ const dialog='../review.js',route='intent-route239.cjs'
+ edit(dialog,'return {start,stage,finish,ask,confirm,refresh,failure,handoff,close}', 'return {start,stage,finish,ask,confirm,refresh,failure,handoff,close,readGuard:true}')
+ edit(dialog,'notice,prepared=false})','notice,prepared=false,watch})')
+ edit(dialog,'  const t=active\n  q(\'#txBadge\')',`  const t=active
+  t.watch=watch
+  if(watch)modal.dataset.liveReview='1'
+  q('#txBadge')`)
+ edit(dialog,'  active=null\n  modal.close()',`  active?.watch?.stop()
+  delete modal.dataset.liveReview
+  active=null
+  modal.close()`)
+ edit(dialog,'  if(!active?.resolve)return',`  if(active?.watch&&!providerBusy){
+   active.watch.cancel()
+   if(!active.resolve)return close()
+  }
+  if(!active?.resolve)return`)
+ edit(dialog,'  active.done=true','  active.watch?.stop()\n  active.done=true')
+ edit(dialog,'  active={title,provider:window.ethereum}',`  const retained=reuse&&active?.watch?modal.scrollTop:0
+  active?.watch?.stop()
+  active={title,provider:window.ethereum,retained}`)
+ edit(dialog,'  back.focus({preventScroll:true})\n  return new Promise(resolve=>{',`  if(watch&&active.retained)modal.scrollTop=active.retained
+  back.focus({preventScroll:true})
+  return new Promise(resolve=>{`)
+ edit(dialog,'    if(actionState&&!t.expired){',`    const guard=watch?.tick(now)
+    if(guard){
+     if(guard.end||t.expired){
+      t.resolve=null
+      finish(guard.end||'Review expired',true)
+      resolve(false)
+      return false
+     }
+     if(guard.reprice){choose(refresh);return false}
+     if(guard.blocked){
+      go.disabled=true
+      go.textContent=watch.label
+      go.dataset.mode='renew'
+      q('details').hidden=true
+      stage(guard.notice,true)
+      clock.textContent=guard.clock
+      return false
+     }
+     q('details').hidden=!data||guard.changed
+     t.changed=guard.changed
+     if(guard.changed){
+      go.disabled=false
+      go.textContent=watch.review
+      go.dataset.mode='renew'
+      stage(watch.info,true)
+      clock.textContent=watch.renewed+' · '+guard.remaining+'s'
+      return true
+     }
+     if(!actionState||guard.didRenew){
+      go.dataset.mode='direct'
+      go.textContent=label
+      stage(notice||'')
+     }
+    }
+    if(actionState&&!t.expired&&!guard?.didRenew){`)
+ edit(dialog,"   go.onclick=()=>{if(tick())choose(input?", "   go.onclick=()=>{if(tick())choose(t.changed?refresh:input?")
+ edit(dialog,'    go.disabled=!!t.expired',`    if(guard?.didRenew)clock.textContent=watch.renewed+' · '+guard.remaining+'s · '+seconds+'s'
+    go.disabled=!!t.expired`)
+ edit(dialog,"    stage('Checking current permissions and evidence · wallet not requested yet')",`    watch?.stop()
+    if(watch)back.hidden=false
+    stage(value===refresh&&watch?watch.change:'Checking current permissions and evidence · wallet not requested yet')`)
+ edit(dialog,'  providerBusy=true',`  if(active.watch)back.hidden=true
+  providerBusy=true`)
+ edit(dialog,"   }else stage('Wallet responded · checking result')",`   }else{
+    if(active.watch)back.hidden=false
+    stage('Wallet responded · checking result')
+   }`)
+ edit('../dashboard.css','#txReview::backdrop', '#txReview[data-live-review]{height:min(90dvh,920px)}\n#txReview[data-live-review] .txFoot{position:sticky;bottom:0}\n#txReview::backdrop')
+ // Preserve error provenance but never pass through arbitrary error text.
+ edit(route,"throw Object.assign(Error('QUOTE_'+String(code)),{retryMs:",`const category=result.headers?.get('X-Quote-Class')||''
+  throw Object.assign(Error('QUOTE_'+String(code)),{category,retryMs:`)
+ edit(route,"  if(index!==generation)throw error",`  if(index!==generation)throw error
+  if(error?.name==='TimeoutError')error=Error('QUOTE_TIMEOUT')
+  else if(error?.name==='TypeError'&&/Failed to fetch|NetworkError|Load failed/i.test(error.message))error=Error('QUOTE_UNAVAILABLE')`)
+ edit(route,' ctx.cooldown=source.cooldown',` ctx.cooldown=source.cooldown
+ ctx.peek=async live=>{
+  if(!valid()||!live())throw Error('OBSOLETE')
+  const active=await (inflight||pricing(c))
+  if(!valid()||!live())throw Error('OBSOLETE')
+  if(opts.refreshDepth&&require('./depth237a.cjs').stale(latest()))await opts.refreshDepth()
+  if(!valid()||!live()||active!==lastFee||failures||active.policy!==prices.policy)throw Error('QUOTE_STALE')
+  if(require('./depth237a.cjs').stale(latest()))throw Error('MARKET_STALE')
+  return {active,next:client.estimate({...c,...active},opts.order,latest())}
+ }`)
+ edit(ui,' const {c,provider,owner,providers,valid,k,save,remote}=ctx',` const {c,provider,owner,providers,valid:currentView,k,save,remote}=ctx
+ let cancelled=false
+ const valid=()=>!cancelled&&currentView()
+ const M=require('./modal2312a.cjs')`)
+ edit(ui,'  presented=args',`  if(ui.readGuard){
+   if(!valid())return false
+   args.expires=Math.min(args.expires,deadline)
+   args.valid=valid
+   args.watch=monitor(args.expires)
+  }
+  presented=args`)
+ edit(ui,' const t=(en,br)=>pt?br:en\n const account=async()=>{',` const t=(en,br)=>pt?br:en
+ let deadline,monitor
+ const account=async()=>{`)
+ edit(ui,'  const deadline=Date.now()+180000',`  deadline=Date.now()+180000
+  monitor=(expires,error)=>M.monitor({until:c.until,deadline:expires,valid,cooldown:ctx.cooldown,error,pt,
+   cancel:()=>{cancelled=true},
+   read:async()=>{
+    const {active,next}=await ctx.peek(valid)
+    const i=terms(c,owner,quote,s)
+    return {until:active.until,same:R.same(quote,next,i)&&R.allows(c,active,i,Date.now(),2000)}
+   }
+  })`)
+ edit(ui,'   if(!presented||!valid()||Date.now()>=deadline||!/^QUOTE_(THROTTLED|STALE|TIMEOUT|BUSY|UNAVAILABLE)$/.test(error.message))throw error',`   if(!presented||!valid()||Date.now()>=deadline||!M.transient(error))throw error
+   if(ui.readGuard){
+    ui.start(presented.title,true)
+    const result=await ui.ask({...presented,valid,prepared:true,data:null,expires:deadline,
+     watch:monitor(deadline,error),actionState:null})
+    return result===ui.refresh&&valid()
+   }`)
+ edit(ui,'   // Erase the previous confirmation. An explicit recovery is only a GET.',`   // Minimal adapters without a timer can only renew on an explicit GET.`)
+ edit(ui,'  if(!ok)return null\n  const action=performance.now()',`  if(ui.readGuard&&ok===ui.refresh)return {reprice:true}
+  if(!ok)return null
+  const action=performance.now()`)
+ edit(ui,'   if(!approved)return\n   const {action:approvalAction',`   if(!approved)return
+   if(approved.reprice){repaint=revised=true;continue}
+   const {action:approvalAction`)
+ edit(ui,'  if(ok!==true)return\n  const intentAction=',`  if(ui.readGuard&&ok===ui.refresh){repaint=revised=true;continue}
+  if(ok!==true)return
+  const intentAction=`)
+ edit(ui,'  // No automatic confirmation. One fresh user action per iteration.\n  for(let round=0;round<8;round++){',`  // Only the live dialog may advance a round automatically, always to a
+  // fresh explicit review. The 180 s deadline is independent of issuance.
+  for(let round=0;round<(ui.readGuard?24:8);round++){`)
+ edit(ui,'   const fresh=await ctx.recheck(i,false,null,quote)\n   if(ctx.repeatChecks){',`   const {value:fresh,repeat}=await M.afterWallet({
+    check:()=>ctx.recheck(i,false,null,quote),valid,cooldown:ctx.cooldown,
+    until:Math.min(c.feeExpiry,Number(i.expires)*1000),stage:text=>ui.stage(text),pt})
+   if(repeat||ctx.repeatChecks){`)
+ edit(route,"lastCause=/^QUOTE_(BUSY|THROTTLED|STALE|UNAVAILABLE)$","lastCause=/^QUOTE_(BUSY|THROTTLED|STALE|UNAVAILABLE|NO_MARKET|TIMEOUT)$")
+ edit(ui,'  check(Date.now()<deadline&&Date.now()+1000<until,', '  check(valid()&&Date.now()<deadline&&Date.now()+1000<until,')
 }
