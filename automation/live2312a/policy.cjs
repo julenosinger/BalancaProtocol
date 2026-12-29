@@ -76,15 +76,48 @@ function fence(ledger,i,price,ceiling,fee){
  check(i.buy?d.fees+fee>=ceil(after*batch,net):d.fees+fee>=after+unwrap,'DEFICIT')
  if(i.buy&&ledger.usdc+fee>=batch)check(after<=net,'BATCH_DEFICIT')
 }
+// An issuance record is evidence of the original price, never authority to
+// admit. Only an independent LIVE grant can authorize first delivery.
+function covers(grant,i){
+ if(!grant||grant.policy!==key||grant.chain!==c.chain||grant.router!==c.router||
+    grant.market!==c.amm||grant.side!==i.buy||grant.fee!==i.executorFee||
+    !/^0x[a-f0-9]{64}$/.test(grant.anchor)||!Number.isSafeInteger(grant.at)||
+    !Number.isSafeInteger(grant.from)||!Number.isSafeInteger(grant.until)||
+    grant.from>grant.at||grant.at>=grant.until||grant.until>grant.from+12000)return false
+ const signed=Number(i.validAfter)*1000
+ return Number.isSafeInteger(signed)&&signed>=Math.floor(grant.from/1000)*1000&&signed<grant.until
+}
+function selectGrant(live,history,i,now){
+ const ordered=[...live].sort((a,b)=>b.until-a.until||b.at-a.at)
+ for(const row of ordered){
+  if(row.digest!=null||row.origin!=null)continue
+  if(validateOffer(row,i,now))return row
+  if(!row.frame||row.frame.hash!==row.anchor||row.frame.at!==row.from||
+     row.until>row.frame.until||row.until>Number(row.frame.feed.time)*1000+15000)continue
+  const origin=history.find(x=>x.at<row.at&&x.from<row.from&&covers(x,i)&&now<x.at+300000)
+  if(!origin)continue
+  const grant={...row,origin}
+  if(!validateOffer(grant,i,now))continue
+  const q=Price.quote(row.frame,i.buy,BigInt(i.size),now)
+  check(q.fee<=BigInt(i.maxPoolFee)&&(i.buy?
+   q.value+BigInt(i.executorFee)<=BigInt(i.maxIn):q.value>=BigInt(i.minOut)),'NEW_CONSENT_REQUIRED')
+  return grant
+ }
+ return null
+}
 function validateOffer(grant,i,time){
  const bound=grant?.digest!=null
  if(!grant||grant.chain!==c.chain||grant.router!==c.router||grant.market!==c.amm||i.market!==c.amm||
   !Number.isSafeInteger(grant.until)||grant.until<=grant.at||grant.until>grant.at+12000||!/^0x[a-f0-9]{64}$/.test(grant.anchor))return false
  // Authorization is constrained by the actual chain timestamp (whole seconds).
  // Round down frame creation only to that second, never round up expiry.
- const signed=Number(i.validAfter)*1000
- if(!Number.isSafeInteger(signed)||!Number.isSafeInteger(grant.from)||grant.from>grant.at||
-    grant.until>grant.from+12000||signed<Math.floor(grant.from/1000)*1000||signed>=grant.until)return false
+ if(!Number.isSafeInteger(grant.from)||grant.from>grant.at||grant.until>grant.from+12000)return false
+ const source=grant.origin??grant
+ if(!covers(source,i))return false
+ if(grant.origin!=null&&(
+    source.at>=grant.at||source.from>=grant.from||time>=source.at+300000||
+    Number(i.validAfter)*1000>time||Number(i.expires)-Number(i.validAfter)>300||
+    source.digest!=null||source.origin!=null))return false
  if(bound){
   if(grant.digest!==require('../../vault/intent239.cjs').encode(c,i).digest||
    !Number.isSafeInteger(grant.accepted)||grant.accepted<grant.at||grant.accepted>=grant.until||grant.accepted>time)return false
@@ -113,6 +146,7 @@ function attach(deps){
  // A frame is immutable. Keep overlapping offers, drop only expired rows.
  // Bind admission to the frame that covered the signed state timestamp.
  const entry=buy=>'2312a/offer/'+c.chain+'/'+c.router+'/'+Number(buy)
+ const issuance=buy=>'2312a/issued/'+c.chain+'/'+c.router+'/'+Number(buy)
  function validBook(buy,at){
   return (get(entry(buy))||[]).filter(x=>x.until>at)
  }
@@ -165,15 +199,25 @@ function attach(deps){
    const row={policy:key,side:!!k,fee:executorFees[k],at,until:legacy.until,from:legacy.frame.at,chain:c.chain,router:c.router,
     market:c.amm,anchor:legacy.frame.hash,price:String(price),units:String(v.units)}
    check(list.length<24,'BUSY')
-   return [...list,row]
+   row.until=Math.min(row.until,Number(legacy.frame.feed.time)*1000+15000)
+   check(row.until>at,'OFFER_WINDOW')
+   return [...list,{...row,frame:legacy.frame}]
   })
-  books.forEach((book,k)=>put(entry(!!k),book))
-  return {...legacy,policy:"2312A",at,executorFees,gasEstimateWei:rates.map(x=>String(x.expected)),units:rates.map(x=>String(x.units)),price:String(price)}
+  books.forEach((book,k)=>{
+   const {frame,...issued}=book[book.length-1]
+   const prior=get(issuance(!!k))||[]
+   // Bounded anonymous provenance only, no packet, owner or signature.
+   put(issuance(!!k),[issued,...prior.filter(x=>at<x.at+300000)].slice(0,640))
+   put(entry(!!k),book)
+  })
+  return {...legacy,until:Math.min(legacy.until,Number(legacy.frame.feed.time)*1000+15000),renewal:1,policy:"2312A",at,executorFees,gasEstimateWei:rates.map(x=>String(x.expected)),units:rates.map(x=>String(x.units)),price:String(price)}
  }
  async function admit(i){
   reserve()
   const start=time()
-  const grant=validBook(i.buy,start).find(row=>validateOffer(row,i,start))
+  const chosen=selectGrant(validBook(i.buy,start),get(issuance(i.buy))||[],i,start)
+  check(chosen,'FEE_POLICY')
+  const {frame,...grant}=chosen
   check(validateOffer(grant,i,time()),'FEE_POLICY')
   const {ledger,rows,price,head}=await snapshot()
   check(i.trader===predict(c.router,c.implementation,i.owner),'TRADER')
@@ -222,4 +266,4 @@ function attach(deps){
  }
  return {enabled,reserve,offer,admit,queued,open,protect,meter,terms:Legacy.terms,validate:(grant,i)=>enabled()&&validateOffer(grant,i,time())}
 }
-module.exports={active,attach,rate,table,validateOffer,fence,...require('./reliability.cjs')}
+module.exports={active,attach,rate,table,validateOffer,selectGrant,fence,...require('./reliability.cjs')}
