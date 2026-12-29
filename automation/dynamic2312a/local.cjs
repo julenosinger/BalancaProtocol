@@ -45,7 +45,7 @@ async function run(chain,dir,exercise){
   const pool=m.target
   const config={chain,base,usd,pool,market:await m.market(),owner:user.address,executor:exec.address,codeHash:E.keccak256(await p.getCode(pool))}
   const client=route(config,p,deployable.abi)
-  const rows=[]
+  const rows=[],confirmedCalls=[]
   const record=async(kind,tx)=>{
    const r=await tx.wait()
    a.equal(r.status,1)
@@ -103,6 +103,7 @@ async function run(chain,dir,exercise){
   }
   async function execute(plan,ticket){
    await client.recheck(ticket,plan)
+   const binding=await client.bind(ticket)
    let tx
    if(plan.kind==='swap'){
     const sig=await user.signTypedData(ticket.domain,ticket.types,ticket.message)
@@ -113,6 +114,7 @@ async function run(chain,dir,exercise){
    }else tx=await user.sendTransaction(ticket.tx)
    const r=await record(plan.kind==='swap'?(plan.order.buy?'buy':'sell'):plan.kind,tx)
    const confirmed=client.receipt(ticket,r)
+   confirmedCalls.push({ticket,binding,hash:r.hash})
    const after=await client.snapshot()
    a.equal(after.rev,confirmed.revision)
    if(plan.kind==='swap'){
@@ -125,7 +127,13 @@ async function run(chain,dir,exercise){
   const start=await plan('join',false,40000000000000000n,2680000n)
   const first=await client.review(start)
   a.equal(first.approvals.length,2)
-  for(const approval of first.approvals)await record('approval',await user.sendTransaction(approval))
+  for(const approval of first.approvals){
+   const ticket=await client.review(start)
+   a.equal(ticket.approvals[0].to,approval.to)
+   const binding=await client.bind(ticket,approval)
+   const r=await record('approval',await user.sendTransaction(approval))
+   confirmedCalls.push({ticket,binding,hash:r.hash})
+  }
   await execute(start,await client.review(start))
   for(const asset of [x,y])await (await asset.connect(user).approve(pool,10n**19n)).wait()
   for(const buy of [false,true]){
@@ -141,6 +149,15 @@ async function run(chain,dir,exercise){
   }
   const end=await client.snapshot()
   a.equal(end.supply+end.x+end.y,0n)
+  await p.send('anvil_mine',['0x80','0x1'])
+  for(const {ticket,binding,hash} of confirmedCalls){
+   const checked=await client.inspect(ticket,binding,hash,'local')
+   a.equal(checked.digest,binding.digest)
+   a.equal(checked.hash,hash)
+  }
+  const [firstCall,other]=confirmedCalls
+  await a.rejects(client.inspect(firstCall.ticket,firstCall.binding,other.hash,'local'))
+  console.log('LOCAL_FINALIZED',chain,confirmedCalls.length)
   fs.writeFileSync(dir+'/local-'+chain+'.json',JSON.stringify({localOnly:true,chain,rows},null,2))
   console.log('LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))
  }finally{p.destroy();proc.kill()}

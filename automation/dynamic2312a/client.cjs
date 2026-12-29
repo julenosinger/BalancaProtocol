@@ -21,17 +21,20 @@ function route(config,provider,abi) {
  const m=new E.Contract(pool,abi,provider)
  const domain={name:'PROMMX Dynamic',version:'2.3.12A',chainId:chain,verifyingContract:pool}
  const token=t=>new E.Contract(t,tokenABI,provider)
- async function snapshot(){
-  const network=await provider.send('eth_chainId',[])
-  assert(BigInt(network)===BigInt(chain),'Wrong network')
-  const block=await provider.getBlock('latest')
+ let flight
+ function snapshot(){
+  if(!flight)flight=readAccount().finally(()=>{flight=null})
+  return flight
+ }
+ async function readAccount(){
+  const [network,block]=await Promise.all([provider.send('eth_chainId',[]),provider.getBlock('latest')])
+  assert(BigInt(network)===BigInt(chain)&&block?.hash,'Wrong network')
   const at={blockTag:block.number}
-  const [id,code,base,usd,x,y,supply,shares,fee,rev,capital,nonce,paused]=await Promise.all([
-   m.market(at),provider.getCode(pool,block.number),m.base(at),m.usd(at),m.x(at),m.y(at),m.totalSupply(at),
-   m.balanceOf(owner,at),m.lifetimeFees(at),m.revision(at),m.capitalRevision(at),m.nonces(owner,at),m.paused(at)])
+  const [state,code]=await Promise.all([m.accountState(owner,at),provider.getCode(pool,block.number)])
+  const [id,base,usd,x,y,supply,shares,fee,rev,capital,nonce,paused,a,b,aa,ab]=state
   assert(id===market&&E.keccak256(code)===cfg.codeHash&&same(base,cfg.base)&&same(usd,cfg.usd),'Market identity changed')
-  const [a,b,aa,ab]=await Promise.all([token(base).balanceOf(owner,at),token(usd).balanceOf(owner,at),
-   token(base).allowance(owner,pool,at),token(usd).allowance(owner,pool,at)])
+  const confirm=await provider.send('eth_getBlockByNumber',[E.toQuantity(block.number),false])
+  assert(confirm?.hash===block.hash,'Snapshot changed')
   return {key,at,block:block.hash,now:BigInt(block.timestamp),base,usd,x,y,supply,shares,fee,rev,capital,nonce,paused,a,b,aa,ab}
  }
  const request=(to,data)=>({from:owner,to,data,value:0n})
@@ -81,6 +84,44 @@ function route(config,provider,abi) {
    (old.kind==='swap'?old.digest===next.digest:old.tx.data===next.tx.data),'Review again')
   return next
  }
+ function callIdentity(request,nonce){
+  assert(Number.isSafeInteger(nonce)&&nonce>=0,'Missing transaction nonce')
+  return E.keccak256(E.AbiCoder.defaultAbiCoder().encode(
+   ['uint256','bytes32','address','address','address','uint256','uint256','bytes32'],
+   [chain,market,pool,owner,request.to,nonce,request.value,E.keccak256(request.data)]))
+ }
+ async function bind(ticket,approval){
+  const tx=approval||ticket.tx
+  if(!tx)return {digest:ticket.digest,kind:'swap'}
+  const [confirmed,pending]=await Promise.all(['latest','pending'].map(tag=>provider.getTransactionCount(owner,tag)))
+  assert(confirmed===pending,'Reconcile wallet nonce first')
+  return {digest:callIdentity(tx,pending),kind:approval?'approval':ticket.kind,nonce:pending}
+ }
+ async function inspect(ticket,record,hash,source){
+  const [r,tx,final,network]=await Promise.all([provider.getTransactionReceipt(hash),provider.getTransaction(hash),
+   provider.getBlock('finalized'),provider.send('eth_chainId',[])])
+  assert(BigInt(network)===BigInt(chain)&&r?.status===1&&tx?.hash===hash&&r.hash===hash&&
+   tx.chainId===BigInt(chain)&&tx.blockHash===r.blockHash&&final?.number>=r.blockNumber,'Not final')
+  const canonical=await provider.getBlock(r.blockNumber)
+  assert(canonical?.hash===r.blockHash&&same(tx.to,r.to)&&same(tx.from,r.from)&&tx.value===0n,'Noncanonical')
+  if(record.kind==='swap'){
+   assert(record.digest===ticket.digest&&same(tx.from,cfg.executor)&&tx.data.startsWith(m.interface.getFunction('settle').selector),'Executor')
+   return receipt(ticket,r,source)
+  }
+  assert(same(tx.from,owner)&&record.nonce===tx.nonce&&callIdentity(tx,tx.nonce)===record.digest,'Transaction mismatch')
+  if(record.kind!=='approval'){
+   assert(record.kind===ticket.kind&&same(ticket.tx.to,tx.to)&&ticket.tx.data===tx.data,'Call mismatch')
+   return {...receipt(ticket,r,source),digest:record.digest}
+  }
+  const request=ticket.approvals[0]
+  assert(request&&same(request.to,tx.to)&&request.data===tx.data,'Approval mismatch')
+  const [spender,amount]=token(tx.to).interface.decodeFunctionData('approve',tx.data)
+  assert(same(spender,pool),'Allowance spender')
+  const matches=r.logs.filter(l=>same(l.address,tx.to)&&l.topics[0]===E.id('Approval(address,address,uint256)')&&
+   l.topics[1]===E.zeroPadValue(owner,32).toLowerCase()&&l.topics[2]===E.zeroPadValue(pool,32).toLowerCase()&&BigInt(l.data)===amount)
+  assert(matches.length===1&&await token(tx.to).allowance(owner,pool,{blockTag:r.blockNumber})===amount,'Allowance receipt')
+  return {source,kind:record.kind,digest:record.digest,hash,block:r.blockHash,gas:r.gasUsed,cost:r.fee,revision:tx.nonce}
+ }
  function receipt(ticket,r,source){
   assert(r.status===1&&same(r.to,pool),'Unconfirmed')
   const names={swap:'Settled',join:'Joined',exit:'Exited'}
@@ -88,22 +129,23 @@ function route(config,provider,abi) {
    .filter(l=>l?.name===names[ticket.kind])
   assert(rows.length===1,'Event count')
   const t=rows[0].args
-  assert(same(t.owner,owner),'Beneficiary')
+  assert(same(t.owner,owner)&&t.revision>ticket.s.rev&&
+   (ticket.kind==='exit'||t.revision===ticket.s.rev+1n),'Beneficiary or revision')
   if(ticket.kind==='swap') assert(t.intent===ticket.digest&&t.nonce===ticket.s.nonce&&t.buy===ticket.message.buy&&
    t.input===ticket.q.input&&t.output===ticket.q.output&&t.executorFee===BigInt(ticket.message.executorFee)&&
    t.poolFee===ticket.q.poolFee,'Settlement mismatch')
   else assert(t.shares===ticket.n&&t.amountBase===ticket.a&&t.amountUSD===ticket.b,'Liquidity mismatch')
   return {source,kind:ticket.kind,digest:ticket.digest||E.keccak256(ticket.tx.data),hash:r.hash,block:r.blockHash,gas:r.gasUsed,cost:r.fee,revision:t.revision}
  }
- return {snapshot,review,recheck,receipt,key}
+ return {snapshot,review,recheck,receipt,bind,inspect,key}
 }
 // Acquire an exclusive browser lock before entering. Never persist signed packets.
-async function deliver({store,key,digest,send}) {
+async function deliver({store,key,digest,send,kind,nonce}) {
  assert(!store.getItem(key),'Reconcile pending delivery')
- store.setItem(key,JSON.stringify({digest,status:'DELIVERY_UNCERTAIN'}))
+ store.setItem(key,JSON.stringify({digest,kind,nonce,status:'DELIVERY_UNCERTAIN'}))
  const hash=await send()
  assert(E.isHexString(hash,32),'DELIVERY_UNCERTAIN')
- store.setItem(key,JSON.stringify({digest,hash,status:'PENDING'}))
+ store.setItem(key,JSON.stringify({digest,kind,nonce,hash,status:'PENDING'}))
  return hash
 }
 function reconcile(store,key,a,b) {

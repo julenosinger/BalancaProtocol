@@ -30,6 +30,34 @@ contract DynamicMarket is ShareVault {
 
     constructor(address[8] memory roles,address[] memory excluded) ShareVault(roles,excluded) {}
 
+    // One eth_call at a pinned block instead of separate balance, allowance and risk snapshots.
+    struct AccountState {
+        bytes32 id;
+        address token0;
+        address token1;
+        uint256 reserve0;
+        uint256 reserve1;
+        uint256 supply;
+        uint256 shares;
+        uint256 fees;
+        uint256 rev;
+        uint256 capital;
+        uint256 nonce;
+        bool stopped;
+        uint256 amount0;
+        uint256 amount1;
+        uint256 approved0;
+        uint256 approved1;
+    }
+    function accountState(address who) external view returns(AccountState memory s){
+        s.id=market;s.token0=address(base);s.token1=address(usd);
+        s.reserve0=x;s.reserve1=y;s.supply=totalSupply();s.shares=balanceOf(who);
+        s.fees=lifetimeFees;s.rev=revision;s.capital=capitalRevision;
+        s.nonce=nonces[who];s.stopped=paused;
+        s.amount0=base.balanceOf(who);s.amount1=usd.balanceOf(who);
+        s.approved0=base.allowance(who,address(this));s.approved1=usd.allowance(who,address(this));
+    }
+
     function cancel(uint256 nonce) external nonReentrant {
         require(nonces[msg.sender]==nonce,"nonce");
         ++nonces[msg.sender];

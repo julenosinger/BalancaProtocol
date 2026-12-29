@@ -64,12 +64,17 @@ jobs:
       - name: Local browser against the disposable preview build
         run: |
           set -euo pipefail
-          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 miniflare@4.20260730.0 --no-audit --no-fund
           export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
           mkdir "$RUNNER_TEMP/ui"
           bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/ui"
           cd automation/dynamic2312a
           node browser.cjs "$RUNNER_TEMP/ui/candidate.mjs" "$RUNNER_TEMP/evidence" | tee "$RUNNER_TEMP/evidence/browser.txt"
+      - name: Native platform only with synthetic profiles and a cold restart
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/dynamic2312a/runtime.cjs | tee "$RUNNER_TEMP/evidence/runtime.txt"
       - name: Public source, local reports and unconfigured bytecode
         working-directory: automation/dynamic2312a
         run: |

@@ -24,6 +24,8 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
     activity:await history(key)}
   },
   async review(direction,amount,cash){
+   const id=++seq
+   pending=null
    await verify()
    if(!['join','exit','buy','sell'].includes(direction))throw Error('Unknown operation')
    const kind=['buy','sell'].includes(direction)?'swap':direction
@@ -34,7 +36,7 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
    if(p.kind!==kind||(kind==='swap'&&(p.order.buy!==(direction==='buy')||BigInt(p.order.size)!==size))||
        (kind==='join'&&(BigInt(p.a)!==size||BigInt(p.b)!==money))||(kind==='exit'&&BigInt(p.shares)!==size))throw Error('Request mismatch')
    const t=await client.review(p)
-   const id=++seq,until=Number(t.deadline)*1000
+   const until=Number(t.deadline)*1000
    const action=t.approvals.length?'Review token approval':kind==='swap'?'Sign swap':'Confirm '+(kind==='join'?'deposit':'withdrawal')
    const gas=await estimate(t,p)
    const fmtIn=n=>p.order.buy?u(n)+' USDC':w(n)+' WHYPE'
@@ -45,6 +47,7 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
     ' · Quoted output buffer '+((t.q.output-BigInt(t.message.minOut))*10000n/t.q.output)+' bp · Price impact '+t.q.impactBps+' bp · Inventory '+t.q.skewBps+' bp · Risk including inventory '+t.q.riskBps+
     ' bp · Capacity '+w(t.q.capacity)+' WHYPE':
     kind+' · '+w(t.a)+' WHYPE + '+u(t.b)+' USDC · '+w(t.n)+' PMX-LP'
+   if(id!==seq)throw Error('Superseded review')
    pending={id,p,t,until}
    const permission=t.approvals[0]
    let approval=''
@@ -72,7 +75,8 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
     }else await client.recheck(t,p)
     await guard()
     // Signing a swap only prepares its one-shot transport. Never retry a write.
-    const send=await authorize(t,p,approval)
+    const binding=await client.bind(t,approval)
+    const send=await authorize(t,p,approval,binding)
     await guard()
     if(!approval)await client.recheck(t,p)
     else {
@@ -80,8 +84,10 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
      if(fresh.approvals[0]?.data!==approval.data||fresh.approvals[0]?.to!==approval.to)throw Error('Allowance changed')
     }
     await guard()
-    const digest=approval?E.keccak256(approval.data):t.digest||E.keccak256(t.tx.data)
-    await deliver({key,store,digest,send})
+    const final=await client.bind(t,approval)
+    if(final.digest!==binding.digest)throw Error('Transaction changed')
+    await guard()
+    await deliver({key,store,...binding,send})
     return 'Submitted. Reconcile in Activity before another operation.'
    })
   }
