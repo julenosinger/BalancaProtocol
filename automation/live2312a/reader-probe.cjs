@@ -69,6 +69,11 @@ async function probe(browser,buy,width,amount,pause){
    a.match(fields,/99901/);a.match(fields,/fee|Fee/)
    const button=await page.locator('#txConfirm').innerText()
    transitions.push(/refresh/i.test(button)?'recover':/recheck/i.test(button)?'recheck':/intent/i.test(button)?'sign':'approval')
+   if(transitions.at(-1)==='recover'){
+    reason='BACKOFF'
+    await page.waitForFunction(()=>document.querySelector('#txClock')?.innerText.includes('Next read in 0s'),null,{timeout:14000})
+   }
+   reason='CONFIRM'
    clicks++
    await page.click('#txConfirm')
    await page.waitForFunction(()=>window.calls.length>0||document.querySelector('#txReview[open] #txConfirm')?.offsetWidth>0||
@@ -80,9 +85,10 @@ async function probe(browser,buy,width,amount,pause){
   a(fees.some(x=>x[1]&&x[2]>0&&x[2]<=12000))
   a.equal(injected,1);a.equal(blocked+errors,0)
   reason='REJECTED_LOCALLY';passed=true
- }catch{
+ }catch(error){
+  if(error.name==='TimeoutError')reason+='_TIMEOUT'
   const note=await page.evaluate(()=>['v4Message','txReview','liveQuoteStatus','deskReview'].map(id=>document.getElementById(id)?.textContent).join(' ')).catch(()=>'')
-  reason+='_'+(['Waiting for fresh','State changed','Review could not','Gas increased','Updated terms','Fee unavailable','Review paused','Review expired','gas ceiling','Insufficient','QUOTE_STALE','RPC_','GAS_','BUDGET','V5_','DEPTH','MARKET','ACCOUNT','STALE','BALANCE','OBSOLETE','Selection changed','PENDING','Wallet or pending','FEE_POLICY','RELEASE','OVERSIZE','GAS','THROTTLED','Waiting for verified','UNAVAILABLE'].find(v=>note.includes(v))||'OTHER')
+  reason+='_'+(['Waiting for the fee','Checking current','Checking the executor','Checking current permissions','Review unavailable','Waiting for fresh','State changed','Review could not','Gas increased','Updated terms','Fee unavailable','Review paused','Review expired','gas ceiling','Insufficient','QUOTE_STALE','RPC_','GAS_','BUDGET','V5_','DEPTH','MARKET','ACCOUNT','STALE','BALANCE','OBSOLETE','Selection changed','PENDING','Wallet or pending','FEE_POLICY','RELEASE','OVERSIZE','GAS','THROTTLED','Waiting for verified','UNAVAILABLE'].find(v=>note.includes(v))||'OTHER')
  }finally{
   const methods=await page.evaluate(()=>window.calls||[]).catch(()=>[])
   console.log('READ_ONLY_ADAPTER',JSON.stringify({buy,width,pause,openedMs:opened?opened-started:null,clicks,transitions,errors,blocked,methods,reason,fees}))

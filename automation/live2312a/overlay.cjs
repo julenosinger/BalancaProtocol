@@ -126,6 +126,11 @@ edit(ui,"  require('./preflight2312a.cjs').covered(c,s)",[
  "  if(initial&&ctx.firstUse&&require('./preflight2312a.cjs').firstUse(c,s))ctx.firstUse()",
  "  require('./preflight2312a.cjs').covered(c,s)"
 ].join('\n'))
+// Only one reader drives the fee service during a foreground review.
+// Keep expiry invalidation and retained details behind the modal. The
+// phase event resumes ordinary automatic renewal on exit, even on cancel.
+edit('renew2311a.cjs',"  if(pending||!visible())return",`  if(pending||!visible())return
+  if((phase==='Reviewing'||phase==='Awaiting wallet')&&$('txReview')?.open)return`)
 require('./review-overlay.cjs')(edit,ui)
 }
 if(require.main===module)overlay(edit)
