@@ -94,6 +94,8 @@ abstract contract Fixture {
         f.readBlock=bytes32(uint256(f.second));
         f.candles=keccak256("six closed samples");
         f.book=keccak256(abi.encode(f.second,"fixture book"));
+        f.bestBid=67e6;
+        f.bestAsk=67e6;
         f.oracle=67e6;
         f.bid=67e6;
         f.ask=67e6;
@@ -132,6 +134,7 @@ abstract contract Fixture {
     function order(bool buy,uint128 size) internal view returns(DynamicMarket.Order memory o,Inventory.Frame memory f) {
         o=DynamicMarket.Order(trader,address(this),buy,size,type(uint128).max,1,type(uint128).max,2,m.nonces(trader),DEAD);
         f=frame(m.action(o));
+        f.pricedSize=size;
     }
 
     function trade(bool buy,uint128 size) internal {

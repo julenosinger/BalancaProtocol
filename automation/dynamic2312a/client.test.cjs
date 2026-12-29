@@ -58,3 +58,19 @@ test('no mixed chains, empty books, crossed or unordered depth',()=>{
  for(const diff of [{asset:159},{asks:[]},{asks:[[66999999n,1n]]},{bids:[...source.bids].reverse()},{readBlock:'0x'}])
   a.throws(()=>observe({...source,...diff}))
 })
+
+test('book price uses only executable levels, depth remains independent of order size',()=>{
+ const book={...source,bids:[[67000000n,50n],[66665000n,50n]],asks:[[67000000n,50n],[67335000n,50n]]}
+ for(const buy of [false,true]){
+  const tiny=observe({...book,size:1n,buy})
+  const all=observe({...book,size:100n,buy})
+  a.equal(tiny.bid,67000000n);a.equal(tiny.ask,67000000n)
+  a.equal(tiny.book,all.book)
+  a.equal(tiny.bidDepth,100n);a.equal(tiny.askDepth,100n)
+  a.equal(buy?all.ask:all.bid,buy?67167500n:66832500n)
+  a.throws(()=>observe({...book,size:101n,buy}),/depth/)
+ }
+})
+test('a valid time interval cannot straddle the next candle',()=>{
+ a.throws(()=>checkFrame({observed:55,validUntil:62},56n),/Expired/)
+})

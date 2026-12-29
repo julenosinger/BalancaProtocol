@@ -55,7 +55,7 @@ async function run(chain,dir,exercise){
   await record('local creation',m.deploymentTransaction())
   for(const asset of [x,y]) await (await asset.mint(user.address,10n**23n)).wait()
   let sequence=0
-  function buildFrame(action,s){
+  function buildFrame(action,s,size=0n,buy=false){
    const first=++sequence*2
    const f={revision:s.rev,action,observed:s.now,validUntil:s.now+15n,height:41,anchor:word(41),
     sourceChain:testnet?998:999,asset:testnet?135:159,first,second:first+1,infoBlock:word(first),readBlock:word(first+1),
@@ -65,12 +65,12 @@ async function run(chain,dir,exercise){
    // Exercise the same candle normalization and depth calculation as the observer.
    const now=Number(s.now)*1000,end=Math.floor(now/60000)*60000
    const rows=Array.from({length:6},(_,i)=>({s:'HYPE',i:'1m',t:end-360000+60000*i,T:end-300001+60000*i,c:i===0?'66.99':'67'}))
-   Object.assign(f,observe({now,observed:now,pages:[rows.slice(0,3),rows.slice(3)],bids:[[67000000n,10n**18n]],
+   Object.assign(f,observe({now,size,buy,observed:now,pages:[rows.slice(0,3),rows.slice(3)],bids:[[67000000n,10n**18n]],
     asks:[[67000000n,10n**18n]],oracle:67000000n,sourceChain:f.sourceChain,asset:f.asset,readBlock:f.readBlock}))
    return f
   }
-  async function proof(action,s){
-   const f=buildFrame(action,s)
+  async function proof(action,s,size=0n,buy=false){
+   const f=buildFrame(action,s,size,buy)
    const enc=E.AbiCoder.defaultAbiCoder().encode([m.interface.getFunction('firm').inputs[1]],[f])
    const sig=[]
    let prev=E.ZeroHash
@@ -94,12 +94,12 @@ async function run(chain,dir,exercise){
    if(kind==='join')return {kind,a:size,b:cash,...await proof(await m.JOIN(),s)}
    const order={owner:user.address,executor:exec.address,buy,size,nonce:s.nonce,deadline:s.now+15n,
     maxIn:0n,minOut:1n,maxPoolFee:0n,executorFee:2n}
-   const sample=await proof(E.ZeroHash,s)
+   const sample=await proof(E.ZeroHash,s,size,buy)
    order.deadline=sample.f.validUntil
    const q=await m.indicative(sample.f,buy,size)
    a.ok(q.input&&q.output)
    Object.assign(order,{maxIn:q.input+2n,minOut:q.output,maxPoolFee:q.poolFee})
-   return {kind,order,...await proof(await m.action(order),s)}
+   return {kind,order,...await proof(await m.action(order),s,size,buy)}
   }
   async function execute(plan,ticket){
    await client.recheck(ticket,plan)

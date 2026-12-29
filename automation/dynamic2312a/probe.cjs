@@ -12,11 +12,12 @@ const hype=encode(['uint32'],[159])
 const checks=[
  ['status',0xe15,selector('status()'),8],
  ['height',0x809,'0x',1],
+ ['oracleCost',0xe15,selector('readCost(address,uint64,uint64)')+encode(['address','uint64','uint64'],[address(0x807),32,32]).slice(2),2],
  ['requireLive',0xe15,selector('requireLive(uint64)')+encode(['uint64'],[2000]).slice(2),2],
  ['oracle',0x807,hype,1],['bbo',0x80e,hype,2],['precision',0x8f1,hype,4],
  ['canonical',0x3335,selector('isLane(address)')+encode(['address'],[address(0x3333)]).slice(2),1],
  ['attested',0x3335,selector('isLane(address)')+encode(['address'],[address(0x3334)]).slice(2),1],
- ['callbackGas',0x3333,selector('callbackBaseGas()'),1]]
+ ['callbackGas',0x3335,selector('callbackBaseGas()'),1]]
 const vault='0xC80648b76312C2F0D8867811e0a4488F6CA001F6'
 let id=0
 function provider(url){
@@ -88,24 +89,34 @@ async function main(){
  // No account impersonation, state injection or writes on this fork.
  for(const {url,report} of agreed){
   if(report.error||Object.values(report.methods).some(v=>/HTTP|HALTED|THROTTLED/.test(v[0])))continue
-  const port=18604
-  const child=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--fork-url',url,'--fork-block-number',String(common),'--silent'],{stdio:'ignore'})
+  const port=18604+rpc.indexOf(url)
+  const child=spawn('anvil',['--host','127.0.0.1','--port',String(port),'--fork-url',url,'--fork-block-number',String(common),'--no-mining','--hardfork','paris','--no-storage-caching'],{stdio:['ignore','ignore','pipe']})
+  let failure='START',message=''
+  child.stderr.on('data',buf=>{message=(message+buf).slice(-2400)})
   let dead=false;child.on('exit',()=>{dead=true})
   try{
    const local=provider('http://127.0.0.1:'+port)
    for(let i=0;i<15&&!dead;i++){
     await wait(1000)
     try{
+     failure='CLIENT'
      if(!/anvil/i.test(await local('web3_clientVersion')))continue
+     failure='CHAIN_OR_BLOCK'
      if(BigInt(await local('eth_chainId'))!==99901n||Number(await local('eth_blockNumber'))!==common)break
+     failure='BYTECODE'
      if(E.keccak256(await local('eth_getCode',[vault,'latest']))!==report.legacy)break
+     failure='MANDATE'
      const mandate=await local('eth_call',[{to:vault,data:selector('hedgeMandate()')},'latest'])
      if(!E.isHexString(mandate,32)||BigInt(mandate)===0n)break
      result.fork=true
      break
-    }catch(e){if(e.message!=='TRANSPORT')break}
+    }catch(e){if(e.message!=='TRANSPORT'){failure+='_'+e.name+'_'+e.message.slice(0,32);break}}
    }
   }finally{child.kill()}
+  if(!result.fork){
+   const category=/gas limit/i.test(message)?'GAS_LIMIT':/hardfork/i.test(message)?'HARD_FORK':/deserializ|invalid type|parse|missing field/i.test(message)?'DECODING':/rate limit|429/i.test(message)?'RATE':/transport|connection/i.test(message)?'TRANSPORT':/error/i.test(message)?'STARTUP':'UNKNOWN'
+   console.log('FORK_DIAG',report.provider,failure,category,dead)
+  }
   console.log('FORK_READ',report.provider,common,result.fork)
   if(result.fork)break
  }

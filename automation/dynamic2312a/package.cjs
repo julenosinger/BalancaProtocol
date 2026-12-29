@@ -4,32 +4,33 @@ const E=require('../../vault/node_modules/ethers')
 const dir=process.argv[2]
 const write=(file,value)=>fs.writeFileSync(path.join(dir,file),typeof value==='string'?value:JSON.stringify(value,null,2)+'\n')
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex')
-const build=JSON.parse(fs.readFileSync('out/DynamicMarket.sol/DynamicMarket.json'))
+const build=JSON.parse(fs.readFileSync('out/MainnetPropAMM.sol/MainnetPropAMM.json'))
 const bytecode=build.bytecode.object
 const runtime=build.deployedBytecode.object
 if(E.dataLength(runtime)>24576||E.dataLength(bytecode)>49152)throw Error('size')
-const files=['DynamicMarket','Inventory','Evidence','ShareVault']
+const files=['MainnetPropAMM','DynamicMarket','Inventory','Evidence','ShareVault']
 for(const n of files){
  const d=JSON.parse(fs.readFileSync('out/'+n+'.sol/'+n+'.json'))
  write(n+'.abi.json',d.abi)
  write(n+'.sol',fs.readFileSync('src/'+n+'.sol','utf8'))
 }
-for(const file of ['observation.cjs','client.cjs','adapter.cjs','panel.cjs','foundry.toml','README.md','client.test.cjs','test/Fixture.sol','test/Dynamic.t.sol','test/Accounting.t.sol','local.cjs','browser.cjs','build.sh','package.cjs'])
+write('ElysiumGate.abi.json',JSON.parse(fs.readFileSync('out/MainnetPropAMM.sol/ElysiumGate.json')).abi)
+for(const file of ['test/Mainnet.t.sol','probe.cjs','observation.cjs','client.cjs','adapter.cjs','panel.cjs','foundry.toml','README.md','client.test.cjs','test/Fixture.sol','test/Dynamic.t.sol','test/Accounting.t.sol','local.cjs','browser.cjs','build.sh','package.cjs'])
  if(fs.existsSync(file))write(path.basename(file),fs.readFileSync(file,'utf8'))
 write('creation.hex',bytecode)
 write('runtime-template.hex',runtime)
-const manifest={status:'DEVELOPMENT_ONLY',commit:process.env.GITHUB_SHA,network:'Testnet first, chain 99801, no live transaction',
+const manifest={status:'DEVELOPMENT_ONLY',commit:process.env.GITHUB_SHA,network:'Mainnet 99901 only, blocked. No deployment approval.',
  compiler:'0.8.30 viaIR Paris 200 runs',openzeppelin:'5.4.0',creationBytes:E.dataLength(bytecode),
  creationSHA256:hash(E.getBytes(bytecode)),creationKeccak256:E.keccak256(bytecode),
  templateSHA256:hash(E.getBytes(runtime)),immutableReferences:build.deployedBytecode.immutableReferences,
  constructor:build.abi.find(x=>x.type==='constructor'),
  order:['WHYPE','USDC','guardian','isolated hedge account','witness','reconciler','reporter','verifier'],
  excluded:'First entry is the active protected mandate account. Include every other historical or reserved hedge account.',
- blockers:['Native private capacity validation and proof integration pending','Independent security audit and operational authorization pending',
+ blockers:['Mainnet EL1Read and EL1Write not verified. No authorized hedge, native private capacity or proof integration','Independent security audit and operational authorization pending',
  'Confirm accounts, roles, chain and nonce before computing initcode, predicted address, live runtime hash, gas and total cost.',
  'New market has no reserves until voluntary new deposits. No automatic migrations or hedge orders.'],
  transactions:[],authorized:false}
-write('testnet-preparation.json',manifest)
+write('build-only.json',manifest)
 console.log('PACKAGE_CREATION',manifest.creationSHA256,manifest.creationBytes)
 console.log('PACKAGE_TEMPLATE',manifest.templateSHA256,E.dataLength(runtime))
 write('SHA256SUMS',fs.readdirSync(dir).sort().map(n=>hash(fs.readFileSync(path.join(dir,n)))+'  '+n+'\n').join(''))

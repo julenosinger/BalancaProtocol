@@ -73,18 +73,26 @@ abstract contract ShareVault is ERC20,ReentrancyGuard,Evidence {
         require(shares!=0&&a!=0&&b!=0&&a<=maxBase&&b<=maxUSD,"dust");
     }
 
+    function firmJoin(uint128 maxBase,uint128 maxUSD,Inventory.Frame calldata f,bytes[4] calldata sig)
+        public view returns(uint256 shares,uint256 a,uint256 b)
+    {
+        _verify(f,sig,JOIN);
+        _backed();
+        require(f.pricedSize==0&&(totalSupply()!=0||f.infoPosition==0),"entry position");
+        (shares,a,b)=previewJoin(maxBase,maxUSD,f.oracle);
+        uint256 cover=Inventory.coverage(f);
+        int256 residual=int256(x+a)+f.infoPosition;
+        require(cover!=0&&residual<=int256(cover)&&residual>=-int256(cover),"coverage");
+    }
+
     function join(uint128 maxBase,uint128 maxUSD,uint256 minShares,uint64 deadline,
         Inventory.Frame calldata f,bytes[4] calldata sig) external nonReentrant returns(uint256 shares)
     {
         require(minShares!=0&&block.timestamp<=deadline,"limits");
-        _verify(f,sig,JOIN);
         uint256 a;
         uint256 b;
-        (shares,a,b)=previewJoin(maxBase,maxUSD,f.oracle);
+        (shares,a,b)=firmJoin(maxBase,maxUSD,f,sig);
         require(shares>=minShares,"dilution");
-        uint256 cover=Inventory.coverage(f);
-        int256 residual=int256(x+a)+f.infoPosition;
-        require(cover!=0&&residual<=int256(cover)&&residual>=-int256(cover),"coverage");
         ++capitalRevision;
         _move(base,msg.sender,address(this),a);
         _move(usd,msg.sender,address(this),b);

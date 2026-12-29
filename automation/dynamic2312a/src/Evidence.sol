@@ -54,12 +54,15 @@ abstract contract Evidence is EIP712 {
 
     // Independent observers must validate the raw data before attesting this exact snapshot.
     // No proof is authorization to spend funds.
+    // The two-chain base exists for regression only. The Mainnet artifact overrides this hook.
+    function _native(Inventory.Frame calldata) internal view virtual {}
+
     function _verify(Inventory.Frame calldata f,bytes[4] calldata signatures,bytes32 action)
         internal view returns(bytes32 frame)
     {
         require(!paused&&f.revision==revision&&action==f.action,"changed");
         require(f.observed<=block.timestamp&&f.validUntil>=block.timestamp&&
-            f.validUntil<=f.observed+15,"stale");
+            f.observed/60==f.validUntil/60&&f.validUntil<=f.observed+15,"stale");
         require((block.chainid==99801&&f.sourceChain==998&&f.asset==135)||
             (block.chainid==99901&&f.sourceChain==999&&f.asset==159),"source");
         require(f.first>lastSource&&f.second>f.first&&f.infoBlock!=0&&
@@ -68,7 +71,7 @@ abstract contract Evidence is EIP712 {
         uint256 h=arb.arbBlockNumber();
         require(arb.arbChainID()==block.chainid&&h>f.height&&h-f.height<=256&&
                 f.anchor!=0&&arb.arbBlockHash(f.height)==f.anchor,"fork");
-        require(f.bid!=0&&f.bid<=f.ask&&f.oracle!=0&&
+        require(f.bid!=0&&f.bid<=f.bestBid&&f.bestBid<=f.bestAsk&&f.bestAsk<=f.ask&&f.oracle!=0&&
                 uint256(f.bid)*10000>=uint256(f.oracle)*9950&&
                 uint256(f.ask)*10000<=uint256(f.oracle)*10050,"price");
         require(f.marginBps!=0&&f.marginBps<=10000&&f.openOrders==0&&
@@ -80,5 +83,6 @@ abstract contract Evidence is EIP712 {
             require(ECDSA.recover(d,signatures[i])==observers[i],"proof");
             prev=d;
         }
+        _native(f);
     }
 }

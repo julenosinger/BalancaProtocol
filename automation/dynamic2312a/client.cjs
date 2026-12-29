@@ -8,7 +8,7 @@ const tokenABI=['function balanceOf(address) view returns(uint256)','function al
 const assert=(value,reason)=>{if(!value) throw Error(reason)}
 const same=(x,y)=>E.getAddress(x)===E.getAddress(y)
 function checkFrame(f,now){
- assert(BigInt(f.observed)<=now && now<=BigInt(f.validUntil) && BigInt(f.validUntil)-BigInt(f.observed)<=15n,'Expired evidence')
+ assert(BigInt(f.observed)/60n===BigInt(f.validUntil)/60n && BigInt(f.observed)<=now && now<=BigInt(f.validUntil) && BigInt(f.validUntil)-BigInt(f.observed)<=15n,'Expired evidence')
 }
 function identity({chain,pool,market,owner}) {
  assert([99801,99901].includes(chain)&&E.isHexString(market,32)&&market!==E.ZeroHash,'Unknown market')
@@ -57,7 +57,7 @@ function route(config,provider,abi) {
   checkFrame(f,s.now)
   assert(!s.paused&&BigInt(f.revision)===s.rev,'Review changed')
   if(kind==='join'){
-   const [n,a,b]=await m.previewJoin(plan.a,plan.b,f.oracle,s.at)
+   const [n,a,b]=await m.firmJoin(plan.a,plan.b,f,sig,s.at)
    const tx=call('join',[plan.a,plan.b,n,f.validUntil,f,sig])
    const approvals=funding(s,a,b)
    if(!approvals.length) await provider.call(tx)

@@ -25,6 +25,9 @@ library Inventory {
         bytes32 readBlock;
         bytes32 book;
         bytes32 candles;
+        uint128 bestBid;
+        uint128 bestAsk;
+        uint128 pricedSize;
         uint128 bid;
         uint128 ask;
         uint128 oracle;
@@ -85,7 +88,7 @@ library Inventory {
         if(adverse>0) q.skewBps=up(uint256(adverse),20,D);
         q.riskBps=cost+q.skewBps;
         if(q.riskBps+FEE>=LIMIT) return q;
-        // One side of the book gives the worst verified price for the full claimed depth.
+        // The signed side price uses only levels needed for this size.
         // Keep at least one atomic unit in each reserve. No amount constant.
         uint256 liquidity=buy ? x : Math.mulDiv(y,W,f.bid);
         uint256 available=buy ? x-1 : Math.mulDiv(y-1,W,f.bid);

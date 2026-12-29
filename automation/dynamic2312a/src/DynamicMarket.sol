@@ -61,6 +61,7 @@ contract DynamicMarket is ShareVault {
             &&(o.owner!=o.executor||o.executorFee==0),"parties");
         require(o.nonce==nonces[o.owner]&&o.deadline>=block.timestamp&&o.deadline<=f.validUntil,"order");
         bytes32 frame=_verify(f,signatures,action(o));
+        require(o.size!=0&&f.pricedSize==o.size,"size basis");
         require(!consumed[f.book],"book spent");
         _backed();
         q=indicative(f,o.buy,o.size);

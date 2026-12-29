@@ -12,7 +12,7 @@ const uint=v=>{
  check(n>0n&&n<1n<<128n,'Range')
  return n
 }
-function observe({pages,now,observed,bids,asks,sourceChain,asset,oracle,readBlock}){
+function observe({size=0n,buy=false,pages,now,observed,bids,asks,sourceChain,asset,oracle,readBlock}){
  check((sourceChain===998&&asset===135)||(sourceChain===999&&asset===159),'Network')
  check(E.isHexString(readBlock,32)&&readBlock!==E.ZeroHash,'Source anchor')
  check(Number.isSafeInteger(now)&&Number.isSafeInteger(observed)&&observed<=now&&now-observed<15000&&
@@ -44,14 +44,31 @@ function observe({pages,now,observed,bids,asks,sourceChain,asset,oracle,readBloc
   check(depth>0n&&depth<(1n<<128n),'No eligible depth')
   return {out,depth,worst:out.at(-1)[0]}
  }
- const sell=band(bids,false),buy=band(asks,true)
- check(sell.out[0][0]<=buy.out[0][0],'Crossed book')
+ const sell=band(bids,false),buySide=band(asks,true)
+ check(sell.out[0][0]<=buySide.out[0][0],'Crossed book')
+ // The book hash always covers the full verified band. Price only the requested quantity.
+ const pricedSize=size===0n?0n:uint(size)
+ let bid=sell.worst,ask=buySide.worst
+ if(pricedSize){
+  check(typeof buy==='boolean','Side')
+  let left=pricedSize,value=0n
+  for(const [p,q] of (buy?buySide:sell).out){
+   const take=left<q?left:q
+   value+=p*take
+   left-=take
+   if(!left)break
+  }
+  check(left===0n,'Insufficient depth')
+  // Round toward the trader when translating a rational book price to micro-USDC.
+  if(buy){bid=sell.out[0][0];ask=value/pricedSize}
+  else {bid=(value+pricedSize-1n)/pricedSize;ask=buySide.out[0][0]}
+ }
  const book=E.keccak256(abi.encode(['uint32','uint16','bytes32','uint128[2][]','uint128[2][]'],
-   [sourceChain,asset,readBlock,sell.out,buy.out]))
+   [sourceChain,asset,readBlock,sell.out,buySide.out]))
  const time=BigInt(Math.floor(observed/1000))
  const expires=BigInt(end/1000+59)
  check(expires>=BigInt(Math.floor(now/1000)),'Minute rollover')
  return {sourceChain,asset,readBlock,observed:time,validUntil:time+15n<expires?time+15n:expires,
-  book,candles,oracle:mid,bid:sell.worst,ask:buy.worst,bidDepth:sell.depth,askDepth:buy.depth,volatilityBps:volatility}
+  book,candles,oracle:mid,bestBid:sell.out[0][0],bestAsk:buySide.out[0][0],pricedSize,bid,ask,bidDepth:sell.depth,askDepth:buySide.depth,volatilityBps:volatility}
 }
 module.exports={observe}
