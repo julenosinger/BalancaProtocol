@@ -41,7 +41,15 @@ function mount(adapter){
    el('hedge').textContent=v.hedge
    el('history').textContent=v.activity
    el('full').onclick=()=>{el('amount').value=v.shares;change()}
-  }).catch(()=>{if(id===generation)el('position').textContent='Balances unavailable. Check the selected account.'})
+  }).catch(()=>{
+   if(id!==generation||!current())return
+   for(const k of ['position','hedge']){
+    const v=el(k)
+    if(v.textContent&&!v.textContent.startsWith('Reference only. '))v.textContent='Reference only. '+v.textContent
+    if(!v.textContent)v.textContent='No verified update for this account.'
+   }
+   el('full').onclick=null
+  })
  }
  function change(){
   clear()
@@ -70,20 +78,21 @@ function mount(adapter){
     timeout=setTimeout(()=>reject(Error('QUOTE_TIMEOUT')),10000)
    })])
    if(!current()||generation!==id)return
+   if(Date.now()-started>=210000){clear();message('Reference only. Review timed out. No order was sent.');return}
    if(next.until<=Date.now()+500)throw Error('Expired')
    el('terms').textContent=next.summary;offer=next;attempt=0
    message(past&&past!==next.summary?'Terms changed. Review again before confirming.':'Review current terms.')
    el('accept').textContent=next.action
    el('accept').disabled=false
-   timer=setTimeout(()=>review(true),Math.max(1,next.until-Date.now()))
+   timer=setTimeout(()=>review(true),Math.max(1,Math.min(next.until,started+210000)-Date.now()-250))
   }catch(error){
    if(id!==generation||!current())return
    const e=failure(error)
    notBefore=Math.max(notBefore,Date.now()+e.retryAfterMs)
-   if(e.transient&&++attempt<=3){
+   if(e.transient&&++attempt<=3&&Date.now()-started<210000){
     const delay=Math.max(Number(e.retryAfterMs||0),500*2**attempt+Math.floor(Math.random()*300))
-    if(Number.isFinite(delay)&&delay<30000){
-     message('Reference only. Retrying the read in '+Math.ceil(delay/1000)+' s.')
+    if(Number.isFinite(delay)&&Date.now()+delay<started+210000){
+     message('Reference only. Waiting for the next permitted read.')
      timer=setTimeout(()=>review(true),delay)
      return
     }
@@ -104,10 +113,18 @@ function mount(adapter){
   try{
    const result=await adapter.confirm(ticket.id,()=>id===generation&&current())
    if(id===generation&&current()){
-    el('terms').textContent='';message(result)
+    message(result+' Previous terms shown for reference.')
     void refresh()
    }
-  }catch{if(id===generation)message('Check Activity and the wallet before continuing. No automatic resend.')}
+  }catch(error){
+   if(id!==generation||!current())return
+   if(['Expired review','Expired evidence','Review changed','Review again'].includes(error?.message)){
+    message('Reference only. The review expired. Updating terms without signing.')
+    timer=setTimeout(()=>review(true),1)
+   }else if(error?.code===4001||error?.code==='ACTION_REJECTED')message('Wallet declined. No order sent.')
+   else if(error?.message==='DELIVERY_UNCERTAIN')message('Delivery uncertain. Verify the original order in Activity. No automatic resend.')
+   else message('Reference only. Check the wallet, amount and current terms before reviewing again.')
+  }
   finally{busy=false;buttons.forEach(b=>b.disabled=false)}
  }
  el('cancel').onclick=reset
@@ -123,6 +140,8 @@ function mount(adapter){
  })
  function attach(){
   reset();status.remove()
+  for(const item of ['position','hedge','history','amount','cash']){const node=el(item);if(node.tagName==='INPUT')node.value='';else node.textContent=''}
+  el('full').onclick=null
   if(!current())return
   const tab=$('#deskNav button[aria-pressed="true"]')?.id
   const anchor={readTab:'#liquidityManager',homeTab:'#deskSwapPreview',tradeTab:'#swapPreview',eventsTab:'#manualHistory'}[tab]

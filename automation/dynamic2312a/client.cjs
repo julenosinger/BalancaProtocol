@@ -101,12 +101,39 @@ function route(config,provider,abi) {
    ['uint256','bytes32','address','address','address','uint256','uint256','bytes32'],
    [chain,market,pool,owner,request.to,nonce,request.value,E.keccak256(request.data)]))
  }
+ // A one-way commitment is enough to verify the emitted amounts after reload.
+ // Never store the frame, calldata, signed intent, signature or raw balance.
+ function resultKey(t){
+  const values=t.kind==='swap'?[t.digest,t.s.nonce,t.message.buy,t.q.input,t.q.output,t.message.executorFee,t.q.poolFee]:
+   [t.n,t.a,t.b]
+  return E.keccak256(E.toUtf8Bytes(JSON.stringify([key,t.kind,...values.map(String)])))
+ }
+ function event(kind,r){
+  const names={swap:'Settled',join:'Joined',exit:'Exited'}
+  const rows=r.logs.filter(l=>same(l.address,pool)).map(l=>m.interface.parseLog(l))
+   .filter(l=>l?.name===names[kind])
+  assert(rows.length===1,'Event count')
+  return rows[0].args
+ }
+ function restore(record,r,tx){
+  if(record.kind==='approval')return {approvals:[tx]}
+  assert(['join','exit','swap'].includes(record.kind)&&same(tx.to,pool)&&
+   E.isHexString(record.result,32)&&/^[0-9]+$/.test(record.rev),'Original evidence required')
+  const t=event(record.kind,r)
+  const recovered={kind:record.kind,tx,s:{rev:BigInt(record.rev),nonce:t.nonce}}
+  if(record.kind==='swap')Object.assign(recovered,{digest:t.intent,message:{buy:t.buy,executorFee:t.executorFee},
+    q:{input:t.input,output:t.output,poolFee:t.poolFee}})
+  else Object.assign(recovered,{n:t.shares,a:t.amountBase,b:t.amountUSD})
+  assert(resultKey(recovered)===record.result,'Wrong settlement')
+  return recovered
+ }
  async function bind(ticket,approval){
   const tx=approval||ticket.tx
-  if(!tx)return {digest:ticket.digest,kind:'swap'}
+  const proof=approval?{}:{result:resultKey(ticket),rev:String(ticket.s.rev)}
+  if(!tx)return {...proof,digest:ticket.digest,kind:'swap'}
   const [confirmed,pending]=await Promise.all(['latest','pending'].map(tag=>provider.getTransactionCount(owner,tag)))
   assert(confirmed===pending,'Reconcile wallet nonce first')
-  return {digest:callIdentity(tx,pending),kind:approval?'approval':ticket.kind,nonce:pending}
+  return {...proof,digest:callIdentity(tx,pending),kind:approval?'approval':ticket.kind,nonce:pending}
  }
  async function inspect(ticket,record,hash,source){
   const [r,tx,final,network]=await Promise.all([provider.getTransactionReceipt(hash),provider.getTransaction(hash),
@@ -115,6 +142,7 @@ function route(config,provider,abi) {
    tx.chainId===BigInt(chain)&&tx.blockHash===r.blockHash&&final?.number>=r.blockNumber,'Not final')
   const canonical=await provider.getBlock(r.blockNumber)
   assert(canonical?.hash===r.blockHash&&same(tx.to,r.to)&&same(tx.from,r.from)&&tx.value===0n,'Noncanonical')
+  if(!ticket)ticket=restore(record,r,tx)
   if(record.kind==='swap'){
    assert(record.digest===ticket.digest&&same(tx.from,cfg.executor)&&tx.data.startsWith(m.interface.getFunction('settle').selector),'Executor')
    return receipt(ticket,r,source)
@@ -135,11 +163,7 @@ function route(config,provider,abi) {
  }
  function receipt(ticket,r,source){
   assert(r.status===1&&same(r.to,pool),'Unconfirmed')
-  const names={swap:'Settled',join:'Joined',exit:'Exited'}
-  const rows=r.logs.filter(l=>same(l.address,pool)).map(l=>m.interface.parseLog(l))
-   .filter(l=>l?.name===names[ticket.kind])
-  assert(rows.length===1,'Event count')
-  const t=rows[0].args
+  const t=event(ticket.kind,r)
   assert(same(t.owner,owner)&&t.revision>ticket.s.rev&&
    (ticket.kind==='exit'||t.revision===ticket.s.rev+1n),'Beneficiary or revision')
   if(ticket.kind==='swap') assert(t.intent===ticket.digest&&t.nonce===ticket.s.nonce&&t.buy===ticket.message.buy&&
@@ -151,18 +175,18 @@ function route(config,provider,abi) {
  return {snapshot,review,recheck,receipt,bind,inspect,key}
 }
 // Acquire an exclusive browser lock before entering. Never persist signed packets.
-async function deliver({store,key,digest,send,kind,nonce}) {
+async function deliver({store,key,digest,send,kind,nonce,result,rev}) {
  assert(!store.getItem(key),'Reconcile pending delivery')
- store.setItem(key,JSON.stringify({digest,kind,nonce,status:'DELIVERY_UNCERTAIN'}))
+ store.setItem(key,JSON.stringify({digest,kind,nonce,result,rev,status:'DELIVERY_UNCERTAIN'}))
  const hash=await send()
  assert(E.isHexString(hash,32),'DELIVERY_UNCERTAIN')
- store.setItem(key,JSON.stringify({digest,kind,nonce,hash,status:'PENDING'}))
+ store.setItem(key,JSON.stringify({digest,kind,nonce,result,rev,hash,status:'PENDING'}))
  return hash
 }
 function reconcile(store,key,a,b) {
  assert(a.source&&b.source&&a.source!==b.source,'Distinct providers required')
  const previous=JSON.parse(store.getItem(key)||'null')
- assert(previous&&a.hash===b.hash&&E.isHexString(a.hash,32)&&a.block===b.block&&a.block&&a.gas===b.gas&&
+ assert(previous&&(!previous.kind||previous.kind===a.kind)&&a.hash===b.hash&&E.isHexString(a.hash,32)&&a.block===b.block&&a.block&&a.gas===b.gas&&
   a.revision===b.revision&&a.cost===b.cost&&a.kind===b.kind&&(!previous.hash||a.hash===previous.hash)&&
   a.digest===previous.digest&&a.digest===b.digest,'Independent confirmation missing')
  store.removeItem(key)

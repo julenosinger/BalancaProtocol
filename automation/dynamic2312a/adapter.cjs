@@ -2,12 +2,14 @@
 const E=require('../../vault/node_modules/ethers')
 const {deliver,identity}=require('./client.cjs')
 const w=n=>E.formatUnits(n,18),u=n=>E.formatUnits(n,6)
-function adapter({config,client,info,plan,estimate,authorize,session,store,exclusive,history,label}){
+function adapter({config,client,info,plan,estimate,authorize,session,store,exclusive,history,label,clock=Date.now}){
  const key=identity(config)
+ if(config.mode==='SIGNED')label+=' · Independent signed observations'
  if(key!==client.key)throw Error('Different deployment')
  let pending,seq=0
  const verify=async()=>{
-  if(await session()!==key||store.getItem(key))throw Error('Reconcile or reconnect')
+  if(await session()!==key)throw Error('Session changed')
+  if(store.getItem(key))throw Error('DELIVERY_UNCERTAIN')
  }
  return {
   chain:config.chain,label:label+' · '+config.chain+' · '+config.pool,
@@ -65,7 +67,8 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
    return exclusive(key,async()=>{
     const guard=async()=>{
      await verify()
-     if(!live()||Date.now()>=until)throw Error('Expired review')
+     if(!live()||seq!==id)throw Error('Cancelled')
+     if(clock()>=until)throw Error('Expired review')
     }
     await guard()
     const approval=t.approvals[0]
@@ -76,7 +79,10 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
     await guard()
     // Signing a swap only prepares its one-shot transport. Never retry a write.
     const binding=await client.bind(t,approval)
+    await guard()
+    // authorize may request consent. A transport must only write inside send.
     const send=await authorize(t,p,approval,binding)
+    if(typeof send!=='function')throw Error('Delivery adapter unavailable')
     await guard()
     if(!approval)await client.recheck(t,p)
     else {
@@ -87,7 +93,7 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
     const final=await client.bind(t,approval)
     if(final.digest!==binding.digest)throw Error('Transaction changed')
     await guard()
-    await deliver({key,store,...binding,send})
+    try{await deliver({key,store,...binding,send})}catch{throw Error('DELIVERY_UNCERTAIN')}
     return 'Submitted. Reconcile in Activity before another operation.'
    })
   }

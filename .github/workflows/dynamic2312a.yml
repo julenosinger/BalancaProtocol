@@ -92,3 +92,49 @@ jobs:
           name: PROMMX-2.3.12A-MAINNET-PROPAMM-OPERATIONAL-COMPLETION-EVIDENCES
           path: ${{ runner.temp }}/evidence
           if-no-files-found: error
+
+  fee-check:
+    if: contains(github.event.head_commit.message, '[fee-check]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Isolate the unchanged historical test and retain only assertion locations and counts
+        env:
+          PROMMX_PREVIEW: '1'
+          CHROME: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund >/dev/null
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund >/dev/null
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/derive" 2>&1
+          rc=0
+          test "$(git hash-object automation/test/fee-proof.browser.cjs)" = "741c25a21d4ef1ad969486d7825564efa78b75eb"
+          cat > "$RUNNER_TEMP/loc.cjs" <<'JS'
+          const original=Error.prepareStackTrace
+          Error.prepareStackTrace=(e,sites)=>{
+            if(e.code==='ERR_ASSERTION'){
+              const f=sites.find(s=>s.getFileName()?.endsWith('/automation/test/fee-proof.browser.cjs'))
+              if(f)console.error('ASSERT_LOC',f.getLineNumber())
+            }
+            return typeof original==='function'?original(e,sites):[e.toString(),...sites.map(s=>'    at '+s)].join('\n')
+          }
+          JS
+          timeout 200 node -r "$RUNNER_TEMP/loc.cjs" automation/test/fee-proof.browser.cjs --published > "$RUNNER_TEMP/diagnose" 2>&1 || rc=$?
+          python3 - <<'PY'
+          import os,re,json,collections,pathlib
+          data=(pathlib.Path(os.environ['RUNNER_TEMP'])/'diagnose').read_text()
+          print('FEE_DIAGNOSTIC',re.findall(r'ASSERT_LOC (\d+)',data),re.findall(r'fee-proof\.browser\.cjs:(\d+):\d+',data),re.findall('AssertionError|TimeoutError|RPC unavailable|ECONNRESET',data))
+          for line in data.splitlines():
+              m=re.fullmatch(r'explorer evidence (Rabby|MetaMask) ([01]) (\[.*\])',line)
+              if m:
+                  rows=json.loads(m[3])
+                  print('FEE_CHECK',m[1],m[2],dict(collections.Counter(int(x['http']) for x in rows)),sum(x['feeMatches'] is True for x in rows))
+          PY
+          exit "$rc"

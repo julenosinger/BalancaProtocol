@@ -68,6 +68,8 @@ async function check(){
       await panel.locator('[data-accept]').click()
       await page.waitForFunction(()=>document.querySelector('#dynamic2312a [data-state]')?.textContent.startsWith('Submitted'))
       await page.waitForFunction(()=>!document.querySelector('#dynamic2312a [data-kind="buy"]').disabled)
+      a.ok((await panel.locator('[data-terms]').textContent()).length>0)
+      a.ok(await panel.locator('[data-accept]').isDisabled())
       a.equal(activity.length,before+1)
       // Only the local test process can release the fixture after its own mined receipt.
       a.equal(journal.size,1)

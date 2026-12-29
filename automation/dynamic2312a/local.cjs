@@ -17,7 +17,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
  const deployable=signed?artifact('SignedMainnetPropAMM','SignedMainnetPropAMM'):native?artifact('MainnetPropAMM','MainnetPropAMM'):artifact('DynamicMarket','DynamicMarket')
  const port=chain===99801?18545:18546
  const startup=signed&&!exercise
- const proc=spawn('anvil',[...(startup?['--block-base-fee-per-gas','100000000','--gas-price','100000000']:[]),'--host','127.0.0.1','--port',String(port),'--chain-id',String(chain),'--silent'],{stdio:'ignore'})
+ const proc=spawn('anvil',[...(startup?['--disable-min-priority-fee','--block-base-fee-per-gas','100000000','--gas-price','100000000']:[]),'--host','127.0.0.1','--port',String(port),'--chain-id',String(chain),'--silent'],{stdio:'ignore'})
  const p=new E.JsonRpcProvider('http://127.0.0.1:'+port,chain,{staticNetwork:true,cacheTimeout:-1,pollingInterval:40})
  let died=false
  proc.on('exit',()=>{died=true})
@@ -72,6 +72,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
   if(startup)Object.assign(config,{firstNonce:BigInt(await p.getTransactionCount(exec.address)),startupPolicy:state.startupPolicy})
   async function price(buy){
    const h=await Startup.observeFees(providers)
+   console.log('LOCAL_ANVIL_PROPOSED_GAS_PRICE',String(h.maxFee))
    Object.assign(state,{at:Date.now(),nonce:BigInt(await p.getTransactionCount(exec.address)),
     pendingNonce:BigInt(await p.getTransactionCount(exec.address,'pending')),native:await p.getBalance(exec.address),
     whype:await x.balanceOf(exec.address),usdc:await y.balanceOf(exec.address)})
@@ -228,6 +229,9 @@ async function run(chain,dir,exercise,native=false,signed=false){
    const checked=await client.inspect(ticket,binding,hash,'local')
    a.equal(checked.digest,binding.digest)
    a.equal(checked.hash,hash)
+   const recovered=await client.inspect(null,JSON.parse(JSON.stringify(binding)),hash,'local')
+   a.equal(recovered.digest,checked.digest)
+   if(binding.kind!=='approval') await a.rejects(client.inspect(null,{...binding,result:word(42)},hash,'local'))
   }
   const [firstCall,other]=confirmedCalls
   await a.rejects(client.inspect(firstCall.ticket,firstCall.binding,other.hash,'local'))

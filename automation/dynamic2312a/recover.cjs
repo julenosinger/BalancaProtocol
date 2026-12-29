@@ -3,7 +3,9 @@ const transient=new Set(['RPC_THROTTLED','QUOTE_THROTTLED','QUOTE_BUSY','QUOTE_S
  'CANDLE_ROLLOVER','INCOMPLETE_CANDLES','CANDLES_UNAVAILABLE','TRANSPORT','NETWORK_ERROR','TIMEOUT','HTTP_429','HTTP_503'])
 function failure(error,now=Date.now()){
  const status=Number(error?.status??error?.response?.status)
- const code=String(error?.reasonCode||error?.code||error?.message||'')
+ const explicit=error?.reasonCode??error?.errorCode
+ const code=String(explicit||error?.code||error?.message||'')
+ const detail=String(error?.reason||error?.shortMessage||error?.message||'')
  const header=error?.response?.headers?.get?.('Retry-After')??error?.retryAfter
  let delay=Number(error?.retryAfterMs??error?.retryMs??0)
  if(header!=null){
@@ -16,10 +18,14 @@ function failure(error,now=Date.now()){
  let reason=code
  if(['NO_MARKET','QUOTE_NO_MARKET'].includes(code)&&error?.temporaryCandles===true)reason='CANDLES_UNAVAILABLE'
  if(['Expired evidence','Review changed','Expired'].includes(code))reason='QUOTE_STALE'
+ if(code==='CALL_EXCEPTION'&&['stale','changed','book spent','policy age','snapshot moved'].includes(error?.reason))reason='QUOTE_STALE'
+ if(['Expired review','Expired evidence','Review again'].includes(detail))reason='QUOTE_STALE'
  const terminal=['GAS_REVIEW','DELIVERY_UNCERTAIN','NO_MARKET','QUOTE_NO_MARKET','CALL_EXCEPTION',
   'BAD_CANDLES','CONFLICTING_CANDLES','V5_BOOK_LIMIT','INSOLVENT','UNSUPPORTED_METHOD','WRONG_NETWORK',
-  'CAPACITY','ACTION_REJECTED','CANCELLED'].includes(reason)||/missing revert data/i.test(reason)
- if(!terminal&&!transient.has(reason)&&[429,503].includes(status))reason='HTTP_'+status
+  'CAPACITY','ACTION_REJECTED','CANCELLED','4001'].includes(reason)||/missing revert data/i.test(reason+' '+detail)||
+  (explicit&&!transient.has(reason))||['DELIVERY_UNCERTAIN','ACTION_REJECTED','GAS_REVIEW',4001].includes(error?.code)||
+  (error?.code==='CALL_EXCEPTION'&&reason!=='QUOTE_STALE')
+ if(!terminal&&!transient.has(reason)&&[429,503].includes(status)&&(!code||/^(SERVER_ERROR|BAD_RESPONSE|HTTP_?(429|503)|429|503)$/.test(code)))reason='HTTP_'+status
  const messages={
   GAS_REVIEW:'Gas terms changed. A new review is required.',
   DELIVERY_UNCERTAIN:'Check the original order in Activity. Do not resend.',

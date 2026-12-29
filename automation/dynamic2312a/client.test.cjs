@@ -223,3 +223,56 @@ test('receipt transition is per direction, contiguous, includes conversion and r
  last.market=market;last.hash=s.receipts[1].hash
  a.throws(()=>cold.propose(coldCfg,s,false,h,2001))
 })
+
+const {adapter}=require('./adapter.cjs')
+test('409 is a response class and never overrides a financial refusal',()=>{
+ for(const code of ['DELIVERY_UNCERTAIN','ACTION_REJECTED','GAS_REVIEW','NO_MARKET','UNVERIFIED_HEDGE','CALL_EXCEPTION'])
+  for(const status of [409,429,503])a.equal(failure({code,status}).transient,false)
+ a.equal(failure({status:409,code:'RPC_THROTTLED'}).transient,true)
+ a.equal(failure({status:409,code:'CALL_EXCEPTION',reason:'stale'}).transient,true)
+ a.equal(failure({status:503,code:'SERVER_ERROR',message:'missing revert data'}).transient,false)
+})
+function wallet(change){
+ const journal=new Map()
+ const storage={getItem:k=>journal.get(k),setItem:(k,v)=>journal.set(k,v)}
+ let now=1000000,account=key,calls=0,nonce=1,open=true
+ const amount=ethers.parseEther('0.001')
+ const t={s:{key},kind:'exit',n:amount,a:amount,b:100000n,approvals:[],deadline:1015n}
+ const client={key,review:async()=>t,recheck:async()=>t,bind:async()=>({kind:'exit',nonce,digest:nonce===1?digest:hash})}
+ const api=adapter({config:cfg,client,session:async()=>account,clock:()=>now,store:storage,estimate:async()=>'local',
+  plan:async(kind,side,shares)=>({kind,shares}),exclusive:async(k,f)=>f(),authorize:async()=>{
+   now+=change.delay||0
+   if(change.account)account='other'
+   if(change.nonce)nonce++
+   if(change.cancel)open=false
+   if(change.decline)throw Object.assign(Error('rejected'),{code:4001})
+   return async()=>{calls++;if(change.lost)throw Error('timeout');return hash}
+  }})
+ return {api,journal,count:()=>calls,live:()=>open}
+}
+for(const seconds of [5,12,16,35,60,120,180])test('wallet handoff after '+seconds+'s rechecks the actual reviewed terms',async()=>{
+ const w=wallet({delay:seconds*1000})
+ const review=await w.api.review('exit','0.001')
+ const submit=()=>w.api.confirm(review.id,w.live)
+ if(seconds<15)await submit()
+ else await a.rejects(submit(),/Expired/)
+ await a.rejects(submit())
+ a.equal(w.count(),seconds<15?1:0)
+ a.equal(w.journal.size,w.count())
+})
+test('session, nonce, cancellation and explicit pre-delivery refusal never write',async()=>{
+ for(const change of [{account:true},{nonce:true},{cancel:true},{decline:true}]){
+  const w=wallet(change)
+  const review=await w.api.review('exit','0.001')
+  await a.rejects(w.api.confirm(review.id,w.live))
+  a.equal(w.count()+w.journal.size,0)
+ }
+})
+test('ambiguous handoff remains locked even with a fresh review',async()=>{
+ const w=wallet({lost:true})
+ const review=await w.api.review('exit','0.001')
+ await a.rejects(w.api.confirm(review.id,w.live),/DELIVERY_UNCERTAIN/)
+ await a.rejects(w.api.review('exit','0.001'),/DELIVERY_UNCERTAIN/)
+ a.equal(w.count(),1)
+ a.equal(w.journal.size,1)
+})
