@@ -41,7 +41,6 @@ async function run(attach,buy){
    balances:async()=>({gas:ledger.native,amounts:[[ledger.whype],[ledger.usdc]],nonce:ledger.nonce,pending:ledger.nonce})}})
  const q=await views.offer(offer)
  a.equal(q.policy,'2312A');a.equal(q.until,offer.until)
- const i={owner,trader,receiver:owner,market:c.amm,tokenIn:c.tokens[0],tokenOut:c.tokens[1],buy:false,size:String(1000000000000000n-BigInt(q.executorFees[0])),maxIn:'1000000000000000',minOut:'1',maxPoolFee:'1',
  const fee=q.executorFees[+buy]
  a.equal(q.renewal,1)
  const size=buy?'600000000000000':String(1000000000000000n-BigInt(fee))
