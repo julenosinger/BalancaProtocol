@@ -55,7 +55,7 @@ async function run(chain,dir,exercise){
   await record('local creation',m.deploymentTransaction())
   for(const asset of [x,y]) await (await asset.mint(user.address,10n**23n)).wait()
   let sequence=0
-  async function proof(action,s){
+  function buildFrame(action,s){
    const first=++sequence*2
    const f={revision:s.rev,action,observed:s.now,validUntil:s.now+15n,height:41,anchor:word(41),
     sourceChain:testnet?998:999,asset:testnet?135:159,first,second:first+1,infoBlock:word(first),readBlock:word(first+1),
@@ -67,6 +67,10 @@ async function run(chain,dir,exercise){
    const rows=Array.from({length:6},(_,i)=>({s:'HYPE',i:'1m',t:end-360000+60000*i,T:end-300001+60000*i,c:i===0?'66.99':'67'}))
    Object.assign(f,observe({now,observed:now,pages:[rows.slice(0,3),rows.slice(3)],bids:[[67000000n,10n**18n]],
     asks:[[67000000n,10n**18n]],oracle:67000000n,sourceChain:f.sourceChain,asset:f.asset,readBlock:f.readBlock}))
+   return f
+  }
+  async function proof(action,s){
+   const f=buildFrame(action,s)
    const enc=E.AbiCoder.defaultAbiCoder().encode([m.interface.getFunction('firm').inputs[1]],[f])
    const sig=[]
    let prev=E.ZeroHash
@@ -79,10 +83,12 @@ async function run(chain,dir,exercise){
   async function plan(kind,buy,size,cash){
    let s=await client.snapshot()
    if(kind!=='exit'&&s.now%60n>=55n){
-    // Wait for a fresh closed interval before making a new, short-lived test offer.
-    await wait(Math.max(0,Number((s.now/60n+1n)*60000n)-Date.now()+100))
+    // Advance only the disposable Anvil chain to a new closed minute. The previous frame must expire.
+    const old=buildFrame(E.ZeroHash,s)
+    await p.send('evm_setNextBlockTimestamp',[Number((s.now/60n+1n)*60n)])
     await p.send('evm_mine',[])
     s=await client.snapshot()
+    a.ok(s.now>old.validUntil)
    }
    if(kind==='exit')return {kind,shares:size,deadline:s.now+90n}
    if(kind==='join')return {kind,a:size,b:cash,...await proof(await m.JOIN(),s)}
@@ -128,7 +134,7 @@ async function run(chain,dir,exercise){
    a.equal(ticket.approvals.length,0)
    await execute(swap,ticket)
   }
-  if(exercise) await exercise({client,plan,execute,config,m})
+  if(exercise) await exercise({client,plan,execute,config,m,buildFrame})
   for(const part of [2n,1n]){
    const exit=await plan('exit',false,(await client.snapshot()).shares/part)
    await execute(exit,await client.review(exit))

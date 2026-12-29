@@ -13,12 +13,12 @@ async function check(){
  try{
   for(const chain of [99801,99901]){
    const net=chain===99801?'testnet':'mainnet'
-   await run(chain,dir,async({client,plan,execute,config,m})=>{
+   await run(chain,dir,async({client,plan,execute,config,m,buildFrame})=>{
     const journal=new Map(),activity=[]
     const store={getItem:k=>journal.get(k),setItem:(k,v)=>journal.set(k,v)}
     const info=async s=>{
-     const {f}=await plan('swap',true,10n**15n)
-     const q=buy=>m.indicative(f,buy,0)
+     const f=buildFrame('0x'+'00'.repeat(32),s)
+     const q=buy=>m.indicative(f,buy,0,s.at)
      return {oracle:f.oracle,buy:(await q(true)).capacity,sell:(await q(false)).capacity,residual:s.x,hedge:'Local fixture only'}
     }
     const api=adapter({config,client,plan,info,label:'LOCAL EVM TEST',store,estimate:async(t,p)=>{

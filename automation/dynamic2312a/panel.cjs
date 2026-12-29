@@ -40,7 +40,7 @@ function mount(adapter){
    el('hedge').textContent=v.hedge
    el('history').textContent=v.activity
    el('full').onclick=()=>{el('amount').value=v.shares;change()}
-  }).catch(()=>{if(id===generation)message('Balances unavailable. Check the selected account.')})
+  }).catch(()=>{if(id===generation)el('position').textContent='Balances unavailable. Check the selected account.'})
  }
  function change(){
   clear()
@@ -91,7 +91,7 @@ function mount(adapter){
    const result=await adapter.confirm(ticket.id,()=>id===generation&&current())
    if(id===generation&&current()){
     el('terms').textContent='';message(result)
-    await refresh()
+    void refresh()
    }
   }catch{if(id===generation)message('Check Activity and the wallet before continuing. No automatic resend.')}
   finally{busy=false;buttons.forEach(b=>b.disabled=false)}

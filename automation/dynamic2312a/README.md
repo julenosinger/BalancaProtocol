@@ -38,6 +38,7 @@ O pacote inclui logs locais, medições de gas em Anvil, capturas locais, fontes
 - A primeira compilação da nova suíte exigiu MCOPY. A verificação passou a usar ECDSA e ERC-1271 diretamente, conservando Paris. Execução 52550908477.
 - O primeiro ensaio de escala descontava poeira antes de calcular impacto e uma fixture não divergia da leitura de referência. Os dois testes falharam. O arredondamento foi separado da escala e a fixture agora diverge. Execução 52551262116.
 - Na primeira série do Chromium a venda foi minerada em Anvil, depois a revisão de compra excedeu o tempo. A interface agora mantém ações indisponíveis enquanto a atualização de saldos termina. Execuções 52552488329 e 52552840593. O sucesso seguinte não elimina a ocorrência.
+- Na execução 52553712170, a operação local 17 terminou e, na revisão seguinte, o teste recebeu a confirmação da compra. O controle continuou desabilitado além do prazo na atualização posterior. A consulta de exibição criava um plano de swap que podia aguardar a virada de minuto. A exibição agora usa uma observação sem criar ordem. A atualização de tela não mantém a ação financeira em espera. O ensaio de fronteira avança somente o relógio da EVM descartável e exige que o frame anterior tenha vencido.
 - O navegador histórico teve anteriormente 8/9 e posteriormente 9/9 no mesmo código. A falha original de margin-registered239 não fornece linha suficiente para atribuição conclusiva. O ensaio de disponibilidade pública continua separado do teste local.
 
 ## Implantação e recuperação
