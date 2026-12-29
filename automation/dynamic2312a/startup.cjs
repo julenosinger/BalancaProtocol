@@ -2,7 +2,7 @@
 // Isolated, proposed startup accounting. Returns a review, never a grant.
 // Pricing has no access to a signer, queue mutator or RPC send operation.
 const E=require('../../vault/node_modules/ethers')
-const {cap,settleCaps,unwrap,recycle,batch,net,check}=require('../live2311/cost-policy.cjs')
+const {cap,settleCaps,unwrap,recycle,batch,net,check,auxCaps,floor}=require('../live2311/cost-policy.cjs')
 const {executorFeeCaps}=require('../live239/release.json')
 const Gas=require('../../vault/gas2311.cjs')
 const {policyHash,compatibleFee}=require('./mainnet.cjs')
@@ -22,7 +22,9 @@ function inspect(cfg,state,buy,now){
  check(state.reconciled===true&&state.exclusive===true&&state.pending===false&&nowOk(state.at,now)&&
    state.approval===0n&&state.output===0n&&integer(state.native)&&state.native>=cap+recycle+unwrap&&
    integer(state.usdc)&&integer(state.whype)&&integer(state.nonce)&&state.nonce===state.pendingNonce,'Reserve')
- const seen=new Set()
+ const seen=new Set(),blocks=new Map()
+ const totals=[false,true].map(buy=>({buy,count:0,cost:0n,fees:0n,peak:0n}))
+ let whype=0n,usdc=0n,approved=0n,output=0n,batchCost=0n
  let nonce=cfg.firstNonce,unwrapped=false,count=0,block=0
  check(integer(nonce),'Initial nonce')
  for(const r of state.receipts){
@@ -30,19 +32,52 @@ function inspect(cfg,state,buy,now){
    r.nonce===nonce++&&r.confirmed===true&&r.reconciled===true&&word(r.hash)&&word(r.blockHash)&&
    !seen.has(r.hash.toLowerCase())&&Number.isSafeInteger(r.block)&&r.block>0&&r.block>=block&&
    integer(r.gas)&&r.gas>0n&&integer(r.cost)&&r.cost>0n&&r.cost%r.gas===0n,'Receipt')
+  const blockId=r.blockHash.toLowerCase()
+  check(!blocks.has(r.block)||blocks.get(r.block)===blockId,'Inconsistent block')
+  blocks.set(r.block,blockId)
   seen.add(r.hash.toLowerCase());block=r.block
+  const caps=['unwrap','approve'].includes(r.kind)?auxCaps:settleCaps
+  check(r.gas<=caps.capUnits&&r.cost<=r.gas*caps.capPrice,'Expense cap')
   if(r.kind==='settle'){
+   check(!approved&&!output,'Incomplete conversion')
+   if(r.buy)usdc+=r.fee
+   else whype+=r.fee
    check(r.policyHash===policyHash&&typeof r.buy==='boolean'&&integer(r.fee)&&r.fee>0n&&
     r.fee<=BigInt(executorFeeCaps[+r.buy])&&r.gas<=r.limit&&r.limit<=settleCaps.capUnits&&
     r.cost<=r.gas*settleCaps.capPrice,'Settlement')
+   const total=totals[+r.buy]
+   total.count++;total.cost+=r.cost;total.fees+=r.fee
+   if(r.gas>total.peak)total.peak=r.gas
    if(r.buy===buy)count++
   }else if(r.kind==='unwrap'){
-   check(r.cost<=unwrap&&r.converted>r.cost,'Conversion')
-   unwrapped=true
-  }else check(['approve','batch'].includes(r.kind),'Expense')
+   check(!approved&&integer(r.converted)&&r.converted<=whype&&r.converted>=output&&r.converted>r.cost,'Conversion')
+   whype-=r.converted
+   if(output){
+    check(batchCost+r.cost<=recycle&&output>=totals[1].cost+batchCost+r.cost,'Conversion deficit')
+    totals[1].cost=0n;totals[1].fees=0n;batchCost=0n;output=0n
+   }else{
+    totals[0].cost+=r.cost
+    unwrapped=true
+   }
+  }else if(r.kind==='approve'){
+   check(!output&&!approved&&usdc>=batch&&integer(r.amount)&&r.amount>0n&&r.amount<=batch,'Conversion approval')
+   approved=r.amount;batchCost=r.cost
+  }else{
+   check(r.kind==='batch'&&integer(r.spent)&&r.spent>0n&&r.spent<=approved&&r.fee===0n&&
+    r.buy===true&&integer(r.received)&&r.received>=floor,'Conversion batch')
+   usdc-=r.spent;whype+=r.received;output=r.received;approved=0n;batchCost+=r.cost
+   check(batchCost+unwrap<=recycle,'Conversion cost')
+  }
  }
  check(nonce===state.nonce,'Incomplete ledger')
  if(!seen.size)check(state.usdc===0n&&state.whype===0n&&state.slots.every(x=>x.count===0&&x.fees===0n&&x.cost===0n),'No prior credit')
+ check(state.slots.length===2&&totals.every((t,i)=>{
+  const row=state.slots[i]
+  return row.buy===t.buy&&row.count===t.count&&integer(row.fees)&&integer(row.cost)&&
+   (row.peak===undefined||row.peak===t.peak)&&
+   row.cost===t.cost&&row.fees===t.fees
+ }),'Settlement totals')
+ check(!approved&&!output&&state.usdc===usdc&&state.whype===whype,'Fee balance')
  const d=state.slots[+buy]
  check(d.buy===buy&&integer(d.fees)&&integer(d.cost)&&d.count===count&&
   (count!==0||d.cost===0n&&d.fees===0n)&&
@@ -56,7 +91,7 @@ function propose(cfg,state,buy,head,now){
  const {d,count,standard}=inspect(cfg,state,buy,now)
  check(head.chain===99901&&word(head.hash)&&integer(head.block)&&head.block>0n&&nowOk(head.at,now)&&
   head.sources.length===2&&head.sources.every(x=>typeof x==='string'&&x.trim()===x&&x.length)&&
-  head.sources[0]!==head.sources[1]&&integer(head.maxFee)&&head.maxFee>0n&&head.maxFee<=settleCaps.capPrice,'Gas observation')
+  head.sources[0].toLowerCase()!==head.sources[1].toLowerCase()&&integer(head.maxFee)&&head.maxFee>0n&&head.maxFee<=settleCaps.capPrice,'Gas observation')
  if(standard)return {mode:'Price2312A',samples:count,submissionEnabled:false}
  const ceiling=settleCaps.capUnits*head.maxFee
  const fee=cover(buy,ceiling)
@@ -70,11 +105,16 @@ function propose(cfg,state,buy,head,now){
 // Observe the contemporary fee market before asking for consent. The gas
 // required by settle() is unknown until its exact signature exists.
 async function observeFees(providers,clock=Date.now){
- check(providers.length===2&&providers[0].rpc!==providers[1].rpc&&providers[0].origin!==providers[1].origin,'Gas sources')
+ check(providers.length===2&&providers[0].rpc!==providers[1].rpc&&providers.every(p=>typeof p.origin==='string'&&p.origin.trim()===p.origin&&p.origin.length)&&
+  providers[0].origin.toLowerCase()!==providers[1].origin.toLowerCase(),'Gas sources')
  const at=clock()
  const rows=await Promise.all(providers.map(async({rpc})=>{
   const [chain,head,gas,h]=await Promise.all([rpc.send('eth_chainId',[]),rpc.send('eth_getBlockByNumber',['latest',false]),
    rpc.send('eth_gasPrice',[]),rpc.send('eth_feeHistory',['0x5','latest',[50]])])
+  const quantity=v=>typeof v==='string'&&/^0x(?:0|[1-9a-f][0-9a-f]*)$/i.test(v)
+  check([chain,head.number,head.baseFeePerGas,gas,h.oldestBlock].every(quantity)&&Array.isArray(h.reward)&&
+   h.reward.every(row=>Array.isArray(row)&&row.length===1&&quantity(row[0]))&&Array.isArray(h.baseFeePerGas)&&
+   h.baseFeePerGas.every(quantity),'Gas reward')
   const block=BigInt(head.number),end=BigInt(h.oldestBlock)+4n
   check(BigInt(chain)===99901n&&word(head.hash)&&BigInt(head.baseFeePerGas)>0n&&BigInt(gas)>0n&&
    end<=block+3n&&end+3n>=block&&h.reward.length===5&&h.baseFeePerGas.length===6,'Gas head')
@@ -138,7 +178,11 @@ async function verifyExact({cfg,state,offer,ticket,tx,abi,providers,clock=Date.n
 function standardRate(cfg,state,ticket,quote,g,now){
  const buy=ticket.message.buy
  check(inspect(cfg,state,buy,now).standard&&ticket.s.key===require('./client.cjs').identity(cfg),'History not ready')
- const rows=state.receipts
+ // The historical comparator expects numeric nonces when two receipts share a block.
+ const rows=state.receipts.map(r=>{
+  check(r.nonce<=BigInt(Number.MAX_SAFE_INTEGER),'Nonce range')
+  return {...r,nonce:Number(r.nonce)}
+ })
  compatibleFee(rows,quote,ticket,cfg,BigInt(Math.floor(now/1000)))
  const estimate=require('../live2312a/policy.cjs').rate(state,rows,buy,BigInt(g.price),BigInt(g.ceiling),g)
  check(estimate.fee===quote.fee&&BigInt(g.ceiling)<=quote.gasCeiling,'GAS_REVIEW')

@@ -205,6 +205,8 @@ test('receipt transition is per direction, contiguous, includes conversion and r
   if(kind==='settle'){
    const slot=s.slots[+buy]
    slot.count++;slot.fees+=r.fee;slot.cost+=r.cost
+   if(buy)s.usdc+=r.fee
+   else s.whype+=r.fee
   }
   return r
  }
@@ -215,7 +217,9 @@ test('receipt transition is per direction, contiguous, includes conversion and r
   }
   a.equal(cold.propose(coldCfg,s,side,h,2001).mode,side?'Price2312A':'STARTUP_MAXIMUM')
  }
- append(false,'unwrap').converted=money.unwrap
+ const unwrapRow=append(false,'unwrap')
+ unwrapRow.gas=30000n;unwrapRow.converted=money.unwrap
+ s.whype-=unwrapRow.converted;s.slots[0].cost+=unwrapRow.cost
  a.equal(cold.propose(coldCfg,s,false,h,2001).mode,'Price2312A')
  const last=s.receipts.at(-1)
  last.market=hash
@@ -288,4 +292,71 @@ test('cold-start fee history does not double count suggested tips or ignore high
  a.throws(()=>cold.propose(coldCfg,initial(),true,expensive,2001),/Gas observation/)
  p[1].rpc.send=async(name,args)=>name==='eth_getBlockByNumber'?{...await send(name,args),hash:digest}:send(name,args)
  await a.rejects(cold.observeFees(p,()=>2000),/reorg/)
+})
+
+test('finalized parent, age and next minute budget are checked without assuming a hedge',async()=>{
+ const top={number:'0x81',hash:digest,parentHash:hash,timestamp:'0x7a'}
+ const parent={number:'0x80',hash,timestamp:'0x79'}
+ const read=async(m,[tag])=>{
+  a.equal(m,'eth_getBlockByNumber')
+  if(tag==='finalized')return top
+  a.equal(tag,'0x80')
+  return parent
+ }
+ a.equal((await Signed.headerWindow(read,()=>124000)).remainingMs,12000)
+ a.equal((await Signed.headerWindow(read,()=>136000)).status,'OUTSIDE_WINDOW')
+ await a.rejects(Signed.headerWindow(read,()=>121000),/Header time/)
+ parent.timestamp='0x77'
+ a.equal((await Signed.headerWindow(read,()=>122000)).remainingMs,0)
+ parent.hash=digest
+ await a.rejects(Signed.headerWindow(read,()=>122000),/Parent mismatch/)
+ await a.rejects(Signed.headerWindow(async()=>null),/Finalized unavailable/)
+})
+
+test('cold accounts reject unearned credits, conflicting canonical blocks and malformed rewards',async()=>{
+ const s=initial(),p=readers()
+ const r={...coldCfg,policyHash,kind:'settle',nonce:9n,buy:true,confirmed:true,reconciled:true,
+  hash,block:11,blockHash:hash,cost:30000000n,gas:300000n,limit:345000n,fee:100n}
+ s.nonce=s.pendingNonce=10n
+ s.receipts.push(r)
+ s.slots[1]={buy:true,count:1,fees:100n,cost:r.cost}
+ a.throws(()=>cold.inspect(coldCfg,s,true,2000),/Fee balance/)
+ s.usdc=100n
+ a.equal(cold.inspect(coldCfg,s,true,2000).count,1)
+ s.slots[1].cost=0n
+ a.throws(()=>cold.inspect(coldCfg,s,true,2000),/Settlement totals/)
+ s.receipts.push({...r,hash:digest,blockHash:digest,nonce:10n})
+ a.throws(()=>cold.inspect(coldCfg,s,true,2000),/Inconsistent block/)
+ const send=p[1].rpc.send
+ p[1].rpc.send=async(m,args)=>m==='eth_feeHistory'?{...await send(m,args),reward:Array(5).fill([null])}:send(m,args)
+ await a.rejects(cold.observeFees(p),/Gas reward/)
+ p[0].origin='UNIT B'
+ await a.rejects(cold.observeFees(p),/Gas sources/)
+})
+
+test('a recycled USDC epoch cannot be reused as sale coverage or carried as an unpaid credit',()=>{
+ const s=initial()
+ const add=(kind,detail)=>{
+  const nonce=s.nonce++
+  s.pendingNonce=s.nonce
+  const row={...coldCfg,policyHash,kind,nonce,confirmed:true,reconciled:true,hash:ethers.zeroPadValue(ethers.toBeHex(nonce),32),
+   block:12,blockHash:digest,cost:30000000n,gas:30000n,...detail}
+  s.receipts.push(row)
+  return row
+ }
+ const fee=money.batch/4n
+ for(let n=0;n<4;n++)add('settle',{buy:true,fee,limit:34500n})
+ s.usdc=money.batch
+ s.slots[1]={buy:true,count:4,cost:120000000n,fees:money.batch}
+ a.equal(cold.inspect(coldCfg,s,true,2000).standard,true)
+ add('approve',{amount:money.batch})
+ a.throws(()=>cold.inspect(coldCfg,s,true,2000))
+ add('batch',{buy:true,fee:0n,spent:money.batch,received:money.floor})
+ a.throws(()=>cold.inspect(coldCfg,s,true,2000))
+ add('unwrap',{converted:money.floor})
+ s.usdc=0n
+ a.throws(()=>cold.inspect(coldCfg,s,true,2000),/Settlement totals/)
+ s.slots[1].fees=0n;s.slots[1].cost=0n
+ a.equal(cold.inspect(coldCfg,s,true,2000).standard,true)
+ a.equal(cold.inspect(coldCfg,s,false,2000).standard,false)
 })

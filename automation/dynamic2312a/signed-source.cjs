@@ -72,4 +72,19 @@ function verify(policy,contractAbi,f,sigs){
  }
  return digest
 }
-module.exports={frame,verify}
+// Public read-only feasibility check. A single RPC's finalized tag is a
+// necessary capability, never sufficient evidence of provider independence.
+async function headerWindow(call,clock=Date.now){
+ const top=await call('eth_getBlockByNumber',['finalized',false])
+ check(word(top?.hash)&&word(top.parentHash)&&BigInt(top.number)>1n,'Finalized unavailable')
+ const height=BigInt(top.number)-1n
+ const parent=await call('eth_getBlockByNumber',[E.toQuantity(height),false])
+ check(word(parent?.hash)&&BigInt(parent.number)===height&&parent.hash.toLowerCase()===top.parentHash.toLowerCase()&&
+   parent.hash.toLowerCase()!==top.hash.toLowerCase(),'Parent mismatch')
+ const start=Number(BigInt(parent.timestamp))*1000,end=Number(BigInt(top.timestamp))*1000,now=clock()
+ check([start,end,now].every(t=>Number.isSafeInteger(t)&&t>0)&&start<=end&&end<=now,'Header time')
+ const remaining=Math.min(start+15000,Math.floor(start/60000)*60000+59000)-now
+ return {height:height.toString(),oldestMs:now-start,latestMs:now-end,
+  remainingMs:Math.max(0,remaining),status:remaining>0?'WITHIN_WINDOW':'OUTSIDE_WINDOW'}
+}
+module.exports={frame,verify,headerWindow}

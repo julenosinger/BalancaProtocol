@@ -24,7 +24,7 @@ function provider(url){
  let stopped
  return async(method,params=[])=>{
   if(stopped)throw Error('HALTED')
-  if(!['eth_chainId','eth_blockNumber','eth_getBlockByNumber','eth_call','eth_getCode','web3_clientVersion'].includes(method))throw Error('SCOPE')
+  if(!['eth_chainId','eth_blockNumber','eth_getBlockByNumber','eth_call','eth_getCode','web3_clientVersion','eth_gasPrice','eth_feeHistory'].includes(method))throw Error('SCOPE')
   const request={id:++id,jsonrpc:'2.0',method,params}
   let r
   try{r=await fetch(url,{method:'POST',body:JSON.stringify(request),headers:{'content-type':'application/json'},signal:AbortSignal.timeout(8000)})}
@@ -70,6 +70,8 @@ async function externalReads(){
  try{
   if(BigInt(await h('eth_chainId',[]))!==999n)throw Error('CHAIN')
   out.chain=true
+  try{out.headers=await require('./signed-source.cjs').headerWindow(h)}
+  catch(e){out.headers={status:publicError(e)}}
   stage='height'
   out.height=decode('height',await read(0x809,'0x'),1)
   stage='asset'
@@ -89,6 +91,41 @@ async function externalReads(){
   out.book=b.coin==='HYPE'&&Number.isSafeInteger(b.time)&&age>=0&&age<15000&&b.levels?.length===2&&
     b.levels.every(x=>x.length&&E.parseUnits(x[0].sz,18)>0n)&&E.parseUnits(b.levels[0][0].px,6)<=E.parseUnits(b.levels[1][0].px,6)?'SHAPE_OK':'STALE_OR_INVALID'
  }catch(e){out.failed=stage;out.reason=/^(RPC_-?[0-9]+|HTTP_[0-9]+|HALTED|THROTTLED|TRANSPORT)$/.test(e.message)?e.message:'UNVERIFIED'}
+ return out
+}
+function publicError(e){
+ return /^(RPC_-?[0-9]+|HTTP_[0-9]+|HALTED|THROTTLED|TRANSPORT|Finalized unavailable|Parent mismatch|Header time|Gas head|Gas reorg|Gas reward)$/.test(e.message)?e.message:'UNVERIFIED'
+}
+// Two origins only. Serialize requests within each origin, stop on throttling.
+// This never constructs a quote, reads an account or sends a transaction.
+async function feeWindow(sources){
+ const out={eligible:false,methods:{},status:'NO_PAIR'}
+ const providers=sources.filter(s=>!s.report.error&&!Object.values(s.report.methods).some(v=>/HTTP|HALTED|THROTTLED/.test(v[0]))).slice(0,2)
+ if(providers.length!==2)return out
+ const clients=providers.map(({call,report})=>{
+  let queue=Promise.resolve()
+  const results=out.methods[report.provider]=[]
+  return {origin:report.provider,rpc:{send(method,params){
+   queue=queue.then(async()=>{
+    await wait(180)
+    try{
+     const r=await call(method,params)
+     results.push([method,r==null?'EMPTY':'RESPONSE'])
+     return r
+    }catch(e){results.push([method,publicError(e)]);throw e}
+   })
+   return queue
+  }}}
+ })
+ const started=Date.now()
+ try{
+  const gas=await require('./startup.cjs').observeFees(clients)
+  const caps=require('../live2311/cost-policy.cjs').settleCaps
+  out.block=String(gas.block)
+  out.observedWei=String(gas.maxFee)
+  out.status=Date.now()-gas.at>=15000?'EXPIRED':gas.maxFee>caps.capPrice?'OVER_CAP':'WITHIN_CAP'
+ }catch(e){out.status=publicError(e)}
+ out.durationMs=Date.now()-started
  return out
 }
 async function main(){
@@ -168,6 +205,8 @@ async function main(){
   console.log('FORK_READ',report.provider,common,result.fork)
   if(result.fork)break
  }
+ result.fees=await feeWindow(agreed)
+ console.log('SOURCES_FEES',JSON.stringify(result.fees))
  result.alternative=await externalReads()
  console.log('SOURCES_HYPEREVM',JSON.stringify(result.alternative))
  fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2))
