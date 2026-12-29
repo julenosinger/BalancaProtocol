@@ -130,3 +130,29 @@ test('Price2312A never reuses historical-market fees and never increases signed 
  a.throws(()=>compatibleFee(h,quote,t,{market},13n))
  a.throws(()=>compatibleFee([...h.slice(0,2),{...h[2],hash:ethers.ZeroHash}],quote,t,{market},10n))
 })
+
+const Signed=require('./signed-source.cjs')
+test('independent path commits to the Info response separately from HyperEVM anchors',()=>{
+ const policy={mode:'SIGNED',chain:99901,hedge:owner,excluded:[pool],market,mandate:hash,maxAge:15,
+  infoProvider:'Info reader',readProvider:'L1 reader',minimumCostBps:1,minimumMarginBps:2000}
+ const stamp=end+4000
+ const header={time:stamp,chain:999,finalized:true}
+ const hedge={account:owner,market,asset:159,time:stamp,position:0n,openOrders:0n,pending:false,reconciled:true,free:9n}
+ const info={...hedge,provider:policy.infoProvider,origin:'Info',responseHash:hash,ordersHash:digest,
+  ordersTime:stamp,header:{...header,height:20n,hash}}
+ const read={...hedge,provider:policy.readProvider,origin:'L1Read',responseHash:digest,
+  header:{...header,height:21n,hash:digest},oracle:67000000n,ask:67010000n,bid:67000000n,marginBps:2000}
+ const book={time:stamp,coin:'HYPE',asset:159,bids:source.bids,asks:source.asks,hedgeDepth:10n,costBps:1}
+ const p={info,read,book,candles:[rows],revision:0n,buy:false,size:10n,action:digest,anchor:{chain:99901,height:40n,hash:market}}
+ const f=Signed.frame(policy,p,stamp)
+ a.notEqual(f.infoBlock,hash)
+ a.notEqual(f.infoBlock,Signed.frame(policy,{...p,info:{...info,ordersHash:market}},stamp).infoBlock)
+ a.equal(f.readBlock,digest)
+ for(const change of [{openOrders:1n},{free:0n},{pending:true},{provider:policy.infoProvider},
+  {position:1n},{ask:67100000n},{marginBps:1999},{account:pool},{header:info.header},{time:stamp+1}])
+  a.throws(()=>Signed.frame(policy,{...p,read:{...read,...change}},stamp))
+ a.throws(()=>Signed.frame(policy,p,stamp+15000))
+ a.throws(()=>Signed.frame({...policy,mode:'NATIVE'},p,stamp))
+ a.throws(()=>Signed.frame({...policy,chain:99801},p,stamp))
+ a.throws(()=>Signed.frame(policy,{...p,candles:[rows.slice(1)]},stamp))
+})

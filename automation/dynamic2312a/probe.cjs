@@ -62,7 +62,7 @@ function decode(tag,result,words){
  return v.every(x=>x>0n)?'SHAPE_OK':'ZERO'
 }
 // These observations establish method availability only. No account or trading endpoint.
-async function sources(){
+async function externalReads(){
  const h=provider('https://rpc.hyperliquid.xyz/evm')
  const out={eligible:false,chain:false}
  const read=async(at,data)=>h('eth_call',[{to:address(at),data},'latest'])
@@ -168,7 +168,7 @@ async function main(){
   console.log('FORK_READ',report.provider,common,result.fork)
   if(result.fork)break
  }
- result.alternative=await sources()
+ result.alternative=await externalReads()
  console.log('SOURCES_HYPEREVM',JSON.stringify(result.alternative))
  fs.writeFileSync(process.argv[2],JSON.stringify(result,null,2))
  if(!result.fork)process.exitCode=1

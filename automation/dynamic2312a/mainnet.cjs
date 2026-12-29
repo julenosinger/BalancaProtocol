@@ -53,10 +53,17 @@ function compatibleFee(history,quote,ticket,config,now){
   quote.gasCeiling>0n&&quote.input===ticket.q.input&&ticket.total<=BigInt(ticket.message.maxIn),'Price2312A mismatch')
 }
 function mainnet(config,abi,sources){
- requireThat(config.chain===99901&&E.isHexString(config.codeHash,32)&&E.isHexString(config.gateHash,32)&&
+ const signed=config.mode==='SIGNED'
+ requireThat(signed||config.mode==='NATIVE','Explicit market mode required')
+ requireThat(config.chain===99901&&E.isHexString(config.codeHash,32)&&config.codeHash!==E.ZeroHash&&
+   (signed?E.isHexString(config.mandate,32)&&config.mandate!==E.ZeroHash&&!config.gate&&!config.gateHash:
+     E.isHexString(config.gateHash,32)&&!config.mandate)&&
    same(config.base,'0xbA876237B0F021A6c6D852d6c26E107997cC5E81')&&same(config.usd,'0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65'),'Mainnet only')
  requireThat(sources.length===2&&sources.every(x=>x.origin&&x.rpc)&&sources[0].origin!==sources[1].origin&&
    sources[0].rpc!==sources[1].rpc,'Independent providers')
+ const reserved=[config.pool,config.hedge,config.base,config.usd,config.guardian,config.executor,...config.observers].map(E.getAddress)
+ requireThat(config.observers.length===4&&new Set(reserved).size===reserved.length&&!reserved.includes(E.ZeroAddress)&&
+   config.excluded.length&&!config.excluded.some(x=>same(x,config.hedge)),'Segregation')
  const clients=sources.map(s=>route(config,s.rpc,abi))
  const iface=new E.Interface(abi)
  async function identity(){
@@ -65,10 +72,20 @@ function mainnet(config,abi,sources){
    requireThat(BigInt(await rpc.send('eth_chainId',[]))===99901n,'Network')
    const m=new E.Contract(config.pool,abi,rpc)
    const at={blockTag:height}
-   const [block,code,market,gate,hedge]=await Promise.all([rpc.getBlock(height),rpc.getCode(config.pool,height),
-    m.market(at),m.gate(at),m.hedge(at)])
-   requireThat(block?.hash&&code!=='0x'&&E.keccak256(code)===config.codeHash&&market===config.market&&same(gate,config.gate)&&
-    same(hedge,config.hedge)&&E.keccak256(await rpc.getCode(gate,height))===config.gateHash,'Deployment identity')
+   const [block,code,market,hedge,guardian,base,usd,...roles]=await Promise.all([rpc.getBlock(height),rpc.getCode(config.pool,height),
+    m.market(at),m.hedge(at),m.guardian(at),m.base(at),m.usd(at),...[0,1,2,3].map(i=>m.observers(i,at))])
+   requireThat(block?.hash&&code!=='0x'&&E.keccak256(code)===config.codeHash&&market===config.market&&
+    same(hedge,config.hedge)&&same(guardian,config.guardian)&&same(base,config.base)&&same(usd,config.usd)&&
+    roles.every((role,i)=>same(role,config.observers[i])),'Deployment identity')
+   if(signed){
+    const [mode,mandate,margin,cost,age]=await Promise.all([m.MODE(at),m.mandate(at),m.minimumMarginBps(at),
+     m.minimumCostBps(at),m.maxAge(at)])
+    requireThat(mode===E.id('PROMMX_2312A_INDEPENDENT_OBSERVATIONS')&&mandate===config.mandate&&
+     margin===BigInt(config.minimumMarginBps)&&cost===BigInt(config.minimumCostBps)&&age===BigInt(config.maxAge),'Signed mandate')
+    return block.hash
+   }
+   const gate=await m.gate(at)
+   requireThat(same(gate,config.gate)&&E.keccak256(await rpc.getCode(gate,height))===config.gateHash,'Gate')
    const g=new E.Contract(gate,['function epoch() view returns(uint64)','function minimumMarginBps() view returns(uint16)',
     'function account() view returns(address)'],rpc)
    requireThat((await g.epoch(at))===BigInt(config.epoch)&&same(await g.account(at),config.hedge)&&
@@ -78,15 +95,23 @@ function mainnet(config,abi,sources){
   requireThat(ids[0]===ids[1],'Fork mismatch')
   return height
  }
- async function simulate(tx){
+ async function simulate(tx,packet,now=Date.now()){
   await identity()
   requireThat(same(tx.to,config.pool)&&BigInt(tx.value||0)===0n,'Call identity')
-  const name=iface.parseTransaction({data:tx.data}).name
+  const {name,args}=iface.parseTransaction({data:tx.data})
   requireThat(['join','exit','settle'].includes(name)&&same(tx.from,name==='settle'?config.executor:config.owner),'Route')
+  if(signed&&name!=='exit'){
+   const S=require('./signed-source.cjs'),frame=S.frame(config,packet,now)
+   const tuple=iface.getFunction('firm').inputs[1],offset=name==='join'?4:1
+   const expected=S.verify(config,abi,frame,args[offset+1])
+   requireThat(E.keccak256(E.AbiCoder.defaultAbiCoder().encode([tuple],[args[offset]]))===expected,'Evidence changed')
+   if(name==='settle')requireThat(same(args[0].owner,config.owner)&&same(args[0].executor,config.executor)&&
+    args[0].buy===packet.buy&&args[0].size===packet.size,'Party mismatch')
+  }
   const request={from:tx.from,to:tx.to,data:tx.data,value:'0x0'}
   const rows=await Promise.all(sources.map(async({rpc})=>{
    let accessList=[]
-   if(name!=='exit'){
+   if(!signed&&name!=='exit'){
     const discovered=await rpc.send('eth_createAccessList',[request,'latest'])
     requireThat(discovered&&!discovered.error,'No verified declarations')
     accessList=validateList(discovered.accessList,config.hedge)

@@ -3,6 +3,7 @@
 const E=require('../../vault/node_modules/ethers')
 const fs=require('node:fs'),a=require('node:assert/strict')
 const {route}=require('./client.cjs')
+const Signed=require('./signed-source.cjs')
 const {observe}=require('./observation.cjs')
 const {spawn}=require('node:child_process')
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
@@ -53,7 +54,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
   const pool=m.target
   const config={chain,base,usd,pool,market:await m.market(),owner:user.address,executor:exec.address,codeHash:E.keccak256(await p.getCode(pool))}
   if(signed){
-   Object.assign(config,{mode:'SIGNED',mandate:word(123),minimumMarginBps:2000,minimumCostBps:1,maxAge:15,hedge:roles[3],observers:roles.slice(4),guardian:roles[2]})
+   Object.assign(config,{mode:'SIGNED',excluded:[E.dataSlice(word(80),12)],infoProvider:'fixture-a',readProvider:'fixture-b',mandate:word(123),minimumMarginBps:2000,minimumCostBps:1,maxAge:15,hedge:roles[3],observers:roles.slice(4),guardian:roles[2]})
    a.equal(await m.MODE(),E.id('PROMMX_2312A_INDEPENDENT_OBSERVATIONS'))
    a.equal(await m.mandate(),config.mandate)
    a.equal(await p.getCode(E.dataSlice(word(0xe15),12)),'0x')
@@ -79,6 +80,19 @@ async function run(chain,dir,exercise,native=false,signed=false){
    // Exercise the same candle normalization and depth calculation as the observer.
    const now=Number(s.now)*1000,end=Math.floor(now/60000)*60000
    const rows=Array.from({length:6},(_,i)=>({s:'HYPE',i:'1m',t:end-360000+60000*i,T:end-300001+60000*i,c:i===0?'66.99':'67'}))
+   if(signed){
+    if(action===E.ZeroHash)action=word(555) // Local display-only frame, never signed
+    const observation={market:config.market,account:roles[3],asset:159,time:now,free:10n**9n,pending:false,
+     openOrders:0n,reconciled:true,position:0n}
+    const header={chain:999,finalized:true,time:now}
+    return Signed.frame(config,{revision:s.rev,action,buy,size,anchor:{chain:99901,hash:word(41),height:41n},
+     info:{...observation,origin:'Info',provider:'fixture-a',responseHash:word(99),ordersTime:now,ordersHash:word(98),
+      header:{...header,hash:word(first),height:BigInt(first)}},
+     read:{...observation,origin:'L1Read',provider:'fixture-b',oracle:67000000n,marginBps:2000,
+      bid:67000000n,ask:67000000n,responseHash:word(97),header:{...header,hash:word(first+1),height:BigInt(first+1)}},
+     book:{asset:159,coin:'HYPE',time:now,bids:[[67000000n,10n**18n]],asks:[[67000000n,10n**18n]],hedgeDepth:10n**18n,costBps:1},
+     candles:[rows.slice(0,3),rows.slice(3)]},now)
+   }
    Object.assign(f,observe({now,size,buy,observed:now,pages:[rows.slice(0,3),rows.slice(3)],bids:[[67000000n,10n**18n]],
     asks:[[67000000n,10n**18n]],oracle:67000000n,sourceChain:f.sourceChain,asset:f.asset,readBlock:f.readBlock}))
    return f
@@ -91,6 +105,10 @@ async function run(chain,dir,exercise,native=false,signed=false){
    for(let i=0;i<4;i++){
     prev=await m.digest(i,E.keccak256(enc),prev)
     sig.push(proofKeys[i].signingKey.sign(prev).serialized)
+   }
+   if(signed){
+    a.equal(Signed.verify(config,deployable.abi,f,sig),E.keccak256(enc))
+    a.throws(()=>Signed.verify({...config,mandate:word(555)},deployable.abi,f,sig))
    }
    return {f,sig}
   }
@@ -108,7 +126,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
    if(kind==='join')return {kind,a:size,b:cash,...await proof(await m.JOIN(),s)}
    const order={owner:user.address,executor:exec.address,buy,size,nonce:s.nonce,deadline:s.now+15n,
     maxIn:0n,minOut:1n,maxPoolFee:0n,executorFee:2n}
-   const sample=await proof(E.ZeroHash,s,size,buy)
+   const sample={f:buildFrame(signed?word(555):E.ZeroHash,s,size,buy)}
    order.deadline=sample.f.validUntil
    const q=await m.indicative(sample.f,buy,size)
    a.ok(q.input&&q.output)

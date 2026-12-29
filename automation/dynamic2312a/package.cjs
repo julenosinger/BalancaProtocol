@@ -15,7 +15,7 @@ for(const n of files){
  write(n+'.sol',fs.readFileSync('src/'+n+'.sol','utf8'))
 }
 write('ElysiumGate.abi.json',JSON.parse(fs.readFileSync('out/MainnetPropAMM.sol/ElysiumGate.json')).abi)
-for(const file of ['test/Signed.t.sol','mainnet.cjs','recover.cjs','runtime.cjs','test/Mainnet.t.sol','probe.cjs','observation.cjs','client.cjs','adapter.cjs','panel.cjs','foundry.toml','README.md','client.test.cjs','test/Fixture.sol','test/Dynamic.t.sol','test/Accounting.t.sol','local.cjs','browser.cjs','build.sh','package.cjs'])
+for(const file of ['signed-source.cjs','test/Signed.t.sol','mainnet.cjs','recover.cjs','runtime.cjs','test/Mainnet.t.sol','probe.cjs','observation.cjs','client.cjs','adapter.cjs','panel.cjs','foundry.toml','README.md','client.test.cjs','test/Fixture.sol','test/Dynamic.t.sol','test/Accounting.t.sol','local.cjs','browser.cjs','build.sh','package.cjs'])
  if(fs.existsSync(file))write(path.basename(file),fs.readFileSync(file,'utf8'))
 write('creation.hex',bytecode)
 write('runtime-template.hex',runtime)
