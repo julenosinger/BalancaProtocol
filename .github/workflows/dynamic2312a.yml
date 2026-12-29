@@ -6,6 +6,29 @@ on:
 permissions:
   contents: read
 jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Read Mainnet capabilities and fork identity
+        run: |
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/dynamic2312a/probe.cjs "$RUNNER_TEMP/mainnet-read.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mainnet-read
+          path: ${{ runner.temp }}/mainnet-read.json
+          if-no-files-found: error
   market:
     runs-on: ubuntu-latest
     timeout-minutes: 14
