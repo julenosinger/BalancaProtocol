@@ -1,0 +1,29 @@
+name: PROMMX 2312A installed navigation and protected reads
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['automation/test/installed-audit2312a.cjs','.github/workflows/installed-audit2312a.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Static routes, actual reader, seven protected apps and two closed HYPE windows
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          NODE_PATH="$RUNNER_TEMP/tools/node_modules" node automation/test/installed-audit2312a.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-read-only-2312a
+          path: audit/report.json
+          if-no-files-found: error
