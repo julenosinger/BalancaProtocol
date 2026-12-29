@@ -1,0 +1,105 @@
+{
+  "start": "2026-12-29T14:32:22.539Z",
+  "end": "2026-12-29T14:35:09.221Z",
+  "reader": "f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11",
+  "protected": [
+    {
+      "id": "prommx-swap",
+      "status": 200,
+      "offer": true,
+      "staticOK": true,
+      "ms": 1373,
+      "hash": "566f039638b560b1402933ceabae21442bd729f8b36a0b9a178263737b1b15a1"
+    },
+    {
+      "id": "prommx-2310-preview",
+      "status": 409,
+      "offer": false,
+      "staticOK": true,
+      "ms": 1528,
+      "hash": "43f202bba63597e07bbed03661c1cd8e7ea0e19be1fa7ce7c7ca755016766f84"
+    },
+    {
+      "id": "prommx-2311-preview",
+      "status": 200,
+      "offer": true,
+      "staticOK": true,
+      "ms": 1660,
+      "hash": "eaab551d44bbbd81e14ebde12e73e1076a26e08b49b798c87e9f994f2101a6a7"
+    },
+    {
+      "id": "prommx-2311a-preview",
+      "status": 200,
+      "offer": true,
+      "staticOK": true,
+      "ms": 1878,
+      "hash": "965d2f9bc17893a891de6542164ea1b061bf44e7b4a02d41f34f33352dfed532"
+    },
+    {
+      "id": "prommx-2311b-preview",
+      "status": 409,
+      "offer": false,
+      "staticOK": true,
+      "ms": 1363,
+      "hash": "98f5bf3f7ea202c3817fc0bb55894a04d8f5e4063c78fb287299b03fbc8a675d"
+    },
+    {
+      "id": "prommx-2311c-preview",
+      "status": 200,
+      "offer": true,
+      "staticOK": true,
+      "ms": 1416,
+      "hash": "b381dc72adcf24644eed47be45e4f7b47a46e3f90951716a749ce456522777a0"
+    },
+    {
+      "id": "prommx-2312-preview",
+      "status": 200,
+      "offer": true,
+      "staticOK": true,
+      "ms": 1641,
+      "hash": "867995ea3873c125681bc5fed961de019d1efc4a57e1e294a878d2fef60637fb"
+    }
+  ],
+  "candles": [
+    {
+      "second": 51,
+      "status": 200,
+      "valid": true,
+      "closed": 6,
+      "ms": 176
+    },
+    {
+      "second": 9,
+      "status": 200,
+      "valid": true,
+      "closed": 6,
+      "ms": 178
+    }
+  ],
+  "nav": [
+    {
+      "width": 1440,
+      "errors": 0,
+      "writes": 0,
+      "mainOnTest": 0,
+      "checks": 5,
+      "ok": true
+    },
+    {
+      "width": 768,
+      "errors": 0,
+      "writes": 0,
+      "mainOnTest": 0,
+      "checks": 5,
+      "ok": true
+    },
+    {
+      "width": 390,
+      "errors": 0,
+      "writes": 0,
+      "mainOnTest": 0,
+      "checks": 5,
+      "ok": true
+    }
+  ]
+}

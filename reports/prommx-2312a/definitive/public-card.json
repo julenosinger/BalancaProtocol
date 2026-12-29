@@ -1,0 +1,132 @@
+[
+  {
+    "width": 768,
+    "buy": true,
+    "verified": true,
+    "errors": 0,
+    "blocked": 0,
+    "fees": [
+      {
+        "http": 200,
+        "category": "other",
+        "ms": 3094
+      }
+    ],
+    "state": "READY",
+    "ready": true,
+    "full": true,
+    "enabled": true,
+    "elapsed": 2365,
+    "requests": 1
+  },
+  {
+    "width": 768,
+    "buy": false,
+    "verified": true,
+    "errors": 0,
+    "blocked": 0,
+    "fees": [
+      {
+        "http": 200,
+        "category": "other",
+        "ms": 2586
+      }
+    ],
+    "state": "MARKET_LIMIT",
+    "ready": false,
+    "full": true,
+    "enabled": false,
+    "elapsed": 2158,
+    "requests": 1
+  },
+  {
+    "width": 390,
+    "buy": true,
+    "verified": true,
+    "errors": 0,
+    "blocked": 0,
+    "fees": [
+      {
+        "http": 200,
+        "category": "other",
+        "ms": 2474
+      }
+    ],
+    "state": "READY",
+    "ready": true,
+    "full": true,
+    "enabled": true,
+    "elapsed": 2081,
+    "requests": 1
+  },
+  {
+    "width": 390,
+    "buy": false,
+    "verified": true,
+    "errors": 0,
+    "blocked": 0,
+    "fees": [
+      {
+        "http": 200,
+        "category": "other",
+        "ms": 2775
+      }
+    ],
+    "state": "MARKET_LIMIT",
+    "ready": false,
+    "full": true,
+    "enabled": false,
+    "elapsed": 2281,
+    "requests": 1
+  },
+  {
+    "width": 1440,
+    "buy": true,
+    "verified": true,
+    "errors": 0,
+    "blocked": 0,
+    "fees": [
+      {
+        "http": 200,
+        "category": "other",
+        "ms": 2576
+      }
+    ],
+    "state": "READY",
+    "ready": true,
+    "full": true,
+    "enabled": true,
+    "elapsed": 2064,
+    "requests": 1
+  },
+  {
+    "width": 1440,
+    "buy": false,
+    "verified": true,
+    "errors": 0,
+    "blocked": 0,
+    "fees": [
+      {
+        "http": 409,
+        "category": "rpc",
+        "ms": 1297
+      },
+      {
+        "http": 409,
+        "category": "rpc",
+        "ms": 349
+      },
+      {
+        "http": 200,
+        "category": "other",
+        "ms": 2550
+      }
+    ],
+    "state": "MARKET_LIMIT",
+    "ready": false,
+    "full": true,
+    "enabled": false,
+    "elapsed": 12008,
+    "requests": 3
+  }
+]

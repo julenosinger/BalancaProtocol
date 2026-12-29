@@ -1,0 +1,110 @@
+{
+  "status": "OPEN",
+  "release": false,
+  "settled": false,
+  "acceptanceWindows": 0,
+  "branch": "feature/prommx-2.3.12a-shared-infrastructure-reliability",
+  "base": "2b603db43671a9b5f10ba896034078cbe54b847e",
+  "runs": [
+    {
+      "id": 52542074144,
+      "job": 162562173094,
+      "name": "immutable",
+      "sha": "145055429cc54e69041324695cafebfbf6440d27",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52542074144/job/162562173094"
+    },
+    {
+      "id": 52542074144,
+      "job": 162562173525,
+      "name": "published",
+      "sha": "145055429cc54e69041324695cafebfbf6440d27",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52542074144/job/162562173525"
+    },
+    {
+      "id": 52543414310,
+      "job": 162566801457,
+      "name": "inventory",
+      "sha": "c452d24b18088f4aa8b0faebdf4f273f8b915312",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52543414310/job/162566801457"
+    },
+    {
+      "id": 52543414052,
+      "job": 162566799561,
+      "name": "totals",
+      "sha": "c452d24b18088f4aa8b0faebdf4f273f8b915312",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52543414052/job/162566799561"
+    },
+    {
+      "id": 52543674546,
+      "job": 162567698854,
+      "name": "totals",
+      "sha": "ecf050d1d8e712b458195870f0e97de2ea21747e",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52543674546/job/162567698854"
+    },
+    {
+      "id": 52543674383,
+      "job": 162567698238,
+      "name": "inventory",
+      "sha": "ecf050d1d8e712b458195870f0e97de2ea21747e",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52543674383/job/162567698238"
+    },
+    {
+      "id": 52544257033,
+      "job": 162569727523,
+      "name": "card",
+      "sha": "de5e96ab524c63c03aa6971cf9b3129d6db58086",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52544257033/job/162569727523"
+    },
+    {
+      "id": 52544809162,
+      "job": 162571619717,
+      "name": "registration",
+      "sha": "5dba480c80b5119f9dccf7e851025ffc13063749",
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52544809162/job/162571619717"
+    },
+    {
+      "id": 52544975655,
+      "job": 162572205313,
+      "name": "registration",
+      "sha": "c37624fafa2b7a8d7633e755cf92872b6419c14e",
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52544975655/job/162572205313"
+    },
+    {
+      "id": 52429145388,
+      "name": "before",
+      "job": 162560405217,
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52429145388/job/162560405217"
+    },
+    {
+      "id": 52524961861,
+      "name": "reserve",
+      "job": 162561018163,
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52524961861/job/162561018163"
+    },
+    {
+      "id": 52527237134,
+      "name": "historical",
+      "job": 162566520909,
+      "result": "failure",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52527237134/job/162566520909"
+    },
+    {
+      "id": 52429145388,
+      "name": "after",
+      "job": 162571549614,
+      "result": "success",
+      "url": "https://github.com/julenosinger/BalancaProtocol/actions/runs/52429145388/job/162571549614"
+    }
+  ]
+}

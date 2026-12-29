@@ -1,0 +1,47 @@
+name: PROMMX 2312A definitive recovery public evidence
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['.github/workflows/definitive2312a.yml','reports/prommx-2312a/definitive/**']
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Assemble public results and keep each failed attempt
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, hashlib, os, re
+          src=pathlib.Path('reports/prommx-2312a/definitive')
+          out=pathlib.Path(os.environ['RUNNER_TEMP'])/'definitive'
+          out.mkdir()
+          for name in ('LEIA-ME.md','actions.json','public-card.json','history.json'):
+              data=(src/name).read_bytes()
+              text=data.decode('utf-8')
+              assert not re.search(r'(?i)(0x[a-f0-9]{40}|BEGIN [A-Z ]*PRIVATE KEY|Authorization:\s*Bearer|gh[pousr]_[A-Za-z0-9]{20,}|[?&]token=|"(?:packet|signature|secret|privateKey)"\s*:)',text)
+              (out/name).write_bytes(data)
+          a=json.loads((out/'actions.json').read_text())
+          assert a['status']=='OPEN' and not a['release'] and not a['settled']
+          assert any(x['result']=='failure' for x in a['runs'])
+          c=json.loads((out/'public-card.json').read_text())
+          assert len(c)==6 and len({(r['width'],r['buy']) for r in c})==6
+          assert all(r['verified'] for r in c)
+          assert sum(len(r['fees']) for r in c)==8
+          h=json.loads((out/'history.json').read_text())
+          assert len(h['protected'])==7 and len(h['candles'])==2
+          assert len(h['nav'])==3
+          (out/'SHA256SUMS').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in sorted(out.iterdir())))
+          print('PACKAGE_PUBLIC_ONLY',len(list(out.iterdir())),'OPEN')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2.3.12A-DEFINITIVE-SWAP-RECOVERY-EVIDENCES
+          path: ${{ runner.temp }}/definitive/
+          if-no-files-found: error
+          retention-days: 30
