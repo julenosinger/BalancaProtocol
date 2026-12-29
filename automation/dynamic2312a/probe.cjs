@@ -14,7 +14,7 @@ const checks=[
  ['height',0x809,'0x',1],
  ['oracleCost',0xe15,selector('readCost(address,uint64,uint64)')+encode(['address','uint64','uint64'],[address(0x807),32,32]).slice(2),2],
  ['requireLive',0xe15,selector('requireLive(uint64)')+encode(['uint64'],[2000]).slice(2),2],
- ['oracle',0x807,hype,1],['bbo',0x80e,hype,2],['precision',0x8f1,hype,4],
+ ['oracle',0x807,hype,1],['bbo',0x80e,hype,2],['precision',0x8f1,hype,4],['perpAsset',0x80a,hype,8],
  ['canonical',0x3335,selector('isLane(address)')+encode(['address'],[address(0x3333)]).slice(2),1],
  ['attested',0x3335,selector('isLane(address)')+encode(['address'],[address(0x3334)]).slice(2),1],
  ['callbackGas',0x3335,selector('callbackBaseGas()'),1]]
@@ -46,6 +46,13 @@ function provider(url){
 function decode(tag,result,words){
  if(result==='0x')return 'EMPTY'
  if(!E.isHexString(result,words*32))return 'MALFORMED'
+ if(tag==='perpAsset'){
+  try{
+   const type=['tuple(string,uint32,uint8,uint8,bool)']
+   const [asset]=E.AbiCoder.defaultAbiCoder().decode(type,result)
+   return asset[0]==='HYPE'&&asset[2]<=6n&&asset[3]>0n&&encode(type,[asset])===result?'SHAPE_OK':'INVALID_ASSET'
+  }catch{return 'MALFORMED'}
+ }
  const v=Array.from({length:words},(_,i)=>BigInt(E.dataSlice(result,i*32,i*32+32)))
  if(v.some(x=>x>=(1n<<64n)))return 'RANGE'
  if(tag==='status')return v[0]===0n&&v[1]===0n&&v[3]&&v[4]&&v[6]<=2000n?'LIVE':'NOT_LIVE'

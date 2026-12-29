@@ -71,7 +71,12 @@ library Inventory {
     function coverage(Frame memory f) internal pure returns(uint256) {
         uint256 margin=Math.min(f.freeInfo,f.freeRead);
         uint256 cost=uint256(f.volatilityBps)+f.costBps;
-        return Math.min(f.hedgeDepth,Math.mulDiv(margin,W*D,uint256(f.ask)*(f.marginBps+cost)));
+        // The hedge must cover the residual, not merely the taker's VWAP.
+        // Charge the entire approved band and restrict both directions to attested depth.
+        if(f.oracle==0||f.marginBps==0) return 0;
+        uint256 ceiling=up(f.oracle,D+LIMIT,D);
+        uint256 executable=Math.min(f.hedgeDepth,Math.min(f.bidDepth,f.askDepth));
+        return Math.min(executable,Math.mulDiv(margin,W*D,ceiling*(f.marginBps+cost)));
     }
 
     // A new trade must fit BOTH a verified order-book band and the segregated hedge mandate.

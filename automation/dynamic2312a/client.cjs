@@ -59,8 +59,11 @@ function route(config,provider,abi) {
   }
   checkFrame(f,s.now)
   assert(!s.paused&&BigInt(f.revision)===s.rev,'Review changed')
+  // Old EL1Read data calls revert beyond four blocks. Use a live read;
+  // the market still verifies the reviewed revision, frame, nonce and exact limits.
+  const quoteAt=chain===99901?{blockTag:'latest'}:s.at
   if(kind==='join'){
-   const [n,a,b]=await m.firmJoin(plan.a,plan.b,f,sig,s.at)
+   const [n,a,b]=await m.firmJoin(plan.a,plan.b,f,sig,quoteAt)
    const tx=call('join',[plan.a,plan.b,n,f.validUntil,f,sig])
    const approvals=funding(s,a,b)
    if(!approvals.length) await provider.call(tx)
@@ -70,7 +73,7 @@ function route(config,provider,abi) {
   const o=plan.order
   assert(same(o.owner,owner)&&same(o.executor,cfg.executor)&&BigInt(o.nonce)===s.nonce,'Wrong parties or nonce')
   let q,digest
-  try{[q,digest]=await m.firm(o,f,sig,s.at)}
+  try{[q,digest]=await m.firm(o,f,sig,quoteAt)}
   catch(e){
    if(e.reason==='capacity or precision'){
     const hint=await m.indicative(f,o.buy,o.size,s.at)

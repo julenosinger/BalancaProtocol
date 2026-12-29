@@ -45,7 +45,7 @@ async function run(chain,dir,exercise,native=false){
   await fixture('LocalArb',[],E.getAddress(E.dataSlice(word(100),12)))
   if(native){
    await fixture('PinFixture',[],E.dataSlice(word(0xe15),12),'Mainnet.t')
-   for(const site of [0x813,0x8f1,0x807,0x80e])await fixture('NativeFixture',[],E.dataSlice(word(site),12),'Mainnet.t')
+   for(const site of [0x813,0x80a,0x807,0x80e])await fixture('NativeFixture',[],E.dataSlice(word(site),12),'Mainnet.t')
   }
   const roles=[base,usd,deployer.address,native?E.dataSlice(word(88),12):second.address,...proofKeys.map(w=>w.address)]
   const m=await create(deployable,[roles,[E.dataSlice(word(80),12)],...(native?[7,2000]:[])])

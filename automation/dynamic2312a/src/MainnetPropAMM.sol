@@ -12,6 +12,7 @@ interface Pin {
 }
 
 contract ElysiumGate {
+    struct PerpAsset { string coin; uint32 marginTableId; uint8 szDecimals; uint8 maxLeverage; bool onlyIsolated; }
     Pin constant CORE=Pin(address(0xe15));
     uint32 constant HYPE=159;
     uint64 public immutable epoch;
@@ -46,10 +47,14 @@ contract ElysiumGate {
         uint64 height=_live();
         require(f.marginBps>=minimumMarginBps&&f.sourceChain==999&&f.asset==HYPE,"mandate");
         bytes memory index=abi.encode(HYPE);
-        (uint8 px,uint8 sz,uint64 bids,uint64 asks)=abi.decode(
-            _read(address(0x8f1),index,128),(uint8,uint8,uint64,uint64));
-        require(uint256(px)+sz==6&&bids>0&&asks>0,"native depth");
-        uint256 factor=10**uint256(sz);
+        // 0x80A is a fast read. Requiring the heavy 0x8F1 in every join
+        // would prevent delegated accounts from supplying liquidity.
+        bytes memory raw=_read(address(0x80a),index,256);
+        PerpAsset memory meta=abi.decode(raw,(PerpAsset));
+        require(keccak256(raw)==keccak256(abi.encode(meta))&&keccak256(bytes(meta.coin))==keccak256("HYPE")&&
+            meta.szDecimals<=6&&uint256(meta.maxLeverage)*f.marginBps>=10000,"native asset");
+        require(f.bidDepth>0&&f.askDepth>0,"signed depth");
+        uint256 factor=10**uint256(meta.szDecimals);
         uint256 oracle=uint256(abi.decode(_read(address(0x807),index,32),(uint64)))*factor;
         require(oracle!=0&&oracle==f.oracle,"native mark");
         (uint64 bid,uint64 ask)=abi.decode(_read(address(0x80e),index,64),(uint64,uint64));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 import {Fixture,LocalAsset,Reference} from "./Fixture.sol";
-import {MainnetPropAMM} from "../src/MainnetPropAMM.sol";
+import {MainnetPropAMM,ElysiumGate} from "../src/MainnetPropAMM.sol";
 import {DynamicMarket} from "../src/DynamicMarket.sol";
 import {Inventory} from "../src/Inventory.sol";
 
@@ -22,7 +22,7 @@ contract NativeFixture {
             return abi.encode(int64(0),uint64(0),int64(0),uint32(1),false);
         }
         require(abi.decode(data,(uint32))==159);
-        if(address(this)==address(0x8f1))return abi.encode(uint8(4),uint8(2),uint64(6),uint64(6));
+        if(address(this)==address(0x80a))return abi.encode(ElysiumGate.PerpAsset("HYPE",1,2,10,false));
         if(address(this)==address(0x807))return abi.encode(uint64(670000));
         if(address(this)==address(0x80e))return abi.encode(uint64(670000),uint64(670000));
         revert();
@@ -42,7 +42,7 @@ contract NativeTest is Fixture {
         vm.etch(address(0xe15),address(new PinFixture()).code);
         bytes memory data=address(new NativeFixture()).code;
         vm.etch(address(0x813),data);vm.etch(address(0x807),data);
-        vm.etch(address(0x8f1),data);vm.etch(address(0x80e),data);
+        vm.etch(address(0x80a),data);vm.etch(address(0x80e),data);
         m=new MainnetPropAMM(roles,excluded,7,2000);
         fund(trader);fund(address(this));
     }
@@ -94,6 +94,24 @@ contract NativeTest is Fixture {
         vm.expectRevert("size basis");m.firm(o,f,sig);
         vm.warp(100019);f.action=m.JOIN();f.observed=100019;f.validUntil=100023;sig=attest(f);
         vm.expectRevert("stale");m.firmJoin(1e17,67e5,f,sig);
+    }
+    function testCoverIndependentOfUserVWAP() public view {
+        Inventory.Frame memory f=current(m.JOIN());
+        f.freeInfo=1e6;
+        uint256 before=Inventory.coverage(f);
+        require(before==uint256(1e6)*1e18*10000/(uint256(67335000)*2003));
+        f.ask=67335000;
+        require(Inventory.coverage(f)==before);
+        f.bidDepth=before/2;
+        require(Inventory.coverage(f)==before/2);
+        f.askDepth=1;
+        require(Inventory.coverage(f)==1);
+    }
+    function testMissingMetadataStopsDeposit() public {
+        Inventory.Frame memory f=current(m.JOIN());
+        bytes[4] memory sig=attest(f);
+        vm.etch(address(0x80a),"");
+        vm.expectRevert("native unavailable");m.firmJoin(1e17,67e5,f,sig);
     }
     function testRejectTestnet() public {
         vm.chainId(99801);

@@ -6,29 +6,48 @@ const policyHash='f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a45028
 const requireThat=(v,message)=>{if(!v)throw Error(message)}
 const addr=n=>E.getAddress(E.zeroPadValue(E.toBeHex(n),20))
 const same=(a,b)=>E.getAddress(a)===E.getAddress(b)
-function validateList(list){
- const x=E.accessListify(list)
+function validateList(list,account){
+ const x=E.accessListify(list).map(e=>({address:e.address,storageKeys:e.storageKeys.map(s=>s.toLowerCase()).sort()}))
+  .sort((a,b)=>a.address.toLowerCase().localeCompare(b.address.toLowerCase()))
+ requireThat(new Set(x.map(a=>a.address)).size===x.length&&x.reduce((s,a)=>s+a.storageKeys.length,0)<=256,'Access list limits')
  const keys=at=>x.filter(a=>same(a.address,addr(at))).flatMap(a=>a.storageKeys)
  const hype=E.zeroPadValue('0x9f',32)
- for(const at of [0x807,0x80e,0x8f1])requireThat(keys(at).includes(hype),'Missing HYPE read key')
- requireThat(keys(0xe16).length>0,'Missing chunked position declaration')
+ const targets=[0x807,0x80a,0x80e]
+ for(const at of targets)requireThat(keys(at).length===1&&keys(at)[0]===hype,'Missing HYPE read key')
+ // One long input. ID=0, position2 (0x13), 64 bytes, chunks of 27,30,7.
+ const d=E.AbiCoder.defaultAbiCoder().encode(['address','uint32'],[account,159]).slice(2)
+ const expected=['0x0000130040'+d.slice(0,54),'0x0001'+d.slice(54,114),'0x0002'+d.slice(114).padEnd(60,'0')]
+ const chunks=keys(0xe16)
+ requireThat(chunks.length===3&&expected.every((key,i)=>key===chunks[i]),'Wrong position declaration')
+ for(const row of x){
+  const n=Number(BigInt(row.address))
+  if(n>=0x800&&n<=0x8ff&&row.storageKeys.length)requireThat(targets.includes(n),'Unexpected native read')
+ }
  return x
 }
-function hedgeCheck(cfg,first,second,now){
- const sameFields=['market','account','position','openOrders','epoch','sourceBlock','asset']
- requireThat(first.origin==='Info'&&second.origin==='L1Read'&&first.provider!==second.provider,'Hedge sources')
+function hedgeCheck(cfg,first,second,now,frame){
+ const sameFields=['market','account','position','openOrders','epoch','asset']
+ requireThat(first.origin==='Info'&&second.origin==='L1Read'&&[first,second].every(x=>
+  typeof x.provider==='string'&&x.provider.trim()===x.provider&&x.provider.length>0)&&first.provider!==second.provider,'Hedge sources')
  for(const k of sameFields)requireThat(first[k]!=null&&first[k]===second[k],'Hedge inconsistency')
  requireThat(cfg.chain===99901&&first.asset===159&&first.market===cfg.market&&first.epoch===cfg.epoch&&
   same(first.account,cfg.hedge)&&!cfg.excluded.some(x=>same(x,first.account)),'Hedge identity')
- requireThat(typeof now==='bigint'&&[first,second].every(x=>x.finalized===true&&x.observed<=now&&now-x.observed<=15n&&
-   x.pending===false&&x.openOrders===0n&&x.margin>0n&&x.chain===999&&x.position===BigInt(x.position)),'Hedge unverified')
+ requireThat(typeof now==='bigint'&&[first,second].every(x=>x.finalized===true&&typeof x.observed==='bigint'&&
+  x.observed>0n&&x.observed<=now&&now-x.observed<=15n&&x.pending===false&&x.openOrders===0n&&
+  typeof x.margin==='bigint'&&x.margin>0n&&x.chain===999&&typeof x.position==='bigint'&&
+  typeof x.sourceBlock==='bigint'&&x.sourceBlock>0n&&E.isHexString(x.blockHash,32)&&x.blockHash!==E.ZeroHash),'Hedge unverified')
+ requireThat(first.sourceBlock<second.sourceBlock&&first.blockHash.toLowerCase()!==second.blockHash.toLowerCase()&&
+  frame?.first===first.sourceBlock&&frame.second===second.sourceBlock&&frame.infoBlock===first.blockHash&&
+  frame.readBlock===second.blockHash&&frame.infoPosition===first.position&&frame.readPosition===second.position&&
+  frame.openOrders===0n&&frame.freeInfo===first.margin&&frame.freeRead===second.margin&&
+  frame.asset===159&&frame.sourceChain===999,'Unbound evidence')
  return {position:first.position,margin:first.margin<second.margin?first.margin:second.margin}
 }
 function compatibleFee(history,quote,ticket,config,now){
  const side=ticket.message.buy
  const good=history.filter(r=>r.chain===99901&&r.market===config.market&&r.confirmed===true&&
-  r.buy===side&&r.policyHash===policyHash&&E.isHexString(r.hash,32))
- requireThat(new Set(good.map(v=>v.hash)).size>=3,'No verified history for this route')
+  r.buy===side&&r.policyHash===policyHash&&E.isHexString(r.hash,32)&&r.hash!==E.ZeroHash)
+ requireThat(new Set(good.map(v=>v.hash.toLowerCase())).size>=3,'No verified history for this route')
  requireThat(quote.market===config.market&&quote.chain===99901&&quote.policyHash===policyHash&&quote.digest===ticket.digest&&
   quote.validUntil>=now&&ticket.deadline>=now&&quote.fee===BigInt(ticket.message.executorFee)&&
   quote.gasCeiling>0n&&quote.input===ticket.q.input&&ticket.total<=BigInt(ticket.message.maxIn),'Price2312A mismatch')
@@ -70,7 +89,7 @@ function mainnet(config,abi,sources){
    if(name!=='exit'){
     const discovered=await rpc.send('eth_createAccessList',[request,'latest'])
     requireThat(discovered&&!discovered.error,'No verified declarations')
-    accessList=validateList(discovered.accessList)
+    accessList=validateList(discovered.accessList,config.hedge)
    }
    const call={...request,accessList}
    await rpc.send('eth_call',[call,'latest'])

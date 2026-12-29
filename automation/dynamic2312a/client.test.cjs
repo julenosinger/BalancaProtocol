@@ -91,20 +91,34 @@ test('read errors are distinct from risk, simulation and delivery errors',()=>{
 const {validateList,hedgeCheck,mainnet,compatibleFee,policyHash}=require('./mainnet.cjs')
 const ethers=require('../../vault/node_modules/ethers')
 test('native declarations cover market and long position inputs, otherwise stop',()=>{
- const list=[0x807,0x80e,0x8f1,0xe16].map(i=>({address:ethers.zeroPadValue(ethers.toBeHex(i),20),storageKeys:[ethers.zeroPadValue('0x9f',32)]}))
- a.equal(validateList(list).length,4)
- for(let i=0;i<4;i++)a.throws(()=>validateList(list.filter((_,j)=>j!==i)))
+ const list=[0x807,0x80e,0x80a,0xe16].map(i=>({address:ethers.zeroPadValue(ethers.toBeHex(i),20),storageKeys:[ethers.zeroPadValue('0x9f',32)]}))
+ a.throws(()=>validateList(list,owner))
+ list[3].storageKeys=['0x0000130040'+'00'.repeat(12)+'22'.repeat(15),'0x0001'+'22'.repeat(5)+'00'.repeat(25),
+  '0x0002'+'00'.repeat(6)+'9f'+'00'.repeat(23)]
+ a.equal(validateList(list,owner).length,4)
+ a.deepEqual(validateList(list,owner),validateList([...list].reverse(),owner))
+ a.throws(()=>validateList(list,pool))
+ for(let i=0;i<3;i++){
+  const copy=structuredClone(list)
+  copy[3].storageKeys[i]=ethers.ZeroHash
+  a.throws(()=>validateList(copy,owner))
+ }
+ a.throws(()=>validateList([...list,{address:pool,storageKeys:Array(251).fill(hash)}],owner))
+ for(let i=0;i<4;i++)a.throws(()=>validateList(list.filter((_,j)=>j!==i),owner))
  a.throws(()=>mainnet({chain:99801},[],[]))
 })
 test('external observations stop for stale or inconsistent position, shared account or pending orders',()=>{
- const r={origin:'Info',provider:'a',account:owner,position:-1n,openOrders:0n,epoch:7,sourceBlock:42,
+ const r={origin:'Info',provider:'a',account:owner,position:-1n,openOrders:0n,epoch:7,sourceBlock:42n,blockHash:hash,
   asset:159,market,chain:999,observed:90n,pending:false,margin:10n,finalized:true}
- const q={...r,provider:'b',origin:'L1Read',margin:9n}
+ const q={...r,sourceBlock:43n,blockHash:digest,provider:'b',origin:'L1Read',margin:9n}
  const marketCfg={chain:99901,market,hedge:owner,excluded:[pool],epoch:7}
- a.deepEqual(hedgeCheck(marketCfg,r,q,100n),{position:-1n,margin:9n})
- for(const diff of [{observed:80n},{position:1n},{account:pool},{openOrders:1n},{pending:true},{chain:998},{provider:'a'},{margin:0n}])
-  a.throws(()=>hedgeCheck(marketCfg,r,{...q,...diff},100n))
- a.throws(()=>hedgeCheck({...marketCfg,excluded:[owner]},r,q,100n))
+ const f={sourceChain:999,asset:159,first:42n,second:43n,infoBlock:hash,readBlock:digest,
+  openOrders:0n,freeInfo:10n,freeRead:9n,infoPosition:-1n,readPosition:-1n}
+ a.deepEqual(hedgeCheck(marketCfg,r,q,100n,f),{position:-1n,margin:9n})
+ for(const diff of [{observed:80n},{position:1n},{account:pool},{openOrders:1n},{pending:true},{chain:998},{provider:'a'},{margin:0n},{margin:9},{sourceBlock:42n},{blockHash:hash},{provider:''}])
+  a.throws(()=>hedgeCheck(marketCfg,r,{...q,...diff},100n,f))
+ a.throws(()=>hedgeCheck({...marketCfg,excluded:[owner]},r,q,100n,f))
+ a.throws(()=>hedgeCheck(marketCfg,r,q,100n,{...f,freeInfo:11n}))
 })
 test('Price2312A never reuses historical-market fees and never increases signed charges',()=>{
  const t={message:{buy:true,executorFee:2n,maxIn:9n},total:9n,q:{input:7n},digest,deadline:12n}
@@ -114,4 +128,5 @@ test('Price2312A never reuses historical-market fees and never increases signed 
  a.throws(()=>compatibleFee(h.map(x=>({...x,market:hash})),quote,t,{market},10n))
  a.throws(()=>compatibleFee(h,{...quote,fee:3n},t,{market},10n))
  a.throws(()=>compatibleFee(h,quote,t,{market},13n))
+ a.throws(()=>compatibleFee([...h.slice(0,2),{...h[2],hash:ethers.ZeroHash}],quote,t,{market},10n))
 })
