@@ -64,3 +64,30 @@ for(const type of ['userAbstraction','userRole','userFunding','meta','userNonFun
   a(!data.join('').includes('never-log-this'))
  })
 }
+
+import {infoUnits} from './guarded.mjs'
+import {decide} from './capacity.mjs'
+test('one aggregate rolling minute across callers with different request costs',()=>{
+ const s={starts:[],busy:[],q:[],until:0,errors:0}
+ const l={starts:12,slots:2,unitsPerMinute:1200}
+ a.equal(infoUnits('candleSnapshot'),21)
+ a.equal(infoUnits('l2Book'),2)
+ a.equal(infoUnits('userRole'),60)
+ for(let i=0;i<20;i++){
+  const id=crypto.randomUUID()
+  a(decide(s,{op:'start',rank:i%3,units:60,id},i*1200,l).admit)
+  a(decide(s,{op:'release',id},i*1200,l).closed)
+ }
+ const x={op:'start',rank:0,units:2,id:crypto.randomUUID()}
+ a.deepEqual(decide(s,x,59999,l),{why:'OPEN',wait:1})
+ a(decide(s,x,60000,l).admit)
+ a.equal(decide(s,{...x,id:crypto.randomUUID(),units:0},60000,l).why,'CONFIG')
+})
+test('strict worker mode refuses cross-network, unlisted, and non-read requests before budget',async()=>{
+ let calls=0
+ const run=guarded(()=>{calls++},'executor',()=>{calls++},()=>{},true,'mainnet')
+ for(const [origin,method] of [['testnet-rpc.elysium.kinetiq.xyz','eth_chainId'],['outside.invalid','eth_chainId'],['elysium.drpc.org','eth_sendRawTransaction']]){
+  await a.rejects(run('https://'+origin,{method:'POST',body:JSON.stringify({method,params:[]})}),/READ_(NETWORK|ORIGIN|SCOPE)/)
+ }
+ a.equal(calls,0)
+})

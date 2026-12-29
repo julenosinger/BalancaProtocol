@@ -4,11 +4,11 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
 const {buildSync,transformSync}=require('../../vault/node_modules/esbuild')
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex')
-function wrap(role){
+function wrap(role,network){
  if(!['reporter','witness','verifier','reconciler','coordinator','public'].includes(role))throw Error('ROLE')
  return "import {env as budgetEnv2312a} from 'cloudflare:workers'\n"+
   "import {guarded as transport2312a} from './guarded.mjs'\n"+
-  "const fetch=transport2312a(()=>budgetEnv2312a.RPC_CAPACITY,'"+role+"',undefined,undefined,true)\n"
+  "const fetch=transport2312a(()=>budgetEnv2312a.RPC_CAPACITY,'"+role+"',undefined,undefined,true,"+JSON.stringify(network)+")\n"
 }
 function compose(input,output){
  if(path.resolve(output).startsWith(path.resolve(__dirname,'../..')+'/'))throw Error('OUTPUT_DIRECTORY')
@@ -27,7 +27,7 @@ function compose(input,output){
   const role=['automation','oracle'].includes(key)?'coordinator':key
   const base=fs.readFileSync(path.join(input,file),'utf8')
   if(/eth_send|eth_sign|wallet_send|signTransaction|signMessage|globalThis\.fetch|RPC_CAPACITY/.test(base))throw Error('BASE_DRIFT')
-  const code=wrap(role)+base
+  const code=wrap(role,file.endsWith('-mainnet.mjs')?'mainnet':'testnet')+base
   transformSync(code,{target:'es2022',format:'esm'})
   fs.writeFileSync(path.join(output,file),code)
   console.log('PROOF_BUILD',file,sha(base),sha(code))

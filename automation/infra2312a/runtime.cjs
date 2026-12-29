@@ -2,7 +2,8 @@
 // No keys or networks. Exercise the real monitoring entrypoints against a closed budget.
 const {Miniflare}=require('miniflare')
 const a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
-const dir=process.argv[2]
+const dir=path.resolve(process.argv[2])
+process.chdir(dir)
 async function sample(network,role){
  const main=network==='mainnet',seen=[]
  let leaks=0
@@ -24,7 +25,7 @@ async function sample(network,role){
   a.equal(leaks,0)
   a(seen.length>0)
   for(const x of seen){
-   a.deepEqual(Object.keys(x).sort(),['candle','id','op','rank','source','weight'])
+   a.deepEqual(Object.keys(x).sort(),['candle','id','op','rank','source',...(x.source.startsWith('HYPER_INFO')?['units']:[]),'weight'])
    a.equal(x.source.endsWith('_TEST'),!main)
    a.equal(x.op,'start')
   }

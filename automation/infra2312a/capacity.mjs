@@ -10,6 +10,10 @@ export function decide(s,x,now,limits={}){
     !Number.isSafeInteger(slots)||slots<1||slots>2)return {why:'CONFIG',wait:1000}
  const weight=x.weight??1
  const candle=x.candle===true
+ const metered=limits.unitsPerMinute!==undefined
+ const units=x.units
+ const ceiling=limits.unitsPerMinute
+ if(metered)s.charges=(s.charges||[]).filter(c=>c.time>now-60000)
 
  s.starts=s.starts.filter(t=>t>now-1000)
  s.busy=s.busy.filter(v=>v.end>now)
@@ -44,11 +48,23 @@ export function decide(s,x,now,limits={}){
  if(candle&&s.candleUntil>now){s.q=s.q.filter(v=>v.id!==x.id);return fail('CANDLE_PAUSE',s.candleUntil-now)}
  if(s.busy.some(v=>v.id===x.id))return fail('DUPLICATE',1000)
  if(s.busy.some(v=>v.probe))return fail('PROBING',500)
+ if(metered){
+  if(!Number.isSafeInteger(ceiling)||ceiling<1||ceiling>1200||!Number.isSafeInteger(units)||units<1||units>ceiling)return fail('CONFIG',1000)
+  let excess=units+s.charges.reduce((n,c)=>n+c.units,0)-ceiling
+  if(excess>0){
+   s.q=s.q.filter(v=>v.id!==x.id)
+   for(const c of s.charges){
+    excess-=c.units
+    if(excess<=0)return fail('OPEN',c.time+60000-now)
+   }
+   return fail('OPEN',60000)
+  }
+ }
  let item=s.q.find(v=>v.id===x.id)
- if(item&&(item.rank!==x.rank||item.weight!==weight||item.candle!==candle))return fail('SCOPE',1000)
+ if(item&&(item.rank!==x.rank||item.weight!==weight||item.candle!==candle||item.units!==units))return fail('SCOPE',1000)
  if(!item){
   if(s.q.length>=(x.rank===0?24:18))return fail('QUEUE_FULL',800)
-  item={id:x.id,rank:x.rank,weight,candle,end:now+1000}
+  item={id:x.id,rank:x.rank,weight,candle,...(metered?{units}:{}),end:now+1000}
   s.q.push(item)
   s.q.sort((a,b)=>a.rank-b.rank)
  }
@@ -59,6 +75,7 @@ export function decide(s,x,now,limits={}){
   return {again:Math.max(rate,55+Math.floor(Math.random()*30))}
  }
  s.q.shift()
+ if(metered)s.charges.push({time:now,units})
  for(let i=0;i<weight;i++)s.starts.push(now)
  const probe=s.until>0
  s.busy.push({id:x.id,candle,gen:s.until,probe,end:now+12500})
@@ -70,6 +87,7 @@ export class ReadBudget {
   const x=await req.json()
   const limits=this.env?.READ_LIMITS?.[x.source]
   if(this.env&&(!limits||!Number.isSafeInteger(limits.starts)||!Number.isSafeInteger(limits.slots)))return Response.json({why:'CONFIG',wait:1000})
+  if(this.env&&x.source.startsWith('HYPER_INFO')&&!Number.isSafeInteger(limits.unitsPerMinute))return Response.json({why:'CONFIG',wait:1000})
   const end=Date.now()+1000
   for(;;){
    const result=await this.ctx.storage.transaction(async t=>{

@@ -6,11 +6,24 @@ const methods=new Set(['eth_chainId','eth_getCode','eth_getTransactionReceipt','
 const info=new Set(['candleSnapshot','l2Book','metaAndAssetCtxs','allMids','clearinghouseState','spotClearinghouseState','openOrders','userFillsByTime','userAbstraction','userRole','userFunding','meta','userNonFundingLedgerUpdates','extraAgents'])
 // Read classification is strict for these origins. Never send a mixed RPC batch.
 // Externally signed transactions use the original transport once, unmodified.
-async function classify(url,init){
+// Reserve the documented base plus the maximum response surcharge before dispatch.
+// The two time-bounded account feeds can return up to thousands of records.
+export function infoUnits(type){
+ if(['l2Book','allMids','clearinghouseState','spotClearinghouseState'].includes(type))return 2
+ if(type==='userRole')return 60
+ if(type==='candleSnapshot')return 21
+ if(['userFillsByTime','userFunding','userNonFundingLedgerUpdates'].includes(type))return 520
+ return 20
+}
+async function classify(url,init,network){
  const req=url instanceof Request?url:null
  const u=new URL(req?req.url:url)
  const source=providers.get(u.hostname)
- if(!source)return
+ if(!source){
+  if(network)throw Error('READ_ORIGIN')
+  return
+ }
+ if(network&&(!['mainnet','testnet'].includes(network)||source.endsWith('_TEST')!==(network==='testnet')))throw Error('READ_NETWORK')
  if(u.protocol!=='https:'||u.search||u.port||u.username||u.password||u.hash||
     u.pathname!==(source.startsWith('HYPER_EVM')?'/evm':source.startsWith('HYPER_INFO')?'/info':'/')||
     String(init?.method??req?.method).toUpperCase()!=='POST')throw Error('READ_SCOPE')
@@ -22,10 +35,11 @@ async function classify(url,init){
  if(source.startsWith('HYPER_INFO')){
   if(!info.has(body?.type))throw Error('READ_SCOPE')
   const query=body.type==='candleSnapshot'?body.req:null
-  return {source,labels:[body.type],weight:1,query}
+  if(network&&body.type==='candleSnapshot'&&(!query||query.coin!=='HYPE'||query.interval!=='1m'||query.endTime-query.startTime!==359999))throw Error('READ_SCOPE')
+  return {source,labels:[body.type],weight:1,query,units:infoUnits(body.type)}
  }
  const list=[].concat(body)
- if((typeof READS_ONLY_2312A==='undefined'||!READS_ONLY_2312A)&&list.length===1&&list[0]?.method==='eth_sendRawTransaction')return
+ if(!network&&(typeof READS_ONLY_2312A==='undefined'||!READS_ONLY_2312A)&&list.length===1&&list[0]?.method==='eth_sendRawTransaction')return
  if(!list.length||list.length>12||list.some(x=>!methods.has(x?.method)))throw Error('READ_SCOPE')
  return {source,labels:[...new Set(list.map(x=>x.method))],weight:list.length,ids:list.map(x=>x.id)}
 }
@@ -86,11 +100,11 @@ export function recovery(clock=Date.now){
  }
 }
 
-export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),emit=r=>console.log(JSON.stringify(r)),recover=false){
+export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),emit=r=>console.log(JSON.stringify(r)),recover=false,network=null){
  const restore=recovery()
  if(!['proof','public','executor','reporter','coordinator','review','verifier','witness','reconciler'].includes(role))throw Error('READ_ROLE')
  return async function read(url,init){
-  const tag=await classify(url,init)
+  const tag=await classify(url,init,network)
   if(!tag)return send(url,init)
   const {source,labels,weight,query,ids}=tag,id=crypto.randomUUID(),start=Date.now()
   const caller=init?.signal??(url instanceof Request?url.signal:null)
@@ -103,7 +117,7 @@ export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),e
   let attempt=1,reason='CAPACITY_DOWN',http=0,code=0,failed=false,limited=false,wait=0,acquired=false,partial=false,inconclusive=false
   try{
    caller?.throwIfAborted()
-   const t=await gate({op:'start',rank,weight,candle:labels[0]==='candleSnapshot'})
+   const t=await gate({op:'start',rank,weight,...(recover&&tag.units?{units:tag.units}:{}),candle:labels[0]==='candleSnapshot'})
    if(t.admit!==true){
     reason=['OPEN','PROBING','BUSY','QUEUE_FULL','CANDLE_PAUSE','WEIGHT','CONFIG'].includes(t.why)?t.why:'BUSY'
     wait=Number.isSafeInteger(t.wait)?t.wait:1000

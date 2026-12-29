@@ -2,7 +2,7 @@ name: PROMMX 2312A review full regression
 on:
   push:
     branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
-    paths: ['automation/live2312a/overlay.cjs', 'automation/live2312a/review-overlay.cjs', 'vault/review2312a.cjs', '.github/workflows/review-regression2312a.yml']
+    paths: ['automation/infra2312a/**', 'vault/modal2312a.cjs', 'automation/live2312a/overlay.cjs', 'automation/live2312a/review-overlay.cjs', 'vault/review2312a.cjs', '.github/workflows/review-regression2312a.yml']
 permissions:
   contents: read
 jobs:
@@ -67,7 +67,7 @@ jobs:
           PY
           fi
           test "$rc" -eq 0
-          awk '/^# pass [0-9]+$/{if($3>=1486)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
+          awk '/^# pass [0-9]+$/{if($3>=1540)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
       - name: Static analysis, candidate build and isolated browser tests
         if: success() || failure()
         run: |
