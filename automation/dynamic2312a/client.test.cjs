@@ -360,3 +360,43 @@ test('a recycled USDC epoch cannot be reused as sale coverage or carried as an u
  a.equal(cold.inspect(coldCfg,s,true,2000).standard,true)
  a.equal(cold.inspect(coldCfg,s,false,2000).standard,false)
 })
+
+test('mixed wallet and transport errors preserve the journal and all mandatory waits',()=>{
+ a.equal(failure({status:429,retryAfter:'7',retryAfterMs:'broken'}).retryAfterMs,7000)
+ const e=failure({status:409,code:'DELIVERY_UNCERTAIN',reasonCode:'QUOTE_BUSY'})
+ a.equal(e.transient,false);a.match(e.publicReason,/Do not resend/)
+ a.equal(failure({code:'CALL_EXCEPTION',reason:'stale',message:'missing revert data'}).transient,false)
+ a.equal(failure({status:503,code:'QUOTE_BUSY',info:{error:{message:'Missing revert data'}}}).transient,false)
+ a.doesNotMatch(failure({status:409,code:'RPC_THROTTLED'}).publicReason,/market state changed/)
+})
+test('the third receipt transitions through the actual Price2312A function on both sides without trusting cached peaks',()=>{
+ for(const buy of [true,false]){
+  const state=initial()
+  const add=(kind,extra)=>{
+   const nonce=state.nonce++
+   state.pendingNonce=state.nonce
+   state.receipts.push({...coldCfg,policyHash,kind,nonce,confirmed:true,reconciled:true,
+    hash:ethers.zeroPadValue(ethers.toBeHex(nonce),32),block:31,blockHash:digest,...extra})
+  }
+  const d=state.slots[+buy]
+  for(let i=0;i<3;i++){
+   const fee=buy?100n:money.unwrap+30000000n
+   add('settle',{buy,fee,gas:300000n,cost:30000000n,limit:345000n})
+   d.fees+=fee;d.cost+=30000000n;d.count++
+  }
+  if(buy)state.usdc=d.fees
+  else{
+   add('unwrap',{converted:money.unwrap,cost:3000000n,gas:30000n})
+   d.cost+=3000000n;state.whype=d.fees-money.unwrap
+  }
+  const g={chain:99901,legacy:false,estimate:300000n,limit:345000n,price:100n,maxFee:100n,ceiling:34500000n,projected:30000000n}
+  const fee=buy?(30000000n*money.batch+money.net-1n)/money.net:33000000n
+  const ticket={s:{key:identity(coldCfg)},message:{buy,executorFee:fee,maxIn:1n+fee},q:{input:1n},digest,deadline:10n,total:1n+fee}
+  const quote={market,chain:99901,policyHash,digest,validUntil:10n,fee,gasCeiling:g.ceiling,input:1n}
+  const r=cold.standardRate(coldCfg,state,ticket,quote,g,2001)
+  a.equal(r.estimate.fee,fee);a.equal(r.submissionEnabled,false)
+  a.equal(d.peak,undefined)
+  d.peak=1n
+  a.throws(()=>cold.standardRate(coldCfg,state,ticket,quote,g,2001),/Settlement totals/)
+ }
+})

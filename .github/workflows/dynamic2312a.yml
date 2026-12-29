@@ -116,7 +116,39 @@ jobs:
           node automation/v5/derive.cjs > "$RUNNER_TEMP/derive" 2>&1
           rc=0
           test "$(git hash-object automation/test/fee-proof.browser.cjs)" = "741c25a21d4ef1ad969486d7825564efa78b75eb"
+          node - <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict'),{walletReads}=require('./automation/v5/batch23.cjs')
+          const s=fs.readFileSync('automation/test/fee-proof.browser.cjs','utf8')
+          const bridge=s.slice(s.indexOf("   await page.exposeFunction('readOnly'"),s.indexOf('   await page.addInitScript('))
+          const inject=require('node:vm').runInNewContext('(async(page,p,fetch,AbortSignal)=>{const read=/^eth_chainId$/;let id=0;'+bridge+'})',{}, {contextCodeGeneration:{strings:false,wasm:false}})
+          ;(async()=>{for(const status of [429,503,200]){
+           let fn,n=0;const delay=[]
+           await inject({exposeFunction:(name,f)=>fn=f},{rpc:'test.invalid'},async()=>({ok:status===200,status,headers:{get:()=> '7'},json:async()=>({id:++n,error:{code:-32005}})}),{timeout:()=>null})
+           const read=walletReads((method,params)=>fn({method,params}),{sleep:async ms=>delay.push(ms)})
+           await assert.rejects(read([['eth_chainId',[]]],'Receipts'),/RPC_UNAVAILABLE/)
+           console.log('HISTORICAL_BRIDGE_DEFECT',status,n,delay)
+           assert.equal(n,3)
+          }})()
+          NODE
           cat > "$RUNNER_TEMP/loc.cjs" <<'JS'
+          const {chromium}=require('playwright')
+          const launch=chromium.launch.bind(chromium),fetch0=global.fetch
+          const net=(kind,status)=>console.error('FEE_NET',kind,status)
+          global.fetch=async(...args)=>{try{const r=await fetch0(...args);if(!r.ok)net('wallet',r.status);return r}catch(e){net('wallet','FAIL');throw e}}
+          chromium.launch=async opts=>{
+           const br=await launch(opts),create=br.newPage.bind(br)
+           br.newPage=async cfg=>{
+            const p=await create(cfg),read=p.innerText.bind(p);let n=0
+            const tag=req=>req.method()==='POST'?'public':({'/api/v5/fee-receipt':'explorer','/api/activation':'checkpoint','/api/v5/release':'release'})[new URL(req.url()).pathname]
+            p.on('response',r=>{const k=tag(r.request());if(k&&!r.ok())net(k,r.status())})
+            p.on('requestfailed',r=>{const k=tag(r);if(k)net(k,'FAIL')})
+            p.innerText=async (...args)=>{const t=await read(...args);if(args[0]==='#status'){
+             const cases={OK:/All eight transactions finalized/,LIMIT:/Rate limit/,EXPLORER:/Explorer unavailable/i,STALE:/freshness window/,TIMEOUT:/timed out/,REORG:/Block or receipt changed/,CHECKPOINT:/checkpoint|finality|finalized/i,RECEIPT:/Transaction not found/,GAS:/effectiveGasPrice|gasPrice|gas field/i,CONNECT:/Reconnect|Unlock/,READ:/Read unavailable|Incomplete or mismatched/}
+             console.error('FEE_VIEW',cfg.viewport.width,++n,Object.keys(cases).find(k=>cases[k].test(t))||'OTHER')
+            }return t}
+            return p
+           };return br
+          }
           const original=Error.prepareStackTrace
           Error.prepareStackTrace=(e,sites)=>{
             if(e.code==='ERR_ASSERTION'){
@@ -132,6 +164,7 @@ jobs:
           data=(pathlib.Path(os.environ['RUNNER_TEMP'])/'diagnose').read_text()
           print('FEE_DIAGNOSTIC',re.findall(r'ASSERT_LOC (\d+)',data),re.findall(r'fee-proof\.browser\.cjs:(\d+):\d+',data),re.findall('AssertionError|TimeoutError|RPC unavailable|ECONNRESET',data))
           for line in data.splitlines():
+              if re.fullmatch(r'FEE_VIEW (390|1366) [012] [A-Z_]+|FEE_NET (public|wallet|explorer|checkpoint|release) (?:[1-5][0-9]{2}|FAIL)',line): print(line)
               m=re.fullmatch(r'explorer evidence (Rabby|MetaMask) ([01]) (\[.*\])',line)
               if m:
                   rows=json.loads(m[3])

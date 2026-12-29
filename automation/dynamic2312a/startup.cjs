@@ -63,7 +63,7 @@ function inspect(cfg,state,buy,now){
    check(!output&&!approved&&usdc>=batch&&integer(r.amount)&&r.amount>0n&&r.amount<=batch,'Conversion approval')
    approved=r.amount;batchCost=r.cost
   }else{
-   check(r.kind==='batch'&&integer(r.spent)&&r.spent>0n&&r.spent<=approved&&r.fee===0n&&
+   check(r.kind==='batch'&&integer(r.spent)&&r.spent>0n&&r.spent===approved&&r.fee===0n&&
     r.buy===true&&integer(r.received)&&r.received>=floor,'Conversion batch')
    usdc-=r.spent;whype+=r.received;output=r.received;approved=0n;batchCost+=r.cost
    check(batchCost+unwrap<=recycle,'Conversion cost')
@@ -82,7 +82,7 @@ function inspect(cfg,state,buy,now){
  check(d.buy===buy&&integer(d.fees)&&integer(d.cost)&&d.count===count&&
   (count!==0||d.cost===0n&&d.fees===0n)&&
   (d.cost===0n||d.fees>=cover(buy,d.cost)),'Prior deficit')
- return {d,count,standard:count>=3&&(buy||unwrapped)}
+ return {d,count,totals,standard:count>=3&&(buy||unwrapped)}
 }
 
 // Price a declared upper bound, NOT estimated consumption. Fee terms must be
@@ -177,14 +177,15 @@ async function verifyExact({cfg,state,offer,ticket,tx,abi,providers,clock=Date.n
 // including a confirmed conversion for WHYPE sales. Never fabricate a row.
 function standardRate(cfg,state,ticket,quote,g,now){
  const buy=ticket.message.buy
- check(inspect(cfg,state,buy,now).standard&&ticket.s.key===require('./client.cjs').identity(cfg),'History not ready')
+ const verified=inspect(cfg,state,buy,now)
+ check(verified.standard&&ticket.s.key===require('./client.cjs').identity(cfg),'History not ready')
  // The historical comparator expects numeric nonces when two receipts share a block.
  const rows=state.receipts.map(r=>{
   check(r.nonce<=BigInt(Number.MAX_SAFE_INTEGER),'Nonce range')
   return {...r,nonce:Number(r.nonce)}
  })
  compatibleFee(rows,quote,ticket,cfg,BigInt(Math.floor(now/1000)))
- const estimate=require('../live2312a/policy.cjs').rate(state,rows,buy,BigInt(g.price),BigInt(g.ceiling),g)
+ const estimate=require('../live2312a/policy.cjs').rate({...state,slots:verified.totals},rows,buy,BigInt(g.price),BigInt(g.ceiling),g)
  check(estimate.fee===quote.fee&&BigInt(g.ceiling)<=quote.gasCeiling,'GAS_REVIEW')
  return {estimate,submissionEnabled:false}
 }

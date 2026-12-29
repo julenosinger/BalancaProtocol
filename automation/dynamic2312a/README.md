@@ -101,3 +101,9 @@ Em mainnet-read.json, fees mede a disponibilidade do histórico de cinco blocos,
 Preparação técnica para Mainnet 99901 apenas. Faltam validar papéis, conta de hedge exclusiva, identidade da pool protegida, construtor, deployer e nonce atual. Calcular endereço CREATE, initcode completo, hash previsto do runtime, gas contemporâneo e custo máximo antes de solicitar autorização. Confirmar bytecodes e estado em duas fontes. Preservar filas, ofertas, direitos, nonces e reservas. Nenhuma ativação automática. Testar a cadeia de provas, saldos, duas direções, depósitos, resgates, taxas e reconciliação antes de aceitar a operação. Exigir auditoria independente.
 
 Diante de regressão, interromper ativações adicionais e reconciliar pendências. Suspender apenas novas entradas no mercado afetado mediante autorização, manter resgates e preservar dados. Reverter o roteamento permitido e os módulos autorizados em ordem inversa, conservando as versões anteriores. Transações finalizadas não são reversíveis. Nenhum fluxo migra reservas automaticamente.
+
+## Ensaios de integração da modalidade assinada
+
+A conta de hedge deve cobrir também o extremo de retirada de todo o spot. O teste de solvência na entrada considera a posição perpétua isolada, além do residual já verificado após a operação. O resgate não depende dessa leitura. Na passagem para a Price2312A o verificador usa os picos de gas reconstruídos dos recibos e rejeita um lote com aprovação residual. O estimador instalado continua inalterado. A simulação e as leituras de duas origens descontam o tempo decorrido antes de devolver os termos.
+
+O diagnóstico condicional fee-check usa o teste histórico intacto, verifica seu hash e registra apenas categoria, contagem, código de resposta e linha da asserção. A reprodução local da perda de metadados no adaptador histórico é separada da medição pública. Não atribuir uma falha antiga sem a respectiva evidência causal.

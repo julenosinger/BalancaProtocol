@@ -8,6 +8,7 @@ function failure(error,now=Date.now()){
  const detail=String(error?.reason||error?.shortMessage||error?.message||'')
  const header=error?.response?.headers?.get?.('Retry-After')??error?.retryAfter
  let delay=Number(error?.retryAfterMs??error?.retryMs??0)
+ if(Number.isNaN(delay)||delay<0)delay=0
  if(header!=null){
   const raw=String(header).trim()
   const ms=/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-now
@@ -20,6 +21,12 @@ function failure(error,now=Date.now()){
  if(['Expired evidence','Review changed','Expired'].includes(code))reason='QUOTE_STALE'
  if(code==='CALL_EXCEPTION'&&['stale','changed','book spent','policy age','snapshot moved'].includes(error?.reason))reason='QUOTE_STALE'
  if(['Expired review','Expired evidence','Review again'].includes(detail))reason='QUOTE_STALE'
+ const flags=[error?.code,error?.reasonCode,error?.errorCode]
+ const missing=[error?.message,error?.shortMessage,error?.reason,error?.info?.error?.message,code].some(x=>/missing revert data/i.test(x))
+ if(flags.includes('DELIVERY_UNCERTAIN'))reason='DELIVERY_UNCERTAIN'
+ else if(missing)reason='CALL_EXCEPTION'
+ else if(flags.includes('GAS_REVIEW'))reason='GAS_REVIEW'
+ else if(flags.includes(4001)||flags.includes('ACTION_REJECTED'))reason='ACTION_REJECTED'
  const terminal=['GAS_REVIEW','DELIVERY_UNCERTAIN','NO_MARKET','QUOTE_NO_MARKET','CALL_EXCEPTION',
   'BAD_CANDLES','CONFLICTING_CANDLES','V5_BOOK_LIMIT','INSOLVENT','UNSUPPORTED_METHOD','WRONG_NETWORK',
   'CAPACITY','ACTION_REJECTED','CANCELLED','4001'].includes(reason)||/missing revert data/i.test(reason+' '+detail)||
@@ -36,7 +43,7 @@ function failure(error,now=Date.now()){
   CAPACITY:'Amount exceeds current liquidity.'
  }
  return {retryAfterMs,transient:!terminal&&transient.has(reason),
-  publicReason:messages[reason]||(status===409?'The market state changed. No order was sent.':
+  publicReason:messages[reason]||(status===409&&!transient.has(reason)?'The current request could not be verified. Review the market state.':
    transient.has(reason)?'A fresh quote is unavailable. No order was sent.':'No valid review. Check the amount, balance and market capacity.')}
 }
 module.exports={failure}

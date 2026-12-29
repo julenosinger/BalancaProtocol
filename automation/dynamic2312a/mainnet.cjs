@@ -59,7 +59,7 @@ function mainnet(config,abi,sources){
    (signed?E.isHexString(config.mandate,32)&&config.mandate!==E.ZeroHash&&!config.gate&&!config.gateHash:
      E.isHexString(config.gateHash,32)&&!config.mandate)&&
    same(config.base,'0xbA876237B0F021A6c6D852d6c26E107997cC5E81')&&same(config.usd,'0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65'),'Mainnet only')
- requireThat(sources.length===2&&sources.every(x=>x.origin&&x.rpc)&&sources[0].origin!==sources[1].origin&&
+ requireThat(sources.length===2&&sources.every(x=>typeof x.origin==='string'&&x.origin.trim()===x.origin&&x.origin&&x.rpc)&&sources[0].origin.toLowerCase()!==sources[1].origin.toLowerCase()&&
    sources[0].rpc!==sources[1].rpc,'Independent providers')
  const reserved=[config.pool,config.hedge,config.base,config.usd,config.guardian,config.executor,...config.observers].map(E.getAddress)
  requireThat(config.observers.length===4&&new Set(reserved).size===reserved.length&&!reserved.includes(E.ZeroAddress)&&
@@ -96,6 +96,7 @@ function mainnet(config,abi,sources){
   return height
  }
  async function checkSigned(plan,packet,now=Date.now()){
+  const started=performance.now()
   requireThat(signed&&['join','swap'].includes(plan.kind),'Signed route only')
   await identity()
   const S=require('./signed-source.cjs')
@@ -108,12 +109,16 @@ function mainnet(config,abi,sources){
    t.s.shares,t.s.aa,t.s.ab,t.s.a,t.s.b,t.approvals,t.digest,t.tx,t.n,t.a,t.b,t.q,t.total,t.deadline],
    (_,v)=>typeof v==='bigint'?v.toString():v)
   requireThat(fingerprint(a)===fingerprint(b),'Divergent review')
+  const end=now+Math.ceil(performance.now()-started)
+  requireThat(Number.isSafeInteger(now)&&BigInt(end)<a.deadline*1000n&&BigInt(end)<f.validUntil*1000n,'Expired review')
   return {ticket:a,submissionEnabled:false}
  }
  async function simulate(tx,packet,now=Date.now()){
+  const started=performance.now()
   await identity()
   requireThat(same(tx.to,config.pool)&&BigInt(tx.value||0)===0n,'Call identity')
   const {name,args}=iface.parseTransaction({data:tx.data})
+  requireThat(iface.encodeFunctionData(name,args)===tx.data,'Noncanonical call')
   requireThat(['join','exit','settle'].includes(name)&&same(tx.from,name==='settle'?config.executor:config.owner),'Route')
   if(signed&&name!=='exit'){
    const S=require('./signed-source.cjs'),frame=S.frame(config,packet,now)
@@ -138,6 +143,9 @@ function mainnet(config,abi,sources){
    return {accessList,units:BigInt(estimate),price:BigInt(price)}
   }))
   requireThat(JSON.stringify(rows[0].accessList)===JSON.stringify(rows[1].accessList),'Declaration mismatch')
+  const end=BigInt(now+Math.ceil(performance.now()-started))
+  const deadline=name==='settle'?args[0].deadline:name==='exit'?args[4]:args[3]
+  requireThat(end<deadline*1000n&&(name==='exit'||end<args[name==='join'?4:1].validUntil*1000n),'Expired review')
   return {request,rows,submissionEnabled:false}
  }
  async function resolve(store,ticket,hash){

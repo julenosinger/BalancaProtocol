@@ -36,6 +36,10 @@ contract SignedMainnetPropAMM is DynamicMarket {
         require(f.sourceChain==999&&f.asset==159&&f.observed>0&&f.validUntil<=f.observed+maxAge,"policy age");
         require(f.marginBps>=minimumMarginBps&&f.costBps>=minimumCostBps,"policy bounds");
         require(f.freeInfo!=0&&f.freeRead!=0&&f.hedgeDepth!=0&&f.bidDepth!=0&&f.askDepth!=0,"unverified depth");
+        // LPs may redeem the full spot reserve at any time. Check the
+        // zero-spot endpoint too, independent of the current offset.
+        int256 position=int256(f.infoPosition);
+        require(uint256(position<0?-position:position)<=Inventory.coverage(f),"exit coverage");
         require(f.infoBlock!=f.anchor&&f.readBlock!=f.anchor,"separate source");
     }
 }

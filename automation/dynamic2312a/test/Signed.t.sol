@@ -106,4 +106,29 @@ contract SignedTest is Fixture {
         vm.expectRevert("order");m.settle(o,f,sig,consent);
         require(m.nonces(trader)==0&&!m.consumed(f.book));
     }
+
+    function testSignedUnbackedShortCannotDependOnLockedLP() public {
+        capital(4e16);
+        Inventory.Frame memory f=observation(m.JOIN());
+        f.hedgeDepth=2e16;f.infoPosition=-4e16;f.readPosition=f.infoPosition;
+        bytes[4] memory sig=attest(f);
+        vm.expectRevert("exit coverage");m.firmJoin(1e15,67000,f,sig);
+        for(uint256 i=0;i<2;i++){
+            (DynamicMarket.Order memory o,)=order(i==1,1e15);
+            f.action=m.action(o);f.pricedSize=o.size;
+            sig=attest(f);
+            vm.expectRevert("exit coverage");m.firm(o,f,sig);
+            f.hedgeDepth=4e16;
+            sig=attest(f);
+            (Inventory.Quote memory q,)=m.firm(o,f,sig);
+            require(q.output>0);
+            f.hedgeDepth=2e16;
+        }
+        f.infoPosition=type(int128).min;f.readPosition=f.infoPosition;
+        f.action=m.JOIN();f.pricedSize=0;sig=attest(f);
+        vm.expectRevert("exit coverage");m.firmJoin(1e15,67000,f,sig);
+        m.halt(true);
+        m.exit(m.totalSupply(),1,1,m.capitalRevision(),DEAD);
+        require(m.x()==0&&m.y()==0&&m.totalSupply()==0);
+    }
 }

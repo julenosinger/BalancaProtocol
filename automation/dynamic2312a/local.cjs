@@ -135,7 +135,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
   }
   async function plan(kind,buy,size,cash){
    let s=await client.snapshot()
-   if(kind!=='exit'&&s.now%60n>=55n){
+   if(kind!=='exit'&&s.now%60n>=52n){
     // Advance only the disposable Anvil chain to a new closed minute. The previous frame must expire.
     const old=buildFrame(E.ZeroHash,s)
     await p.send('evm_setNextBlockTimestamp',[Number((s.now/60n+1n)*60n)])
