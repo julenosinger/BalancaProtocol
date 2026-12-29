@@ -2,7 +2,7 @@ name: PROMMX 2312A review full regression
 on:
   push:
     branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
-    paths: ['automation/test/inventory2312a.test.cjs','automation/test/Inventory2312a.t.sol','automation/infra2312a/**', 'vault/modal2312a.cjs', 'automation/live2312a/overlay.cjs', 'automation/live2312a/review-overlay.cjs', 'vault/review2312a.cjs', '.github/workflows/review-regression2312a.yml']
+    paths: ['automation/dynamic2312a/**', 'automation/test/inventory2312a.test.cjs','automation/test/Inventory2312a.t.sol','automation/infra2312a/**', 'vault/modal2312a.cjs', 'automation/live2312a/overlay.cjs', 'automation/live2312a/review-overlay.cjs', 'vault/review2312a.cjs', '.github/workflows/review-regression2312a.yml']
 permissions:
   contents: read
 jobs:
