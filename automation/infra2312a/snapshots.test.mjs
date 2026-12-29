@@ -91,3 +91,15 @@ test('strict worker mode refuses cross-network, unlisted, and non-read requests 
  }
  a.equal(calls,0)
 })
+
+test('never follow an upstream redirect in workerd or node',async()=>{
+ let attempts=0,reason
+ const send=guarded(()=>({fetch:async()=>Response.json({admit:true})}),'reporter',async(url,init)=>{
+  attempts++
+  a.equal(init.redirect,'manual')
+  return Response.redirect('https://unlisted.invalid/',307)
+ },e=>{reason=e.reason},true,'mainnet')
+ await a.rejects(send('https://api.hyperliquid.xyz/info',{method:'POST',body:JSON.stringify({type:'l2Book'})}),/READ_REDIRECT/)
+ a.equal(attempts,1)
+ a.equal(reason,'REDIRECT')
+})

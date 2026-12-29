@@ -127,8 +127,12 @@ export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),e
    caller?.throwIfAborted()
    reason='TRANSPORT'
    const stop=AbortSignal.timeout(10000)
-   const r=await send(url,{...init,redirect:'error',signal:caller?AbortSignal.any([stop,caller]):stop})
+   const r=await send(url,{...init,redirect:'manual',signal:caller?AbortSignal.any([stop,caller]):stop})
    http=r.status
+   if(r.redirected||http>=300&&http<400){
+    await r.body?.cancel()
+    throw Error('READ_REDIRECT')
+   }
    const hint=r.headers.get('Retry-After')
    if(hint){const n=/^\d+$/.test(hint)?Number(hint)*1000:Date.parse(hint)-Date.now();if(n>0)wait=Number.isSafeInteger(n)?n:Number.MAX_SAFE_INTEGER-Date.now()-86400000}
    limited=http===429
@@ -188,7 +192,7 @@ export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),e
    if(acquired&&!partial){
     inconclusive=!!caller?.aborted
     failed=!inconclusive
-    reason=inconclusive?'ABORTED':e.name==='TimeoutError'?'TIMEOUT':'TRANSPORT'
+    reason=e.message==='READ_REDIRECT'?'REDIRECT':inconclusive?'ABORTED':e.name==='TimeoutError'?'TIMEOUT':'TRANSPORT'
    }
    throw e
   }finally{
