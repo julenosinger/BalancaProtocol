@@ -194,3 +194,48 @@ test('pending token transaction remains under wallet control',async()=>{
  a.equal(cancelled,0)
  ui.close()
 })
+
+test('mobile buy review, 16s delay, mixed read failures keep prior terms blocked',async()=>{
+ const {ui,nodes,step:advance,show}=harness()
+ let calls=0,release,now=0,blockedUntil=0
+ const step=t=>advance(now=t)
+ const start=9300
+ const answer=show({until:start-44,cooldown:()=>Math.max(0,blockedUntil-now),read:()=>{calls++;return new Promise((resolve,reject)=>{release={resolve,reject}})}})
+ const row=nodes.dl.children[1],go=nodes['#txConfirm']
+ // Job 162190994655, reads 6-10. Offsets, durations and retry hints in milliseconds.
+ const trace=[[0,1255,2000],[3800,287,3000],[7400,1220,9000],[17800,1212,13000],[37000,1332,13000]]
+ for(const [i,[offset,ms,retryMs]] of trace.entries()){
+  await step(start+offset)
+  a.equal(calls,i+1)
+  await step(start+offset+ms)
+  const [code,category]=i<2?['UNAVAILABLE','transport']:['THROTTLED','rpc']
+  blockedUntil=now+Math.max(retryMs,Math.min(30000,(i<2?900:2200)*2**i))
+  release.reject(Object.assign(Error('QUOTE_'+code),{category,retryMs}))
+  await flush()
+  await step(start+offset+ms)
+  a(go.disabled);a.equal(nodes.dl.children[1],row)
+  if(i===1){await step(16000);a(go.disabled);go.onclick()}
+ }
+ await step(start+68381)
+ a(go.disabled);a.equal(calls,5)
+ // Hypothetical recovery following the observed trace. Never accept old consent.
+ await step(start+68400)
+ a.equal(calls,6)
+ release.resolve({until:start+79400,same:false})
+ await flush()
+ await step(start+68405)
+ a.match(go.textContent,/Review updated/)
+ go.onclick()
+ a.equal(await answer,ui.refresh)
+})
+for(const mixed of [false,true])test('bounded read budget, mixed='+mixed,async()=>{
+ let calls=0,state
+ const f=fixture({read:async()=>{
+  calls++
+  if(mixed&&calls%2)throw Object.assign(Error('QUOTE_NO_MARKET'),{category:'candles'})
+  throw Object.assign(Error('QUOTE_THROTTLED'),{category:'rpc'})
+ }})
+ for(let t=12000;t<179000;t+=200)state=await f.at(t)
+ a.match(state.end,/Recovery stopped/)
+ a.equal(calls,mixed?7:5)
+})

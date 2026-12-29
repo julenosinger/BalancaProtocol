@@ -29,9 +29,17 @@ function pause(e,n,cooldown,jitter){
 function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.now,jitter=Math.random,cancel}){
  const t=(en,br)=>pt?br:en
  let changed=false,state='ready',next=until,attempt=0,stopped=false,why='',didRenew=false
+ const failures=new Map()
  function fail(e){
   why=reason(e,pt)
-  if(!transient(e)||++attempt>4){state='failed';return}
+  if(!transient(e)){state='failed';return}
+  // Bound mixed read failures without resetting the backoff or extending the review.
+  const kind=e.message==='QUOTE_THROTTLED'&&e.category==='rpc'?'rpc':
+   e.message==='QUOTE_UNAVAILABLE'&&e.category==='transport'?'transport':
+   e.message==='QUOTE_NO_MARKET'&&e.category==='candles'?'candles':'other'
+  const count=1+(failures.get(kind)||0)
+  failures.set(kind,count)
+  if(++attempt>6||count>4||(attempt>4&&failures.has('other'))){state='failed';return}
   next=clock()+pause(e,attempt,cooldown,jitter)
   state=next+1500>=deadline?'failed':'waiting'
  }
@@ -47,7 +55,7 @@ function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.n
    changed ||= result.same!==true
    state=error?'reprice':'ready'
    didRenew=true
-   attempt=0;why='';until=result.until;next=until
+   failures.clear();attempt=0;why='';until=result.until;next=until
   }).catch(e=>{if(!stopped)fail(e)})
  }
  function tick(now=clock()){
