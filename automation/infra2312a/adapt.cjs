@@ -9,7 +9,7 @@ const policyHash=require('../../reports/prommx-2312a/expiration/measurements.jso
 const imports=[
  "import {env as envBudget2312a} from 'cloudflare:workers'",
  "import {guarded as guard2312a} from './guarded.mjs'",
- "const read2312a=guard2312a(()=>envBudget2312a.RPC_CAPACITY,'executor')"
+ "const read2312a=guard2312a(()=>envBudget2312a.RPC_CAPACITY,'executor',undefined,undefined,true)"
 ].join('\n')+'\n'
 function changes(){
  const rpc="    await governor.start(pause)\n    try{res=await fetch(url,{method:'POST',redirect:'error',signal,headers:{'content-type':'application/json'},"

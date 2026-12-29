@@ -1,0 +1,37 @@
+'use strict'
+// Integration build. Preserve the original modules byte for byte behind a lexical
+// transport binding. This does not replace Service Binding or wallet .fetch methods.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
+const {buildSync,transformSync}=require('../../vault/node_modules/esbuild')
+const sha=s=>crypto.createHash('sha256').update(s).digest('hex')
+function wrap(role){
+ if(!['reporter','witness','verifier','reconciler','coordinator','public'].includes(role))throw Error('ROLE')
+ return "import {env as budgetEnv2312a} from 'cloudflare:workers'\n"+
+  "import {guarded as transport2312a} from './guarded.mjs'\n"+
+  "const fetch=transport2312a(()=>budgetEnv2312a.RPC_CAPACITY,'"+role+"',undefined,undefined,true)\n"
+}
+function compose(input,output){
+ if(path.resolve(output).startsWith(path.resolve(__dirname,'../..')+'/'))throw Error('OUTPUT_DIRECTORY')
+ fs.mkdirSync(output,{recursive:true})
+ for(const name of ['guarded','capacity']){
+  const code=buildSync({entryPoints:[path.join(__dirname,name+'.mjs')],bundle:true,platform:'browser',
+   format:'esm',target:'es2022',minify:true,write:false,define:{READS_ONLY_2312A:'true'}}).outputFiles[0].text
+  if(/eth_send|eth_sign|wallet_send|signTransaction|signMessage/.test(code))throw Error('TRANSPORT_LEAK')
+  fs.writeFileSync(path.join(output,name+'.mjs'),code)
+  console.log('READ_BUILD',name,sha(code))
+ }
+ const files=fs.readdirSync(input).filter(n=>n.endsWith('.mjs')).sort()
+ if(files.length!==10)throw Error('ROLE_MATRIX')
+ for(const file of files){
+  const key=file.split('-')[1]
+  const role=['automation','oracle'].includes(key)?'coordinator':key
+  const base=fs.readFileSync(path.join(input,file),'utf8')
+  if(/eth_send|eth_sign|wallet_send|signTransaction|signMessage|globalThis\.fetch|RPC_CAPACITY/.test(base))throw Error('BASE_DRIFT')
+  const code=wrap(role)+base
+  transformSync(code,{target:'es2022',format:'esm'})
+  fs.writeFileSync(path.join(output,file),code)
+  console.log('PROOF_BUILD',file,sha(base),sha(code))
+ }
+}
+if(require.main===module)compose(...process.argv.slice(2))
+module.exports={wrap,compose}

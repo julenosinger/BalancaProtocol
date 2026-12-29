@@ -3,7 +3,7 @@ import candles from '../../market/candles238.cjs'
 const providers=new Map([['elysium-rpc.publicnode.com','PUBLICNODE'],['rpc.elysium.kinetiq.xyz','KINETIQ'],['elysium.drpc.org','DRPC'],['api.hyperliquid.xyz','HYPER_INFO'],['rpc.hyperliquid.xyz','HYPER_EVM'],
  ['testnet-rpc.elysium.kinetiq.xyz','KINETIQ_TEST'],['api.hyperliquid-testnet.xyz','HYPER_INFO_TEST'],['rpc.hyperliquid-testnet.xyz','HYPER_EVM_TEST']])
 const methods=new Set(['eth_chainId','eth_getCode','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getTransactionCount','eth_blockNumber','eth_getBlockByNumber','eth_getBlockByHash','eth_getBalance','eth_getStorageAt','eth_call','eth_getLogs','eth_estimateGas','eth_gasPrice','eth_feeHistory','eth_maxPriorityFeePerGas'])
-const info=new Set(['candleSnapshot','l2Book','metaAndAssetCtxs','allMids','clearinghouseState','spotClearinghouseState','openOrders','userFillsByTime'])
+const info=new Set(['candleSnapshot','l2Book','metaAndAssetCtxs','allMids','clearinghouseState','spotClearinghouseState','openOrders','userFillsByTime','userAbstraction','userRole','userFunding','meta','userNonFundingLedgerUpdates','extraAgents'])
 // Read classification is strict for these origins. Never send a mixed RPC batch.
 // Externally signed transactions use the original transport once, unmodified.
 async function classify(url,init){
@@ -25,7 +25,7 @@ async function classify(url,init){
   return {source,labels:[body.type],weight:1,query}
  }
  const list=[].concat(body)
- if(list.length===1&&list[0]?.method==='eth_sendRawTransaction')return
+ if((typeof READS_ONLY_2312A==='undefined'||!READS_ONLY_2312A)&&list.length===1&&list[0]?.method==='eth_sendRawTransaction')return
  if(!list.length||list.length>12||list.some(x=>!methods.has(x?.method)))throw Error('READ_SCOPE')
  return {source,labels:[...new Set(list.map(x=>x.method))],weight:list.length,ids:list.map(x=>x.id)}
 }
@@ -38,27 +38,76 @@ function candleIssue(v,query){
  }
  if(candles.boundary(Date.now())!==end)return 'CANDLE_ROLLOVER'
 }
-export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),emit=r=>console.log(JSON.stringify(r))){
+// The enclosing transport is scoped to one role. Never share partial observations
+// across origins, readers, networks, signers or UTC minute boundaries.
+export function recovery(clock=Date.now){
+ const windows=new Map()
+ return (source,query,rows)=>{
+  const end=query?.endTime+1
+  if(!Number.isSafeInteger(end)||end%60000||query.coin!=='HYPE'||query.interval!=='1m'||
+     query.startTime!==end-360000||!Array.isArray(rows)||rows.length>64)throw Error('BAD_CANDLES')
+  if(end!==candles.boundary(clock()))throw Error('CANDLE_ROLLOVER')
+  let slot=windows.get(source)
+  if(!slot||slot.end!==end){
+   slot={end,partial:[],attempt:0}
+   windows.set(source,slot)
+  }
+  if(slot.fault)throw Error(slot.fault)
+  slot.attempt++
+  // Validate every field checked by the canonical normalizer, even on a short page.
+  // Keep only original source rows. Never fill an empty response from an old set.
+  const current=new Map()
+  try{
+   for(const r of rows){
+    if(!Number.isSafeInteger(r?.t))throw Error('BAD_CANDLES')
+    if(r.t<query.startTime||r.t>=end)continue
+    const old=current.get(r.t)
+    if(old&&['s','i','T','o','h','l','c','n','v'].some(k=>old[k]!==r[k]))throw Error('CONFLICTING_CANDLES')
+    current.set(r.t,r)
+   }
+   const combined=[...slot.partial,...current.values()]
+   const out=candles.normalize(combined,end)
+   if(!current.size)throw Error('INCOMPLETE_CANDLES')
+   if(candles.boundary(clock())!==end)throw Error('CANDLE_ROLLOVER')
+   const recovered=current.size<6
+   slot.partial=[]
+   const attempt=slot.attempt
+   slot.attempt=0
+   return {out,recovered,attempt}
+  }catch(e){
+   if(e.message==='INCOMPLETE_CANDLES'){
+    slot.partial=[...new Map([...slot.partial,...current.values()].map(r=>[r.t,r])).values()]
+   }else{
+    slot.partial=[]
+    slot.fault=e.message
+   }
+   throw Object.assign(e,{attempt:slot.attempt})
+  }
+ }
+}
+
+export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),emit=r=>console.log(JSON.stringify(r)),recover=false){
+ const restore=recovery()
  if(!['proof','public','executor','reporter','coordinator','review','verifier','witness','reconciler'].includes(role))throw Error('READ_ROLE')
  return async function read(url,init){
   const tag=await classify(url,init)
   if(!tag)return send(url,init)
   const {source,labels,weight,query,ids}=tag,id=crypto.randomUUID(),start=Date.now()
   const caller=init?.signal??(url instanceof Request?url.signal:null)
-  const rank=['proof','review'].includes(role)||labels.some(m=>['eth_getTransactionReceipt','eth_estimateGas','eth_getTransactionCount'].includes(m))?0:role==='public'?2:1
+  const rank=['proof','review','executor'].includes(role)||labels.some(m=>['eth_getTransactionReceipt','eth_estimateGas','eth_getTransactionCount'].includes(m))?0:role==='public'?2:1
   const gate=async p=>{
    const r=await binding().fetch('https://capacity.invalid/read',{method:'POST',body:JSON.stringify({source,id,...p}),signal:AbortSignal.timeout(1400)})
    if(!r.ok)throw Error('CAPACITY_DOWN')
    return r.json()
   }
-  let reason='CAPACITY_DOWN',http=0,code=0,failed=false,limited=false,wait=0,acquired=false,partial=false,inconclusive=false
+  let attempt=1,reason='CAPACITY_DOWN',http=0,code=0,failed=false,limited=false,wait=0,acquired=false,partial=false,inconclusive=false
   try{
    caller?.throwIfAborted()
    const t=await gate({op:'start',rank,weight,candle:labels[0]==='candleSnapshot'})
    if(t.admit!==true){
     reason=['OPEN','PROBING','BUSY','QUEUE_FULL','CANDLE_PAUSE','WEIGHT','CONFIG'].includes(t.why)?t.why:'BUSY'
     wait=Number.isSafeInteger(t.wait)?t.wait:1000
-    throw Object.assign(Error(reason==='OPEN'?'RPC_THROTTLED':reason==='CANDLE_PAUSE'?'CANDLES_UNAVAILABLE':'BUSY'),{retryMs:wait,wait2312:wait})
+    throw Object.assign(Error(reason==='OPEN'?'RPC_THROTTLED':reason==='CANDLE_PAUSE'?'CANDLES_UNAVAILABLE':'BUSY'),{localBudget:true,retryMs:wait,wait2312:wait})
    }
    acquired=true
    caller?.throwIfAborted()
@@ -91,6 +140,23 @@ export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),e
     }
     if(!limited&&(failed||seen.size!==ids.length)){failed=true;reason='MALFORMED'}
    }else if(r.ok){
+    if(recover&&labels[0]==='candleSnapshot'){
+     try{
+      const bytes=await r.arrayBuffer()
+      if(!bytes.byteLength||bytes.byteLength>131072)throw Error('BAD_CANDLES')
+      const rows=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+      const result=restore(source,query,rows)
+      attempt=result.attempt
+      reason=result.recovered?'CANDLES_RECOVERED':t.probe?'RECOVERED':'OK'
+      return Response.json(result.out)
+     }catch(e){
+      attempt=e.attempt||1
+      partial=true
+      inconclusive=true
+      reason=['INCOMPLETE_CANDLES','CONFLICTING_CANDLES','CANDLE_ROLLOVER'].includes(e.message)?e.message:'BAD_CANDLES'
+      throw Error(reason)
+     }
+    }
     const v=await r.clone().json().catch(()=>null)
     if(v==null){failed=true;reason='MALFORMED'}
     else if(labels[0]==='candleSnapshot'){
@@ -105,7 +171,7 @@ export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),e
    else if(reason==='TRANSPORT')reason=t.probe?'RECOVERED':'OK'
    return r
   }catch(e){
-   if(acquired){
+   if(acquired&&!partial){
     inconclusive=!!caller?.aborted
     failed=!inconclusive
     reason=inconclusive?'ABORTED':e.name==='TimeoutError'?'TIMEOUT':'TRANSPORT'
@@ -113,7 +179,7 @@ export function guarded(binding,role,send=(...args)=>globalThis.fetch(...args),e
    throw e
   }finally{
    if(acquired)await gate({op:'release',wait,limited,failed,partial,inconclusive}).catch(()=>{reason='LEASE_EXPIRY'})
-   try{emit({event:'p2312a.budget',request:id,role,source,methods:labels,weight,ms:Date.now()-start,reason,http,code,wait,rank,attempt:1})}catch{}
+   try{emit({event:'p2312a.budget',request:id,role,source,methods:labels,weight,ms:Date.now()-start,reason,http,code,wait,rank,attempt})}catch{}
   }
  }
 }
