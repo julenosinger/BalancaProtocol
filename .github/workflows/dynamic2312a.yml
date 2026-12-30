@@ -142,7 +142,21 @@ jobs:
           const {chromium}=require('playwright')
           const launch=chromium.launch.bind(chromium),fetch0=global.fetch
           const net=(kind,status)=>console.error('FEE_NET',kind,status)
-          global.fetch=async(...args)=>{try{const r=await fetch0(...args);if(!r.ok)net('wallet',r.status);return r}catch(e){net('wallet','FAIL');throw e}}
+          global.fetch=async(...args)=>{
+           let method='OTHER'
+           try{
+            const m=JSON.parse(args[1]?.body).method
+            if(/^eth_(chainId|getTransactionByHash|getTransactionReceipt|getTransactionCount|getBalance|getBlockByNumber|getStorageAt|getCode|call|estimateGas|gasPrice)$/.test(m))method=m
+           }catch{}
+           try{
+            const r=await fetch0(...args)
+            if(!r.ok){
+             net('wallet',r.status)
+             console.error('FEE_WALLET',method,r.status,r.headers.has('retry-after')?'HINT':'NONE')
+            }
+            return r
+           }catch(e){net('wallet','FAIL');throw e}
+          }
           chromium.launch=async opts=>{
            const br=await launch(opts),create=br.newPage.bind(br)
            br.newPage=async cfg=>{
@@ -172,6 +186,7 @@ jobs:
           data=(pathlib.Path(os.environ['RUNNER_TEMP'])/'diagnose').read_text()
           print('FEE_DIAGNOSTIC',re.findall(r'ASSERT_LOC (\d+)',data),re.findall(r'fee-proof\.browser\.cjs:(\d+):\d+',data),re.findall('AssertionError|TimeoutError|RPC unavailable|ECONNRESET',data))
           for line in data.splitlines():
+              if re.fullmatch(r'FEE_WALLET (?:eth_[a-zA-Z]+|OTHER) [1-5][0-9]{2} (HINT|NONE)',line): print(line)
               if re.fullmatch(r'FEE_VIEW (390|1366) [012] [A-Z_]+|FEE_NET (public|wallet|explorer|checkpoint|release) (?:[1-5][0-9]{2}|FAIL)',line): print(line)
               m=re.fullmatch(r'explorer evidence (Rabby|MetaMask) ([01]) (\[.*\])',line)
               if m:

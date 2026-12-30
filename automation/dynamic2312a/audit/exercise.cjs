@@ -27,6 +27,16 @@ function gate14(){
     check(!refused,'NO_OVERLAP')
   },end(){clearTimeout(timer);all();check(!refused&&reached.size===14,'NO_OVERLAP')}}
 }
+// Require all three read paths for each role, never the union of a network's events.
+// This says nothing about signing authority or the economic independence of these venues.
+function evidencePaths(i,events){
+  check(i>=6&&events.length>0&&events.every(e=>e.rank===0),'PROOF')
+  const suffix=profile(i).chain===99801?'_TEST':''
+  const has=(source,type)=>events.some(e=>e.source===source&&e.types.includes(type))
+  check(has('HYPER_INFO'+suffix,'clearinghouseState')&&
+    has('HYPER_EVM'+suffix,'eth_call')&&
+    (suffix?has('KINETIQ_TEST','eth_call'):['KINETIQ','PUBLICNODE','DRPC'].some(s=>has(s,'eth_call'))),'PROOF')
+}
 async function exercise(root,dir,pin,diagnostic){
   offline()
   const {m,workers,controller}=seal(root)
@@ -98,6 +108,7 @@ async function exercise(root,dir,pin,diagnostic){
     await wait(100)
     stats=meters.map(mon=>mon.finish())
     check(cases.every(c=>!c.tape.length)&&!breach,'UNCONSUMED')
+    for(let i=6;i<14;i++)evidencePaths(i,stats[i].events)
     for(const chain of [99901,99801]){
       const proof=stats.filter((_,i)=>i>=6&&profile(i).chain===chain)
       check(proof.length===4&&proof.every(s=>s.events.some(e=>e.rank===0&&
@@ -112,4 +123,4 @@ async function exercise(root,dir,pin,diagnostic){
   return {code:'LOCAL_VECTOR_MATCH',matched:stats.length,elapsed,completedReads:stats.map(s=>s.closed),
     denied:stats.map(s=>s.denied),datesChanged:shifted.length,certified:0,deploymentAllowed:false}
 }
-module.exports={exercise,bridge,gate14}
+module.exports={exercise,bridge,gate14,evidencePaths}

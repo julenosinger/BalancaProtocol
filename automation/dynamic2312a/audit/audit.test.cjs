@@ -175,9 +175,12 @@ test('role-specific read schedule cannot pass with a pre-expired deadline or arg
   }
 })
 test('cross-role or unsafe replies cannot count even with a matching digest',()=>{
-  const a=sample().cases[6],response={chain:99901,role:'reporter',writes:0,maySign:false,authorizedOnChain:true,mid:'9',size:1}
+  const a=sample().cases[6],response={chain:99901,role:'reporter',writes:0,maySign:false,authorizedOnChain:true,mid:'9',size:1,
+    identity:'NOT_CONFIGURED',contract:'VERIFIED_V5',issues:[],prices:{hyperChain:999,agree:true,validSpread:true}}
   verify(response,a.expect,6)
-  for(const edit of [{chain:99801},{role:'witness'},{writes:1},{maySign:true},{issues:['missing']},{authorizedOnChain:false}])
+  for(const edit of [{identity:'MATCH'},{identity:undefined},{ready:false},{paused:true},
+    {contract:'PAUSED_GENESIS'},{contract:undefined},{issues:undefined},{prices:{...response.prices,agree:false}},
+    {prices:{...response.prices,hyperChain:998}},{chain:99801},{role:'witness'},{writes:1},{maySign:true},{issues:['missing']},{authorizedOnChain:false}])
     assert.throws(()=>verify({...response,...edit},a.expect,6))
 })
 
@@ -194,4 +197,30 @@ test('workerd CLI release must match exactly with or without the build line',()=
   for(const s of [v,v+'\nv8 15.1.2\n',v+'\r\nv8 15.1.2.3\r\n'])assert.equal(versionMatches(s),true)
   for(const s of ['',v+'x',v+'\nv8 ',v+'\nwarn',v+'\nv8 15.1.2\nextra','workerd 2026-07-30\nv8 15.1.2'])
     assert.equal(versionMatches(s),false)
+})
+
+test('each proof role needs its own Elysium, HyperEVM and Info observations',()=>{
+  const {evidencePaths}=require('./exercise.cjs')
+  for(let i=6;i<14;i++){
+    const suffix=i%2?'_TEST':''
+    const events=[
+      {source:'HYPER_INFO'+suffix,types:['clearinghouseState'],rank:0},
+      {source:'HYPER_EVM'+suffix,types:['eth_call'],rank:0},
+      {source:'KINETIQ'+suffix,types:['eth_call'],rank:0}]
+    evidencePaths(i,events)
+    assert.throws(()=>evidencePaths(i^1,events),/PROOF/)
+    for(let j=0;j<3;j++){
+      assert.throws(()=>evidencePaths(i,events.filter((_,k)=>k!==j)),/PROOF/)
+      assert.throws(()=>evidencePaths(i,events.map((e,k)=>k===j?{...e,rank:1}:e)),/PROOF/)
+    }
+  }
+})
+test('a paused or unhealthy coordinator cannot prove an active check',()=>{
+  for(const i of [2,5]){
+    const check={mid:'9',size:1,contract:'VERIFIED_V5',paused:false}
+    const expected=sample().cases[i].expect
+    verify(check,expected,i)
+    for(const edit of [{paused:true},{healthy:false},{ready:false},{contract:'PAUSED_GENESIS'}])
+      assert.throws(()=>verify({...check,...edit},expected,i),/PROOF/)
+  }
 })

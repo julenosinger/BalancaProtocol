@@ -85,9 +85,16 @@ function verify(value,expected,i){
     check(!Object.hasOwn(value,'maySign')||value.maySign===false,'SAFETY')
     check(!Object.hasOwn(value,'writes')||value.writes===0,'SAFETY')
     check(!Object.hasOwn(value,'chain')||value.chain===cfg.chain,'CHAIN')
+    if(cfg.method==='check')check(value.contract==='VERIFIED_V5'&&value.paused===false&&
+      value.ready!==false&&value.healthy!==false,'PROOF')
     if(i>=6)check(value.chain===cfg.chain&&value.role===cfg.role&&value.maySign===false&&
       value.writes===0&&value.authorizedOnChain===true&&
-      (!Object.hasOwn(value,'issues')||Array.isArray(value.issues)&&value.issues.length===0),'PROOF')
+      // This is evidence of reads only. No signing identity may be injected into the lab.
+      value.identity==='NOT_CONFIGURED'&&value.contract==='VERIFIED_V5'&&
+      value.ready!==false&&value.paused!==true&&
+      Array.isArray(value.issues)&&value.issues.length===0&&
+      value.prices?.agree===true&&value.prices.validSpread===true&&
+      value.prices.hyperChain===(cfg.chain===99901?999:998),'PROOF')
   }
   const projected=expected.fields.map(k=>{
     let v=value
