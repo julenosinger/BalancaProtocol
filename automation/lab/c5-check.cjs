@@ -112,11 +112,185 @@ test('public negative control only: real December runtime, 14 overlapping bridge
     a.deepEqual(value.rows.map(r=>r.outcome),Array(14).fill('REFUSED'))
     a.equal(c.summarize(value).quiet.length,14)
     a.equal(c.summarize(value).hits.length,0)
+    // A second run uses public, intentionally failing inputs. No private code.
+    const stubs=workers.map((w,i)=>{
+      const suffix=i%2?'_TEST':''
+      const source='HYPER_INFO'+suffix
+      const addr=api.providers[source]
+      const body=[
+        'const id=crypto.randomUUID(),source='+JSON.stringify(source)+';',
+        'const call=async op=>(await this.env.RPC_CAPACITY.fetch("https://capacity.invalid/read",{method:"POST",body:JSON.stringify({op,source,id,weight:1,units:2,candle:false,rank:0})})).json();',
+        'if(!(await call("start")).admit)throw Error();',
+        'const r=await fetch('+JSON.stringify(addr)+',{method:"POST",body:JSON.stringify({type:"l2Book"})});',
+        'if(r.status!==403||!(await call("release")).closed)throw Error();',
+        'return {ok:false}'
+      ].join('')
+      let src=code
+      if(i>=6)src=src.replace('sample(){return {ok:false}}','sample(){'+body+'}')
+      if(i===1||i===3)src=src.replace('return Response.json({ok:false})',
+        'return new Response("DO_NOT_PRINT",{status:'+(i===1?409:503)+'})')
+      return {...w,modules:[{...w.modules[0],contents:src}]}
+    })
+    const fixture=empty.replace('fetch(){return new Response(null,{status:403})}',
+      'async fetch(r){return Response.json((await r.json()).op==="start"?{admit:true}:{closed:true})}')
+    const run=await c.probe(api,sdk,tmp,date,stubs,fixture,layout)
+    a.deepEqual(run.rows[1].notes,{HTTP_409:1})
+    a.deepEqual(run.rows[3].notes,{HTTP_503:1})
+    a.deepEqual(c.summarize(run).hits,['07','08','09','10','11','12','13','14'])
+    a.equal(JSON.stringify(run).includes('DO_NOT_PRINT'),false)
   }finally{
     process.chdir(cwd)
     fs.rmSync(tmp,{force:true,recursive:true})
   }
 })
+
+// Only the public reference config is read. All tests below use throwaway inputs.
+test('legacy dry-run projection rejects the previous six-field config and requires all public fields',()=>{
+  const cfg=require('../config.cjs')
+  const old=c.negativePlan(api,layout)
+  a.throws(()=>cfg.validate(old[3].plain),/INVALID_ENVIRONMENT/)
+  a.throws(()=>c.checkLayout(layout))
+  const t=structuredClone(layout)
+  for(const i of [3,9,11])t[i].plain=Object.keys(cfg.vars)
+  c.checkLayout(t)
+  const now=c.negativePlan(api,t)
+  for(const [i,x] of now.entries()){
+    if(![3,9,11].includes(i)){a.deepEqual(x,old[i]);continue}
+    a.deepEqual(x.plain,cfg.vars)
+    a.doesNotThrow(()=>cfg.validate(x.plain))
+    for(const k of Object.keys(cfg.vars)){
+      const broken={...x.plain}
+      delete broken[k]
+      a.throws(()=>cfg.validate(broken),/INVALID_ENVIRONMENT/)
+      const changed=structuredClone(t)
+      changed[i].plain=Object.keys(broken)
+      a.throws(()=>c.checkLayout(changed))
+    }
+  }
+  a.deepEqual(now[3].arg,{path:'/live?network=testnet',method:'GET',body:null})
+  a.equal(Object.values(now[1].plain).includes('LIVE'),false)
+})
+const infoURL='https://api.hyperliquid.xyz/info'
+const post=(url,x)=>new Request(url,{method:'POST',body:JSON.stringify(x)})
+const start=(n,props={})=>({id:String(n).padStart(36,'a'),op:'start',source:'HYPER_INFO',
+  rank:0,weight:1,units:2,candle:false,...props})
+const success=async(_,x)=>x.op==='start'?{admit:true}:{closed:true}
+function fixture(call=success,i=8){
+  const row=c.zero()
+  const io=c.monitors({...api,call},i,new Set(),()=>null,{Response},row)
+  const gate=r=>io.capacity(post('https://capacity.invalid/read',r))
+  const end=r=>gate({...r,op:'release'})
+  const block=(type='l2Book')=>io.outbound(post(infoURL,{type}))
+  return {io,row,gate,end,block}
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve))
+test('unchanged meter rejects two indistinguishable grants, no arbitrary pairing',async()=>{
+  const m=api.meter(8,new Set())
+  for(const n of [1,2])await m.gate(start(n),async()=>({admit:true}))
+  for(const type of ['l2Book','clearinghouseState'])
+    await a.rejects(m.physical(infoURL,{type},()=>a.fail()),/UNMETERED/)
+  for(const n of [1,2])await a.rejects(m.gate(start(n,{op:'release'}),()=>a.fail()),/RELEASE/)
+  a.throws(()=>m.finish(),/INCOMPLETE/)
+})
+test('equal tuples wait until verified close; other costs never wait; no grants transferred',async()=>{
+  const seen=[]
+  const {io,row,gate,end,block}=fixture(async(_,x)=>{if(x.op==='start')seen.push(x.id);return success(_,x)})
+  const x=start(1),y=start(2),z=start(3,{units:20})
+  await gate(x)
+  const waiting=gate(y)
+  await tick()
+  await gate(z)
+  a.deepEqual(seen,[x.id,z.id])
+  a.equal((await block()).status,403)
+  a.equal((await block('openOrders')).status,403)
+  await end(z)
+  a.equal(seen.length,2)
+  await end(x)
+  a.equal((await waiting).status,200)
+  a.deepEqual(seen,[x.id,z.id,y.id])
+  await block('clearinghouseState')
+  await end(y)
+  io.finish()
+  a.deepEqual([row.started,row.blocked,row.released,row.invalid,row.paths],[3,3,3,0,1])
+  a.deepEqual(row.notes,{WAIT:1})
+})
+test('timeout or cancellation never unlocks the owner or fabricates a close',async()=>{
+  const {io,row,gate,end,block}=fixture()
+  await gate(start(1))
+  const ab=new AbortController()
+  const req=post('https://capacity.invalid/read',start(3))
+  const wait=gate(start(2))
+  const cancel=io.capacity(new Request(req,{signal:ab.signal}))
+  await tick()
+  ab.abort()
+  a.equal((await wait).status,403)
+  a.equal(row.notes.PAIR_TIMEOUT,1)
+  a.equal(row.admitted,1)
+  await block()
+  await end(start(1))
+  a.equal((await cancel).status,403)
+  a.equal(row.notes.ABORT,1)
+  a.equal(row.released,1)
+  a.equal(row.admitted,1)
+  io.finish()
+})
+test('unknown dispatch is quarantined, early release and duplicate outbound cannot count',async()=>{
+  let calls=0
+  const uncertain=fixture(async()=>{calls++;throw Error('DO_NOT_LOG')})
+  await uncertain.gate(start(1))
+  await uncertain.gate(start(2))
+  a.equal(calls,1)
+  a.equal(uncertain.row.admitted,0)
+  a.equal(uncertain.row.notes.PAIR_TIMEOUT,1)
+  a.ok(!JSON.stringify(uncertain.row).includes('DO_NOT_LOG'))
+  const {row,io,gate,end,block}=fixture()
+  await gate(start(1))
+  a.equal((await end(start(1))).status,403)
+  a.equal(row.notes.RELEASE,1)
+  await block()
+  await block()
+  a.equal(row.blocked,1)
+  a.equal(row.notes.UNMETERED,1)
+  io.finish()
+  a.equal(row.released,0)
+  a.equal(row.notes.UNCLOSED,1)
+})
+test('distinguish a rank violation and its failed release from an ambiguous match',async()=>{
+  const {row,io,gate,end,block}=fixture()
+  const x=start(1,{rank:1})
+  await gate(x)
+  await block()
+  await end(x)
+  io.finish()
+  a.deepEqual(row.notes,{OUT:1,PROOF_RANK:1,END:1,GATE:1,RELEASE:1,UNUSED:1})
+  a.equal(row.invalid,2)
+  a.equal(row.blocked,0)
+  a.equal(row.released,0)
+})
+test('controller refusal allows next request and output labels cannot disclose data',async()=>{
+  let n=0
+  const f=fixture(async()=>({why:n++===0?'BUSY':'DO_NOT_PRINT'}))
+  await Promise.all([f.gate(start(1)),f.gate(start(2))])
+  a.equal(f.row.refused,2)
+  a.equal(f.row.notes.D_BUSY,1)
+  a.equal(f.row.notes.D_OTHER,1)
+  const v={rows:rows(),sent:14,peak:14,other:0}
+  Object.assign(v.rows[0],f.row)
+  a.equal(c.summarize(v).hits.length,0)
+  a.equal(JSON.stringify(c.summarize(v)).includes('DO_NOT_PRINT'),false)
+  f.row.notes.DO_NOT_PRINT=1
+  a.throws(()=>c.summarize(v))
+})
+test('no metered denial credit for incomplete, lateral, invalid or failed calls',()=>{
+  const value={rows:rows(),sent:14,peak:14,other:0}
+  const good={started:1,admitted:1,released:1,blocked:1,lateral:0,outcome:'REFUSED'}
+  for(const bad of [{outcome:'THREW'},{lateral:1},{invalid:1},{started:2},{blocked:0},{released:0},
+    {notes:{AFTER_RETURN:1}},{notes:{UNUSED:1}}]){
+    value.rows[5]={...c.zero(),...good,...bad}
+    a.equal(c.summarize(value).hits.length,0)
+  }
+})
+
 test('verify A7 before use, reject unexpected files, changed packages and additional plans',()=>{
   process.umask(0o077)
   const dir=path.resolve(root,'../private-f9422fdd')

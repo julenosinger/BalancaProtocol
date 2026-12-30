@@ -83,12 +83,33 @@ function framework(root){
   return {...file('seal'),...file('plan'),...file('meter'),...file('budget'),...file('exercise')}
 }
 // Use only the checked read selectors and a fixed, empty-credentials profile.
-// No production addresses, account IDs, admission records or signer bindings.
+// The three legacy Testnet layouts require all eleven public, pinned dry-run fields.
+// These are the historical public identifiers from automation/config.cjs. No secrets,
+// production bindings, live mode, admission records or signer substitutes.
+const testnet=Object.freeze({
+  "ENVIRONMENT": "elysium-testnet-dry-run",
+  "CHAIN_ID": "99801",
+  "AMM_ADDRESS": "0x5a43058c5508e2A9196b28bA0919aC8470d9f4e8",
+  "HEDGE_MANDATE_ADDRESS": "0xED3D0b118372155E55A406c35F2faf9F1Fd4e6bC",
+  "MARKET_ID": "0x8ecd3371971a7af7af47b6af5ee3876c9cfe238155b094a6a0b7f9fd3e731067",
+  "DEDICATED_ACCOUNT": "0x88D4f9BFA99424E8849e5a0AC72d71B826C08E73",
+  "AUTOMATION_ENABLED": "false",
+  "DRY_RUN": "true",
+  "AUTO_HEDGE_ENABLED": "false",
+  "GAS_CEILING": "500000",
+  "MAX_DAILY_WRITES": "0"
+})
+function legacy(i){return i===3||i===9||i===11}
+function checkLayout(layout){
+  for(const i of [3,9,11])must(same([...layout[i].plain].sort(),Object.keys(testnet).sort()))
+}
 function negativePlan(api,layout){
   must(layout.length===14)
   return layout.map((b,i)=>{
     const p=api.profile(i)
-    const config={DRY_RUN:'true',AUTO_HEDGE_ENABLED:'false',AUTOMATION_ENABLED:'false',
+    const historical=legacy(i)&&b.plain.includes('AMM_ADDRESS')
+    if(historical)must(p.chain===99801&&same([...b.plain].sort(),Object.keys(testnet).sort()))
+    const config=historical?testnet:{DRY_RUN:'true',AUTO_HEDGE_ENABLED:'false',AUTOMATION_ENABLED:'false',
       MAX_DAILY_WRITES:'0',CHAIN_ID:String(p.chain),ENVIRONMENT:p.chain===99901?'mainnet':'testnet'}
     const plain=Object.fromEntries(b.plain.filter(k=>Object.hasOwn(config,k)).map(k=>[k,config[k]]))
     const arg=p.method==='fetch'?{path:api.target(i).path,method:'GET',body:null}:[]
@@ -104,31 +125,100 @@ function disposition(v){
   if(v.error || v.ok===false || v.success===false || v.ready===false)return 'REFUSED'
   return 'UNVERIFIED'
 }
-function zero(){
-  return {started:0,admitted:0,refused:0,blocked:0,released:0,invalid:0,paths:0}
+const reasons=['BUSY','OPEN','RESERVED','CONFIG','PROBING','QUEUE_FULL','CANDLE_PAUSE',
+  'WEIGHT','DUPLICATE','SCOPE','OTHER']
+const faults=['NETWORK_SCOPE','UUID','START','WEIGHT','UNITS','RANK','LEASE','RELEASE',
+  'METHOD','CANDLE_TIME','PROOF_RANK','CANDLE_RANK','UNMETERED','BUDGET_HTTP','PAIR_TIMEOUT']
+const statuses=[400,401,403,404,405,408,409,422,429,500,502,503,504]
+const labels=[...reasons.map(k=>'D_'+k),...faults,...statuses.map(k=>'HTTP_'+k),
+  'HTTP_OTHER','GATE','OUT','END','ABORT','WAIT','UNUSED','UNCLOSED','AFTER_RETURN']
+function note(r,key){
+  must(labels.includes(key))
+  r.notes[key]=(r.notes[key]||0)+1
 }
+function zero(){
+  return {started:0,admitted:0,refused:0,blocked:0,released:0,invalid:0,paths:0,notes:{}}
+}
+// The pinned meter has no provider-side request ID. Do not hand two identical,
+// unclosed cost tuples to a single consumer at once. Keep all 14 bridges concurrent.
+// A timeout fails this row. Never guess a pairing, replay, alter rank or fake a close.
 function monitors(api,idx,ids,service,sdk,r){
   const tracker=api.meter(idx,ids)
+  const lanes=new Map(),leases=new Map()
   const deny=()=>new sdk.Response(null,{status:403})
-  const wrap=fn=>async req=>{
-    try{return await fn(req)}catch{r.invalid++;return deny()}
+  const key=x=>JSON.stringify([x.source,x.weight,x.units,x.candle])
+  let pending=0,returned=false
+  async function hold(x,signal){
+    const k=key(x),end=Date.now()+350
+    if(lanes.has(k))note(r,'WAIT')
+    while(lanes.has(k)){
+      const ms=end-Date.now()
+      if(ms<=0)throw Error('PAIR_TIMEOUT')
+      await Promise.race([lanes.get(k),delay(ms)])
+      signal?.throwIfAborted()
+      if(Date.now()>=end)throw Error('PAIR_TIMEOUT')
+    }
+    let unlock
+    const done=new Promise(resolve=>{unlock=resolve})
+    lanes.set(k,done)
+    return ()=>{
+      if(lanes.get(k)===done)lanes.delete(k)
+      unlock()
+    }
   }
-  const capacity=wrap(async req=>{
+  const wrap=(kind,fn)=>async req=>{
+    pending++
+    if(returned)note(r,'AFTER_RETURN')
+    try{return await fn(req)}catch(e){
+      r.invalid++
+      note(r,kind)
+      if(req.signal?.aborted)note(r,'ABORT')
+      if(faults.includes(e?.message))note(r,e.message)
+      return deny()
+    }finally{pending--}
+  }
+  const capacity=wrap('GATE',async req=>{
     must(req.url==='https://capacity.invalid/read' && req.method==='POST')
     const x=await req.json()
     must(x.op==='start'||x.op==='release')
-    if(x.op==='start')r.started++
-    const reply=await tracker.gate(x,()=>api.call(service(),x,req.signal))
-    if(x.op==='start'){
-      if(reply.admit===true)r.admitted++
-      else r.refused++
-    }else r.released++
-    return sdk.Response.json(reply)
+    if(x.op==='release'){
+      try{
+        const reply=await tracker.gate(x,()=>api.call(service(),x,req.signal))
+        const l=leases.get(x.id)
+        must(l?.used&&leases.delete(x.id))
+        l.unlock()
+        r.released++
+        return sdk.Response.json(reply)
+      }catch(e){note(r,'END');throw e}
+    }
+    r.started++
+    const unlock=await hold(x,req.signal)
+    // No lane reuse if dispatch failed or the reply never arrived.
+    let unlockable=true
+    try{
+      req.signal?.throwIfAborted()
+      const reply=await tracker.gate(x,()=>{
+        unlockable=false
+        return api.call(service(),x,req.signal)
+      })
+      if(reply.admit===true){
+        r.admitted++
+        leases.set(x.id,{tuple:key(x),used:false,unlock})
+      }else{
+        must(reply.admit===false || typeof reply.why==='string')
+        unlockable=true
+        r.refused++
+        note(r,'D_'+(reasons.includes(reply.why)?reply.why:'OTHER'))
+      }
+      return sdk.Response.json(reply)
+    }finally{if(unlockable)unlock()}
   })
-  const outbound=wrap(async req=>{
+  const outbound=wrap('OUT',async req=>{
     must(req.method==='POST' && !req.headers.has('authorization') && !req.headers.has('cookie'))
     return tracker.physical(req.url,await req.json(),e=>{
-      // Never create a response tape. Record types only, never request content.
+      const matches=[...leases.values()].filter(l=>!l.used&&l.tuple===key(e))
+      must(matches.length===1)
+      matches[0].used=true
       r.blocked++
       if(e.source.startsWith('HYPER_INFO') && e.types.includes('clearinghouseState'))r.paths|=1
       if(e.source.startsWith('HYPER_EVM') && e.types.includes('eth_call'))r.paths|=2
@@ -136,7 +226,23 @@ function monitors(api,idx,ids,service,sdk,r){
       return deny()
     })
   })
-  return {capacity,outbound}
+  return {capacity,outbound,returned(){returned=true},pending:()=>pending,finish(){
+    must(!pending)
+    for(const l of leases.values())note(r,l.used?'UNCLOSED':'UNUSED')
+  }}
+}
+// Preserve the reviewed GET target and method. Forward only a status from failed
+// subject responses. No diagnostic exception message, body or header leaves workerd.
+function diagnosticBridge(api,i,date){
+  const b=api.bridge(i,date)
+  if(api.profile(i).method==='fetch'){
+    const before='if(!r.ok)throw Error();'
+    const mod=b.modules[0]
+    must(mod.contents.split(before).length===2)
+    mod.contents=mod.contents.replace(before,
+      'if(!r.ok){await r.body?.cancel();return new Response(null,{status:r.status})};')
+  }
+  return b
 }
 // Keep invocation, capacity admission and denied I/O as three separate observations.
 // Block lateral calls too: a sibling must not earn a read on another role's behalf.
@@ -146,9 +252,11 @@ async function probe(api,sdk,dir,latest,workers,controller,layout){
   const ids=new Set(),rows=plan.map(()=>({...zero(),lateral:0,outcome:'UNOBSERVED'}))
   let control,other=0
   const deny=()=>{other++;return new sdk.Response(null,{status:403})}
+  const meters=[]
   const configs=workers.map((worker,i)=>{
     const b=layout[i],r=rows[i]
     const m=monitors(api,i,ids,()=>control,sdk,r)
+    meters.push(m)
     const lateral=()=>{r.lateral++;return new sdk.Response(null,{status:403})}
     const services=Object.fromEntries(b.services.map(([k])=>[k,lateral]))
     services.RPC_CAPACITY=m.capacity
@@ -157,7 +265,7 @@ async function probe(api,sdk,dir,latest,workers,controller,layout){
       durableObjects:Object.fromEntries(b.objects.map(([k,className])=>[k,{className,useSQLite:true}]))}
   })
   const bridges=workers.map((w,i)=>{
-    const {entry,...b}=api.bridge(i,latest)
+    const {entry,...b}=diagnosticBridge(api,i,latest)
     const subject=entry?{name:w.name,entrypoint:entry}:w.name
     return {...b,outboundService:deny,serviceBindings:{SUBJECT:subject}}
   })
@@ -180,21 +288,28 @@ async function probe(api,sdk,dir,latest,workers,controller,layout){
         if(!result.ok){
           await result.body?.cancel()
           r.outcome='NON_2XX'
+          note(r,'HTTP_'+(statuses.includes(result.status)?result.status:'OTHER'))
         }else r.outcome=disposition(await result.json())
       }catch{
         r.outcome=signal.aborted?'TIMEOUT':'THREW'
-      }finally{busy--}
+      }finally{meters[i].returned();busy--}
     }))
     barrier.end()
     must(peak===14 && sent===14 && busy===0 && settled.every(t=>t.status==='fulfilled'))
-    await delay(250)
+    // Bound callback drainage. A dangling operation fails closed instead of being omitted.
+    const end=Date.now()+4800
+    do{
+      await delay(400)
+      must(Date.now()<end)
+    }while(meters.some(m=>m.pending()))
+    for(const m of meters)m.finish()
   }finally{
     try{barrier.end()}finally{await mf.dispose()}
   }
   return {rows,other,sent,peak}
 }
 const stages=['ENV','INTEGRITY','SEAL','TOPOLOGY','RUNTIME','PROBE','RECHECK','CLEANUP','REPORT']
-const keys=[...Object.keys(zero()),'lateral']
+const keys=[...Object.keys(zero()).filter(k=>k!=='notes'),'lateral']
 const outcomes=['NON_2XX','THREW','REFUSED','UNVERIFIED','TIMEOUT','UNSAFE']
 function summarize(value){
   must(value.sent===14 && value.peak===14 && value.other===0 && Array.isArray(value.rows) && value.rows.length===14)
@@ -204,10 +319,17 @@ function summarize(value){
     must(r.paths<=7)
     const id=String(i+1).padStart(2,'0')
     if(!r.started)quiet.push(id)
-    if(r.blocked>0 && !r.invalid && r.admitted===r.blocked && r.released===r.admitted)hits.push(id)
-    if(!r.started || r.invalid || r.admitted!==r.released || r.admitted!==r.blocked ||
-       r.started!==r.admitted+r.refused || ['UNSAFE','TIMEOUT','UNVERIFIED'].includes(r.outcome))bad.push(id)
-    lines.push([id,r.outcome,...keys.map(k=>r[k])].join(' '))
+    const notes=Object.entries(r.notes)
+    must(notes.every(([k,n])=>labels.includes(k)&&Number.isSafeInteger(n)&&n>0&&n<100000))
+    const refused=notes.reduce((n,[k,c])=>n+(k.startsWith('D_')?c:0),0)
+    const clean=r.blocked>0 && !r.invalid && !r.lateral && !r.notes.AFTER_RETURN &&
+      !r.notes.UNUSED && !r.notes.UNCLOSED && r.started===r.admitted+r.refused &&
+      refused===r.refused && r.admitted===r.blocked && r.released===r.admitted &&
+      ['REFUSED','NON_2XX'].includes(r.outcome)
+    if(clean)hits.push(id)
+    if(!clean||r.outcome!=='REFUSED'||r.refused)bad.push(id)
+    const detail=notes.map(([k,n])=>k+'='+n).join(' ')
+    lines.push([id,r.outcome,...keys.map(k=>r[k]),detail||'-'].join(' '))
   })
   return {lines,bad,hits,quiet}
 }
@@ -228,6 +350,7 @@ async function child(root){
     const snapshot=api.seal(root)
     stage='TOPOLOGY'
     const layout=api.topology(api.read(root,'topology.json'))
+    checkLayout(layout)
     stage='RUNTIME'
     const dir=process.cwd()
     const {sdk,latest}=api.platform(root)
@@ -272,8 +395,9 @@ function main(){
     integrity(root)
     stage='REPORT'
     const {lines,bad,hits,quiet}=summarize(result.value)
-    console.log('ID RESULT START GRANT REFUSE BLOCK CLOSE INVALID MASK LATERAL')
+    console.log('ID RESULT START GRANT REFUSE BLOCK CLOSE INVALID MASK LATERAL NOTES')
     lines.forEach(line=>console.log(line))
+    console.log('C5R PAIRED_NEGATIVE METER_IDS='+(hits.join(',')||'NONE'))
     console.log('NO_BUDGET_START='+(quiet.join(',')||'NONE'))
     console.log('C5_NEGATIVE_ONLY BRIDGES=14 METERED_DENIALS='+hits.length+
       ' REVIEW='+(bad.join(',')||'NONE')+' FINANCIAL_MATCHES=0')
@@ -292,4 +416,4 @@ if(require.main===module){
       .catch(()=>{process.exitCode=1})
   }else main()
 }
-module.exports={negativePlan,monitors,disposition,probe,summarize,framework,zero,integrity}
+module.exports={negativePlan,monitors,disposition,probe,summarize,framework,zero,integrity,checkLayout,diagnosticBridge}

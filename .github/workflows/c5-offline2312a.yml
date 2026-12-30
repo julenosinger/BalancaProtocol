@@ -18,6 +18,7 @@ jobs:
             automation/lab/public-linux2312a.sh
             automation/lab/c5.cjs
             automation/lab/c5-check.cjs
+            automation/config.cjs
       - name: Pinned public runtime and 36 original checks
         shell: bash
         run: |
@@ -46,15 +47,15 @@ jobs:
             sudo apt-get -qq install --no-install-recommends genisoimage
           fi
           media=$(mktemp -d "$RUNNER_TEMP/media.XXXXXXXX")
-          install -m 0444 automation/lab/c5.cjs "$media/c5.cjs"
-          genisoimage -quiet -R -V PMXC5 -o PMXC5.iso "$media"
-          test "$(isoinfo -R -f -i PMXC5.iso)" = /c5.cjs
-          isoinfo -R -i PMXC5.iso -x /c5.cjs | cmp - automation/lab/c5.cjs
-          sha256sum PMXC5.iso automation/lab/c5.cjs
+          install -m 0444 automation/lab/c5.cjs "$media/c5r.cjs"
+          genisoimage -quiet -R -V PMXC5R -o PMXC5R.iso "$media"
+          test "$(isoinfo -R -f -i PMXC5R.iso)" = /c5r.cjs
+          isoinfo -R -i PMXC5R.iso -x /c5r.cjs | cmp - automation/lab/c5.cjs
+          sha256sum PMXC5R.iso automation/lab/c5.cjs
           echo PUBLIC_MEDIA_ONLY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: PMXC5
-          path: PMXC5.iso
+          name: PMXC5R
+          path: PMXC5R.iso
           if-no-files-found: error
           retention-days: 30
