@@ -37,7 +37,7 @@ function validate(plan,m,t){
   const fixed={DRY_RUN:'true',AUTO_HEDGE_ENABLED:'false',AUTOMATION_ENABLED:'false',MAX_DAILY_WRITES:'0'}
   const distinct=new Set()
   plan.cases.forEach((p,i)=>{
-    exact(p,['service','chain','role','entry','method','plain','argument','expect','tape'])
+    exact(p,['service','chain','role','entry','method','plain','argument','expect','tape','deadlineMs'])
     const cfg=profile(i)
     check(p.service===m.consumers[i].service&&!distinct.has(p.service)&&
       Object.entries(cfg).every(([k,v])=>v===p[k]),'IDENTITY')
@@ -50,6 +50,7 @@ function validate(plan,m,t){
       if(k==='CHAIN_ID')check(v===String(cfg.chain),'CHAIN')
       if(k==='ENVIRONMENT')check(v.toLowerCase()===(cfg.chain===99901?'mainnet':'testnet'),'ENVIRONMENT')
     }
+    check(Number.isSafeInteger(p.deadlineMs)&&p.deadlineMs>0&&p.deadlineMs<53000,'DEADLINE')
     readInput(p.argument,i)
     exact(p.expect,['fields','digest'])
     const f=p.expect.fields

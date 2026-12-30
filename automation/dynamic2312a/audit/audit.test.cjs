@@ -12,7 +12,7 @@ const id=()=>randomUUID()
 function sample(){
   const cases=Array.from({length:14},(_,i)=>{
     const p=profile(i)
-    return {...p,service:'case-'+i,plain:{CHAIN_ID:String(p.chain),DRY_RUN:'true'},
+    return {...p,deadlineMs:3000,service:'case-'+i,plain:{CHAIN_ID:String(p.chain),DRY_RUN:'true'},
       argument:p.method==='fetch'?{path:'/quote',method:'GET',body:null}:[],
       expect:{fields:['mid','size'],digest:sha('[["mid","9"],["size",1]]')},
       tape:[{requestHash:sha('request'+i),source:p.chain===99901?'HYPER_INFO':'HYPER_INFO_TEST',
@@ -42,6 +42,7 @@ for(const [name,edit] of Object.entries({
   foreign:p=>p.cases[1].service='other',wrongRole:p=>p.cases[4].role='verifier',
   write:p=>p.cases[2].method='prepareMarket',authority:p=>p.cases[1].argument.path='/sign/quote',
   extra:p=>p.cases[4].plain.SECRET='x',enabled:p=>p.cases[7].plain.DRY_RUN='false',
+  expired:p=>p.cases[0].deadlineMs=0,exhausted:p=>p.cases[3].deadlineMs=53000,
   mixed:p=>p.cases[5].tape[0].source='HYPER_EVM',unbound:p=>p.cases[7].tape=[],
   invented:p=>p.manifest='a'.repeat(64),report:p=>p.status='PASS_OFFLINE',
   argument:p=>p.cases[7].argument=[{privateKey:'none'}],fake:p=>p.cases[8].expect.fields=['http','status']

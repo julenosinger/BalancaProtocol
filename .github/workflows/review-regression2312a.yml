@@ -94,6 +94,94 @@ jobs:
           node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/second.mjs"
           cmp "$RUNNER_TEMP/first.mjs" "$RUNNER_TEMP/second.mjs"
           echo "f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891  $RUNNER_TEMP/first.mjs" | sha256sum -c -
+      - name: Count the existing infrastructure subset separately
+        if: (success() || failure()) && contains(github.event.head_commit.message, '[read-diagnosis]')
+        run: |
+          set -euo pipefail
+          rc=0
+          node --test --test-reporter=tap --test-concurrency=2 automation/infra2312a/*.test.cjs automation/infra2312a/*.test.mjs > "$RUNNER_TEMP/subset.tap" 2>&1 || rc=$?
+          grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' "$RUNNER_TEMP/subset.tap"
+          test "$rc" = 0
+          grep -qx '# fail 0' "$RUNNER_TEMP/subset.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/subset.tap"
+          grep -qx '# cancelled 0' "$RUNNER_TEMP/subset.tap"
+          awk '/^# pass [0-9]+$/{if($3>=55)ok=1} END{exit !ok}' "$RUNNER_TEMP/subset.tap"
+      - name: Ten historical local browser checks with stage-only failure output
+        if: (success() || failure()) && contains(github.event.head_commit.message, '[read-diagnosis]')
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          unset PREVIEW LIVE_READ LAB_IGNORE_TLS CAPTURE
+          python3 -m venv "$RUNNER_TEMP/browser-venv"
+          py="$RUNNER_TEMP/browser-venv/bin/python"
+          "$py" -m pip install --quiet 'playwright==1.57.0'
+          "$py" - <<'PY'
+          import os, pathlib, re, sys, subprocess, time
+          scripts = sorted(pathlib.Path('.').glob('*.browser.py'))
+          assert len(scripts) == 10
+          passed = 0
+          for f in scripts:
+              assert re.fullmatch(r'[a-z]+\.browser\.py',f.name)
+              start = time.monotonic()
+              try:
+                  result = subprocess.run([sys.executable,str(f)], stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                                          text=True,timeout=150,errors='replace')
+                  lines = re.findall(re.escape(f.name)+r'", line (\d+)',result.stdout)
+                  kinds = re.findall(r'TimeoutError|AssertionError|KeyError|TypeError|ValueError|FileNotFoundError',result.stdout)
+                  ok = result.returncode == 0
+                  diag = 'OK' if ok else (kinds[-1] if kinds else 'FAIL')
+                  print('BROWSER_LOCAL',f.name,diag,lines[-1:] if not ok else [],round(time.monotonic()-start,1),flush=True)
+                  passed += int(ok)
+              except subprocess.TimeoutExpired:
+                  print('BROWSER_LOCAL',f.name,'PROCESS_TIMEOUT',flush=True)
+          assert passed == len(scripts)
+          PY
+      - name: Observe unchanged public markets238 with no signer or raw trace upload
+        if: (success() || failure()) && contains(github.event.head_commit.message, '[read-diagnosis]')
+        env:
+          CHROME: /usr/bin/google-chrome
+          PROMMX_PREVIEW: '1'
+        run: |
+          set -euo pipefail
+          test "$(git hash-object automation/test/markets238.browser.cjs)" = 2d3badcb49952333d70ea06bc6058b8054afeca2
+          cat > "$RUNNER_TEMP/stage.cjs" <<'JS'
+          const {chromium}=require('playwright')
+          const launch=chromium.launch.bind(chromium)
+          let slot=0
+          chromium.launch=async(...args)=>{
+            const b=await launch(...args), open=b.newPage.bind(b)
+            b.newPage=async(...args)=>{
+              const page=await open(...args),n=slot++,counts={}
+              page.on('response',r=>{const status=r.status();if(status>=400)counts[status]=(counts[status]||0)+1})
+              for(const method of ['goto','click','waitForFunction','fill','close']){
+                const perform=page[method].bind(page)
+                page[method]=async(...args)=>{
+                  const line=/markets238\.browser\.cjs:(\d+):/.exec(new Error().stack)?.[1]||'0'
+                  const start=Date.now()
+                  let state='ERROR'
+                  try{
+                    const v=await perform(...args)
+                    state='OK'
+                    return v
+                  }catch(e){
+                    if(e.name==='TimeoutError')state='TIMEOUT'
+                    throw e
+                  }finally{
+                    console.error('READ_STAGE',n,line,method,state,Date.now()-start,JSON.stringify(counts))
+                  }
+                }
+              }
+              return page
+            }
+            return b
+          }
+          JS
+          rc=0
+          timeout 200 node -r "$RUNNER_TEMP/stage.cjs" automation/test/markets238.browser.cjs > "$RUNNER_TEMP/markets.log" 2>&1 || rc=$?
+          grep -E '^READ_STAGE [0-7] [0-9]+ (goto|click|waitForFunction|fill|close) (OK|ERROR|TIMEOUT) [0-9]+ \{["0-9:,]*\}$' "$RUNNER_TEMP/markets.log"
+          test "$rc" = 0
+          test "$(grep -c '^READ_STAGE [0-7] [0-9]* close OK ' "$RUNNER_TEMP/markets.log")" = 8
 
   portable-ceremony:
     runs-on: windows-latest

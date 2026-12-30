@@ -36,7 +36,7 @@ function safe(code,extra={}){
 const reasons=new Set(('NODE ISOLATION MANIFEST ENTRY_MAP COMPOSITION PATH HASH TOPOLOGY MEMBERS '+
   'REPLACED BRANCH GIT GIT_PIN ORDER DEPENDENCY WORKERD SCHEMA SPEC_PIN RUNTIME_DATE_MISMATCH '+
   'NETWORK_SCOPE RANK ARGS ROUTE COUNT IDENTITY PRIVATE_DATA PRIVATE_KEY CONFIG SAFETY CHAIN ENVIRONMENT '+
-  'TAPE ORACLE EVENT BUSINESS INCOMPLETE NO_BUSINESS NO_OVERLAP PROOF UNCONSUMED HISTORY RESTART_WRITE '+
+  'DEADLINE TAPE ORACLE EVENT BUSINESS INCOMPLETE NO_BUSINESS NO_OVERLAP PROOF UNCONSUMED HISTORY RESTART_WRITE '+
   'RESTART_READ SQLITE SPEC_MISSING CHILD INPUT').split(' '))
 async function run(root,dir,mode,pin){
   offline()
@@ -81,8 +81,8 @@ function parent(mode,arg){
     if(mode==='preflight'&&report.code==='PREFLIGHT'&&u(report.futureDates))
       return safe(report.code,{futureDates:report.futureDates})
     check(report.code==='LOCAL_VECTOR_MATCH'&&report.matched===14&&u(report.datesChanged)&&
-      list(report.completedReads)&&report.completedReads.every(x=>x>0)&&list(report.denied),'CHILD')
-    return safe(report.code,{matched:14,completedReads:report.completedReads,denied:report.denied,datesChanged:report.datesChanged})
+      list(report.elapsed)&&list(report.completedReads)&&report.completedReads.every(x=>x>0)&&list(report.denied),'CHILD')
+    return safe(report.code,{matched:14,elapsed:report.elapsed,completedReads:report.completedReads,denied:report.denied,datesChanged:report.datesChanged})
   }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 }
 if(require.main===module){

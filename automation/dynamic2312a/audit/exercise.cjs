@@ -70,6 +70,7 @@ async function exercise(root,dir,pin,diagnostic){
     return {...w,outboundService:denied,serviceBindings:{SUBJECT:bind(i,entry)}}
   })
   const mf=new sdk.Miniflare(opts(sdk,dir,controller,[...configs,...bridges]))
+  const elapsed=[]
   let barrierOK=false,stats
   try{
     budget=await mf.getWorker('read-budget')
@@ -77,9 +78,13 @@ async function exercise(root,dir,pin,diagnostic){
     const take=client(budget)
     await (await take('HYPER_INFO',520,3)).close()
     const tasks=clients.map(async (w,i)=>{
-      const res=await w.fetch('https://invoke.invalid/',{method:'POST',body:JSON.stringify(cases[i].argument)})
+      const start=performance.now()
+      const res=await w.fetch('https://invoke.invalid/',{method:'POST',body:JSON.stringify(cases[i].argument),
+        signal:AbortSignal.timeout(cases[i].deadlineMs)})
       check(res.ok,'HANDLER')
       verify(await res.json(),cases[i].expect)
+      elapsed[i]=Math.ceil(performance.now()-start)
+      check(elapsed[i]<cases[i].deadlineMs,'DEADLINE')
     })
     const [second,outcomes]=await Promise.all([take('HYPER_INFO_TEST',520,3),Promise.allSettled(tasks)])
     check(second.r.why==='RESERVED','HISTORY')
@@ -99,7 +104,7 @@ async function exercise(root,dir,pin,diagnostic){
   }
   check(!breach,'ISOLATION')
   // A successful match on reviewed, offline inputs is evidence for one vector only.
-  return {code:'LOCAL_VECTOR_MATCH',matched:stats.length,completedReads:stats.map(s=>s.closed),
+  return {code:'LOCAL_VECTOR_MATCH',matched:stats.length,elapsed,completedReads:stats.map(s=>s.closed),
     denied:stats.map(s=>s.denied),datesChanged:shifted.length,certified:0,deploymentAllowed:false}
 }
 module.exports={exercise,bridge,gate14}
