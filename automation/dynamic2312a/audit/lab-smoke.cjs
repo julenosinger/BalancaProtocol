@@ -17,6 +17,8 @@ export class Probe extends DurableObject {
 export default {fetch(req,env){return env.COUNTER.get(env.COUNTER.idFromName('one')).fetch(req)}}`
 async function child(root,dir,expected){
   const until=configure(root,dir,true)
+  const version=spawnSync(process.env.MINIFLARE_WORKERD_PATH,['--version'],{encoding:'utf8',timeout:15000})
+  console.log('BIN_VERIFIED',version.stdout.trim().split(/\r?\n/).join(' '))
   const {Miniflare,Response}=require('miniflare')
   check(dates.every(d=>d<=until),'DATE')
   const mf=new Miniflare({host:'127.0.0.1',port:0,logRequests:false,unsafeLocalExplorer:false,

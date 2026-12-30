@@ -187,3 +187,11 @@ test('an alternate runtime is opt-in and an unsigned archive is never executed',
   assert.equal(c.release,'2026-12-27')
   assert.equal(new Set(Object.values(c.assets).map(row=>row[2])).size,2)
 })
+
+test('workerd CLI release must match exactly with or without the build line',()=>{
+  const {versionMatches}=require('./compat.cjs')
+  const v='workerd 2026-12-27'
+  for(const s of [v,v+'\nv8 15.1.2\n',v+'\r\nv8 15.1.2.3\r\n'])assert.equal(versionMatches(s),true)
+  for(const s of ['',v+'x',v+'\nv8 ',v+'\nwarn',v+'\nv8 15.1.2\nextra','workerd 2026-07-30\nv8 15.1.2'])
+    assert.equal(versionMatches(s),false)
+})

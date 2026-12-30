@@ -14,6 +14,12 @@ function authenticate(bytes){
   const [,size,pin]=assets[process.platform]
   check(bytes.length===size&&sha(bytes)===pin,'RUNTIME_HASH')
 }
+// The pinned CLI prints a separate V8 build line when build_info is available.
+function versionMatches(stdout){
+  const lines=stdout.trimEnd().split(/\r?\n/)
+  return lines[0]==='workerd '+release&&
+    (lines.length===1||lines.length===2&&/^v8 \d+\.\d+\.\d+(?:\.\d+)?(?:[-+][\w.-]+)?$/.test(lines[1]))
+}
 function prepare(root,dir){
   check(process.arch==='x64'&&Object.hasOwn(assets,process.platform),'WORKERD')
   const [name,size]=assets[process.platform]
@@ -29,7 +35,7 @@ function prepare(root,dir){
   fs.writeFileSync(bin,unzipped,{mode:0o700,flag:'wx'})
   check(sha(fs.readFileSync(bin))===sha(unzipped),'RUNTIME_HASH')
   const r=spawnSync(bin,['--version'],{encoding:'utf8',timeout:15000,windowsHide:true})
-  check(!r.error&&r.status===0&&r.stdout.trim()==='workerd '+release,'RUNTIME_VERSION')
+  check(!r.error&&r.status===0&&versionMatches(r.stdout),'RUNTIME_VERSION')
   return bin
 }
 // Load only from the caller's fresh, private scratch directory, before Miniflare.
@@ -39,4 +45,4 @@ function configure(root,dir,requested){
   process.env.MINIFLARE_WORKERD_PATH=prepare(root,dir)
   return release
 }
-module.exports={configure,authenticate,release,assets}
+module.exports={versionMatches,configure,authenticate,release,assets}
