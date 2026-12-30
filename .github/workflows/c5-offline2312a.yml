@@ -1,0 +1,60 @@
+name: PROMMX 2312A C5 read denial controls
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['automation/lab/c5.cjs','automation/lab/c5-check.cjs','.github/workflows/c5-offline2312a.yml']
+permissions:
+  contents: read
+jobs:
+  public-control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            automation/lab/public-linux2312a.sh
+            automation/lab/c5.cjs
+            automation/lab/c5-check.cjs
+      - name: Pinned public runtime and 36 original checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'd863344cb161577ce8644896017bd4d7cc92ae5cadcdec5d9c2777155feeed5b  automation/lab/public-linux2312a.sh' | sha256sum -c -
+          room=$(mktemp -d "$RUNNER_TEMP/c5.XXXXXXXX")
+          env -i HOME="$room" PATH=/usr/bin:/bin /bin/bash --noprofile --norc automation/lab/public-linux2312a.sh
+          echo "PUBLIC_ROOT=$room/PROMMX-2312A/public-f9422fdd" >> "$GITHUB_ENV"
+      - name: Negative controls on public inputs only, no financial evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          n="$PUBLIC_ROOT/tools/bin/node"
+          "$n" --check automation/lab/c5.cjs
+          env -i HOME="$RUNNER_TEMP" PATH=/usr/bin:/bin RUNNER_TEMP="$RUNNER_TEMP" PUBLIC_ROOT="$PUBLIC_ROOT" "$n" --test --test-reporter=tap automation/lab/c5-check.cjs
+          rc=0
+          env -i PATH=/usr/bin:/bin PROMMX_COMPAT_LAB=december "$n" automation/lab/c5.cjs > "$RUNNER_TEMP/deny" || rc=$?
+          test "$rc" = 1
+          grep -Fx 'C5_STOP ENV CERTIFIED=0 DEPLOYMENT_ALLOWED=false' "$RUNNER_TEMP/deny"
+      - name: Package a single public tool for read-only optical transfer
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v genisoimage >/dev/null; then
+            sudo apt-get -qq update
+            sudo apt-get -qq install --no-install-recommends genisoimage
+          fi
+          media=$(mktemp -d "$RUNNER_TEMP/media.XXXXXXXX")
+          install -m 0444 automation/lab/c5.cjs "$media/c5.cjs"
+          genisoimage -quiet -R -V PMXC5 -o PMXC5.iso "$media"
+          test "$(isoinfo -R -f -i PMXC5.iso)" = /c5.cjs
+          isoinfo -R -i PMXC5.iso -x /c5.cjs | cmp - automation/lab/c5.cjs
+          sha256sum PMXC5.iso automation/lab/c5.cjs
+          echo PUBLIC_MEDIA_ONLY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PMXC5
+          path: PMXC5.iso
+          if-no-files-found: error
+          retention-days: 30
