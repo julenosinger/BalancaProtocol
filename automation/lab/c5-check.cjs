@@ -138,6 +138,51 @@ test('public negative control only: real December runtime, 14 overlapping bridge
     a.deepEqual(run.rows[3].notes,{HTTP_503:1})
     a.deepEqual(c.summarize(run).hits,['07','08','09','10','11','12','13','14'])
     a.equal(JSON.stringify(run).includes('DO_NOT_PRINT'),false)
+    // Import the public Oracle sample implementation verbatim. Dependencies
+    // below are public, offline test doubles with an empty local database.
+    const obs=structuredClone(layout)
+    obs[4].services=[['REPORTER',6,null],['VERIFIER',12,null]]
+    for(const i of [6,12])obs[i].d1=['DB']
+    const local=structuredClone(stubs)
+    const oracle=fs.readFileSync(path.resolve(__dirname,'../activation21/oracle.mjs'),'utf8')
+    const mod=(name,contents)=>({type:'ESModule',path:'oracle-test/'+name,contents})
+    local[4].modules=[
+      mod('a/oracle.mjs','const ENVIRONMENT21="mainnet";\n'+oracle),
+      mod('config.cjs','export default {check(v){if(!v)throw Error()}}'),
+      mod('a/guards.cjs','export default {locked(){return 99901}}'),
+      mod('a/collect.cjs','export default {async tape(){await new Promise(r=>setTimeout(r,75));return {chain:99901,error:"DENIED"}}}')
+    ]
+    for(const [i,w] of local.entries()){
+      if(i<6)continue
+      const m=w.modules[0]
+      m.contents=m.contents.replace('units:2,candle:false,rank:0','units:2,candle:false,rank:3')
+      if(i!==6&&i!==12)continue
+      const inspect=[
+        'async inspect(...args){if(args.length)throw Error();',
+        'try{await this.env.DB.prepare("SELECT stopped FROM release21").first()}',
+        'catch{return {role:'+JSON.stringify(api.profile(i).role)+',chain:99901,writes:0,maySign:false,state:"EMPTY_DB"}}',
+        'throw Error() }'
+      ].join('')
+      m.contents=m.contents.replace('async fetch(){',inspect+' async fetch(){')
+    }
+    // No extra Workers for alternative roles, chains, routes or incorrect bindings.
+    const wrong=structuredClone(obs)
+    wrong[4].services[0][1]=7
+    a.throws(()=>c.inspections(wrong,local,date,[],[],sdk,()=>a.fail()))
+    const native=await c.probe(api,sdk,tmp,date,local,fixture,obs,true)
+    a.equal(native.rows[4].notes.REPORTER_INSPECT,1)
+    a.equal(native.rows[4].notes.VERIFIER_INSPECT,1)
+    a.equal(native.rows[4].outcome,'UNVERIFIED')
+    a.equal(native.rows[4].lateral,0)
+    for(const r of native.rows.slice(6)){
+      a.equal(r.notes.R3,1)
+      a.equal(r.paths,0)
+      a.equal(r.released,1)
+      a.equal(r.invalid,0)
+    }
+    a.deepEqual(c.traceSummary(native).total,[8,8,8,0,8,8,0])
+    a.throws(()=>c.summarize(native))
+
   }finally{
     process.chdir(cwd)
     fs.rmSync(tmp,{force:true,recursive:true})
@@ -289,6 +334,92 @@ test('no metered denial credit for incomplete, lateral, invalid or failed calls'
     value.rows[5]={...c.zero(),...good,...bad}
     a.equal(c.summarize(value).hits.length,0)
   }
+})
+
+
+function passive(call=success,i=8,ids=new Set()){
+  const row={...c.zero(),lateral:0,outcome:'UNVERIFIED'}
+  const io=c.observe({...api,call},i,ids,()=>null,{Response},row)
+  const gate=r=>io.capacity(post('https://capacity.invalid/read',r))
+  const end=r=>gate({id:r.id,source:r.source,op:'release',failed:false,wait:0})
+  const block=(type='l2Book')=>io.outbound(post(infoURL,{type}))
+  return {row,io,gate,end,block}
+}
+test('real overlap remains observable without head-of-line waiting or invented attribution',async()=>{
+  const f=passive(),x=start(1,{rank:3}),y=start(2,{rank:3})
+  const both=await Promise.all([f.gate(x),f.gate(y)])
+  a.deepEqual(both.map(r=>r.status),[200,200])
+  a.equal(f.row.admitted,2)
+  await Promise.all([f.block(),f.block('clearinghouseState')])
+  await Promise.all([f.end(y),f.end(x)])
+  f.io.finish()
+  a.deepEqual(f.row.notes,{R3:2,AMBIGUOUS:2})
+  a.equal(f.row.paths,0)
+  a.equal(f.row.released,2)
+  a.equal(f.row.invalid,0)
+  const trace={rows:Array.from({length:14},()=>passive().row),peak:14,sent:14,other:0}
+  trace.rows[8]=f.row
+  a.deepEqual(c.traceSummary(trace).total,[2,2,2,0,2,2,0])
+  a.throws(()=>c.summarize(trace))
+  f.row.notes.DO_NOT_PRINT=1
+  a.throws(()=>c.traceSummary(trace))
+})
+test('sample at background rank can return its own lease but never earns proof credit',async()=>{
+  const x=start(1,{rank:3}),seen=[]
+  const f=passive(async(_,v)=>{seen.push(v);return success(_,v)})
+  a.equal((await f.gate(x)).status,200)
+  a.equal((await f.block()).status,403)
+  a.equal((await f.end(x)).status,200)
+  a.equal((await f.end(x)).status,403)
+  a.equal((await f.block()).status,403)
+  a.deepEqual(seen.map(v=>[v.id,v.op]),[[x.id,'start'],[x.id,'release']])
+  a.equal(seen[0].rank,3)
+  a.equal(f.row.paths,0)
+  a.equal(f.row.invalid,2)
+  a.throws(()=>api.evidencePaths(8,[{rank:3,source:'HYPER_INFO',types:['clearinghouseState']}]),/PROOF/)
+})
+test('busy, expiry of handler lifetime, wrong scope and release ownership stay distinct',async()=>{
+  const ids=new Set(),x=start(1,{rank:3}),y=start(2,{rank:3})
+  let n=0
+  const f=passive(async(_,v)=>++n===1?{why:'BUSY'}:success(_,v),8,ids)
+  const g=passive(success,6,ids)
+  await f.gate(x)
+  await f.gate(y)
+  a.equal((await g.gate(y)).status,403)
+  a.equal((await g.end(y)).status,403)
+  a.equal((await f.end({...y,source:'HYPER_INFO_TEST'})).status,403)
+  a.equal((await f.end(x)).status,403)
+  a.equal(f.row.notes.D_BUSY,1)
+  a.equal(f.row.notes.INFO_DENY,1)
+  a.equal(f.row.released,0)
+  f.io.returned()
+  await f.end(y)
+  a.equal(f.row.notes.COUNT_DIFF,1)
+  a.equal(f.row.notes.AFTER_RETURN,1)
+  a.equal(n,3)
+  a.equal(f.row.blocked,0)
+})
+test('no relabeling of a non-background call from the diagnostic entrypoint',async()=>{
+  const f=passive(),x=start(1)
+  await f.gate(x)
+  f.io.finish()
+  a.equal(f.row.notes.NOT_SAMPLE_RANK,1)
+  a.equal(f.row.notes.R0,1)
+  a.equal(f.row.notes.UNUSED,1)
+  a.equal(f.row.released,0)
+})
+test('invalid network, wrong history rank and caller-supplied release metadata never forwarded',async()=>{
+  const x=start(1,{rank:3})
+  let count=0
+  const f=passive(async(_,v)=>{count++;return success(_,v)})
+  await f.gate(x)
+  a.equal((await f.gate(start(2,{units:520,rank:0}))).status,403)
+  a.equal((await f.gate(start(3,{source:'HYPER_INFO_TEST'}))).status,403)
+  a.equal((await f.gate({...x,op:'release',unknown:1})).status,403)
+  a.equal(count,1)
+  a.equal(f.row.notes.RANK,1)
+  a.equal(f.row.notes.NETWORK_SCOPE,1)
+  a.equal(f.row.notes.RELEASE,1)
 })
 
 test('verify A7 before use, reject unexpected files, changed packages and additional plans',()=>{
