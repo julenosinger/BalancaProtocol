@@ -19,10 +19,11 @@ function platform(root){
     const pkg=JSON.parse(read(root,'node_modules/'+k+'/package.json'))
     check(pkg.name===k&&pkg.version===m.runtime[k],'DEPENDENCY')
   }
+  const release=require('./compat.cjs').configure(root,process.cwd(),process.env.PROMMX_COMPAT_LAB==='december')
   const sdk=req('miniflare')
   const runtime=req('workerd')
   check(typeof runtime.compatibilityDate==='string','WORKERD')
-  return {sdk,capacity,latest:runtime.compatibilityDate}
+  return {sdk,capacity,latest:release||runtime.compatibilityDate}
 }
 function opts(sdk,dir,capacity,consumers=[]){
   const deny=()=>new sdk.Response(null,{status:403})
@@ -134,6 +135,7 @@ function isolatedEnv(dir){
     PATH:path.dirname(process.execPath),NO_PROXY:'localhost,127.0.0.1,::1'}
   for(const k of ['SystemRoot','WINDIR','COMSPEC','PATHEXT','SystemDrive'])
     if(process.env[k])env[k]=process.env[k]
+  if(process.env.PROMMX_COMPAT_LAB==='december')env.PROMMX_COMPAT_LAB='december'
   return env
 }
 function restart(root){

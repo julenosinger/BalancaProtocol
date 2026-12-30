@@ -36,7 +36,7 @@ function safe(code,extra={}){
 const reasons=new Set(('NODE ISOLATION MANIFEST ENTRY_MAP COMPOSITION PATH HASH TOPOLOGY MEMBERS '+
   'REPLACED BRANCH GIT GIT_PIN ORDER DEPENDENCY WORKERD SCHEMA SPEC_PIN RUNTIME_DATE_MISMATCH '+
   'NETWORK_SCOPE RANK ARGS ROUTE COUNT IDENTITY PRIVATE_DATA PRIVATE_KEY CONFIG SAFETY CHAIN ENVIRONMENT '+
-  'DEADLINE TAPE ORACLE EVENT BUSINESS INCOMPLETE NO_BUSINESS NO_OVERLAP PROOF UNCONSUMED HISTORY RESTART_WRITE '+
+  'RUNTIME_VERSION RUNTIME_HASH RUNTIME_ENV DEADLINE TAPE ORACLE EVENT BUSINESS INCOMPLETE NO_BUSINESS NO_OVERLAP PROOF UNCONSUMED HISTORY RESTART_WRITE '+
   'RESTART_READ SQLITE SPEC_MISSING CHILD INPUT').split(' '))
 async function run(root,dir,mode,pin){
   offline()
@@ -46,9 +46,12 @@ async function run(root,dir,mode,pin){
   }
   const snapshot=seal(root)
   if(mode==='verify')return safe('SEALED',{modules:17,compositions:snapshot.workers.length})
-  const {latest}=platform(root)
-  const later=snapshot.workers.filter(w=>w.compatibilityDate>latest).length
-  if(mode==='preflight')return safe('PREFLIGHT',{futureDates:later})
+  if(mode==='preflight'){
+    const {latest}=platform(root)
+    const later=snapshot.workers.filter(w=>w.compatibilityDate>latest).length
+    return safe('PREFLIGHT',{futureDates:later})
+  }
+  check(!(process.env.PROMMX_COMPAT_LAB==='december'&&mode==='diagnose-july'),'INPUT')
   check(['run','diagnose-july'].includes(mode),'INPUT')
   check(fs.existsSync(path.join(root,'exec-spec.json')),'SPEC_MISSING')
   restart(root)
@@ -93,7 +96,9 @@ if(require.main===module){
     const s=JSON.stringify(r)+'\n'
     process.stdout.write(s)
   }
+  const dec=process.env.PROMMX_COMPAT_LAB==='december'
   Promise.resolve().then(()=>inner?run(...args):parent(mode,...args))
+    .then(report=>inner?report:{...report,decemberLab:dec})
     .catch(e=>{process.exitCode=1;return safe('STOP',{reason:reasons.has(e.message)?e.message:'LOCAL_ERROR'})})
     .then(emit)
 }

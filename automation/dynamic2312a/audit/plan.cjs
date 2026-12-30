@@ -20,15 +20,18 @@ function data(v){
     check(!/-----BEGIN|bearer\s|https?:\/\/|eth_send|eth_sign|personal_sign|sendRaw|prepareMarket|[\\\x00-\x1f]/i.test(v),'PRIVATE_DATA')
   }
 }
+// No generic fetch paths. In particular /quote may begin an aggregate and request seals.
+function target(i){
+  const paths={0:'/api/v5/live?network=mainnet',1:'/intent/fees',3:'/live?network=testnet'}
+  check(Object.hasOwn(paths,i),'ROUTE')
+  return {origin:i===1?'https://private.invalid':'https://offline.invalid',path:paths[i]}
+}
 function readInput(a,i){
-  const {method}=profile(i)
   data(a)
-  if(method==='fetch'){
+  if(profile(i).method==='fetch'){
     exact(a,['path','method','body'])
-    check(/^\/[a-z0-9/-]*(?:status|read|quote|fee|fees|price|offer|market|balance|snapshot|health|rpc)(?:\?[A-Za-z0-9_=&.-]+)?$/i.test(a.path)&&
-      !/\/\/|sign|submit|settle|transfer|publish|send|prepare|approve|execute|hedge|activate/i.test(a.path),'ROUTE')
-    check(a.method==='GET'&&a.body===null||a.method==='POST'&&a.body&&typeof a.body==='object','FETCH')
-  }else check(Array.isArray(a)&&a.length<=8,'ARGS')
+    check(a.method==='GET'&&a.body===null&&a.path===target(i).path,'ROUTE')
+  }else check(Array.isArray(a)&&a.length===0,'ARGS')
 }
 function validate(plan,m,t){
   exact(plan,['manifest','mode','cases'])
@@ -48,15 +51,17 @@ function validate(plan,m,t){
       check(typeof v==='string'&&v.length<=4096,'CONFIG')
       if(Object.hasOwn(fixed,k))check(v===fixed[k],'SAFETY')
       if(k==='CHAIN_ID')check(v===String(cfg.chain),'CHAIN')
-      if(k==='ENVIRONMENT')check(v.toLowerCase()===(cfg.chain===99901?'mainnet':'testnet'),'ENVIRONMENT')
+      if(k==='ENVIRONMENT')check(v===(cfg.chain===99901?'mainnet':'testnet')||
+        ((i===9||i===11)&&v==='elysium-testnet-dry-run'),'ENVIRONMENT')
     }
-    check(Number.isSafeInteger(p.deadlineMs)&&p.deadlineMs>0&&p.deadlineMs<53000,'DEADLINE')
+    check(Number.isSafeInteger(p.deadlineMs)&&p.deadlineMs>0&&p.deadlineMs<53000&&
+      p.deadlineMs>({witness:0,reconciler:1450,reporter:2900,verifier:4350}[cfg.role]??0),'DEADLINE')
     readInput(p.argument,i)
     exact(p.expect,['fields','digest'])
     const f=p.expect.fields
     check(Array.isArray(f)&&new Set(f).size===f.length&&f.length>=2&&
       f.every(s=>typeof s==='string'&&/^[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+)*$/.test(s))&&
-      f.some(s=>/price|mid|bid|ask|book|blockNumber|fee|amount|balance|position|markPx|exposure|depth|inventory|margin|reserve|proof/i.test(s))&&
+      f.some(s=>(cfg.method==='check'&&s==='block')||/price|mid|bid|ask|book|blockNumber|fee|amount|balance|position|markPx|exposure|depth|inventory|margin|reserve|proof/i.test(s))&&
       /^[0-9a-f]{64}$/.test(p.expect.digest),'ORACLE')
     check(Array.isArray(p.tape)&&p.tape.length>0&&p.tape.length<=128,'TAPE')
     const seen=new Set()
@@ -73,8 +78,17 @@ function validate(plan,m,t){
   })
   return plan.cases
 }
-function verify(value,expected){
+function verify(value,expected,i){
   check(value&&typeof value==='object'&&!value.error&&value.ok!==false&&value.success!==false,'REJECTED')
+  if(i!==undefined){
+    const cfg=profile(i)
+    check(!Object.hasOwn(value,'maySign')||value.maySign===false,'SAFETY')
+    check(!Object.hasOwn(value,'writes')||value.writes===0,'SAFETY')
+    check(!Object.hasOwn(value,'chain')||value.chain===cfg.chain,'CHAIN')
+    if(i>=6)check(value.chain===cfg.chain&&value.role===cfg.role&&value.maySign===false&&
+      value.writes===0&&value.authorizedOnChain===true&&
+      (!Object.hasOwn(value,'issues')||Array.isArray(value.issues)&&value.issues.length===0),'PROOF')
+  }
   const projected=expected.fields.map(k=>{
     let v=value
     for(const name of k.split('.')){
@@ -108,4 +122,4 @@ function consume(tape,event,body){
   }
   return q
 }
-module.exports={topology,validate,verify,consume,readInput,TOPOLOGY}
+module.exports={target,topology,validate,verify,consume,readInput,TOPOLOGY}

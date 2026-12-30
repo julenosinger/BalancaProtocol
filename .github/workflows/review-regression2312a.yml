@@ -68,7 +68,7 @@ jobs:
           PY
           fi
           test "$rc" -eq 0
-          awk '/^# pass [0-9]+$/{if($3>=1614)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
+          awk '/^# pass [0-9]+$/{if($3>=1643)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
           for key in fail skipped cancelled; do
             grep -qx "# $key 0" "$RUNNER_TEMP/tests.tap"
           done
@@ -213,3 +213,33 @@ jobs:
           node --test automation/live2311/ceremony.test.cjs
       - name: Guard tests without service credentials or Worker files
         run: node --test automation/dynamic2312a/audit/audit.test.cjs
+
+  runtime-lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: workerd-linux-64.gz
+          - os: windows-latest
+            asset: workerd-windows-64.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check official binary, four dates and SQLite across processes without private inputs
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/runtime-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/$ASSET" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/$ASSET"
+          NODE_PATH="$lab/node_modules" node automation/dynamic2312a/audit/lab-smoke.cjs "$lab"

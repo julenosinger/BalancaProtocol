@@ -12,8 +12,8 @@ const id=()=>randomUUID()
 function sample(){
   const cases=Array.from({length:14},(_,i)=>{
     const p=profile(i)
-    return {...p,deadlineMs:3000,service:'case-'+i,plain:{CHAIN_ID:String(p.chain),DRY_RUN:'true'},
-      argument:p.method==='fetch'?{path:'/quote',method:'GET',body:null}:[],
+    return {...p,deadlineMs:8500,service:'case-'+i,plain:{CHAIN_ID:String(p.chain),DRY_RUN:'true'},
+      argument:p.method==='fetch'?{path:({0:'/api/v5/live?network=mainnet',1:'/intent/fees',3:'/live?network=testnet'})[i],method:'GET',body:null}:[],
       expect:{fields:['mid','size'],digest:sha('[["mid","9"],["size",1]]')},
       tape:[{requestHash:sha('request'+i),source:p.chain===99901?'HYPER_INFO':'HYPER_INFO_TEST',
         ordinal:0,rank:0,status:200,retryAfter:null,body:{}}]}
@@ -150,4 +150,40 @@ test('barrier requires 14 distinct service slots',async()=>{
   const waiting=b.arrive(1)
   assert.throws(()=>b.end(),/NO_OVERLAP/)
   await waiting
+})
+
+test('only the reviewed read path is available on each entrypoint',()=>{
+  const src=i=>bridge(i,'2026-07-30').modules[0].contents
+  assert.match(src(1),/https:\/\/private\.invalid\/intent\/fees"/)
+  assert.doesNotMatch(src(1),/a\.path|a\.method|a\.body|x-internal|POST/)
+  for(const i of [2,5])assert.match(src(i),/env\.SUBJECT\.check\(/)
+  for(let i=0;i<14;i++)assert.doesNotMatch(src(i),/\.quote\(|\.begin\(|\.seal\(|prepareMarket|\/quote/)
+  for(const [i,key,v] of [[0,'path','/quote'],[3,'path','/live?network=mainnet'],[1,'path','/intent/fees?a=1'],
+    [1,'path','/intent'],[1,'method','POST'],[1,'body',{}]]){
+    const a=sample();a.cases[i].argument[key]=v
+    assert.throws(()=>validate(a,m,t),/ROUTE/)
+  }
+})
+test('role-specific read schedule cannot pass with a pre-expired deadline or arguments',()=>{
+  for(const [i,ms] of [[12,4350],[13,4350],[6,2900],[10,1450]]){
+    const a=sample();a.cases[i].deadlineMs=ms
+    assert.throws(()=>validate(a,m,t),/DEADLINE/)
+  }
+  for(const i of [2,4,5,6,12]){
+    const a=sample();a.cases[i].argument=['input']
+    assert.throws(()=>validate(a,m,t),/ARGS/)
+  }
+})
+test('cross-role or unsafe replies cannot count even with a matching digest',()=>{
+  const a=sample().cases[6],response={chain:99901,role:'reporter',writes:0,maySign:false,authorizedOnChain:true,mid:'9',size:1}
+  verify(response,a.expect,6)
+  for(const edit of [{chain:99801},{role:'witness'},{writes:1},{maySign:true},{issues:['missing']},{authorizedOnChain:false}])
+    assert.throws(()=>verify({...response,...edit},a.expect,6))
+})
+
+test('an alternate runtime is opt-in and an unsigned archive is never executed',()=>{
+  const c=require('./compat.cjs')
+  assert.throws(()=>c.authenticate(Buffer.from('invalid')),/RUNTIME_HASH|WORKERD/)
+  assert.equal(c.release,'2026-12-27')
+  assert.equal(new Set(Object.values(c.assets).map(row=>row[2])).size,2)
 })

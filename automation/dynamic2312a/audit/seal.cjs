@@ -79,7 +79,7 @@ function profile(i){
   const role=i===0?'reader':i===1?'executor':i<4?'automation':i<6?'oracle':
     ['reporter','witness','reconciler','verifier'][Math.floor((i-6)/2)]
   const [entry,method]=proof?['V5Read','sample']:i===1?['Price2312A','fetch']:
-    i===2||i===5?['V5Coordinator','quote']:[null,i===4?'sample':'fetch']
+    i===2||i===5?['V5Coordinator','check']:[null,i===4?'sample':'fetch']
   return {chain,role,entry,method}
 }
 function seal(root){

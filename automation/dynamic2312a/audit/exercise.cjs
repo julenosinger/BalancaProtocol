@@ -1,7 +1,7 @@
 'use strict'
 const {check,profile,read,seal,json}=require('./seal.cjs')
 const {offline,platform,opts,call,client}=require('./budget.cjs')
-const {validate,topology,consume,verify}=require('./plan.cjs')
+const {target,validate,topology,consume,verify}=require('./plan.cjs')
 const {meter}=require('./meter.cjs')
 const {setTimeout:wait}=require('node:timers/promises')
 // One named service binding per entry. The bridge has no module imports,
@@ -9,7 +9,7 @@ const {setTimeout:wait}=require('node:timers/promises')
 function bridge(i,date){
   const {method,entry}=profile(i)
   const code=method==='fetch'
-    ? 'const r=await env.SUBJECT.fetch("https://offline.invalid"+a.path,{method:a.method,headers:{"content-type":"application/json"},body:a.body===null?undefined:JSON.stringify(a.body)});if(!r.ok)throw Error();return Response.json(await r.json())'
+    ? 'const r=await env.SUBJECT.fetch('+JSON.stringify(target(i).origin+target(i).path)+',{method:"GET"});if(!r.ok)throw Error();return Response.json(await r.json())'
     : 'const v=await env.SUBJECT.'+method+'(...a);return Response.json(v, {status:200})'
   return {name:'invoke-'+i,compatibilityDate:date,modules:[{type:'ESModule',path:'invoke-'+i+'.mjs',
     contents:'export default {async fetch(req,env){const a=await req.json();'+code+'}}'}],entry}
@@ -20,6 +20,7 @@ function gate14(){
   let timer
   return {async arrive(i){
     if(!timer)timer=setTimeout(()=>{refused=true;all()},1500)
+    check(Number.isInteger(i)&&i>=0&&i<14&&!reached.has(i),'NO_OVERLAP')
     reached.add(i)
     if(reached.size===14){clearTimeout(timer);all()}
     await barrier
@@ -49,7 +50,6 @@ async function exercise(root,dir,pin,diagnostic){
     bindings.RPC_CAPACITY=guarded(async req=>{
       check(req.method==='POST'&&req.url==='https://capacity.invalid/read','BINDING')
       const x=await req.json()
-      if(x.op==='start')await barrier.arrive(i)
       const reply=await monitor.gate(x,()=>call(budget,x,req.signal))
       return sdk.Response.json(reply)
     })
@@ -77,18 +77,23 @@ async function exercise(root,dir,pin,diagnostic){
     const clients=await Promise.all(bridges.map(w=>mf.getWorker(w.name)))
     const take=client(budget)
     await (await take('HYPER_INFO',520,3)).close()
+    let inFlight=0,peak=0
     const tasks=clients.map(async (w,i)=>{
+      // Synchronize invocation, never hold a live grant during the role-specific delay.
+      await barrier.arrive(i)
       const start=performance.now()
+      peak=Math.max(peak,++inFlight)
       const res=await w.fetch('https://invoke.invalid/',{method:'POST',body:JSON.stringify(cases[i].argument),
-        signal:AbortSignal.timeout(cases[i].deadlineMs)})
+        signal:AbortSignal.timeout(cases[i].deadlineMs)}).finally(()=>{inFlight--})
       check(res.ok,'HANDLER')
-      verify(await res.json(),cases[i].expect)
+      verify(await res.json(),cases[i].expect,i)
       elapsed[i]=Math.ceil(performance.now()-start)
       check(elapsed[i]<cases[i].deadlineMs,'DEADLINE')
     })
     const [second,outcomes]=await Promise.all([take('HYPER_INFO_TEST',520,3),Promise.allSettled(tasks)])
     check(second.r.why==='RESERVED','HISTORY')
     barrier.end();barrierOK=true
+    check(peak===14&&inFlight===0,'NO_OVERLAP')
     check(outcomes.every(x=>x.status==='fulfilled'),'BUSINESS')
     await wait(100)
     stats=meters.map(mon=>mon.finish())
