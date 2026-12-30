@@ -2,7 +2,7 @@ name: PROMMX 2312A isolated dynamic market
 on:
   push:
     branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
-    paths: ['automation/dynamic2312a/**', '.github/workflows/dynamic2312a.yml']
+    paths: ['automation/dynamic2312a/**', 'automation/live2311/ceremony.cjs', '.github/workflows/dynamic2312a.yml']
 permissions:
   contents: read
 jobs:
@@ -48,7 +48,15 @@ jobs:
       - name: Check historical sources and dependencies
         run: |
           set -euo pipefail
-          git diff --exit-code --quiet 942472d2a368bbf4a4588cecb8605de0b3c67e99 HEAD -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
+          # Keep the historical boundary. Only the audited path-separator fix is allowed.
+          port=9eb0532e3a03c08512cb1b425defd4f8cf9256d5
+          parent=518b38e8b50e94fdae5def9c718ad88bb192d075
+          git merge-base --is-ancestor "$port" HEAD
+          test "$(git rev-parse "$port^")" = "$parent"
+          git diff --quiet 942472d2a368bbf4a4588cecb8605de0b3c67e99 "$parent" -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
+          git diff --raw --no-abbrev --no-renames "$parent" "$port" > "$RUNNER_TEMP/port.diff"
+          printf ':100644 100644 e61630ba2e9971576fa089308abf3f02315e43bb 010173d471d06b463560be9e5b6da0db64876728 M\tautomation/live2311/ceremony.cjs\n' | cmp - "$RUNNER_TEMP/port.diff"
+          git diff --quiet "$port" HEAD -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
           npm ci --prefix vault --no-audit --no-fund
           mkdir "$RUNNER_TEMP/evidence"
       - name: Isolated contracts

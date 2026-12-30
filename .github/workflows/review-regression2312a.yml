@@ -2,7 +2,7 @@ name: PROMMX 2312A review full regression
 on:
   push:
     branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
-    paths: ['automation/dynamic2312a/**', 'automation/test/inventory2312a.test.cjs','automation/test/Inventory2312a.t.sol','automation/infra2312a/**', 'vault/modal2312a.cjs', 'automation/live2312a/overlay.cjs', 'automation/live2312a/review-overlay.cjs', 'vault/review2312a.cjs', '.github/workflows/review-regression2312a.yml']
+    paths: ['automation/dynamic2312a/**', 'automation/live2311/ceremony.cjs', 'automation/test/inventory2312a.test.cjs','automation/test/Inventory2312a.t.sol','automation/infra2312a/**', 'vault/modal2312a.cjs', 'automation/live2312a/overlay.cjs', 'automation/live2312a/review-overlay.cjs', 'vault/review2312a.cjs', '.github/workflows/review-regression2312a.yml']
 permissions:
   contents: read
 jobs:
@@ -67,7 +67,10 @@ jobs:
           PY
           fi
           test "$rc" -eq 0
-          awk '/^# pass [0-9]+$/{if($3>=1540)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
+          awk '/^# pass [0-9]+$/{if($3>=1614)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
+          for key in fail skipped cancelled; do
+            grep -qx "# $key 0" "$RUNNER_TEMP/tests.tap"
+          done
       - name: Static analysis, candidate build and isolated browser tests
         if: success() || failure()
         run: |
@@ -76,9 +79,46 @@ jobs:
           mkdir "$RUNNER_TEMP/rebuild"
           bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/rebuild" check > "$RUNNER_TEMP/ui.log" 2>&1
           grep -E '^ℹ (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/ui.log"
-          git diff --quiet e87594bfc2e5accd12053f8b120622cb77c20cfc HEAD -- automation/v5 automation/participation235 automation/live2311 automation/live2312 vault/rpc2311c.cjs automation/live2312a/reliability.cjs automation/live2312a/stage.cjs
+          # Keep the historical boundary. Only the audited path-separator fix is allowed.
+          port=9eb0532e3a03c08512cb1b425defd4f8cf9256d5
+          parent=518b38e8b50e94fdae5def9c718ad88bb192d075
+          git merge-base --is-ancestor "$port" HEAD
+          test "$(git rev-parse "$port^")" = "$parent"
+          git diff --quiet e87594bfc2e5accd12053f8b120622cb77c20cfc "$parent" -- automation/v5 automation/participation235 automation/live2311 automation/live2312 vault/rpc2311c.cjs automation/live2312a/reliability.cjs automation/live2312a/stage.cjs
+          git diff --raw --no-abbrev --no-renames "$parent" "$port" > "$RUNNER_TEMP/port.diff"
+          printf ':100644 100644 e61630ba2e9971576fa089308abf3f02315e43bb 010173d471d06b463560be9e5b6da0db64876728 M\tautomation/live2311/ceremony.cjs\n' | cmp - "$RUNNER_TEMP/port.diff"
+          git diff --quiet "$port" HEAD -- automation/v5 automation/participation235 automation/live2311 automation/live2312 vault/rpc2311c.cjs automation/live2312a/reliability.cjs automation/live2312a/stage.cjs
           echo "b1fdd01e2042b9a649cf82e27d2315054c33a9c8fbac868ed3d4a54dfe76ad03  automation/live2312a/policy.cjs" | sha256sum -c -
           node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/first.mjs"
           node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/second.mjs"
           cmp "$RUNNER_TEMP/first.mjs" "$RUNNER_TEMP/second.mjs"
           echo "f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891  $RUNNER_TEMP/first.mjs" | sha256sum -c -
+
+  portable-ceremony:
+    runs-on: windows-latest
+    timeout-minutes: 16
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Verify the same offline compiler inputs on Windows
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:automation/live2311/ceremony.cjs)" = 010173d471d06b463560be9e5b6da0db64876728
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          (cd automation/v5 && forge build --use 0.8.30)
+          node --test automation/live2311/ceremony.test.cjs
