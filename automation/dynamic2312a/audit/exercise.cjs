@@ -1,0 +1,105 @@
+'use strict'
+const {check,profile,read,seal,json}=require('./seal.cjs')
+const {offline,platform,opts,call,client}=require('./budget.cjs')
+const {validate,topology,consume,verify}=require('./plan.cjs')
+const {meter}=require('./meter.cjs')
+const {setTimeout:wait}=require('node:timers/promises')
+// One named service binding per entry. The bridge has no module imports,
+// application privileges, storage, access to tapes or provider connectivity.
+function bridge(i,date){
+  const {method,entry}=profile(i)
+  const code=method==='fetch'
+    ? 'const r=await env.SUBJECT.fetch("https://offline.invalid"+a.path,{method:a.method,headers:{"content-type":"application/json"},body:a.body===null?undefined:JSON.stringify(a.body)});if(!r.ok)throw Error();return Response.json(await r.json())'
+    : 'const v=await env.SUBJECT.'+method+'(...a);return Response.json(v, {status:200})'
+  return {name:'invoke-'+i,compatibilityDate:date,modules:[{type:'ESModule',path:'invoke-'+i+'.mjs',
+    contents:'export default {async fetch(req,env){const a=await req.json();'+code+'}}'}],entry}
+}
+function gate14(){
+  let all,refused=false
+  const reached=new Set(),barrier=new Promise(resolve=>{all=resolve})
+  let timer
+  return {async arrive(i){
+    if(!timer)timer=setTimeout(()=>{refused=true;all()},1500)
+    reached.add(i)
+    if(reached.size===14){clearTimeout(timer);all()}
+    await barrier
+    check(!refused,'NO_OVERLAP')
+  },end(){clearTimeout(timer);all();check(!refused&&reached.size===14,'NO_OVERLAP')}}
+}
+async function exercise(root,dir,pin,diagnostic){
+  offline()
+  const {m,workers,controller}=seal(root)
+  const t=topology(read(root,'topology.json'))
+  check(/^[0-9a-f]{64}$/.test(pin||''),'SPEC_PIN')
+  const cases=validate(json(read(root,'exec-spec.json',pin)),m,t)
+  const {sdk,latest}=platform(root)
+  check(/^\d{4}-\d\d-\d\d$/.test(latest),'DATE')
+  const shifted=workers.filter(w=>w.compatibilityDate>latest)
+  check(!shifted.length||diagnostic,'RUNTIME_DATE_MISMATCH')
+  for(const w of shifted)w.compatibilityDate=latest
+  const ids=new Set(),meters=workers.map((_,i)=>meter(i,ids))
+  let budget,breach=false
+  const denied=()=>{breach=true;return new sdk.Response(null,{status:403})}
+  const guarded=f=>async req=>{try{return await f(req)}catch{return denied()}}
+  const bind=(idx,entry)=>entry?{name:workers[idx].name,entrypoint:entry}:workers[idx].name
+  const barrier=gate14()
+  const configs=workers.map((w,i)=>{
+    const spec=cases[i],b=t[i],monitor=meters[i]
+    const bindings=Object.fromEntries(b.services.map(([k,j,e])=>[k,bind(j,e)]))
+    bindings.RPC_CAPACITY=guarded(async req=>{
+      check(req.method==='POST'&&req.url==='https://capacity.invalid/read','BINDING')
+      const x=await req.json()
+      if(x.op==='start')await barrier.arrive(i)
+      const reply=await monitor.gate(x,()=>call(budget,x,req.signal))
+      return sdk.Response.json(reply)
+    })
+    const outboundService=guarded(async req=>{
+      check(req.method==='POST'&&!req.headers.has('authorization')&&!req.headers.has('cookie'),'OUTBOUND')
+      const body=await req.json()
+      return monitor.physical(req.url,body,e=>{
+        const q=consume(spec.tape,e,body)
+        return sdk.Response.json(q.body,{status:q.status,headers:q.retryAfter===null?{}:{'Retry-After':String(q.retryAfter)}})
+      })
+    })
+    return {...w,bindings:spec.plain,serviceBindings:bindings,outboundService,
+      d1Databases:Object.fromEntries(b.d1.map(k=>[k,'offline-'+i+'-'+k])),
+      durableObjects:Object.fromEntries(b.objects.map(([k,className])=>[k,{className,useSQLite:true}]))}
+  })
+  const bridges=workers.map((_,i)=>{
+    const {entry,...w}=bridge(i,latest)
+    return {...w,outboundService:denied,serviceBindings:{SUBJECT:bind(i,entry)}}
+  })
+  const mf=new sdk.Miniflare(opts(sdk,dir,controller,[...configs,...bridges]))
+  let barrierOK=false,stats
+  try{
+    budget=await mf.getWorker('read-budget')
+    const clients=await Promise.all(bridges.map(w=>mf.getWorker(w.name)))
+    const take=client(budget)
+    await (await take('HYPER_INFO',520,3)).close()
+    const tasks=clients.map(async (w,i)=>{
+      const res=await w.fetch('https://invoke.invalid/',{method:'POST',body:JSON.stringify(cases[i].argument)})
+      check(res.ok,'HANDLER')
+      verify(await res.json(),cases[i].expect)
+    })
+    const [second,outcomes]=await Promise.all([take('HYPER_INFO_TEST',520,3),Promise.allSettled(tasks)])
+    check(second.r.why==='RESERVED','HISTORY')
+    barrier.end();barrierOK=true
+    check(outcomes.every(x=>x.status==='fulfilled'),'BUSINESS')
+    await wait(100)
+    stats=meters.map(mon=>mon.finish())
+    check(cases.every(c=>!c.tape.length)&&!breach,'UNCONSUMED')
+    for(const chain of [99901,99801]){
+      const proof=stats.filter((_,i)=>i>=6&&profile(i).chain===chain)
+      check(proof.length===4&&proof.every(s=>s.events.some(e=>e.rank===0&&
+        e.types.some(k=>['eth_call','l2Book','clearinghouseState','metaAndAssetCtxs','candleSnapshot'].includes(k)))),'PROOF')
+    }
+  }finally{
+    if(!barrierOK)try{barrier.end()}catch{}
+    await mf.dispose()
+  }
+  check(!breach,'ISOLATION')
+  // A successful match on reviewed, offline inputs is evidence for one vector only.
+  return {code:'LOCAL_VECTOR_MATCH',matched:stats.length,completedReads:stats.map(s=>s.closed),
+    denied:stats.map(s=>s.denied),datesChanged:shifted.length,certified:0,deploymentAllowed:false}
+}
+module.exports={exercise,bridge,gate14}

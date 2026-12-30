@@ -29,6 +29,7 @@ jobs:
           npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/npm.log" 2>&1
           npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 typescript@5.9.3 eslint@9.39.1 @types/node@24.10.1 --no-audit --no-fund > "$RUNNER_TEMP/tools.log" 2>&1
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          NODE_PATH="$RUNNER_TEMP/tools/node_modules" node -e 'const w=require("workerd"); console.log("WORKERD",w.compatibilityDate)'
           export BALANCA_MANIFEST="$RUNNER_TEMP/replay.json" RPC_CAPTURE="$RUNNER_TEMP/history.json"
           node automation/v5/derive.cjs > "$RUNNER_TEMP/deps.log" 2>&1
           node automation/test/v4-history233b.cjs > "$RUNNER_TEMP/public-testnet.log" 2>&1
@@ -122,3 +123,5 @@ jobs:
           node automation/v5/derive.cjs
           (cd automation/v5 && forge build --use 0.8.30)
           node --test automation/live2311/ceremony.test.cjs
+      - name: Guard tests without service credentials or Worker files
+        run: node --test automation/dynamic2312a/audit/audit.test.cjs
