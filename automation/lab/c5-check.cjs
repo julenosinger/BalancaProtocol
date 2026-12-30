@@ -155,7 +155,10 @@ test('public negative control only: real December runtime, 14 overlapping bridge
     for(const [i,w] of local.entries()){
       if(i<6)continue
       const m=w.modules[0]
-      m.contents=m.contents.replace('units:2,candle:false,rank:0','units:2,candle:false,rank:3')
+      // The historic stub reused START fields on RELEASE. The real client sends
+      // only id, source, op and its bounded outcome metadata on that channel.
+      m.contents=m.contents.replace('{op,source,id,weight:1,units:2,candle:false,rank:0}',
+        'op==="start"?{op,source,id,weight:1,units:2,candle:false,rank:3}:{op,source,id,failed:false,limited:false,wait:0,inconclusive:false,partial:false}')
       if(i!==6&&i!==12)continue
       const inspect=[
         'async inspect(...args){if(args.length)throw Error();',
@@ -416,10 +419,11 @@ test('invalid network, wrong history rank and caller-supplied release metadata n
   a.equal((await f.gate(start(2,{units:520,rank:0}))).status,403)
   a.equal((await f.gate(start(3,{source:'HYPER_INFO_TEST'}))).status,403)
   a.equal((await f.gate({...x,op:'release',unknown:1})).status,403)
+  a.equal((await f.gate({...x,op:'release'})).status,403)
   a.equal(count,1)
   a.equal(f.row.notes.RANK,1)
   a.equal(f.row.notes.NETWORK_SCOPE,1)
-  a.equal(f.row.notes.RELEASE,1)
+  a.equal(f.row.notes.RELEASE,2)
 })
 
 test('verify A7 before use, reject unexpected files, changed packages and additional plans',()=>{
