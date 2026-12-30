@@ -1,0 +1,35 @@
+name: PROMMX 2312A public Linux preparation
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['automation/lab/public-linux2312a.sh', '.github/workflows/public-linux2312a.yml']
+permissions:
+  contents: read
+jobs:
+  public-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: 'automation/lab/public-linux2312a.sh'
+          sparse-checkout-cone-mode: false
+      - name: Validate public Linux preparation with clean HOME and no financial credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          script='automation/lab/public-linux2312a.sh'
+          printf '%s  %s\n' 'd863344cb161577ce8644896017bd4d7cc92ae5cadcdec5d9c2777155feeed5b' "$script" | sha256sum --check -
+          /bin/bash -n "$script"
+          room=$(mktemp -d "$RUNNER_TEMP/guest.XXXXXXXX")
+          trap 'rm -rf -- "$room"' EXIT
+          env -i HOME="$room" PATH=/usr/bin:/bin /bin/bash --noprofile --norc "$script"
+          test ! -e "$room/PROMMX-2312A/public-f9422fdd/sealed"
+          test ! -e "$room/PROMMX-2312A/public-f9422fdd/exec-spec.json"
+          (cd "$room/PROMMX-2312A/public-f9422fdd" && sha256sum --check --status FILES.sha256)
+          rc=0
+          env -i HOME="$room" PATH=/usr/bin:/bin /bin/bash --noprofile --norc "$script" > "$RUNNER_TEMP/repeat" || rc=$?
+          test "$rc" -ne 0
+          grep -Fx 'A_STOP EXISTING_PUBLIC' "$RUNNER_TEMP/repeat"
+          echo PUBLIC_NO_OVERWRITE_OK
