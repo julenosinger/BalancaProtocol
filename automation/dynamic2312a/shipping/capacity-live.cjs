@@ -98,7 +98,15 @@ function verdict(row,data){
  return {depth,sourceGap:x.sourceGap,basis:status.basis,accountMatched:x.matched,
   vwapBuy:vwap(true),vwapSell:vwap(false),ageMs:now-Math.min(x.started,x.stamp,x.book.time,x.external.time)}
 }
-async function run(lab,out){
+async function run(lab,out,seriesFile){
+ const planned=seriesFile?20:1,observations=[],until={mainnet:0,testnet:0}
+ const record=x=>{
+  if(seriesFile)fs.appendFileSync(seriesFile,JSON.stringify(x)+'\n',{mode:0o600})
+  if(x.type==='point')observations.push(x)
+  else if(seriesFile)console.log('WINDOW_2312A '+JSON.stringify(x))
+ }
+ const began=Date.now()
+ record({type:'start',utc:new Date(began).toISOString(),planned,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT})
  const root=fs.realpathSync(lab),dir=fs.mkdtempSync(path.join(root,'public-site-'))
  const pack=fs.realpathSync(out),is=f=>fs.existsSync(path.join(pack,f))
  const infra=is('infrastructure/capacity.json')?path.join(pack,'infrastructure'):pack
@@ -135,7 +143,7 @@ async function run(lab,out){
     const x=await req.json()
     check(/^HYPER_(?:INFO|EVM)(?:_TEST)?$/.test(x.source)&&/^[a-f0-9-]{36}$/.test(x.id),'METER_SCOPE')
     if(x.op==='start'){
-     check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<16&&x.weight===1&&!x.candle&&
+     check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<16*planned&&x.weight===1&&!x.candle&&
       (x.source.startsWith('HYPER_INFO')?[2,20]:[1]).includes(x.units)&&
       x.rank===2,'METER_START')
      seen.add(x.id)
@@ -205,6 +213,22 @@ async function run(lab,out){
     durableObjects:{PUBLIC_WINDOWS:{className:'PublicWindows',useSQLite:true}},
     serviceBindings:{RPC_CAPACITY:gate},outboundService:wire}]})
   const client=await web.getWorker('site')
+  let nextStart=0
+  for(let pass=0;pass<planned;pass++){
+   if(pass){
+    if(violations||active.size||stop.signal.aborted)break
+    await wait(Math.max(0,nextStart-Date.now()))
+    for(const [key,row] of Object.entries(rows))rows[key]=await spec(row.p)
+   }
+   nextStart=Date.now()+31000
+   const from=Date.now(),prev=sent,firstIssue=fail.length,publicRead={}
+   if(seriesFile){
+    for(const key of ['mainnet','testnet']){
+     if(Date.now()<until[key]){publicRead[key]={start:Date.now(),network:key,indicative:'BACKOFF'};continue}
+     const v=publicRead[key]=await require('../published-depth.cjs').sample(key,true)
+     if(v.wait||v.blocked)until[key]=v.blocked?Number.MAX_SAFE_INTEGER:Math.min(Number.MAX_SAFE_INTEGER,Date.now()+v.wait)
+    }
+   }
   for(const key of ['testnet','mainnet']){
    if(violations)break
    const row=rows[key],start=performance.now()
@@ -234,16 +258,37 @@ async function run(lab,out){
   // Drain all leases before closing either worker. Never retry a provider call.
   await wait(350)
   for(let i=0;i<190&&active.size;i++)await wait(50)
-  closing=true
   for(const [network,row] of Object.entries(rows)){
    const {status,ms,error,result,rpc}=row
    if(rpc.some(x=>x.failed||x.status!==200))fail.push('UPSTREAM_HTTP')
    if(result&&rpc.filter(x=>x.units!==120).length!==8)fail.push('INCOMPLETE_TRACE')
-   log({network,status,ms,error,result,rpc})
+   if(!seriesFile)log({network,status,ms,error,result,rpc})
+   record({type:'point',pass,from,network,status,ms,error,result,rpc,preview:publicRead[network],
+    unclosed:active.size,sent:sent-prev,issues:fail.slice(firstIssue)})
+   if(seriesFile)console.log('SAMPLE_2312A '+JSON.stringify({pass,from,network,status,ms,error,result,preview:publicRead[network]}))
+  }
+  }
+  closing=true
+  if(seriesFile)for(const network of ['mainnet','testnet']){
+   const rr=observations.filter(v=>v.network===network)
+   const p95=list=>{
+    const v=list.filter(x=>Number.isFinite(x)).sort((a,b)=>a-b)
+    return {n:v.length,ms:v[Math.ceil(v.length*.95)-1]??null}
+   }
+   const both=rr.filter(x=>x.result?.vwapBuy==='OK'&&x.result?.vwapSell==='OK'&&!x.error).length
+   const displayed=rr.filter(x=>x.preview.indicative==='OK').length
+   record({type:'summary',network,planned,actual:rr.length,first:rr[0]?.from,last:rr.at(-1)?.from,
+     packageBooks:both,previewBooks:rr.filter(x=>x.preview.sell==='OK'&&x.preview.buy==='OK').length,
+     indicativeBoth:displayed,executableOffers:null,completeQuotes:null,
+     p95:{book:p95(rr.map(x=>x.ms)),hit:p95(rr.map(x=>x.result?.reusedBookMs)),
+      preview:p95(rr.map(x=>x.preview.ms)),pool:p95(rr.map(x=>x.preview.poolMs)),joined:p95(rr.map(x=>x.preview.totalMs))},
+     above10s:rr.filter(x=>x.ms>10000||x.preview.totalMs>10000).length,observedErrors:rr.filter(x=>x.error||x.preview.indicative!=='OK').length})
+   if(both!==planned||displayed!==planned)process.exitCode=1
   }
   const totals={sent,granted,acked,unclosed:active.size,violations,visualSuppressed,failures:[...new Set(fail)],financialWrites:0}
   log(totals)
-  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16&&
+  record({type:'finish',...totals})
+  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16*planned&&
    Object.values(rows).every(x=>x.result),'PUBLIC_READ_INCOMPLETE')
  }finally{
   closing=true;stop.abort()
