@@ -80,9 +80,12 @@ export function poolRpc(p,pipe,signal){
  const test=p.network==='testnet'
  check((test&&p.chain===99801||p.network==='mainnet'&&p.chain===99901)&&typeof pipe?.read==='function'&&signal,'READ_SCOPE')
  const url=test?'https://testnet-rpc.elysium.kinetiq.xyz':'https://elysium-rpc.publicnode.com'
- const allowed=scope(p),queue=[],anchors=new Map()
- const stop=AbortSignal.any([signal,AbortSignal.timeout(9800)])
- let head=null,next=0,active=false,id=0,failure=null,packets=0
+ const allowed=scope(p),anchors=new Map(),pending=new Map()
+ const lane=url=>({url,queue:[],active:false,starts:[],bound:false})
+ const primary=lane(url),contracts=lane('https://rpc.elysium.kinetiq.xyz'),audit=lane('https://elysium.drpc.org')
+ const cancel=new AbortController()
+ const stop=AbortSignal.any([signal,cancel.signal,AbortSignal.timeout(9800)])
+ let head=null,id=0,failure=null,packets=0
  const bind=(n,h)=>{
   check(height(n)&&hash(h)&&(!anchors.has(n)||anchors.get(n)===h),'REORG')
   anchors.set(n,h)
@@ -103,13 +106,25 @@ export function poolRpc(p,pipe,signal){
    bind(value.blockNumber,value.blockHash)
   }else check(typeof value==='string'&&/^0x(?:[0-9a-f]{2})+$/i.test(value)&&(method!=='eth_getStorageAt'||value.length===66))
  }
- async function send(batch){
+ async function send(stream,batch){
   // Preserve one of the two provider slots and two logical reads per second.
   // Capacity can postpone or deny a dispatch further. Never bypass or replay.
   stop.throwIfAborted()
-  while(Date.now()<next){await pause(next-Date.now(),stop);stop.throwIfAborted()}
-  check(++packets<=18,'BATCH_SIZE')
-  next=Date.now()+505
+  const {url,starts}=stream
+  if(test&&stream.next){
+   while(Date.now()<stream.next){await pause(stream.next-Date.now(),stop);stop.throwIfAborted()}
+  }
+  for(;;){
+   const now=Date.now()
+   if(starts.length&&now<starts.at(-1))throw Error('CLOCK')
+   while(starts.length&&now-starts[0]>=1010)starts.shift()
+   if(starts.length+batch.length<=6)break
+   await pause(Math.max(1,starts[starts.length+batch.length-7]+1010-now),stop)
+   stop.throwIfAborted()
+  }
+  check(++packets<=22,'BATCH_SIZE')
+  if(test)stream.next=Date.now()+505
+  starts.push(...batch.map(()=>Date.now()))
   const body=batch.map(j=>j.q)
   const response=await pipe.read(url,{method:'POST',headers:{'content-type':'application/json'},
    body:JSON.stringify(body.length===1?body[0]:body),signal:stop,redirect:'manual',credentials:'omit'})
@@ -132,19 +147,46 @@ export function poolRpc(p,pipe,signal){
   })
   return values
  }
- async function drain(){
-  while(queue.length){
-   const batch=queue.splice(0,3)
-   try{
-    const values=await send(batch)
+ // The primary owns the mutable pool, account balances, all proxy slots
+ // and the final re-read. Secondary streams can never return mutable pool
+ // values. Pin each to the primary's exact height, hash and parent first.
+ function select(method,params){
+  if(test||!head)return primary
+  const [x]=params
+  if(method==='eth_getCode'&&x!==group.address)return contracts
+  if(method==='eth_getTransactionReceipt'||method==='eth_getTransactionByHash'||
+     method==='eth_call'&&x.to===arb||
+     method==='eth_getBlockByNumber'&&x!==head.number)return audit
+  return primary
+ }
+ async function pin(stream){
+  const jobs=[['eth_chainId',[]],['eth_getBlockByNumber',[head.number,false]]].map(([method,params])=>
+   ({q:{jsonrpc:'2.0',id:++id,method,params}}))
+  const [,h]=await send(stream,jobs)
+  check(h.hash===head.hash&&h.timestamp===head.timestamp&&h.parentHash===head.parentHash&&
+    h.baseFeePerGas===head.baseFeePerGas,'REORG')
+  stream.bound=true
+ }
+ async function drain(stream){
+  const {queue}=stream
+  try{
+   if(stream!==primary&&!stream.bound)await pin(stream)
+   while(queue.length){
+    stop.throwIfAborted()
+    // Use spare credit immediately instead of sleeping for a full packet.
+    const now=Date.now(),free=6-stream.starts.filter(t=>now-t<1010).length
+    const count=Math.min(free||3,3,queue.length)
+    const batch=queue.slice(0,count)
+    const values=await send(stream,batch)
+    stop.throwIfAborted()
+    queue.splice(0,count)
     batch.forEach((j,i)=>j.resolve(values[i]))
-   }catch(e){
-    failure=e
-    for(const j of [...batch,...queue.splice(0)])j.reject(e)
-    break
    }
-  }
-  active=false
+  }catch(e){
+   failure??=e
+   cancel.abort()
+   for(const j of queue.splice(0))j.reject(failure)
+  }finally{stream.active=false}
  }
  return async function raw(method,args=[]){
   if(failure)throw failure
@@ -154,9 +196,21 @@ export function poolRpc(p,pipe,signal){
   let ok=false
   try{ok=allowed(method,params,head,anchors)}catch{}
   check(ok,'READ_SCOPE')
-  return new Promise((resolve,reject)=>{
-   queue.push({q:{jsonrpc:'2.0',id:++id,method,params},resolve,reject})
-   if(!active){active=true;queueMicrotask(drain)}
+  const stream=select(method,params)
+  // Coalesce only simultaneous identical tagged getters. Once a reply
+  // resolves it cannot serve the subsequent canonicality barrier.
+  const key=!test&&head&&(method==='eth_getCode'||method==='eth_getBlockByNumber'&&params[0]===head.number)
+   ?JSON.stringify([method,params]):null
+  if(key&&pending.has(key))return pending.get(key)
+  const task=new Promise((resolve,reject)=>{
+   stream.queue.push({q:{jsonrpc:'2.0',id:++id,method,params},resolve,reject})
+   if(!stream.active){stream.active=true;queueMicrotask(()=>drain(stream))}
   })
+  if(key){
+   pending.set(key,task)
+   const done=()=>pending.delete(key)
+   task.then(done,done)
+  }
+  return task
  }
 }

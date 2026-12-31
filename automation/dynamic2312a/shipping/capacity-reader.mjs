@@ -46,7 +46,7 @@ export default {
 function publicPoolMeter(binding,p){
  return {async fetch(url,opt){
   const x=JSON.parse(opt.body)
-  check(url==='https://capacity.invalid/read'&&x.source===(p.network==='testnet'?'KINETIQ_TEST':'PUBLICNODE'),'POOL_ORIGIN')
+  check(url==='https://capacity.invalid/read'&&(p.network==='testnet'?x.source==='KINETIQ_TEST':['PUBLICNODE','DRPC','KINETIQ'].includes(x.source)),'POOL_ORIGIN')
   if(x.op==='start'){
    check(x.weight>=1&&x.weight<=3&&[0,2].includes(x.rank),'POOL_COST')
    x.rank=2

@@ -15,7 +15,7 @@ const abi=new Interface([
  'function aggregate((address target,bytes callData)[])',
  'function tryAggregate(bool,(address target,bytes callData)[])'
 ])
-const header=(n,p)=>({number:qty(n),hash:word(n),parentHash:word(n-1),timestamp:qty(Math.floor(Date.now()/1000)),
+const header=(n,p)=>({number:qty(n),hash:word(n),parentHash:word(n-1),timestamp:qty(1800000000),
  transactions:n===60?[p.hashes[7]]:[]})
 function result(p,{method:m,params:[v]}){
  switch(m){
@@ -36,13 +36,15 @@ const first=raw=>Promise.all([raw('eth_chainId'),raw('eth_getBlockByNumber',['la
 async function verify(network){
  const p=plan(network),T=resolve(p.chain),calls=[],ids=new Set(),start=Date.now()
  const raw=poolRpc(p,{async read(url,opt){
-  assert.equal(url,network==='testnet'?'https://testnet-rpc.elysium.kinetiq.xyz':'https://elysium-rpc.publicnode.com')
+  const origins=network==='testnet'?['https://testnet-rpc.elysium.kinetiq.xyz']:
+   ['https://elysium-rpc.publicnode.com','https://elysium.drpc.org','https://rpc.elysium.kinetiq.xyz']
+  assert.ok(origins.includes(url))
   assert.equal(opt.credentials,'omit')
   assert.equal(opt.redirect,'manual')
   assert.equal(opt.method,'POST')
   const b=JSON.parse(opt.body),rows=[].concat(b)
   assert.ok(rows.length>0&&rows.length<=3)
-  calls.push({when:Date.now(),size:rows.length})
+  calls.push({url,when:Date.now(),size:rows.length})
   const out=rows.map(q=>{
    assert.ok(q.jsonrpc==='2.0'&&Number.isSafeInteger(q.id)&&q.id>0&&!ids.has(q.id))
    ids.add(q.id)
@@ -73,8 +75,9 @@ async function verify(network){
   block(tag),get(group.address),call(group.address,getter)
  ])
  assert.equal((await block(tag)).hash,b.hash)
- assert.ok(ids.size>=30&&calls.length<=18&&Date.now()-start<9800)
- for(const c of calls)assert.ok(calls.filter(x=>x.when<=c.when&&x.when>c.when-1000).reduce((n,x)=>n+x.size,0)<=6)
+ assert.ok(ids.size>=30&&calls.length<=22&&Date.now()-start<9800)
+ assert.equal(new Set(calls.map(c=>c.url)).size,network==='mainnet'?3:1)
+ for(const c of calls)assert.ok(calls.filter(x=>x.url===c.url&&x.when<=c.when&&x.when>c.when-1000).reduce((n,x)=>n+x.size,0)<=6)
  const before=ids.size
  for(const [m,a] of [['eth_sendRawTransaction',['0x00']],['eth_getTransactionReceipt',[p.hashes[6]]],
   ['eth_getBlockByNumber',['0x3',false]],['eth_getBlockByNumber',[tag,true]],
@@ -107,5 +110,30 @@ test('no replay or continued use after malformed identity, HTTP failures, lease 
   await assert.rejects(first(raw))
   await assert.rejects(raw('eth_chainId'))
   assert.equal(sends,1)
+ }
+})
+
+test('a backup must match the chain, parent, selected block and timestamp before providing any getter',async()=>{
+ for(const field of ['chain','hash','timestamp','parentHash']){
+  const p=plan('mainnet')
+  let offPrimary=0
+  const raw=poolRpc(p,{async read(url,opt){
+   const wrong=url.includes('kinetiq')
+   if(wrong)offPrimary++
+   const qs=JSON.parse(opt.body)
+   const rows=qs.map(q=>{
+    let v=result(p,q)
+    if(q.method==='eth_getBlockByNumber'){
+     v.timestamp='0x60000000'
+     if(wrong&&field!=='chain')v[field]=field==='timestamp'?'0x60000010':word(1500)
+    }else if(wrong&&field==='chain')v='0x01'
+    return {jsonrpc:'2.0',id:q.id,result:v}
+   })
+   return Response.json(rows)
+  }},new AbortController().signal)
+  const [,h]=await first(raw)
+  await assert.rejects(raw('eth_getCode',[p.amm,h.number]),/REORG|network/)
+  await assert.rejects(raw('eth_getBlockByNumber',[h.number,false]))
+  assert.equal(offPrimary,1)
  }
 })

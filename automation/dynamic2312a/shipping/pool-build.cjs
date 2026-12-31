@@ -68,7 +68,7 @@ function compile(pinned,part){
     const call=portfolio(raw,p)
     let row
     try{
-     row=await ledger(c,pack,guarded,{rpc:()=>call,block,provider:key==='mainnet'?'PUBLICNODE':'KINETIQ_TEST'})
+     row=await ledger(c,pack,guarded,{rpc:()=>call,block,provider:key==='mainnet'?'PUBLICNODE + KINETIQ + DRPC':'KINETIQ_TEST'})
     }finally{ctrl.abort()}
     const now=Date.now()
     check(!signal.aborted&&row.chain===c.chain&&row.address===p.amm&&

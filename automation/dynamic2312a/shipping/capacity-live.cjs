@@ -106,7 +106,9 @@ function poolSpec(network,pack){
  const r=require('../../v5/releases234.cjs').pinned(p.chain,p)
  const T=require('../../v5/tokens23.cjs').resolve(p.chain)
  const source=network==='mainnet'?'PUBLICNODE':'KINETIQ_TEST'
- const origin=require('../audit/meter.cjs').providers[source]
+ const allowed=require('../audit/meter.cjs').providers
+ const origins=network==='mainnet'?['PUBLICNODE','DRPC','KINETIQ']:['KINETIQ_TEST']
+ const origin=allowed[source]
  const arb=require('../../v5/anchor233.cjs').address
  const key=(a,v)=>a.toLowerCase()+'/'+v
  const getters=new Set(),portfolio=new Set(),group=new Set()
@@ -138,7 +140,7 @@ function poolSpec(network,pack){
  const slots=[key(p.tokens[0],T.wrapSlot),key(p.tokens[1],T.beaconSlot)]
  const entry=r.history[7],tx=r.hashes[7]
  check(tx===entry.tx&&origin&&entry.hash,'POOL_RELEASE')
- const row={p,origin,source,rpc:[],ids:new Set(),counts:{},starts:0,weight:0,acks:0,
+ const row={p,origin,origins,source,pinned:new Set(),chains:new Set(),rpc:[],ids:new Set(),counts:{},starts:0,weight:0,acks:0,
   codes:new Set(),slots:new Set(),status:0,entry,tx,contracts}
  function call(arg){
   check(Object.keys(arg).sort().join('/')==='data/to'&&typeof arg.to==='string'&&
@@ -156,8 +158,9 @@ function poolSpec(network,pack){
    list.every(([to,data])=>(small?portfolio:group).has(key(to,data))),'POOL_GETTERS')
  }
  row.authorize=(req,body)=>{
-  check(req.url===origin&&req.method==='POST'&&!req.headers.has('Authorization')&&!req.headers.has('Cookie')&&
-   body.length<=65536&&row.rpc.length<18,'POOL_EGRESS')
+  const lane=origins.find(k=>allowed[k]===req.url)
+  check(lane&&req.method==='POST'&&!req.headers.has('Authorization')&&!req.headers.has('Cookie')&&
+   body.length<=65536&&row.rpc.length<22,'POOL_EGRESS')
   const raw=JSON.parse(body),jobs=[].concat(raw)
   check(jobs.length>0&&jobs.length<=3&&JSON.stringify(raw)===body,'POOL_BATCH')
   for(const q of jobs){
@@ -166,6 +169,14 @@ function poolSpec(network,pack){
     Number.isSafeInteger(id)&&id>0&&!row.ids.has(id)&&Array.isArray(a),'POOL_REQUEST')
    row.ids.add(id)
    const [x,y]=a,h=row.head?.number
+   if(lane!==source){
+    check(h,'POOL_PIN')
+    if(!row.pinned.has(lane))check(jobs.length===2&&jobs[0].method==='eth_chainId'&&
+     jobs[1].method==='eth_getBlockByNumber'&&jobs[1].params[0]===h,'POOL_PIN')
+    else if(lane==='KINETIQ')check(m==='eth_getCode','POOL_LANE')
+    else check(m==='eth_getTransactionByHash'||m==='eth_getTransactionReceipt'||
+      m==='eth_getBlockByNumber'||m==='eth_call'&&x?.to===arb,'POOL_LANE')
+   }
    if(m==='eth_chainId')check(a.length===0,'POOL_CHAIN')
    else if(m==='eth_getBlockByNumber'){
     const heights=['latest','finalized','0x'+entry.height.toString(16)]
@@ -190,7 +201,7 @@ function poolSpec(network,pack){
    }
    row.counts[m]=(row.counts[m]||0)+1
   }
-  return {source,units:jobs.length,jobs,m:jobs.map(q=>q.method).join('/'),batched:Array.isArray(raw)}
+  return {source:lane,units:jobs.length,jobs,m:jobs.map(q=>q.method).join('/'),batched:Array.isArray(raw)}
  }
  return row
 }
@@ -208,7 +219,7 @@ function poolReply(row,tag,bytes){
   }
   const v=match[0].result
   check(v!=null,'POOL_RESPONSE')
-  if(q.method==='eth_chainId')check(BigInt(v)===BigInt(row.p.chain),'POOL_CHAIN')
+  if(q.method==='eth_chainId'){check(BigInt(v)===BigInt(row.p.chain),'POOL_CHAIN');row.chains.add(tag.source)}
   if(q.method==='eth_getBlockByNumber'){
    const target=q.params[0]
    check(/^0x[0-9a-f]+$/i.test(v.number)&&/^0x[0-9a-f]{64}$/i.test(v.hash)&&BigInt(v.hash)>0n,'POOL_HEADER')
@@ -218,7 +229,7 @@ function poolReply(row,tag,bytes){
     row[k]={number:v.number,hash:v.hash,stamp:Number(BigInt(v.timestamp))*1000}
    }else{
     check(v.number===target,'POOL_HEIGHT')
-    if(target===row.head?.number)check(row.head.hash===v.hash,'POOL_CHANGED')
+    if(target===row.head?.number){check(row.head.hash===v.hash,'POOL_CHANGED');row.pinned.add(tag.source)}
     if(target===row.final?.number)check(row.final.hash===v.hash,'POOL_FINALITY')
     if(BigInt(target)===BigInt(row.entry.height))check(v.hash===row.entry.hash,'POOL_ARCHIVE')
    }
@@ -237,7 +248,8 @@ function poolVerdict(row,data){
   parsed.stamp===head.stamp&&now-parsed.stamp<15000&&parsed.finalized.hash===final.hash&&
   BigInt(parsed.finalized.height)===BigInt(final.number)&&BigInt(final.number)>=BigInt(row.entry.height)&&
   BigInt(final.number)<=BigInt(head.number),'POOL_FRESHNESS')
- check(counts.eth_chainId===1&&counts.eth_getTransactionReceipt===1&&counts.eth_getTransactionByHash===1&&
+ check(counts.eth_chainId===row.origins.length&&row.origins.every(k=>row.chains.has(k)&&row.pinned.has(k))&&
+  counts.eth_getTransactionReceipt===1&&counts.eth_getTransactionByHash===1&&
   counts.eth_getBlockByNumber>=5&&counts.eth_call>=4&&row.codes.size===row.contracts.length&&
   row.slots.size===2&&row.ids.size===row.weight,'POOL_INCOMPLETE')
  return {verified:true,paused:parsed.paused,ageMs:now-parsed.stamp}
@@ -290,13 +302,13 @@ async function run(lab,out,seriesFile,integrated){
    try{
     check(req.method==='POST'&&req.url==='https://capacity.invalid/read','METER_ROUTE')
     const x=await req.json()
-    const reserve=pool&&pool.source===x.source?pool:null
+    const reserve=pool&&pool.origins.includes(x.source)?pool:null
     check((reserve||!pool&&/^HYPER_(?:INFO|EVM)(?:_TEST)?$/.test(x.source))&&/^[a-f0-9-]{36}$/.test(x.id),'METER_SCOPE')
     if(x.op==='start'){
      if(reserve){
       check((!seriesFile||prolonged)&&!closing&&!stop.signal.aborted&&!seen.has(x.id)&&x.rank===2&&
        !x.candle&&Number.isInteger(x.weight)&&x.weight>=1&&x.weight<=3&&
-       (x.units===undefined||x.units===x.weight)&&reserve.starts<18,'POOL_METER')
+       (x.units===undefined||x.units===x.weight)&&reserve.starts<22,'POOL_METER')
       reserve.starts++
       reserve.weight+=x.weight
      }else check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<16*planned+poolSent&&x.weight===1&&!x.candle&&
@@ -344,7 +356,7 @@ async function run(lab,out,seriesFile,integrated){
     check(token,'UNMETERED')
     token.used=true
    }catch(e){return deny(reason(e))}
-   const t=performance.now(),item={method:tag.m,units:tag.units,status:0}
+   const t=performance.now(),item={source:tag.source,method:tag.m,units:tag.units,status:0}
    row.rpc.push(item);sent++
    if(tag.jobs)poolSent++
    try{
@@ -441,7 +453,7 @@ async function run(lab,out,seriesFile,integrated){
   if(!seriesFile||prolonged){
    const inputs=require('../../v5/runtime234.cjs').reader()
    // Keep both networks separate from the rolling market observation
-   // series. Only one origin can hold grants during a reserve inspection.
+   // series. Each provider keeps its own public-class credits.
    for(const network of ['testnet','mainnet']){
     const r=poolSpec(network,inputs),at=performance.now()
     pool=r
