@@ -25,6 +25,11 @@ async function run(){
     const {data}=await bounded(r,524288,signal)
     if(!data.planHash)throw Error()
     const now=Date.now(),x=model(data,spec,now)
+    const bps=(p,q)=>p>0n&&q>0n?String(((p>q?p-q:q-p)*10000n+q-1n)/q):'NA'
+    const count=side=>Array.isArray(side)?side.length:'NA'
+    console.log('BASIS_DEPTH',key,'INFO_BPS='+bps(x.mark,x.oracle),'L1_BPS='+bps(x.lmark,x.loracle),
+     'SOURCE_GAP='+(x.sourceGap==null?'NA':Number(x.sourceGap)),'FRESH_L1='+Number(x.freshL1),
+     'BIDS='+count(x.book?.bids),'ASKS='+count(x.book?.asks))
     const size=key==='mainnet'?2000000000000000n:500000000000000n
     sell=reference(x,size,false,now).reason
     buy=reference(x,size,true,now).reason

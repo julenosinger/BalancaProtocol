@@ -63,3 +63,17 @@ test('03 and 06 may compare an independently reconstructed paused state without 
  a.deepEqual(compare(x,{...x}),{projection:true,certified:0,executable:false})
  for(const z of [{paused:false},{signerHealth:'READY'},{position:'1'},{inventory:3}])a.throws(()=>compare(x,{...x,...z}),/PROJECTION/)
 })
+
+test('01/04/05 distinguish missing depth, reference divergence and malformed books',()=>{
+ const {checkBook}=require('./private-observer.cjs')
+ const test=(levels,mark=100n,tape)=>checkBook({coin:'HYPE',levels},tape,mark,100n,100n,100n)
+ const b=[{px:'30',sz:'1'}],a1=[{px:'31',sz:'2'}]
+ test([b,a1])
+ a.throws(()=>test([b,[]]),/EMPTY_ASK/)
+ a.throws(()=>test([[],a1]),/EMPTY_BID/)
+ a.throws(()=>test([[],[]]),/EMPTY_BOOK/)
+ a.throws(()=>test([b,[]],102n),/EMPTY_ASK_BASIS/)
+ a.throws(()=>test([b,a1],102n),/BASIS/)
+ a.throws(()=>test([a1,b]),/BOOK/)
+ a.throws(()=>test([b,a1],100n,{book:{bids:[{price:'0',size:'1'}],asks:a1}}),/PROJECTION/)
+})
