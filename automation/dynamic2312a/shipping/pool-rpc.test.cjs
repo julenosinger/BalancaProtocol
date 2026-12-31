@@ -15,7 +15,8 @@ const abi=new Interface([
  'function aggregate((address target,bytes callData)[])',
  'function tryAggregate(bool,(address target,bytes callData)[])'
 ])
-const header=(n,p)=>({number:qty(n),hash:word(n),parentHash:word(n-1),timestamp:qty(1800000000),
+const stamp=qty(Math.floor(Date.now()/1000))
+const header=(n,p)=>({number:qty(n),hash:word(n),parentHash:word(n-1),timestamp:stamp,
  transactions:n===60?[p.hashes[7]]:[]})
 function result(p,{method:m,params:[v]}){
  switch(m){
@@ -113,7 +114,7 @@ test('no replay or continued use after malformed identity, HTTP failures, lease 
  }
 })
 
-test('a backup must match the chain, parent, selected block and timestamp before providing any getter',async()=>{
+test('a backup must match the chain, parent, selected block and timestamp before accepting any getter',async()=>{
  for(const field of ['chain','hash','timestamp','parentHash']){
   const p=plan('mainnet')
   let offPrimary=0
@@ -126,7 +127,7 @@ test('a backup must match the chain, parent, selected block and timestamp before
     if(q.method==='eth_getBlockByNumber'){
      v.timestamp='0x60000000'
      if(wrong&&field!=='chain')v[field]=field==='timestamp'?'0x60000010':word(1500)
-    }else if(wrong&&field==='chain')v='0x01'
+    }else if(wrong&&field==='chain'&&q.method==='eth_chainId')v='0x01'
     return {jsonrpc:'2.0',id:q.id,result:v}
    })
    return Response.json(rows)

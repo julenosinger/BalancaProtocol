@@ -171,11 +171,15 @@ function poolSpec(network,pack){
    const [x,y]=a,h=row.head?.number
    if(lane!==source){
     check(h,'POOL_PIN')
-    if(!row.pinned.has(lane))check(jobs.length===2&&jobs[0].method==='eth_chainId'&&
-     jobs[1].method==='eth_getBlockByNumber'&&jobs[1].params[0]===h,'POOL_PIN')
-    else if(lane==='KINETIQ')check(m==='eth_getCode','POOL_LANE')
-    else check(m==='eth_getTransactionByHash'||m==='eth_getTransactionReceipt'||
-      m==='eth_getBlockByNumber'||m==='eth_call'&&x?.to===arb,'POOL_LANE')
+    if(!row.pinned.has(lane)){
+     check(jobs.length===3&&jobs[0].method==='eth_chainId'&&
+      jobs[1].method==='eth_getBlockByNumber'&&jobs[1].params[0]===h,'POOL_PIN')
+    }
+    if(row.pinned.has(lane)||q===jobs[2]){
+     if(lane==='KINETIQ')check(m==='eth_getCode','POOL_LANE')
+     else check(m==='eth_getTransactionByHash'||m==='eth_getTransactionReceipt'||
+       m==='eth_getBlockByNumber'||m==='eth_call'&&x?.to===arb,'POOL_LANE')
+    }
    }
    if(m==='eth_chainId')check(a.length===0,'POOL_CHAIN')
    else if(m==='eth_getBlockByNumber'){

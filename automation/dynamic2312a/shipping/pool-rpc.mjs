@@ -149,7 +149,7 @@ export function poolRpc(p,pipe,signal){
  }
  // The primary owns the mutable pool, account balances, all proxy slots
  // and the final re-read. Secondary streams can never return mutable pool
- // values. Pin each to the primary's exact height, hash and parent first.
+ // values. Pin to the primary height, hash and parent before accepting any reply.
  function select(method,params){
   if(test||!head)return primary
   const [x]=params
@@ -162,10 +162,14 @@ export function poolRpc(p,pipe,signal){
  async function pin(stream){
   const jobs=[['eth_chainId',[]],['eth_getBlockByNumber',[head.number,false]]].map(([method,params])=>
    ({q:{jsonrpc:'2.0',id:++id,method,params}}))
-  const [,h]=await send(stream,jobs)
+  // Read the first immutable item in the same RPC envelope, keeping
+  // its reply private until both chain and tagged header are verified.
+  const job=stream.queue[0]
+  const [,h,value]=await send(stream,[...jobs,job])
   check(h.hash===head.hash&&h.timestamp===head.timestamp&&h.parentHash===head.parentHash&&
     h.baseFeePerGas===head.baseFeePerGas,'REORG')
   stream.bound=true
+  stream.queue.shift().resolve(value)
  }
  async function drain(stream){
   const {queue}=stream
@@ -175,7 +179,7 @@ export function poolRpc(p,pipe,signal){
     stop.throwIfAborted()
     // Use spare credit immediately instead of sleeping for a full packet.
     const now=Date.now(),free=6-stream.starts.filter(t=>now-t<1010).length
-    const count=Math.min(free||3,3,queue.length)
+    const count=Math.min(test?3:free||3,3,queue.length)
     const batch=queue.slice(0,count)
     const values=await send(stream,batch)
     stop.throwIfAborted()

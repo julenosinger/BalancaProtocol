@@ -91,6 +91,28 @@ function source(signal,times,context={}){
   }finally{times[k+'Ms']=Date.now()-start}
  }}
 }
+// One pair of anonymous GETs per attempt. Start while 02 reconciles
+// independent state. No promise or prior response survives the release
+// check. All time, book, exposure and quorum guards run at consumption.
+function prepare(){
+ const start=Date.now(),ctrl=new AbortController(),times={},context={},pending=new Map()
+ const upstream=source(AbortSignal.any([ctrl.signal,AbortSignal.timeout(9800)]),times,context)
+ for(const k of ['live','quorum']){
+  const url=root+'/api/v5/'+k+'?network=mainnet'
+  pending.set(url,upstream.fetch(new Request(url,{credentials:'omit',redirect:'error'}))
+   .then(value=>({value}),error=>({error})))
+ }
+ return {times,context,start,cancel(){ctrl.abort();pending.clear()},async fetch(req){
+  ok(req.method==='GET'&&!req.body&&![...req.headers].length&&pending.has(req.url),'PUBLIC_SCOPE')
+  const job=pending.get(req.url)
+  pending.delete(req.url)
+  const r=await job
+  req.signal.throwIfAborted()
+  ctrl.signal.throwIfAborted()
+  if(r.error)throw r.error
+  return r.value
+ }}
+}
 // Only share facts already independently checked in this same invocation.
 // All new getters use its exact tag. Re-read and compare the block AFTER
 // these getters on both providers, even if the cached header is recent.
@@ -103,27 +125,46 @@ function atHeight(rows,fees,source,signal,read,starts=[]){
  }
  const h=rows.find(r=>r.method==='eth_getBlockByNumber'&&r.params[0]===tag)?.result
  ok(h?.number===tag&&E.isHexString(h.hash,32),'FEE_ANCHOR')
- let tail=Promise.resolve(),count=0,headers=0
+ const queue=[]
+ let count=0,headers=0,tail=Promise.resolve(),scheduled=false
+ function flush(){
+  scheduled=false
+  while(queue.length){
+   const jobs=queue.splice(0,3)
+   const task=tail.then(async()=>{
+    const {pacing}=require('./pacing.cjs')
+    for(;;){
+     signal.throwIfAborted()
+     const delay=pacing(starts,Date.now(),jobs.length)
+     if(!delay)break
+     await sleep(delay,undefined,{signal})
+    }
+    const queries=jobs.map(({method,params})=>{
+     ok(++count<=7,'READ_LIMIT')
+     return {id:count,method,params,jsonrpc:'2.0'}
+    })
+    starts.push(...jobs.map(()=>Date.now()))
+    const body=JSON.stringify(queries.length===1?queries[0]:queries)
+    const r=await read(providers[source],{method:'POST',headers:{'content-type':'application/json'},body,signal})
+    ok(r.status===200&&!r.headers.has('retry-after'),'RPC_THROTTLED')
+    const raw=await r.json(),rows=[].concat(raw)
+    ok(Array.isArray(raw)===(jobs.length>1)&&rows.length===jobs.length,'BAD_RPC')
+    const values=queries.map(q=>{
+     const j=rows.find(r=>r?.id===q.id)
+     ok(j&&j.jsonrpc==='2.0'&&!Object.hasOwn(j,'error')&&j.result!=null,'BAD_RPC')
+     return j.result
+    })
+    for(const [i,v] of values.entries())jobs[i].resolve(v)
+   })
+   task.catch(e=>{for(const job of jobs)job.reject(e)})
+   tail=task
+  }
+ }
  function rpc(method,params){
-  const task=tail.then(async()=>{
-   const {pacing}=require('./pacing.cjs')
-   for(;;){
-    signal.throwIfAborted()
-    const delay=pacing(starts,Date.now())
-    if(!delay)break
-    await sleep(delay,undefined,{signal})
-   }
-   starts.push(Date.now())
-   ok(++count<=7,'READ_LIMIT')
-   const body=JSON.stringify({id:count,method,params,jsonrpc:'2.0'})
-   const r=await read(providers[source],{method:'POST',headers:{'content-type':'application/json'},body,signal})
-   ok(r.status===200&&!r.headers.has('retry-after'),'RPC_THROTTLED')
-   const j=await r.json()
-   ok(j.id===count&&j.jsonrpc==='2.0'&&!j.error&&j.result!=null,'BAD_RPC')
-   return j.result
+  return new Promise((resolve,reject)=>{
+   queue.push({method,params,resolve,reject})
+   if(!scheduled){scheduled=true;queueMicrotask(flush)}
   })
-  tail=task
-  return task
  }
  const runner={
   getBlockNumber:async()=>Number(BigInt(one('eth_blockNumber'))),
@@ -148,19 +189,20 @@ function atHeight(rows,fees,source,signal,read,starts=[]){
  return {runner,settle:()=>tail,complete:()=>headers===2&&count===7}
 }
 
-async function review(data,fees,capacity,start,debits){
+async function review(data,fees,capacity,start,debits,early){
  const begin=Date.now(),times={feesMs:begin-start}
  const stop=new AbortController(),signal=AbortSignal.any([stop.signal,AbortSignal.timeout(9900)])
  const {pipeline}=await import('../../infra2312a/pipeline.mjs')
  const grants=new Set(),pending=new Set(),problems=[]
- let sent=0,ack=0,stage='TRANSPORT'
+ let sent=0,logical=0,ack=0,stage='TRANSPORT'
  const send=async(url,opt)=>{
   const q=JSON.parse(opt.body)
   ok(opt.method==='POST'&&(url===providers.HYPER_INFO?q.type==='candleSnapshot':
-   [providers.PUBLICNODE,providers.DRPC].includes(url)&&['eth_getBlockByNumber','eth_call'].includes(q.method)),'PUBLIC_SCOPE')
+   [providers.PUBLICNODE,providers.DRPC].includes(url)&&[].concat(q).length>0&&[].concat(q).length<=3&&
+   [].concat(q).every(x=>['eth_getBlockByNumber','eth_call'].includes(x.method))),'PUBLIC_SCOPE')
   const guard=AbortSignal.any([signal,opt.signal,AbortSignal.timeout(4800)])
   guard.throwIfAborted()
-  sent++
+  sent++;logical+=[].concat(q).length
   const r=await fetch(url,{method:'POST',redirect:'error',credentials:'omit',headers:{'content-type':'application/json'},body:opt.body,signal:guard})
   if(r.status!==200||r.headers.has('retry-after')){
    const hint=r.headers.get('retry-after')
@@ -190,11 +232,11 @@ async function review(data,fees,capacity,start,debits){
  let result
  try{
   stage='FRAME'
-  const context={}
-  const observation=await frameReader(read)(pair.map(p=>p.runner),source(signal,times,context))
+  const context=early?.context??{}
+  const observation=await frameReader(read)(pair.map(p=>p.runner),early||source(signal,times,context))
   observation.live=context.live
   times.frameMs=Date.now()-begin
-  ok(pair.every(p=>p.complete())&&!grants.size&&sent===ack&&sent>=15,'LEASE_UNCONFIRMED')
+  ok(pair.every(p=>p.complete())&&!grants.size&&sent===ack&&logical>=15,'LEASE_UNCONFIRMED')
   stage='PRICE'
   const t=performance.now()
   result=amounts(observation,fees,2000000000000000n,Date.now())
@@ -208,7 +250,8 @@ async function review(data,fees,capacity,start,debits){
   stop.abort()
   await Promise.allSettled([...pending,...pair.map(x=>x.settle())])
  }
+ if(early){Object.assign(times,early.times);times.overlapMs=Math.max(0,Math.min(begin-early.start,Math.max(times.liveMs||0,times.quorumMs||0)))}
  times.totalMs=Date.now()-start
- return {stage,result,times,sent,ack,open:grants.size,problems}
+ return {stage,result,times,sent,logical,ack,open:grants.size,problems}
 }
-module.exports={review,amounts,atHeight,source,frameReader}
+module.exports={prepare,review,amounts,atHeight,source,frameReader}

@@ -5,6 +5,7 @@ const fs=require('node:fs'),p=require('node:path'),{randomUUID}=require('node:cr
 const {isDeepStrictEqual:same}=require('node:util')
 const {check,read,json,sha,ancestry,profile}=require('../audit/seal.cjs')
 const {configure}=require('../audit/compat.cjs')
+const scope=require('./isolated-scope.cjs')
 const date='2026-12-26'
 const hash=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s)
 const pad=i=>String(i).padStart(2,'0')
@@ -65,6 +66,7 @@ function bindings(reader,capacity){
  add('common','infrastructure/capacity.mjs',{},['READ_BUDGET','ReadBudget'],{READ_LIMITS:normal})
  add('dedicated','infrastructure/archive-capacity.mjs',{},['READ_BUDGET','ReadBudget'],{READ_LIMITS:archive})
  add('gateway','infrastructure/history-archive.mjs',{ARCHIVE_UPSTREAM:'closed'})
+ add('profiles',scope.name,{COMMON:'common'})
  const routes={}
  for(const [i,item] of reader.readers.entries()){
   const id=i+1,n=pad(id),{chain,role}=profile(i)
@@ -73,7 +75,7 @@ function bindings(reader,capacity){
    item.chain===chain&&item.role===role&&item.network===(chain===99801?'testnet':'mainnet')&&
    item.method===(i>=6?'observe':'inspect')&&item.lane===(i>=6?role:i===1?'executor':[0,3].includes(i)?'public':'coordinator'),'READER')
   const name='reader'+n
-  add(name,'readers/'+item.file,{RPC_CAPACITY:'common'})
+  add(name,'readers/'+item.file,{RPC_CAPACITY:{name:'profiles',entrypoint:scope.entrypoint(id)}})
   routes[item.binding]={name,entrypoint}
  }
  check(same(reader.router,{file:'router.mjs',entrypoint:'ReaderSet2312A',bindings:Object.keys(routes)}),'ROUTER')
@@ -100,7 +102,7 @@ function plan(files,pin){
  check(same(rel.archive02,reader.archive)&&reader.archive.file==='archive02.json'&&
   reader.archive.sha256===reader.sha256['archive02.json']&&reader.archive.scope==='HISTORICAL_FEE_RECONCILIATION_ONLY','ARCHIVE02')
  const names=nodes.map(x=>x.module).concat('site/candidate.mjs','private/history-provider.mjs')
- const modules=Object.fromEntries(names.map(k=>[k,sha(files.get(k))]))
+ const modules=Object.fromEntries(names.map(k=>[k,sha(k===scope.name?scope.source():files.get(k))]))
  const migrations=nodes.filter(x=>x.durableObjects).map(x=>({tag:'local-v1',worker:x.name,
   namespace:x.name+'-'+Object.values(x.durableObjects)[0].className,new_sqlite_classes:[Object.values(x.durableObjects)[0].className]}))
  check(new Set(migrations.map(x=>x.namespace)).size===4,'NAMESPACE')
@@ -171,6 +173,8 @@ function verifySql(dir,marker,seed=false){
 // Internal RPC is reachable only through the loopback Miniflare test client.
 const guard="export default {fetch(){return new Response(null,{status:403})}}"
 const probe="export default {async fetch(req,env){"+
+ "if(req.url==='https://local.invalid/scope'){"+
+ "const x=await req.json();return env['P'+x.i].fetch('https://capacity.invalid/read',{method:'POST',body:JSON.stringify(x.ticket)})}"+
  "const id=Number(new URL(req.url).pathname.slice(1));"+
  "if(!id)return Response.json({empty:(await env.SUMMARY.current())===null});"+
  "const value=await (id===2?env.SET.reviewCost():env.SET.read(id));"+
@@ -182,7 +186,7 @@ function mount(sdk,files,pin,db,quarantine){
  const js=(path,contents)=>({type:'ESModule',path,contents})
  const base={compatibilityDate:date,compatibilityFlags:cfg.compatibilityFlags,
   outboundService:()=>new sdk.Response(null,{status:403})}
- const source=k=>files.get(k).toString('utf8')
+ const source=k=>k===scope.name?scope.source():files.get(k).toString('utf8')
  const workers=[{...base,name:'closed',modules:[js('closed.mjs',guard)]}]
  for(const node of cfg.nodes){
   const {name,module,bindings,durableObjects,serviceBindings}=node
@@ -193,6 +197,7 @@ function mount(sdk,files,pin,db,quarantine){
   workers.push({...base,name,modules,bindings,serviceBindings:edges,...(durableObjects?{durableObjects}:{})})
  }
  workers.push({...base,name:'verify',modules:[js('verify.mjs',probe)],serviceBindings:{
+  ...Object.fromEntries(Array.from({length:14},(_,i)=>['P'+(i+1),{name:'profiles',entrypoint:scope.entrypoint(i+1)}])),
   SUMMARY:{name:'risk',entrypoint:'RiskSummary2312A'},SET:{name:'readset',entrypoint:'ReaderSet2312A'}}})
  return new sdk.Miniflare({host:cfg.host,port:0,unsafeLocalExplorer:false,logRequests:false,
   log:new sdk.Log(sdk.LogLevel.NONE),durableObjectsPersist:db,workers})
@@ -285,10 +290,21 @@ async function smoke(mf,mode){
   const r=await site.fetch('https://prommx-2312a-preview.julenosinger.workers.dev/api/v5/live?network='+network)
   check([429,503].includes(r.status)&&!(await r.json()).tape,'PUBLIC_FAIL_CLOSED')
  }
+ // Exercise each named binding on the deployed graph. A harmless
+ // cancellation can only reach the controller for a scoped source.
+ for(let i=1;i<=14;i++){
+  const {sources,role}=scope.policy(i)
+  const cancel={id:randomUUID(),op:'cancel',source:sources[0],...(role?{lane:role}:{})}
+  const call=ticket=>inspect.fetch('https://local.invalid/scope',{method:'POST',body:JSON.stringify({i,ticket})})
+  const valid=await call(cancel)
+  check(valid.status===200&&(await valid.json()).closed===true,'PROFILE_BINDING')
+  const invalid=await call({...cancel,source:sources[0].endsWith('_TEST')?'HYPER_INFO':'HYPER_INFO_TEST'})
+  check(invalid.status===403,'PROFILE_NETWORK')
+ }
  const rows=await Promise.all(Array.from({length:14},(_,i)=>view(i+1)))
  check(rows.every(x=>x.blocked===true),'READER_AUTHORITY')
 }
-const helpers=['shipping/isolated.cjs','audit/compat.cjs','audit/seal.cjs']
+const helpers=['shipping/isolated.cjs','shipping/isolated-scope.cjs','audit/compat.cjs','audit/seal.cjs']
 const helper=k=>read(p.resolve(__dirname,'..'),k)
 const runtimePin=()=>sha(JSON.stringify(helpers.map(k=>[k,sha(helper(k))])))
 const stage=(state,generation)=>p.join(state,'generation-'+generation)
@@ -368,7 +384,7 @@ async function install(lab,root,output,pin,state=p.join(lab,'isolated-state')){
  write(p.join(ready,'installation.json'),encode(cfg))
  write(p.join(ready,'recovery.json'),encode({phase:cfg.phase,commit:cfg.commit,stateSha256,generation:2,
   assemblySha256:pin,installationSha256:sha(encode(cfg)),mode:cfg.mode,checks,
-  routedRefusals:14,r0Consumers:8,executor02:'REVIEW_ONLY',publications:0,providerRequests:0,
+  scopedBindings:14,crossNetworkRefusals:14,routedRefusals:14,r0Consumers:8,executor02:'REVIEW_ONLY',publications:0,providerRequests:0,
   actualQuotaVerified:false,archiveBlocked:true,privateChecksCompleted:false,operationalApproval:false}))
  const bundle=['installation.json','recovery.json']
  for(const file of helpers){
@@ -377,6 +393,8 @@ async function install(lab,root,output,pin,state=p.join(lab,'isolated-state')){
   write(path,helper(file))
   bundle.push(file)
  }
+ write(p.join(ready,scope.name),scope.source())
+ bundle.push(scope.name)
  write(p.join(ready,'SHA256SUMS'),bundle.sort().map(k=>sha(read(ready,k))+'  '+k+'\n').join(''))
  fs.renameSync(ready,output)
  console.log('ISOLATED_2312A PASS STAGES=5 RESTARTS=2 READERS=14 R0=8 ROLLBACK=1 SQLITE=OK ARCHIVE=BLOCKED NETWORK=0 APPROVED=0')

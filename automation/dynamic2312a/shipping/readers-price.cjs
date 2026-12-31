@@ -82,6 +82,42 @@ function source(){
  entry,'return bind02})(network)'
  ].join('\n')
 }
+// The sealed entry is left intact on disk. Replace scheduling only in
+// the derived reader, with exact matches to the already hash-pinned text.
+// Pending, latest, gas and the terminal block recheck remain ordered.
+function scheduled02(input){
+ const replace=(before,after)=>{
+  check(input.split(before).length===2,'READER_SCHEDULE_DRIFT')
+  input=input.replace(before,()=>after)
+ }
+ replace(` let tail=Promise.resolve(),count=0
+ function send(m,p){
+  const out=tail.then(async()=>{
+   ok(!signal.aborted&&++count<=36)
+   const x=await read(source,m,p,signal)
+   ok(!signal.aborted&&x!==undefined&&x!==null)
+   return x
+  })
+  tail=out
+  return out
+ }
+`,` let count=0
+ async function send(m,p){
+   ok(!signal.aborted&&++count<=36)
+   const x=await read(source,m,p,signal)
+   ok(!signal.aborted&&x!==undefined&&x!==null)
+   return x
+ }
+`)
+ replace(`const finalized=await r.getBlock('finalized'),anchor=await r.getBlock(last.block)`,`const [finalized,anchor]=await Promise.all([r.getBlock('finalized'),r.getBlock(last.block)])`)
+ replace(`  const balance={native:String(BigInt(await send('eth_getBalance',[addr,h]))),whype:await token(c.tokens[0]),
+   usdc:await token(c.tokens[1]),nonce:await nonce(h)}
+`,`  const [native,whype,usdc,pinnedNonce]=await Promise.all([
+   send('eth_getBalance',[addr,h]),token(c.tokens[0]),token(c.tokens[1]),nonce(h)])
+  const balance={native:String(BigInt(native)),whype,usdc,nonce:pinnedNonce}
+`)
+ return input
+}
 async function compile02(records){
  const raw=archive(records)
  const code=[
@@ -89,7 +125,8 @@ async function compile02(records){
  "import {pipeline} from '../../infra2312a/pipeline.mjs'",
  "import {Interface,toQuantity,isHexString,keccak256,sha256,toUtf8Bytes} from '../../../vault/node_modules/ethers/lib.esm/index.js'",
  "const E={Interface,toQuantity,isHexString,keccak256,sha256,toUtf8Bytes}",
- source(),require('./pacing.cjs').pacing.toString(),
+ "import {feeQueue} from './pacing.cjs'",
+ scheduled02(source()),
  'const records=JSON.parse('+JSON.stringify(raw)+'),seal="0x'+sha(raw)+'"',
  fs.readFileSync(path.join(__dirname,'readers-price.mjs'),'utf8')
  ].join('\n')
@@ -97,4 +134,4 @@ async function compile02(records){
    format:'esm',target:'es2022',bundle:true,minify:true,write:false,define:{READS_ONLY_2312A:'true'}})
  return result.outputFiles[0].text
 }
-module.exports={seed,archive,verifyArchive,compile02,normalize,source,pins}
+module.exports={seed,archive,verifyArchive,compile02,normalize,source,pins,scheduled02}

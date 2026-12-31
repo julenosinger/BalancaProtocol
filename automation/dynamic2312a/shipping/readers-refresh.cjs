@@ -27,12 +27,16 @@ async function refresh(lab,out,pairedOutput){
  const open=new Map(),seen=new Set(),data={PUBLICNODE:[],DRPC:[]}
  const debits={PUBLICNODE:[],DRPC:[]}
  const deadline=AbortSignal.timeout(185000)
+ let early,logical=0,charged=0,accepted=0,closed=0
+ const requests=new Set()
  let mf,group,stopped=false,critical=false,stage='HISTORY',why='CHECK',sent=0,ack=0
  const meter=async(u,o)=>{
   const x=JSON.parse(o.body)
   a.ok(u==='https://capacity.invalid/read'&&sources.includes(x.source))
   if(x.op==='start'){
-   a.ok(!stopped&&!seen.has(x.id)&&seen.size<380&&x.weight===1)
+   a.ok(!stopped&&!seen.has(x.id)&&Number.isSafeInteger(x.weight)&&x.weight>0&&
+    x.weight<=(critical?3:1)&&charged+x.weight<=380)
+   charged+=x.weight
    deadline.throwIfAborted()
    if(critical)a.equal(x.rank,0)
    else x.rank=2
@@ -43,20 +47,35 @@ async function refresh(lab,out,pairedOutput){
   const y=await r.json()
   if(x.op==='start'){
    if(!y.admit)why='CAPACITY'
-   a.ok(y.admit);open.set(x.id,x)
+   a.ok(y.admit);accepted+=x.weight;open.set(x.id,x)
   }else{
-   a.ok(y.closed&&open.get(x.id).sent&&open.delete(x.id))
+   const grant=open.get(x.id)
+   a.ok(y.closed&&grant.sent&&open.delete(x.id))
+   closed+=grant.weight
    ack++
   }
   return y
  }
  const send=async(url,opt)=>{
   const source=sources.find(k=>providers[k]===new URL(url).href),q=JSON.parse(opt.body)
-  a.ok(source&&!stopped&&opt.method==='POST'&&q.jsonrpc==='2.0'&&allow.has(q.method))
+  const list=[].concat(q)
+  a.ok(source&&!stopped&&opt.method==='POST'&&list.length>=1&&list.length<=(critical?3:1)&&
+   list.every(x=>x.jsonrpc==='2.0'&&allow.has(x.method)))
+  if(critical){
+   a.ok(Array.isArray(q)===(list.length>1)&&data[source].length+list.length<=27)
+   for(const x of list){
+    a.ok(Number.isSafeInteger(x.id)&&x.id>0&&!requests.has(x.id))
+    requests.add(x.id)
+   }
+  }
   const grants=[...open.values()].filter(x=>x.source===source&&!x.sent)
   a.equal(grants.length,1)
-  grants[0].sent=true;sent++
-  if(critical)debits[source].push(Date.now())
+  a.equal(grants[0].weight,list.length)
+  grants[0].sent=true;sent++;logical+=list.length
+  if(critical){
+   const at=Date.now()
+   for(const x of list)debits[source].push(at)
+  }
   const signal=AbortSignal.any([deadline,opt.signal,AbortSignal.timeout(5400)])
   const r=await fetch(providers[source],{signal,redirect:'manual',credentials:'omit',method:'POST',
    headers:{'content-type':'application/json'},body:opt.body})
@@ -66,9 +85,9 @@ async function refresh(lab,out,pairedOutput){
    return new Response(null,{status:r.ok?503:r.status,headers:r.headers.has('retry-after')?{'Retry-After':r.headers.get('retry-after')}:{}})
   }
   const {data:json,response}=await bounded(r,5242880,signal)
-  if(json.error){stopped=true;why='RPC';return response}
-  const [pair]=rpc(q,json)
-  if(critical)data[source].push(pair)
+  if([].concat(json).some(x=>x?.error)){stopped=true;why='RPC';return response}
+  const replies=rpc(q,json)
+  if(critical)data[source].push(...replies)
   return response
  }
  try{
@@ -86,6 +105,7 @@ async function refresh(lab,out,pairedOutput){
   const rows=normalize(records.concat(extra))
   a.ok(group.every(x=>x.seen.size===3*rows.filter(r=>r.kind==='settle').length))
   a.ok(!stopped&&!open.size&&sent===ack&&ack===seen.size)
+  a.ok(logical===sent&&logical===charged&&charged===accepted&&accepted===closed)
   const history=sent
   stage='BUILD'
   const code=await compile02(rows),items=layout(),app=await router(items)
@@ -102,6 +122,7 @@ async function refresh(lab,out,pairedOutput){
     ...(res.headers.has('retry-after')?{'retry-after':res.headers.get('retry-after')}:{})}})
   }
   mf=configure(sdk,[items[1]],()=>code,binding,outbound,app)
+  early=pairedOutput?require('./review-pair.cjs').prepare():null
   const run=await mf.getWorker('invoke'),started=Date.now(),r=await run.fetch('https://checks.invalid/2')
   a.equal(r.status,200)
   const value=await r.json()
@@ -109,6 +130,8 @@ async function refresh(lab,out,pairedOutput){
   a.ok(value.id===2&&!value.executable&&!value.maySign&&!value.writes&&value.certified===0)
   stage='COMPARE'
   a.ok(!stopped&&!open.size&&sent===ack&&ack===seen.size&&sent>history)
+  a.ok(logical===charged&&charged===accepted&&accepted===closed&&logical-history===54&&
+   requests.size===54&&sources.every(k=>debits[k].length===27&&data[k].length===27))
   a.deepEqual(value.value,price(independent(data),extra))
   // Additional raw decoder: code, slots, finality, both nonce views,
   // exact balances and independent historical arithmetic, same replies.
@@ -119,7 +142,7 @@ async function refresh(lab,out,pairedOutput){
   console.log('READERS_2312A INDEPENDENT_02=5 CODE=2 LEDGER='+rows.length+' CERTIFIED=0')
   if(pairedOutput){
    stage='INDICATIVE'
-   const report=await require('./review-pair.cjs').review(data,value.value,capacity,started,debits)
+   const report=await require('./review-pair.cjs').review(data,value.value,capacity,started,debits,early)
    fs.writeFileSync(pairedOutput,JSON.stringify(report)+'\n',{flag:'wx',mode:0o600})
    console.log('PAIRED_2312A '+JSON.stringify({...report,result:report.result.error||report.result.scope,
     sides:report.result.sides?.map(x=>x.error?x:{buy:x.buy,status:'INDICATIVE'})}))
@@ -128,13 +151,15 @@ async function refresh(lab,out,pairedOutput){
   const result=await build(out,rows)
   a.equal(result.sha256['02.mjs'],sha(code))
   a.equal(result.sha256['router.mjs'],sha(app))
-  console.log('READERS_2312A MATCH SOURCES=2 RECEIPTS='+rows.length+' HISTORY='+history+' R0='+(sent-history)+
+  console.log('READERS_2312A MATCH SOURCES=2 RECEIPTS='+rows.length+' HISTORY='+history+' R0='+(logical-history)+
+   ' POST='+(sent-history)+' LOGICAL_ACK='+closed+
    ' ACK='+ack+' PRIVATE=0 OFFERS=0 CERTIFIED=0')
  }catch{
-  console.error('READERS_2312A STOP '+stage+' '+why+' START='+seen.size+' SENT='+sent+' ACK='+ack)
+  console.error('READERS_2312A STOP '+stage+' '+why+' START='+seen.size+' SENT='+sent+' ACK='+ack+' LOGICAL='+logical+' LOGICAL_ACK='+closed)
   process.exitCode=1
  }finally{
   stopped=true
+  early?.cancel()
   if(group)await Promise.allSettled(group.map(x=>x.drain()))
   try{if(mf)await mf.dispose()}finally{await close()}
  }

@@ -39,7 +39,8 @@ test('four SQLite namespaces, fourteen common-budget readers, no active services
  const nodes=bindings(manifest(),cap)
  const readers=nodes.filter(x=>/^reader\d\d$/.test(x.name))
  a.equal(readers.length,14)
- for(const node of readers)a.deepEqual(node.serviceBindings,{RPC_CAPACITY:'common'})
+ a.deepEqual(nodes.find(x=>x.name==='profiles').serviceBindings,{COMMON:'common'})
+ for(const node of readers)a.deepEqual(node.serviceBindings,{RPC_CAPACITY:{name:'profiles',entrypoint:'Meter'+node.name.slice(-2)}})
  a.equal(nodes.filter(x=>x.durableObjects).length,4)
  const site=nodes.find(x=>x.name==='site')
  a.deepEqual(site.serviceBindings,{PUBLIC_READ:'publicread'})
@@ -119,4 +120,29 @@ test('new processes require the most recent independently retained receipt and t
  a.throws(()=>restorePoint(state,pin,prior),/HASH/)
  fs.writeFileSync(path.join(folder(3),'state.bin'),'modified')
  a.throws(()=>restorePoint(state,pin,latest),/STATE_DRIFT/)
+})
+
+test('no cross-consumer releases or tier escalation across fourteen private bindings',async()=>{
+ const {policy,source,scopeTicket}=require('./isolated-scope.cjs')
+ const raw=crypto.randomUUID(),ids=new Set()
+ for(let i=1;i<=14;i++){
+  const p=policy(i),source=p.sources[0]
+  const info=source.startsWith('HYPER_INFO')
+  const base={source,id:raw,...(p.role?{lane:p.role}:{})}
+  const start={...base,op:'start',weight:1,candle:false,rank:p.rank,...(info?{units:2}:{})}
+  const ticket=await scopeTicket(p,start)
+  ids.add(ticket.id)
+  for(const op of ['release','cancel'])a.equal((await scopeTicket(p,{...base,op})).id,ticket.id)
+  for(const extra of [{lane:'other'},{rank:(p.rank+1)%4},{key:'stray'},{units:520},{weight:0},
+    {source:source.endsWith('_TEST')?'HYPER_INFO':'HYPER_INFO_TEST'}])
+   await a.rejects(scopeTicket(p,{...start,...extra}),/SCOPE/)
+  if(info){
+   const heavy={...start,units:120,rank:3}
+   if([1,4,5].includes(i))a.equal((await scopeTicket(p,heavy)).units,120)
+   else await a.rejects(scopeTicket(p,heavy),/SCOPE/)
+  }
+ }
+ a.equal(ids.size,14)
+ a.equal((source().match(/export class Meter/g)||[]).length,14)
+ a.equal(source(),source())
 })

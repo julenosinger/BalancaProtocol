@@ -7,30 +7,24 @@ export class Review2312A extends WorkerEntrypoint {
  async inspect(...args){
   if(args.length||!this.env.RPC_CAPACITY||Object.keys(this.env).length!==1)throw Error('SCOPE')
   let id=0,reason='UNVERIFIED',until=0
-  const last={}
+  const lanes=new Map()
   const pipe=pipeline({network:'mainnet',role:'executor',capacity:this.env.RPC_CAPACITY,
    send:(url,opt)=>globalThis.fetch(url,opt),
    emit:e=>{if(e.event==='read'&&Number.isSafeInteger(e.wait)&&e.wait>0)until=Math.max(until,Date.now()+e.wait)}})
-  const read=async(origin,method,params,signal)=>{
-   if(!Object.hasOwn(origins,origin)||until>Date.now())throw Error('RPC_THROTTLED')
-   const starts=last[origin]??=[]
-   for(;;){
-    if(signal.aborted||until>Date.now())throw Error('BUSY')
-    const delay=pacing(starts,Date.now())
-    if(!delay)break
-    await new Promise(resolve=>setTimeout(resolve,delay))
-   }
-   starts.push(Date.now())
-   const q={method,params,jsonrpc:'2.0',id:++id}
-   const response=await pipe.read(origins[origin],{method:'POST',body:JSON.stringify(q),signal,
-    headers:{'content-type':'application/json'}})
-   if(response.status!==200||response.headers.has('retry-after')){
+  const lane=origin=>feeQueue(async(body,signal)=>{
+   if(until>Date.now())throw Error('RPC_THROTTLED')
+   const response=await pipe.read(origins[origin],{method:'POST',body:JSON.stringify(body),signal,
+    headers:{'content-type':'application/json'},credentials:'omit',redirect:'manual'})
+   if(response.status!==200||response.redirected||response.headers.has('retry-after')){
     await response.body?.cancel()
     throw Error(response.status===429||response.headers.has('retry-after')?'RPC_THROTTLED':'STATE_CHANGED')
    }
-   const r=await response.json()
-   if(r?.jsonrpc!=='2.0'||r.id!==q.id||r.error||r.result==null)throw Error('STATE_CHANGED')
-   return r.result
+   return response.json()
+  })
+  const read=async(origin,method,params,signal)=>{
+   if(!Object.hasOwn(origins,origin)||until>Date.now())throw Error('RPC_THROTTLED')
+   if(!lanes.has(origin))lanes.set(origin,lane(origin))
+   return lanes.get(origin)({method,params,jsonrpc:'2.0',id:++id},signal)
   }
   const pending=new Set()
   const tracked=(...args)=>{
