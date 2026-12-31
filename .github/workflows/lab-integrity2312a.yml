@@ -1,0 +1,34 @@
+name: PROMMX 2312A public lab integrity
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['automation/lab/C5-PUBLIC.sha256','.github/workflows/lab-integrity2312a.yml']
+permissions:
+  contents: read
+jobs:
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - name: Check public laboratory inputs and historical Git scope
+        run: |
+          set -euo pipefail
+          base=264b99926c8955fd615516cf96a93d19c8f6ef12
+          git merge-base --is-ancestor "$base" HEAD
+          git diff --name-only "$base" HEAD | sort > "$RUNNER_TEMP/actual"
+          file=automation/lab/C5-PUBLIC.sha256
+          test "$(wc -l < "$file")" -eq 18
+          (cut -c67- "$file"; echo "$file"; echo automation/lab/C5-RETOMADA.md) | sort > "$RUNNER_TEMP/expected"
+          cmp "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          sha256sum --strict -c "$file"
+      - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: No wallets, no RPC probes, no private inputs
+        run: |
+          node --test --test-reporter=tap automation/lab/check02.cjs automation/lab/r0-check.cjs automation/lab/review-check.cjs automation/lab/info-check.cjs
