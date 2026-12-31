@@ -148,7 +148,7 @@ jobs:
           mkdir "$RUNNER_TEMP/evidence"
       - name: Compile the eight isolated proof readers without credentials
         run: |
-          node --test automation/dynamic2312a/close.test.cjs automation/lab/{integrated,causal,pressure,trace,http02}.test.cjs
+          node --test automation/dynamic2312a/{close,point-risk}.test.cjs automation/lab/{integrated,causal,pressure,trace,http02}.test.cjs
           node automation/dynamic2312a/read-lanes.cjs
       - name: Isolated contracts
         working-directory: automation/dynamic2312a
@@ -394,3 +394,35 @@ jobs:
           timeout 100 node automation/dynamic2312a/public-lanes.cjs "${{ matrix.mode }}" "$lab" > "$lab/check" 2>&1 || rc=$?
           grep -E '^(COHORT (mainnet|testnet) ORDERED=[01] CONSISTENT=[01] UNSIGNED_ONLY|NATIVE_OBSERVE (mainnet|testnet) (reconciler|witness|reporter|verifier) [A-Z0-9_]+ R0=[0-9]+ SENT=[0-9]+ ACK=[0-9]+ DENY=[0-9]+ INVALID=[0-9]+ INFO=[0-9]+ HYPER=[0-9]+ MINUTES=[0-9]+|OBSERVATIONS (mainnet|testnet) MATCH=[0-4]/4 INFO_UNITS=[0-9]+ HYPER_UNITS=[0-9]+ PRIVATE=0 CERTIFIED=0|RUNTIME_STOP)$' "$lab/check"
           test "${rc:-0}" -eq 0
+  testnet-points:
+    if: contains(github.event.head_commit.message, '[points]')
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: [testnet]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Read-only integration with SQLite and pinned workerd
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          timeout 465 node automation/dynamic2312a/public-lanes.cjs testnet "$lab" points > "$lab/points" 2>&1 || rc=$?
+          grep -E '^(POINT [1-6] (witness|reporter|verifier|reconciler) [A-Z_]+ R0=[0-9]+ ACK=[0-9]+ BAD=[0-9]+ DENY=[0-9]+|BANDS TESTNET_OBSERVED_BANDS N=6 ROLES=4 BPS=[0-9]+ CANDLES=0 CERTIFIED=0 EXECUTABLE=0|RUNTIME_STOP)$' "$lab/points"
+          test "${rc:-0}" -eq 0
+          test "$(grep -c '^POINT [1-6] [a-z]* MATCH ' "$lab/points")" = 24
+          grep -q '^BANDS TESTNET_OBSERVED_BANDS N=6 ROLES=4 BPS=[0-9]* CANDLES=0 CERTIFIED=0 EXECUTABLE=0$' "$lab/points"

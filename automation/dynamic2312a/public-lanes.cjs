@@ -13,8 +13,9 @@ const cost=new Map(Object.entries({metaAndAssetCtxs:20,l2Book:2,candleSnapshot:2
 const reads=new Set(['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call'])
 const log=(...xs)=>process.stdout.write(xs.join(' ')+'\n')
 async function run(){
+ const band=process.argv[4]==='points'
  const network=process.argv[2],test=network==='testnet'
- a.ok(test||network==='mainnet')
+ a.ok(test||network==='mainnet');if(band)a.ok(test)
  const plan=plans()[network],account=plan.roles.account
  a.equal(plan.chain,test?99801:99901)
  const root=fs.realpathSync(process.argv[3])
@@ -100,7 +101,8 @@ async function run(){
        row.minutes.add(z.t)
       }
      }
-     ref.capture(source===info?'INFO':'HYPER',b,data)
+     if(band){row.raw.push([b,data]);row.ref.capture(source===info?'INFO':'HYPER',b,data)}
+     else ref.capture(source===info?'INFO':'HYPER',b,data)
      return new Response(await response.arrayBuffer(),{status:r.status,headers})
     }catch(e){
      if(/^REFERENCE_[A-Z_]+$/.test(e.message))row.reference=e.message
@@ -111,11 +113,78 @@ async function run(){
    workers.push({...opts,name,modules:[{type:'ESModule',path:name+'.mjs',contents:await compile(network,role)}],
     serviceBindings:{RPC_CAPACITY:meter},outboundService})
    workers.push({...opts,name:'bridge'+index,modules:[{type:'ESModule',path:'b'+index+'.mjs',
-    contents:"export default {async fetch(req,env){try{return Response.json(await env.READ.observe())}catch{return new Response(null,{status:409})}}}"}],
+    contents:"export default {async fetch(req,env){try{return Response.json(await env.READ."+(band?'point':'observe')+"())}catch{return new Response(null,{status:409})}}}"}],
     serviceBindings:{READ:{name,entrypoint:'Observation2312A'}},outboundService:reject})
   }
   mf=new Miniflare({host:'127.0.0.1',port:0,unsafeLocalExplorer:false,logRequests:false,log:new Log(LogLevel.NONE),workers})
   const bridges=await Promise.all(rows.map((_,i)=>mf.getWorker('bridge'+i)))
+  if(band){
+   const {point,cohort,risk}=require('./point-risk.cjs'),E=require('../../vault/node_modules/ethers'),abi=E.AbiCoder.defaultAbiCoder()
+   const series=[],m=60000,first=Math.ceil((Date.now()+10500)/m)*m
+   for(let j=0;j<6;j++){
+    const end=first+j*m
+    await wait(Math.max(0,end-10000-Date.now()))
+    if(Date.now()>=end)throw Error('LATE')
+    cutoff=AbortSignal.timeout(end-Date.now())
+    // These counters are local per-sample limits. The same SQLite meter
+    // and its rolling per-origin charges remain active for all six samples.
+    spent[info]=spent[hyper]=0
+    const all=await Promise.allSettled(rows.map(async(row,i)=>{
+     a.ok(!row.pending.size)
+     row.ref=make(network,account);row.raw=[]
+     const before=row.ack
+     await wait({witness:0,reporter:500,verifier:1050,reconciler:2800}[row.role])
+     const r=await bridges[i].fetch('https://isolated.invalid/')
+     if(r.status!==200)throw Error('SOURCE')
+     const x=await r.json(),t=x.value.t
+     a.ok(x.role===row.role&&row.open===row.ack&&row.sent===row.open&&!row.pending.size&&!row.denied&&!row.bad&&!row.http&&row.ack-before===row.raw.length)
+     const pointValue=point(x,end,Date.now())
+     let checked=0,entries=0
+     for(const [body,reply] of row.raw)for(const b of [].concat(body)){
+      entries++
+      const data=Array.isArray(body)?reply.find(y=>y.id===b.id):reply
+      if(b.type==='metaAndAssetCtxs'){
+       const z=data[1][135],k=data[0].universe[135]
+       a.ok(k.name==='HYPE'&&!k.isDelisted&&k.szDecimals===2&&decimal(z.markPx)===BigInt(t.context.mark)&&decimal(z.oraclePx)===BigInt(t.context.oracle));checked|=1
+      }
+      if(b.type==='l2Book'){
+       a.ok(data.coin==='HYPE'&&data.time===t.book.time&&decimal(data.levels[0][0].px)===BigInt(t.book.bids[0].price)&&decimal(data.levels[1][0].px)===BigInt(t.book.asks[0].price));checked|=2
+      }
+      if(b.method==='eth_call'){
+       const [n,raw]=abi.decode(['uint256','bytes[]'],data.result)
+       a.ok(raw.length===8&&n===pointValue.height+1n&&BigInt(raw[1])===998n&&raw[2]===pointValue.hash&&BigInt(raw[6])*10n**14n===BigInt(t.external.mark)&&BigInt(raw[7])*10n**14n===BigInt(t.external.oracle));checked|=4
+      }
+      if(b.method==='eth_getBlockByNumber'){
+       a.ok(data.result.hash===pointValue.hash&&BigInt(data.result.number)===pointValue.height);checked|=8
+      }
+      if(b.method==='eth_getCode'){
+       a.equal(E.keccak256(data.result),'0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891');checked|=16
+      }
+      if(b.method==='eth_chainId'){a.equal(+data.result,998);checked|=32}
+      if(b.type==='clearinghouseState'){
+       a.ok(data.time===pointValue.accountAt&&b.user===pointValue.user)
+       const pos=data.assetPositions.filter(y=>y.position.coin==='HYPE')
+       a.ok(pos.length<=1&&decimal(pos[0]?.position.szi??'0')===pointValue.position);checked|=64
+      }
+      if(b.type==='openOrders'){a.ok(b.user===pointValue.user&&Array.isArray(data)&&!data.length);checked|=128}
+     }
+     a.equal(checked,255);a.equal(entries,8)
+     row.raw=[]
+     return pointValue
+    }))
+    for(const [i,v] of all.entries()){
+     const r=rows[i],reason=v.reason?.message
+     const code=v.status==='fulfilled'?'MATCH':['IDENTITY','STALE','ACCOUNT','BAND','SOURCE'].includes(reason)?reason:'INVALID'
+     log('POINT',j+1,r.role,code,'R0='+r.open,'ACK='+r.ack,'BAD='+r.bad,'DENY='+r.denied)
+    }
+    a.ok(all.every(v=>v.status==='fulfilled')&&!cutoff.aborted)
+    series.push(cohort(all.map(v=>v.value),end))
+   }
+   await wait(Math.max(0,first+5*m+100-Date.now()))
+   const x=risk(series)
+   log('BANDS',x.method,'N=6 ROLES=4 BPS='+x.upperObservedBps,'CANDLES=0 CERTIFIED=0 EXECUTABLE=0')
+   return
+  }
   if(Date.now()%60000>42000)await wait(61000-Date.now()%60000)
   cutoff=AbortSignal.timeout(24000)
   const results=await Promise.allSettled(rows.map(async(row,i)=>{

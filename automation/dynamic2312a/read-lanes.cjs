@@ -75,6 +75,19 @@ async function run(env,op){
 }
 export class Observation2312A extends WorkerEntrypoint{
  fetch(){return deny()}
+ async point(){
+  if(NETWORK!=='testnet'||CHAIN!==99801)throw Error('SCOPE')
+  return run(this.env,async()=>{
+   const L=require('../live.cjs'),H=require('../v5/hyper235.cjs')
+   const spec=require('../networks.cjs').profiles.testnet
+   const t=await L.observe(NETWORK,fetch,(_,signal)=>H.snapshot(C.clients(signal,undefined,NETWORK).l1,plan),plan,{atomic:true})
+   const issue=require('../v5/source239.cjs').sourceIssue(t,spec,plan.roles.account)
+   if(issue||t.stale||Object.keys(t.errors).length||!t.book)throw Error('SOURCE')
+   const guard=require('../activation21/guards.cjs').inspectTape(t,spec)
+   if(!guard.agree||!guard.validSpread)throw Error('DIVERGENCE')
+   return Q.copy({t,kind:'INDEX_POINT',executable:false})
+  })
+ }
  async observe(){
   return run(this.env,async()=>{
    const {t,c}=await S.collect(plan,true,ROLE23)
