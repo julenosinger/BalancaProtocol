@@ -14,7 +14,18 @@ const cost=new Map(Object.entries({metaAndAssetCtxs:20,l2Book:2,candleSnapshot:2
 const methods=new Set(['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call'])
 const origin=url=>new URL(url).href
 const role=new AsyncLocalStorage(),request=globalThis.fetch
-for(const k of ['log','warn','info','debug','error'])console[k]=()=>{}
+if(require.main===module)for(const k of ['log','warn','info','debug','error'])console[k]=()=>{}
+function risk(s,samples){
+ const abs=x=>x<0n?-x:x
+ const a=samples.witness.t.account,b=samples.reconciler.t.external
+ const position=BigInt(b.position),now=BigInt(s.economicExposure)+position
+ check(position===BigInt(a.position))
+ const deficit=[a,b].some(v=>BigInt(v.free)<BigInt(s.minMargin))
+ const positionLimit=abs(position)>BigInt(s.maxPosition)
+ const residualLimit=abs(now)>BigInt(s.maxResidual)
+ const reduction=delta=>abs(now+delta)<abs(now)&&now*(now+delta)>=0n
+ return {deficit,positionLimit,residualLimit,reduceBuy:reduction(-500000000000000n),reduceSell:reduction(500000000000000n)}
+}
 async function collect(network){
  const p=plans[network],trader=p.roles.treasury,cp=require('../v5/releases234.cjs').pinned(p.chain,p).finalized
  const spec=profiles[network]
@@ -27,6 +38,13 @@ async function collect(network){
  const counters=Object.fromEntries(Q.roles.map(k=>[k,{info:0,hyper:0,complete:false}]))
  const limits={INFO:390,HYPER:46,PUBLICNODE:115,DRPC:10,KINETIQ:115}
  let breach=false
+ console.warn=msg=>{
+   try{
+     const e=JSON.parse(msg)
+     const safe=['TIMEOUT','RPC_THROTTLED','INFO_FAILED','INCOMPLETE_CANDLES','BAD_CANDLES','CONFLICTING_CANDLES','CANDLE_ROLLOVER','SOURCE_ERROR']
+     if(e.event==='candle238'&&Q.roles.includes(e.role)&&safe.includes(e.status))log('CANDLE',network,e.role,e.status)
+   }catch{}
+ }
  const guard=ok=>{if(!ok){breach=true;check(false)}}
  globalThis.fetch=async (url,opts)=>{
    const href=origin(url),host=hosts.get(href),k=role.getStore(),who=counters[k]
@@ -51,6 +69,13 @@ async function collect(network){
      if(who&&host==='HYPER')who.hyper+=weight
      try{
        const r=await request(href,{method:'POST',body:opts.body,headers:{'content-type':'application/json'},redirect:'error',credentials:'omit',signal})
+       if(r.ok&&host==='INFO'&&body.type==='candleSnapshot'){
+         try{
+           const rows=await r.clone().json(),times=new Set()
+           for(const row of rows)if(Number.isSafeInteger(row.t)&&row.t>=body.req.startTime&&row.t<=body.req.endTime&&row.t%60000===0)times.add(row.t)
+           log('CLOSED_MINUTES',network,k,times.size,Math.floor(Date.now()/60000)*60000===body.req.endTime+1?'SAME':'ROLLOVER')
+         }catch{log('CLOSED_MINUTES',network,k,'INVALID')}
+       }
        if(!r.ok){
          failures.set(host,'HTTP_'+r.status)
          if([401,403,429,503].includes(r.status)||r.headers.has('retry-after'))closed.add(host)
@@ -64,19 +89,25 @@ async function collect(network){
  }
  const samples={},services=Object.fromEntries(Q.roles.map(k=>[k,{observe:()=>role.run(k,async()=>{
    const {t,c}=await S.collect(p,true,k)
-   counters[k].complete=!!(t.external&&t.orders&&t.account&&t.book&&c)
+   const missing=['external','orders','account','book','context'].filter(n=>!t[n])
+   if(!c||c.count!==6)missing.push('CANDLES')
+   if(missing.length)log('MISSING',network,k,...missing)
+   counters[k].complete=missing.length===0
    return Q.copy({t,c})
  })}]))
  let phase='evidence',both=0
  try{
    const s=await O.collectState(Q.roles,services,{purpose:'SWAP_ATOMIC'},samples,wait,()=>M.state(p,cp,trader),true,true)
    const block=s.block
-   check(!breach&&s.verified&&Q.roles.every(k=>counters[k].complete&&counters[k].info>=5&&counters[k].hyper>=4))
+   check(!breach&&s.verified)
+   if(!Q.roles.every(k=>counters[k].complete&&counters[k].info>=5&&counters[k].hyper>=4))throw Error('EVIDENCE_UNAVAILABLE')
    phase='anchor'
    const signal=AbortSignal.timeout(7200)
    const g={finalized_hash:cp.hash,finalized_number:'0x'+cp.height.toString(16)}
    check(await P.anchors({...C.clients(signal,undefined,p.network),live235:true,direct:M.direct(p,true,signal)},p,block,samples,g))
    phase='assembly'
+   const riskFlags=risk(s,samples)
+   log('POSITION_CHECK',network,...Object.entries(riskFlags).map(([k,b])=>k+'='+b))
    for(const buy of [true,false]){
      // This challenge is scoped by the original verify235 entrypoint. No order
      // uses the probe bounds and no user amount or execution right is inferred.
@@ -98,6 +129,7 @@ async function collect(network){
    if(both!==2||breach||failures.size)process.exitCode=1
  }
 }
+module.exports={risk}
 if(require.main===module){
  const network=process.argv[2]
  check(['mainnet','testnet'].includes(network))

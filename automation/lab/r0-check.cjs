@@ -42,3 +42,17 @@ test('unsigned V5 backend fixtures '+network+' '+(buy?'buy':'sell'),async()=>{
  }
  a.equal(digests.size,4)
 })
+
+test('risk attribution uses actual residual and hedge direction, no fixed trade ceilings added',()=>{
+ const {risk}=require('./r0-public.cjs')
+ const s={minMargin:1n,maxResidual:2n,maxPosition:3n,economicExposure:1000000000000000n}
+ const check=(position,free=1n)=>{
+   const v={position,free}
+   return risk(s,{witness:{t:{account:v}},reconciler:{t:{external:v}}})
+ }
+ a.deepEqual(check(0n),{positionLimit:false,residualLimit:true,deficit:false,reduceBuy:true,reduceSell:false})
+ a.equal(check(-s.economicExposure).residualLimit,false)
+ a.equal(check(-s.economicExposure).positionLimit,true)
+ a.equal(check(0n,0n).deficit,true)
+ a.equal(check(-2n*s.economicExposure).reduceSell,true)
+})
