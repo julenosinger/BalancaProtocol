@@ -2,7 +2,7 @@ name: PROMMX 2312A recovery checks
 on:
   push:
     branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
-    paths: ['.github/workflows/lab-recovery2312a.yml', 'automation/lab/reservation.cjs', 'automation/lab/fee-history.cjs', 'automation/lab/fee-input.cjs', 'automation/lab/recovery-check.cjs','automation/lab/observations.json']
+    paths: ['.github/workflows/lab-recovery2312a.yml', 'automation/lab/reservation.cjs', 'automation/lab/fee-history.cjs', 'automation/lab/fee-input.cjs', 'automation/lab/recovery-check.cjs','automation/lab/observations.json', 'automation/lab/archive-oracle.cjs', 'automation/lab/transport-check.cjs', 'automation/lab/native-check.cjs']
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
           export BALANCA_MANIFEST="$RUNNER_TEMP/replay.json"
           node automation/v5/derive.cjs > "$RUNNER_TEMP/derive.log"
           cd automation/v5 && forge build --use 0.8.30 --quiet
-      - run: node --test --test-reporter=tap automation/lab/recovery-check.cjs
+      - run: node --test --test-reporter=tap automation/lab/recovery-check.cjs automation/lab/transport-check.cjs
   gas-input:
     if: contains(github.event.head_commit.message, '[fee-read]')
     runs-on: ubuntu-latest
@@ -40,3 +40,34 @@ jobs:
           node-version: 24.14.0
       - run: npm ci --prefix vault --no-audit --no-fund
       - run: node automation/lab/fee-input.cjs
+
+  runtime-lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: workerd-linux-64.gz
+          - os: windows-latest
+            asset: workerd-windows-64.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - name: Native lease handoff and restart, public controller only
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/runtime-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/$ASSET" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/$ASSET"
+          NODE_PATH="$lab/node_modules" node automation/lab/native-check.cjs "$lab"
+
