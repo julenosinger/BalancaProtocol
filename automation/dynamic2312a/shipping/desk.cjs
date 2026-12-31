@@ -197,7 +197,7 @@ function mount({$,state,display,price}){
     if(provisional){out.dataset.frameOnly='true';put(out,display(provisional.value,6,6))}
    }
   }catch(e){reason=e.message}
-  const near=prices.until-now<=1400
+  const near=prices.until-now<1500
   if(!eligible){
    let veto=''
    if(reason==='V5_BOOK_LIMIT'&&!buy&&net?.pool&&net.book){
@@ -218,7 +218,7 @@ function mount({$,state,display,price}){
    mark(pending||near?'Updating':'Ready',warning||'V5 · WHYPE/USDC')
   }
   if(near)refresh()
-  else plan(prices.until-now-1400)
+  else plan(prices.until-now-1499)
   return true
  }
  function canReview(){
@@ -227,6 +227,15 @@ function mount({$,state,display,price}){
   return key===same()&&deadline>Date.now()&&!button.disabled&&status.dataset.quote==='Ready'
  }
  const menu=$('accountMenu')
+ if(operational){
+  const {watchAmount,usable}=require('../automation/dynamic2312a/shipping/fee-intent.cjs')
+  watchAmount($('deskAmount'),()=>{
+   if(!active()||!visible()||input()||phase||pending||Date.now()<retry||route.nextRead()>0||
+    route.schedule(config)||$('txReview')?.open||menu?.classList.contains('wrong')||button.dataset.walletBusy==='1')return false
+   const x=state().projection
+   return usable(x,config)&&!Depth.stale(x)&&!require('./liquidity2312a.cjs').gap(x,Date.now())
+  },()=>route.pricing(config))
+ }
  if(menu&&typeof MutationObserver==='function'){
   let wrong=menu.classList.contains('wrong')
   new MutationObserver(()=>{

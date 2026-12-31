@@ -49,30 +49,9 @@ function lane(url){
  if(!lanes.has(url))lanes.set(url,{active:0,waiting:[],until:0,next:0})
  return lanes.get(url)
 }
+const {enqueue}=require('../automation/dynamic2312a/shipping/rpc-start.cjs')
 function schedule(url,run,low){
- const l=lane(url),max=url===KINETIQ?1:4
- if(l.until>Date.now())return Promise.reject(fault('THROTTLED',url))
- return new Promise((resolve,reject)=>{
-  function pump(){
-   if(l.active>=max||!l.waiting.length)return
-   const item=l.waiting.shift()
-   l.active++
-   item().finally(()=>{l.active--;pump()})
-  }
-  if(l.waiting.length>=64)return reject(fault('THROTTLED',url))
-  const first=l.waiting.findIndex(x=>x.low)
-  const task=async()=>{
-   try{
-    if(l.next>Date.now())await delay(l.next-Date.now())
-    if(l.until>Date.now())throw fault('THROTTLED',url)
-    l.next=Date.now()+(url===KINETIQ?185:0)
-    resolve(await run())
-   }catch(e){reject(e)}
-  }
-  task.low=low
-  l.waiting.splice(low||first<0?l.waiting.length:first,0,task)
-  pump()
- })
+ return enqueue(lane(url),url===KINETIQ?1:4,url===KINETIQ?185:0,run,low,()=>fault('THROTTLED',url))
 }
 // At most four concurrent reads of the same explicit block per transport.
 // A separate ID space is required because two provider instances may reuse IDs.
