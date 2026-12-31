@@ -28,3 +28,14 @@ test('same-height reorg invalidates a paired public calculation, without another
  a.equal(complete(),false)
  a.equal(count,1)
 })
+
+test('owner limits round toward the protected amount; the two sale vetoes are distinct',()=>{
+ const {bounds,gap}=require('./book-bound.cjs')
+ const q={value:10001n,fee:11n}
+ const s=bounds(q,400n,false),b=bounds(q,400n,true)
+ a.deepEqual(s,{value:10001n,minimum:9951n,maximum:400n,maxPoolFee:12n})
+ a.deepEqual(b,{value:10001n,minimum:400n,maximum:10051n,maxPoolFee:12n})
+ a.deepEqual(gap({value:9950n,fee:12n},s),{shortfallUSDC:'1',excessPoolFeeUSDC:'0'})
+ a.deepEqual(gap({value:9951n,fee:13n},s),{shortfallUSDC:'0',excessPoolFeeUSDC:'1'})
+ a.throws(()=>bounds(null,1n,false),/NO_DEPTH/)
+})

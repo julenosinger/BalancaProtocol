@@ -199,7 +199,14 @@ function mount({$,state,display,price}){
   }catch(e){reason=e.message}
   const near=prices.until-now<=1400
   if(!eligible){
-   const why=net?.overBudget||(['LIMIT','V5_BOOK_LIMIT','BUDGET'].includes(reason)||x?.market?.paused?
+   let veto=''
+   if(reason==='V5_BOOK_LIMIT'&&!buy&&net?.pool&&net.book){
+    const {bounds,gap}=require('./book-bound.cjs')
+    const diff=gap(net.pool,bounds(net.book,net.size,false))
+    if(diff.shortfallUSDC!=='0')veto=say('Below book floor by ','Abaixo do piso do livro em ')+formatUnits(diff.shortfallUSDC,6)+' USDC'
+    else if(diff.excessPoolFeeUSDC!=='0')veto=say('Pool fee above limit','Taxa da pool acima do limite')
+   }
+   const why=net?.overBudget||veto||(['LIMIT','V5_BOOK_LIMIT','BUDGET'].includes(reason)||x?.market?.paused?
     say('Review market limits','Confira os limites do mercado'):say('Checking depth and risk','Conferindo livro e risco'))
    mark(retained&&now>=deadline?'Stale':net?.overBudget||x?.market?.paused||reason==='V5_BOOK_LIMIT'?'Unavailable':'Updating',why)
    put($('deskRiskText'),why)

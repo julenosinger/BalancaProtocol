@@ -23,12 +23,23 @@ function amounts(observation,fees,size,now){
    block.time*1000<=now&&now-block.time*1000<15000,'FEE_ANCHOR')
  ok(now+1500<frame.until,'OFFER_WINDOW')
  ok(typeof size==='bigint'&&size>0n&&size<=BigInt(cfg.maxSize),'SIZE')
+ const view=require('../../../vault/live-model.cjs').model(observation.live,{key:'mainnet',chain:99901},now)
+ ok(view.freshInfo&&view.freshL1&&view.quality==='Within 1% at read'&&view.matched===true&&
+  view.orders?.all===0&&!view.sourceGap,'ACCOUNT_OR_SOURCE')
+ // The validated AMM bytecode hash pins the V5 fee constant. This never substitutes
+ // for a live pool or an independently verified executable frame.
+ const depthView={...view,market:{fee:10n}}
  const sides=[false,true].map(buy=>{
   let book,pool
   try{
    const executor=BigInt(buy?fees.feeBuy:fees.feeSell)
    ok(executor>0n&&executor<=BigInt(cfg.executorFeeCaps[+buy]),'FEE_CAP')
-   book=limit(tape,buy,size,now)
+   const server=limit(tape,buy,size,now)
+   const external=require('../../../vault/live-model.cjs').indicative(depthView,size,buy,now)
+   const ui=require('./book-bound.cjs').bounds(external,size,buy)
+   ok(ui.value===server.value&&ui.maxPoolFee===server.maxPoolFee,'BOOK_MISMATCH')
+   book={...ui,minimum:ui.minimum>server.minimum?ui.minimum:server.minimum,
+    maximum:ui.maximum<server.maximum?ui.maximum:server.maximum}
    pool=quote(frame,buy,size,now)
    const x=protect(pool,book,buy)
    const input=(buy?x.value:size)+executor,output=buy?size:x.value
@@ -40,8 +51,7 @@ function amounts(observation,fees,size,now){
    // Keep both outcomes without ever exposing rejected amounts as terms.
    const veto={buy,error:named(error)}
    if(veto.error==='V5_BOOK_LIMIT'&&book&&pool){
-    veto.shortfallUSDC=String(!buy&&pool.value<book.minimum?book.minimum-pool.value:0n)
-    veto.excessPoolFeeUSDC=String(!buy&&pool.fee>book.maxPoolFee?pool.fee-book.maxPoolFee:0n)
+    if(!buy)Object.assign(veto,require('./book-bound.cjs').gap(pool,book))
    }
    return veto
   }
@@ -60,7 +70,7 @@ function frameReader(read){
  return m.exports.makeReader()
 }
 const root='https://prommx-237-preview.julenosinger.workers.dev'
-function source(signal,times){
+function source(signal,times,context={}){
  const allowed=new Map(['live','quorum'].map(k=>[root+'/api/v5/'+k+'?network=mainnet',k]))
  return {async fetch(req){
   const k=allowed.get(req.url),start=Date.now()
@@ -76,6 +86,7 @@ function source(signal,times){
    const {data:x,response}=await bounded(r,1048576,signal)
    ok(x.chain===99901&&x.planHash===cfg.planHash&&(k==='live'?
     x.writes===0&&x.maySign===false: x.automatic===false&&x.operator===false&&x.broadcast===false),'SOURCE_IDENTITY')
+   if(k==='live')context.live=x
    return response
   }finally{times[k+'Ms']=Date.now()-start}
  }}
@@ -179,7 +190,9 @@ async function review(data,fees,capacity,start,debits){
  let result
  try{
   stage='FRAME'
-  const observation=await frameReader(read)(pair.map(p=>p.runner),source(signal,times))
+  const context={}
+  const observation=await frameReader(read)(pair.map(p=>p.runner),source(signal,times,context))
+  observation.live=context.live
   times.frameMs=Date.now()-begin
   ok(pair.every(p=>p.complete())&&!grants.size&&sent===ack&&sent>=15,'LEASE_UNCONFIRMED')
   stage='PRICE'

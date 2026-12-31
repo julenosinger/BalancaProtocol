@@ -17,7 +17,7 @@ for(const [begin,end] of [['function sanitize(','// Deliberately'],["if(u.pathna
  a.equal(slice(source),slice(app))
 }
 fs.writeFileSync(entry,app)
-const modules={'wallet-head':'wallet-head','renew2311a':'desk','market234':'market','rpc2311c':'rpc','modal2312a':'modal',
+const modules={'book-bound':'book-bound','wallet-head':'wallet-head','renew2311a':'desk','market234':'market','rpc2311c':'rpc','modal2312a':'modal',
  'liquidity2312a':'liquidity','review2312a':'review','depth237a':'depth'}
 for(const [to,from] of Object.entries(modules))
  fs.copyFileSync(__dirname+'/'+from+'.cjs','vault/'+to+'.cjs')

@@ -246,9 +246,11 @@ async function run(lab,out,seriesFile,integrated){
  const prolonged=integrated==='integrated'
  check(!integrated||prolonged&&seriesFile,'SCOPE')
  const planned=seriesFile?20:1,observations=[],until={mainnet:0,testnet:0}
+ const pools=[]
  const record=x=>{
   if(seriesFile)fs.appendFileSync(seriesFile,JSON.stringify(x)+'\n',{mode:0o600})
   if(x.type==='point')observations.push(x)
+  else if(x.type==='pool'){pools.push(x);console.log('POOL_2312A '+JSON.stringify({...x,rpc:undefined,counts:undefined}))}
   else if(seriesFile)console.log('WINDOW_2312A '+JSON.stringify(x))
  }
  const began=Date.now()
@@ -471,13 +473,23 @@ async function run(lab,out,seriesFile,integrated){
   }
   }
   closing=true
-  if(seriesFile&&!prolonged)for(const network of ['mainnet','testnet']){
+  if(seriesFile)for(const network of ['mainnet','testnet']){
    const rr=observations.filter(v=>v.network===network)
    const p95=list=>{
     const v=list.filter(x=>Number.isFinite(x)).sort((a,b)=>a-b)
     return {n:v.length,ms:v[Math.ceil(v.length*.95)-1]??null}
    }
    const both=rr.filter(x=>x.result?.vwapBuy==='OK'&&x.result?.vwapSell==='OK'&&!x.error).length
+   if(prolonged){
+    const pp=pools.filter(x=>x.network===network)
+    const passed=pp.filter(x=>x.result?.verified&&x.status===200&&!x.error&&!x.unclosed&&x.starts===x.acks&&x.acks>0)
+    record({type:'assembly',network,planned,bookReads:rr.length,bilateral:both,
+      poolReads:pp.length,verifiedPool:passed.length,paused:passed.filter(x=>x.result.paused).length,
+      above10s:pp.filter(x=>x.ms>10000).length,p95:{pool:p95(pp.map(x=>x.ms)),book:p95(rr.map(x=>x.ms)),
+       hit:p95(rr.map(x=>x.result?.reusedBookMs))},offers:null,complete:null})
+    if(both!==planned||passed.length!==planned)process.exitCode=1
+    continue
+   }
    const displayed=rr.filter(x=>x.preview.indicative==='OK').length
    record({type:'summary',network,planned,actual:rr.length,first:rr[0]?.from,last:rr.at(-1)?.from,
      packageBooks:both,previewBooks:rr.filter(x=>x.preview.sell==='OK'&&x.preview.buy==='OK').length,
