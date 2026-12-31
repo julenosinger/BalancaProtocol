@@ -81,5 +81,16 @@ async function run(){
   if(key==='mainnet')await wait(3000)
  }
 }
-module.exports={sample}
+// Same public host, V5 ABI projection and anonymous GET as the app.
+async function poolMainnet(){
+ const start=Date.now(),r=await request('mainnet','pool')
+ const v={from:start,status:r.status,ms:r.ms,source:r.source,wait:r.wait,blocked:r.status===403,error:r.error}
+ if(!r.error)try{
+  const p=projection(registry.get('mainnet'),r.value,Date.now())
+  if(!valid(p.stamp,Date.now()))throw Error('STALE')
+  v.result={verified:true,paused:p.paused,ageMs:Date.now()-p.stamp}
+ }catch{v.error='INVALID_POOL'}
+ return v
+}
+module.exports={sample,poolMainnet}
 if(require.main===module)run().catch(()=>{process.exitCode=1})

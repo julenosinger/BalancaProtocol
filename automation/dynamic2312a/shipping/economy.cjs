@@ -9,7 +9,8 @@ const {mainnet}=require('../mainnet.cjs')
 const {snapshot,reconcile}=require('../segregation.cjs')
 const {propose,observeFees,standardRate}=require('../startup.cjs')
 const {adapter}=require('../adapter.cjs')
-const {project,conservation}=require('./economy-ledger.cjs')
+const {conservation}=require('./economy-ledger.cjs')
+const {assess,burden}=require('./economy-margin.cjs')
 const {tokensHash}=require('../../live239/release.json')
 const ok=(v,k)=>{if(!v)throw Error(k)}
 const pair=async(sources,fn)=>{
@@ -54,7 +55,7 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
    // No fee service, hedge, executor, book, oracle, candle or pause gate.
    // The original route verifies balances, code and a simulation of exit.
    const t=await pair(clients,c=>c.review(p))
-   project(t,p)
+   assess(t,p)
    details.set(t,'wallet gas not charged here · Proportional redemption checked')
    return t
   }
@@ -64,7 +65,7 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
    p.kind==='swap'?observeFees(routes,clock):null
   ])
   const t=review.ticket,s=t.s
-  project(t,p)
+  const economics=assess(t,p)
   const [ledger,rows]=await Promise.all([
    readExecutor({market:cfg.market,account:cfg.executor,height:s.at.blockTag,anchor:s.block}),
    Promise.all(routes.map(x=>snapshot(x.rpc,cfg,s)))
@@ -72,9 +73,12 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
   const state=structuredClone(ledger),now=clock()
   const r=reconcile(cfg,review,p.f,state,rows,start,now)
   const fee=p.kind==='swap'?checkFee(cfg,state,t,p,header,now):null
+  const sensitivity=fee?' · Conditional replacement cushion ex LP fee '+
+   E.formatUnits(economics.hedgedCushionExFeeUSDC,6)+' USDC · Unhedged band delta '+
+   E.formatUnits(economics.unhedgedBandDeltaUSDC,6)+' USDC · No confirmed hedge':' · Both reserve ratios protected'
   const desc=fee?'ceiling '+E.formatUnits(fee.ceiling,18)+' HYPE · '+fee.mode:'wallet estimate required'
   details.set(t,desc+' · Segregated margin '+E.formatUnits(r.margin,6)+' USDC · Required '+
-   E.formatUnits(r.needed,6)+' USDC · Peak exposure '+E.formatUnits(r.peak,18)+' WHYPE')
+   E.formatUnits(r.needed,6)+' USDC · Peak exposure '+E.formatUnits(r.peak,18)+' WHYPE'+sensitivity)
   return t
  }}
  const getPlan=async(kind,buy,size,cash)=>{
@@ -139,7 +143,9 @@ async function finalized({config,abi,sources,ticket,plan,record,hash}){
   ok(proof.revision===after.point.rev&&proof.cost>0n&&proof.gas>0n,'RECEIPT')
   return {delta,proof,before,after}
  })
- return Object.freeze({kind:value.delta.kind,block:value.proof.block,hash,gas:value.proof.gas,cost:value.proof.cost,
+ const economics=assess(ticket,plan)
+ const conversion=ticket.kind==='swap'?burden(ticket.message.buy,BigInt(ticket.message.executorFee),value.proof.cost):null
+ return Object.freeze({economics,conversion,kind:value.delta.kind,block:value.proof.block,hash,gas:value.proof.gas,cost:value.proof.cost,
   executorWHYPE:value.delta.executorW,executorUSDC:value.delta.executorU,poolFee:value.delta.poolFee,
   shares:value.delta.lp,submissionEnabled:false,certified:false})
 }

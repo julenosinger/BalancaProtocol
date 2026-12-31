@@ -34,7 +34,16 @@ function assemble(root){
   write('offline/'+name+'.cjs',data)
  }
  write('README.md',git('show',actual+':automation/dynamic2312a/shipping/README.md')+'\n')
- const ref=['automation/dynamic2312a/shipping/pool-rpc.mjs','automation/dynamic2312a/shipping/pool-build.cjs',
+ const ref=[
+ 'automation/dynamic2312a/shipping/economy-stress.cjs',
+ 'automation/dynamic2312a/shipping/economy-margin.cjs',
+ 'automation/dynamic2312a/shipping/history-provider.mjs',
+ 'automation/dynamic2312a/shipping/isolated-scope.cjs',
+ 'automation/dynamic2312a/shipping/capacity-wire.cjs',
+ 'automation/dynamic2312a/shipping/capacity-live.cjs',
+ 'automation/dynamic2312a/shipping/capacity-native.cjs',
+ 'automation/dynamic2312a/shipping/book-bound.cjs',
+ 'automation/dynamic2312a/shipping/pool-rpc.mjs','automation/dynamic2312a/shipping/pool-build.cjs',
  'automation/dynamic2312a/shipping/pacing.cjs','automation/dynamic2312a/shipping/review-pair.cjs','automation/dynamic2312a/shipping/readers-refresh.cjs',
  'automation/live239/market-frame.cjs','automation/live239/network.cjs','automation/live239/policy.cjs','automation/live239/execution-price.cjs',
  'automation/dynamic2312a/shipping/readers-vector.cjs','automation/dynamic2312a/audit/seal.cjs','automation/dynamic2312a/audit/plan.cjs','automation/dynamic2312a/private-reference.cjs','automation/dynamic2312a/private-vector.cjs',

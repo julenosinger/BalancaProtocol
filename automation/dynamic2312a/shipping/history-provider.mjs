@@ -3,6 +3,7 @@
 // The host injects an approved local address and non-exportable provider key.
 import https from 'node:https'
 import {isIP} from 'node:net'
+import {createHash} from 'node:crypto'
 import {Readable} from 'node:stream'
 import {attested,bounded as bytesOf} from './history-archive.mjs'
 const alg={name:'ECDSA',hash:'SHA-256'}
@@ -19,15 +20,61 @@ const networkOf=url=>url==='https://api.hyperliquid.xyz/info'?'mainnet':
  url==='https://api.hyperliquid-testnet.xyz/info'?'testnet':null
 const header='X-Archive-Challenge',expires='X-Archive-Deadline'
 const challenge=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
+function address(x){
+ check(typeof x==='string'&&!x.includes('%')&&isIP(x),'ADDRESS')
+ if(isIP(x)===4){
+  check(!/^(?:0|127)\./.test(x),'ADDRESS')
+  return x
+ }
+ const value=new URL('https://['+x+']/').hostname.slice(1,-1)
+ check(!['::','::1'].includes(value)&&!value.startsWith('::ffff:'),'ADDRESS')
+ return value
+}
+function connected(socket,localAddress,url){
+ return socket?.authorized===true&&address(socket.localAddress)===address(localAddress)&&
+  socket.servername===new URL(url).hostname
+}
+// Pin the reviewer's public key outside the enrollment packet. The reviewer
+// signs both distinct contract digests and both observed egress IPs. Only
+// the public Reader/Gateway fields can be copied across the binding boundary.
+// No account value or certificate can select a provider or destination.
+export async function enrollArchive(packet,reviewerSha256){
+ const {trust,localAddress,certificate,review}=structuredClone(packet)
+ const hex=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x)&&!/^0+$/.test(x)
+ const now=Date.now()
+ check(hex(reviewerSha256),'REVIEWER')
+ check(await attested(trust,'mainnet',now+10000),'LEASE')
+ const {authority,liveQuota,signature}=trust
+ const {provider,archiveQuota,from,until}=trust.lease
+ check(createHash('sha256').update(Buffer.from(authority,'base64')).digest('hex')===reviewerSha256,'REVIEWER')
+ const {sharedContract,archiveContract,sharedEgress,archiveEgress,observed}=review
+ check(hex(sharedContract)&&hex(archiveContract)&&sharedContract!==archiveContract&&
+  address(sharedEgress)!==address(archiveEgress)&&address(sharedEgress)!==address(localAddress)&&
+  Number.isSafeInteger(observed)&&observed>=from&&observed<=now,'SEPARATION')
+ const accounts=[APPROVED_ACCOUNTS.mainnet,APPROVED_ACCOUNTS.testnet]
+ await signed(authority,['PROMMX2312A_BIND_V1',liveQuota,archiveQuota,provider,localAddress,
+  from,until,...accounts],certificate)
+ await signed(authority,['PROMMX2312A_EGRESS_V1',reviewerSha256,signature,certificate,
+  sharedContract,archiveContract,sharedEgress,archiveEgress,observed],review.signature)
+ check(Date.now()>=now&&Date.now()+10000<until,'EXPIRED')
+ return Object.freeze({authority,liveQuota,lease:Object.freeze({provider,archiveQuota,from,until}),signature})
+}
 function post(url,body,localAddress,signal){
  return new Promise((resolve,reject)=>{
   // One TLS request from the certified interface. Never follow a redirect,
   // read proxy variables, share a pooled socket or put a receipt in transit.
   const req=https.request(url,{method:'POST',localAddress,agent:false,signal,
-   family:isIP(localAddress),rejectUnauthorized:true,minVersion:'TLSv1.2',
+   family:isIP(localAddress),servername:new URL(url).hostname,rejectUnauthorized:true,minVersion:'TLSv1.2',
    headers:{'Content-Type':'application/json','Content-Length':body.length,'Accept-Encoding':'identity'}},resolve)
   req.once('error',reject)
-  req.end(body)
+  // Verify the actual TLS socket before sending any application bytes.
+  req.once('socket',socket=>socket.once('secureConnect',()=>{
+   try{
+    signal.throwIfAborted()
+    check(connected(socket,localAddress,url),'INTERFACE')
+    req.end(body)
+   }catch(e){req.destroy(e);reject(e)}
+  }))
  })
 }
 async function envelope(req,t){
@@ -68,17 +115,13 @@ async function envelope(req,t){
   raw.equals(record({type,user,startTime,endTime})))
  return {q,network,nonce,deadline,signal,raw}
 }
-export async function createProvider({trust,signingKey,localAddress,certificate}){
- const t=structuredClone(trust)
- check(isIP(localAddress)&&!['0.0.0.0','::','::1'].includes(localAddress)&&!localAddress.startsWith('127.'))
+export async function createProvider({trust,signingKey,localAddress,certificate,review},reviewerSha256){
+ const t=await enrollArchive({trust,localAddress,certificate,review},reviewerSha256)
  check(signingKey instanceof CryptoKey&&signingKey.type==='private'&&!signingKey.extractable&&
   signingKey.algorithm.name==='ECDSA'&&signingKey.algorithm.namedCurve==='P-256'&&
   signingKey.usages.length===1&&signingKey.usages[0]==='sign')
  check(await attested(t,'mainnet',Date.now()+10000))
  const {provider,archiveQuota,from,until}=t.lease
- const binding=['PROMMX2312A_BIND_V1',t.liveQuota,archiveQuota,provider,localAddress,from,until,
-  APPROVED_ACCOUNTS.mainnet,APPROVED_ACCOUNTS.testnet]
- await signed(t.authority,binding,certificate)
  const pair=['PROMMX2312A_KEY_CHECK_V1',crypto.randomUUID()]
  await signed(provider,pair,await sign(signingKey,pair))
  // The shared cross-chain archive DO remains mandatory. The local cap is
@@ -109,7 +152,7 @@ export async function createProvider({trust,signingKey,localAddress,certificate}
   try{
    response=await post(req.url,raw,localAddress,signal)
    const {headers,statusCode,socket}=response
-   check(socket?.authorized===true&&socket.localAddress===localAddress&&socket.servername===new URL(req.url).hostname)
+   check(connected(socket,localAddress,req.url),'INTERFACE')
    const retry=headers['retry-after']
    if(statusCode!==200||retry!==undefined){
     if(statusCode===429||retry!==undefined){

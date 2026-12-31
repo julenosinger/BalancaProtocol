@@ -7,6 +7,7 @@ const run=require('../local.cjs')
 const E=require('../../../vault/node_modules/ethers')
 const {project,conservation}=require('./economy-ledger.cjs')
 const {economy}=require('./economy.cjs')
+const {assess,burden}=require('./economy-margin.cjs')
 const {audited}=require('./economy-panel.cjs')
 async function main(dest){
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'pmx-local-economy-'))
@@ -51,7 +52,12 @@ async function main(dest){
      const bad=structuredClone(now)
      bad[0][1]++
      a.throws(()=>conservation(ticket,next,after,prior,bad),/TOKEN_DELTA/)
-     records.push({kind,revision:receipt.revision,gas:receipt.gas,feeWei:receipt.cost,
+     const economics=assess(ticket,next)
+     // The panel fixture's two-unit charge is deliberately underfunded.
+     // Accounting success must not become a fee-coverage assertion.
+     const conversion=next.kind==='swap'?burden(ticket.message.buy,BigInt(ticket.message.executorFee),receipt.cost):null
+     if(conversion)a.ok(conversion.contingentSurplus<0n)
+     records.push({kind,economics,conversion,revision:receipt.revision,gas:receipt.gas,feeWei:receipt.cost,
       reserveWHYPEDelta:proof.dx,reserveUSDCDelta:proof.dy,lpDelta:proof.lp,
       executorWHYPE:proof.executorW,executorUSDC:proof.executorU,poolFeeUSDC:proof.poolFee})
     }

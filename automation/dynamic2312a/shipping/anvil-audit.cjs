@@ -4,6 +4,7 @@
 const a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
 const E=require('../../../vault/node_modules/ethers')
 const {conservation}=require('./economy-ledger.cjs')
+const {assess,burden}=require('./economy-margin.cjs')
 const {requirement,snapshot}=require('../segregation.cjs')
 const {coverage}=require('../mainnet.cjs')
 const {unwrap,batch,net}=require('../../live2311/cost-policy.cjs')
@@ -74,14 +75,31 @@ async function verify(provider,c,inputs,dir){
     sell+=r.fee
    }
   }
-  rows.push({kind:move.kind,gasPayer:t.kind==='swap'?'executor':'LP',costWei:r.fee,
+  const economics=assess(t,plan)
+  const conversion=t.kind==='swap'?burden(t.message.buy,BigInt(t.message.executorFee),r.fee):null
+  if(conversion)a.ok(conversion.contingentSurplus>=0n)
+  rows.push({kind:move.kind,economics,conversion,gasPayer:t.kind==='swap'?'executor':'LP',costWei:r.fee,
    lp:move.lp,reserveBase:move.dx,reserveUSD:move.dy,poolFeeUSDC:move.poolFee,
    executorWHYPE:move.executorW,executorUSDC:move.executorU,risk})
  }
  a.deepEqual(rows.map(x=>x.kind),['join','sell','buy','reverted','exit','exit'])
  a.equal(rows[0].lp+rows[4].lp+rows[5].lp,0n)
  a.ok(paid===sell+buy&&sell>0n&&buy>0n&&failed>0n)
- const report={scope:'ANVIL_ONLY',submissionEnabled:false,liveCredit:0,independentProviders:false,rows,
+ // The existing fixture executes equal opposite sizes. Reconcile the
+ // token round trip and all LP cash, without treating it as a hedge fill.
+ const trades=rows.slice(1,3)
+ const sum=key=>trades[0][key]+trades[1][key]
+ a.equal(sum('reserveBase'),0n)
+ for(const key of ['reserveBase','reserveUSD']){
+  a.equal(rows[0][key]+sum(key)+rows[4][key]+rows[5][key],0n)
+ }
+ const cycle={baseChangeWHYPE:sum('reserveBase'),cashChangeUSDC:sum('reserveUSD'),
+  retainedLPFeeUSDC:sum('poolFeeUSDC'),hedgeConfirmed:false,
+  exFeeChangeUSDC:sum('reserveUSD')-sum('poolFeeUSDC'),
+  shortfallSides:trades.filter(v=>v.economics.hedgedCushionExFeeUSDC<0n).map(v=>v.kind),
+  unconvertedNativeDebitWei:paid+failed,liveCredit:0}
+ a.ok(cycle.exFeeChangeUSDC>=0n)
+ const report={cycle,scope:'ANVIL_ONLY',submissionEnabled:false,liveCredit:0,independentProviders:false,rows,
   sold:{creditWHYPE:credit[0],costWei:sell,conversionReserve:unwrap,realized:false},
   bought:{creditUSDC:credit[1],costWei:buy,batchRequired:batch,realized:false},
   failedWei:failed,executorNativeSpent:paid+failed}

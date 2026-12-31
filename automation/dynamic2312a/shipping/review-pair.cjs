@@ -241,6 +241,8 @@ async function review(data,fees,capacity,start,debits,early){
   const t=performance.now()
   result=amounts(observation,fees,2000000000000000n,Date.now())
   times.bilateralMs=Math.ceil(performance.now()-t)
+  result.economics=require('./economy-stress.cjs').explain(observation,fees,2000000000000000n,result.observedAt)
+  console.log('ECONOMICS_2312A '+JSON.stringify(result.economics))
   signal.throwIfAborted()
   ok(result.until>Date.now()+1500,'OFFER_WINDOW')
   stage=result.sides.some(x=>x.error)?'VETO':'OK'

@@ -40,7 +40,28 @@ async function main(){
  const root=fs.realpathSync(process.argv[2]),dir=fs.mkdtempSync(path.join(root,'shipping-budget-'))
  require('../audit/compat.cjs').configure(root,dir,true)
  const {Miniflare,Response}=require('miniflare')
- const out=compile(),fx=fixture(Response),violations=[],sharedCalls=[]
+ const out=compile(),violations=[],sharedCalls=[],calls=[]
+ const {identities,intercept}=require('./capacity-wire.cjs')
+ const {mock}=require('node:test')
+ const users=projects().scopes
+ const accounts=Object.fromEntries(Object.entries(users).map(([k,v])=>[k,v.roles.account]))
+ const {signingKey,reviewerSha256,...packet}=await identities(accounts)
+ const tmp=fs.mkdtempSync(path.join(dir,'provider-'))
+ require('./capacity-provider.cjs').build(tmp)
+ const provider=await import(require('node:url').pathToFileURL(path.join(tmp,'history-provider.mjs')).href)
+ const trust=await provider.enrollArchive(packet,reviewerSha256)
+ // Only the TLS socket is intercepted. The parser, identity binding,
+ // upstream, receipts, HTTP bridge and all Worker code run unmodified.
+ const intercepted=intercept(mock)
+ const upstream=await provider.createProvider({...packet,signingKey},reviewerSha256)
+ const serve=async req=>{
+  const body=await req.text()
+  a.ok(body.length<=1024&&req.method==='POST')
+  const result=await upstream.fetch(req.url,{method:'POST',body,headers:Object.fromEntries(req.headers)})
+  const network=req.url==='https://api.hyperliquid-testnet.xyz/info'?'testnet':'mainnet'
+  calls.push({network,x:JSON.parse(body)})
+  return new Response(await result.arrayBuffer(),{status:result.status,headers:Object.fromEntries(result.headers)})
+ }
  const deny=()=>{violations.push('UNEXPECTED_EGRESS');return new Response(null,{status:403})}
  const display=async req=>{
   if(req.method!=='POST'||req.url!=='https://api.hyperliquid-testnet.xyz/info')return deny()
@@ -54,14 +75,14 @@ async function main(){
  const meter=(name,filename,READ_LIMITS)=>worker(name,filename,{bindings:{READ_LIMITS},
   durableObjects:{READ_BUDGET:{className:'ReadBudget',useSQLite:true}}})
  const reader=(name,secondary)=>worker(name,'history-reader.mjs',{
-  bindings:secondary?{ARCHIVE_TRUST:fx.trust}:{},
+  bindings:secondary?{ARCHIVE_TRUST:trust}:{},
   durableObjects:{PUBLIC_WINDOWS:{className:'PublicWindows',useSQLite:true}},
   serviceBindings:{RPC_CAPACITY:'meter',...(secondary?{ARCHIVE_CAPACITY:'dedicated',ARCHIVE_EGRESS:'gateway'}:{})},
   outboundService:secondary?deny:display})
  const mf=new Miniflare({host:'127.0.0.1',port:0,logRequests:false,unsafeLocalExplorer:false,
   durableObjectsPersist:path.join(dir,'db'),workers:[
    meter('meter','capacity.mjs',shared),meter('dedicated','archive-capacity.mjs',archive),
-   worker('gateway','history-archive.mjs',{bindings:{ARCHIVE_TRUST:fx.trust},serviceBindings:{ARCHIVE_UPSTREAM:fx.serve}}),
+   worker('gateway','history-archive.mjs',{bindings:{ARCHIVE_TRUST:trust},serviceBindings:{ARCHIVE_UPSTREAM:serve}}),
    reader('baseline',false),reader('shipping',true)]})
  try{
   const sharedReader=await mf.getWorker('baseline'),complete=await mf.getWorker('shipping')
@@ -71,8 +92,7 @@ async function main(){
   const partial=await baseline.json()
   a.equal(partial.historyStatus,'NO_HEADROOM');a.equal(partial.ledgerAvailable,false)
   a.equal(partial.fillsAvailable,true)
-  a.equal(sharedCalls.length,1);a.equal(fx.calls.length,0)
-  const users=projects().scopes
+  a.equal(sharedCalls.length,1);a.equal(calls.length,0)
   const page=async()=>{
    const r=await complete.fetch(url)
    a.equal(r.status,200)
@@ -84,8 +104,11 @@ async function main(){
   }
   const [one,two]=await Promise.all([page(),page()])
   a.deepEqual(one,two);a.deepEqual(one,await page())
-  a.deepEqual(fx.calls.map(x=>x.x.type),['userFillsByTime','userNonFundingLedgerUpdates'])
-  a.ok(fx.calls.every(x=>x.network==='testnet'&&x.x.user===one.account&&x.x.endTime===one.endTime))
+  a.deepEqual(calls.map(x=>x.x.type),['userFillsByTime','userNonFundingLedgerUpdates'])
+  a.ok(calls.every(x=>x.network==='testnet'&&x.x.user===one.account&&x.x.endTime===one.endTime))
+  a.equal(intercepted.calls.length,2)
+  a.ok(intercepted.calls.every(({u,b,opt},i)=>u==='https://api.hyperliquid-testnet.xyz/info'&&
+   b===JSON.stringify(calls[i].x)&&opt.localAddress===packet.localAddress&&opt.rejectUnauthorized===true))
   const admission=async (service,rank,units,expected)=>{
    const c=await mf.getWorker(service)
    const x={op:'start',rank,units,source:'HYPER_INFO',id:randomUUID(),deadline:Date.now()+5000,weight:1}
@@ -101,8 +124,8 @@ async function main(){
   await admission('meter',3,520,'NO_HEADROOM')
   await admission('meter',0,21)
   a.equal(sharedCalls.length,1);a.deepEqual(violations,[])
-  console.log('CAPACITY_NATIVE PASS public_partial=true signed_archive=true isolated=true cross_network=true fixture_only=true')
- }finally{await mf.dispose()}
+  console.log('CAPACITY_NATIVE PASS public_partial=true signed_archive=true isolated=true cross_network=true fixture_only=true enrolled_provider=true tls_intercepted=true')
+ }finally{try{await mf.dispose()}finally{mock.restoreAll()}}
 }
 module.exports={fixture}
 if(require.main===module)main().catch(e=>{console.error(e);process.exitCode=1})

@@ -40,7 +40,7 @@ O operador precisa verificar o contrato do provedor e a independência dos IPs e
 
 Instalar o mesmo objeto JSON público `ARCHIVE_TRUST` no leitor e no gateway somente após a verificação externa. `authority` e `lease.provider` são chaves públicas P-256 SPKI em Base64 padrão. `liveQuota` e `lease.archiveQuota` são identificadores distintos de 32 bytes em hexadecimal minúsculo, sem credenciais. `lease.from` e `lease.until` são instantes inteiros UTC em milissegundos. A validade inclui o prazo original completo. As assinaturas usam ECDSA P-256, SHA-256, formato bruto de 64 bytes em Base64, sobre UTF-8 de `JSON.stringify` do vetor ordenado. Não colocar chave privada, token ou recibo no navegador, código, pacote ou log.
 
-A autoridade assina dois vetores. O primeiro fornece `ARCHIVE_TRUST.signature`. O segundo fornece `certificate` exclusivamente para a interface local certificada no provedor.
+A autoridade assina três vetores. O primeiro fornece `ARCHIVE_TRUST.signature`. O segundo fornece `certificate` exclusivamente para a interface local certificada no provedor. O terceiro fornece `review.signature`, que vincula o certificado e a cota às evidências de saída e aos contratos independentes.
 
 ```js
 ['PROMMX2312A_HISTORY_V1', liveQuota, archiveQuota, provider,
@@ -48,13 +48,20 @@ A autoridade assina dois vetores. O primeiro fornece `ARCHIVE_TRUST.signature`. 
 
 ['PROMMX2312A_BIND_V1', liveQuota, archiveQuota, provider, localAddress,
  from, until, accountMainnet, accountTestnet]
+
+['PROMMX2312A_EGRESS_V1', reviewerSha256, trust.signature, certificate,
+ review.sharedContract, review.archiveContract, review.sharedEgress, review.archiveEgress, review.observed]
 ```
+
+Obter `reviewerSha256`, o SHA-256 dos bytes DER da chave pública da autoridade, de uma referência aprovada fora do pacote. Os campos `review.sharedContract` e `review.archiveContract` contêm os resumos dos dois contratos de cota. Os três resumos usam hexadecimal minúsculo de 64 caracteres. Os campos `review.sharedEgress` e `review.archiveEgress` são os IPs de saída distintos observados e `review.observed` é o instante UTC da comprovação em milissegundos dentro da validade da cota. A revisão externa deve cobrir traduções de endereço, compartilhamento físico e todos os consumidores. O verificador depende dessa revisão para confirmar o estado da infraestrutura.
 
 O processo independente provisiona uma `CryptoKey` P-256 privada, não exportável e restrita à operação de assinar. O host injeta a chave por referência, junto ao certificado, sem transmitir a chave ao gateway. As contas são as do plano público fixado em cada rede. A autoridade deve validar os dois operadores e os dois contratos de cota antes de assinar.
 
 ```js
-import {createProvider} from './history-provider.mjs'
-const adapter = await createProvider({trust, signingKey, localAddress, certificate})
+import {enrollArchive, createProvider} from './history-provider.mjs'
+const packet = {trust, localAddress, certificate, review}
+const ARCHIVE_TRUST = await enrollArchive(packet, reviewerSha256)
+const adapter = await createProvider({...packet, signingKey}, reviewerSha256)
 ```
 
 Integrar `adapter.fetch` apenas ao transporte privado autenticado designado como `ARCHIVE_UPSTREAM`. Manter intactos URL oficial, método POST, JSON canônico, `X-Archive-Challenge`, `X-Archive-Deadline` e prazo da requisição. O adaptador envia ao Info somente conteúdo JSON e cabeçalhos de transporte, confere a interface local e a sessão TLS, verifica a forma dos registros e devolve os bytes da resposta com `X-Archive-Receipt`. O leitor verifica a assinatura do provedor sobre o vetor abaixo. Os dois resumos usam SHA-256 sobre os bytes exatos, em Base64 padrão.

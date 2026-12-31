@@ -100,14 +100,14 @@ function verdict(row,data){
 }
 // Single-run public reserve verification. Use only the selected deployment,
 // the original release checkpoint and the two designated R2 providers.
-function poolSpec(network,pack){
+function poolSpec(network,pack,prior=false){
  const p=pack.plans[network],{art}=pack
  const {Interface,id}=require('../../../vault/node_modules/ethers')
  const r=require('../../v5/releases234.cjs').pinned(p.chain,p)
  const T=require('../../v5/tokens23.cjs').resolve(p.chain)
  const source=network==='mainnet'?'PUBLICNODE':'KINETIQ_TEST'
  const allowed=require('../audit/meter.cjs').providers
- const origins=network==='mainnet'?['PUBLICNODE','DRPC','KINETIQ']:['KINETIQ_TEST']
+ const origins=network==='mainnet'&&!prior?['PUBLICNODE','DRPC','KINETIQ']:[source]
  const origin=allowed[source]
  const arb=require('../../v5/anchor233.cjs').address
  const key=(a,v)=>a.toLowerCase()+'/'+v
@@ -258,14 +258,20 @@ function poolVerdict(row,data){
   row.slots.size===2&&row.ids.size===row.weight,'POOL_INCOMPLETE')
  return {verified:true,paused:parsed.paused,ageMs:now-parsed.stamp}
 }
-async function run(lab,out,seriesFile,integrated){
+async function run(lab,out,seriesFile,integrated,baseline){
+ const compare=!!baseline
+ check(!compare||integrated==='integrated'&&seriesFile,'SCOPE')
  const prolonged=integrated==='integrated'
  check(!integrated||prolonged&&seriesFile,'SCOPE')
  const planned=seriesFile?20:1,observations=[],until={mainnet:0,testnet:0}
- const pools=[]
+ const pools=[],controls=[],published=[]
  const record=x=>{
   if(seriesFile)fs.appendFileSync(seriesFile,JSON.stringify(x)+'\n',{mode:0o600})
   if(x.type==='point')observations.push(x)
+  else if(x.type==='control'||x.type==='preview'){
+   ;(x.type==='control'?controls:published).push(x)
+   console.log('COMPARISON_2312A '+JSON.stringify({...x,rpc:undefined,counts:undefined}))
+  }
   else if(x.type==='pool'){pools.push(x);console.log('POOL_2312A '+JSON.stringify({...x,rpc:undefined,counts:undefined}))}
   else if(seriesFile)console.log('WINDOW_2312A '+JSON.stringify(x))
  }
@@ -287,7 +293,7 @@ async function run(lab,out,seriesFile,integrated){
  const opts={host:'127.0.0.1',port:0,logRequests:false,unsafeLocalExplorer:false,log:new Log(LogLevel.NONE)}
  const js=(path,contents)=>({type:'ESModule',path,contents})
  const date='2026-12-26'
- let closing=false,violations=0,ledger,web,visualSuppressed=0,granted=0,acked=0,sent=0
+ let closing=false,violations=0,ledger,web,priorWeb,visualSuppressed=0,granted=0,acked=0,sent=0
  let pool=null,poolSent=0,poolPassed=0
  const stop=new AbortController(),active=new Map(),seen=new Set(),fail=[]
  const deny=(why='OUTBOUND')=>{
@@ -400,7 +406,23 @@ async function run(lab,out,seriesFile,integrated){
     durableObjects:{PUBLIC_WINDOWS:{className:'PublicWindows',useSQLite:true}},
     serviceBindings:{RPC_CAPACITY:gate},outboundService:wire}]})
   const client=await web.getWorker('site')
-  let nextStart=0
+  let priorClient,nextStart=0,previewUntil=0
+  if(compare){
+   // Unmodified 3e588a3 from the independently pinned archive. Both
+   // isolates get the same request, runner, meter, ACL and budget. No
+   // cross-build cache and no concurrent access to the same RPC quota.
+   const prev=fs.realpathSync(baseline)
+   const priorSite=path.join(prev,'site'),priorInfra=path.join(prev,'infrastructure')
+   check(require(path.join(prev,'release.json')).commit==='3e588a3ce1fd86ec48222b1b3e80d2b189356775'&&
+    get(priorSite,'index.mjs')===index&&get(priorInfra,'capacity.mjs')===built['capacity.mjs'],'BASELINE_PIN')
+   priorWeb=new Miniflare({...opts,durableObjectsPersist:path.join(dir,'previous'),workers:[
+    {name:'site',compatibilityDate:date,modules:[js('index.mjs',index),js('candidate.mjs',get(priorSite,'candidate.mjs'))],
+     serviceBindings:{PUBLIC_READ:'publicread'},outboundService:()=>deny('SITE_EGRESS')},
+    {name:'publicread',compatibilityDate:date,modules:[js('reader.mjs',get(priorInfra,'history-reader.mjs'))],
+     durableObjects:{PUBLIC_WINDOWS:{className:'PublicWindows',useSQLite:true}},
+     serviceBindings:{RPC_CAPACITY:gate},outboundService:wire}]})
+   priorClient=await priorWeb.getWorker('site')
+  }
   for(let pass=0;pass<planned;pass++){
    if(pass){
     if(violations||active.size||stop.signal.aborted)break
@@ -458,14 +480,22 @@ async function run(lab,out,seriesFile,integrated){
    const inputs=require('../../v5/runtime234.cjs').reader()
    // Keep both networks separate from the rolling market observation
    // series. Each provider keeps its own public-class credits.
-   for(const network of ['testnet','mainnet']){
-    const r=poolSpec(network,inputs),at=performance.now()
+   const order=compare?(pass%2?['control','mainnet']:['mainnet','control']):['mainnet']
+   let online
+   for(const target of ['testnet',...order]){
+    const control=target==='control',network=control?'mainnet':target
+    if(compare&&network==='mainnet'&&target===order[1])await wait(1150)
+    if(compare&&target==='mainnet'){
+     online=Date.now()<previewUntil?Promise.resolve({from:Date.now(),status:0,error:'BACKOFF',ms:null}):
+      require('../published-depth.cjs').poolMainnet()
+    }
+    const r=poolSpec(network,inputs,control),at=performance.now(),started=Date.now()
     pool=r
     try{
      check(!violations&&!active.size&&!stop.signal.aborted,'POOL_CLOSED')
      const remaining=from+73000-Date.now()
      check(remaining>500,'POOL_DEADLINE')
-     const res=await client.fetch(app+'/api/v5/pool?network='+network,{
+     const res=await (control?priorClient:client).fetch(app+'/api/v5/pool?network='+network,{
       method:'GET',redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(Math.min(15800,remaining))})
      r.status=res.status
      const data=await res.json()
@@ -480,11 +510,16 @@ async function run(lab,out,seriesFile,integrated){
      if(active.size||!starts||starts!==acks||acks!==rpc.length||weight!==r.ids.size||
         rpc.some(x=>x.failed||x.status!==200))fail.push('POOL_TRACE')
      else if(result)poolPassed++
-     const point={type:'pool',pass,from,network,path:'pool',source,status,ms,error,result,starts,weight,acks,counts,rpc,unclosed:active.size}
+     const point={type:control?'control':'pool',pass,from:started,network,path:'pool',source,status,ms,error,result,starts,weight,acks,counts,rpc,unclosed:active.size}
      if(prolonged)record(point)
      else log(point)
      pool=null
     }
+   }
+   if(online){
+    const v=await online
+    previewUntil=v.blocked?Number.MAX_SAFE_INTEGER:Math.min(Number.MAX_SAFE_INTEGER,Date.now()+(v.wait||0))
+    record({type:'preview',pass,network:'mainnet',...v})
    }
   }
   }
@@ -497,6 +532,21 @@ async function run(lab,out,seriesFile,integrated){
    }
    const both=rr.filter(x=>x.result?.vwapBuy==='OK'&&x.result?.vwapSell==='OK'&&!x.error).length
    if(prolonged){
+    if(compare&&network==='mainnet'){
+     const metrics=list=>{
+      const good=list.filter(x=>!x.error&&x.status===200&&x.result?.verified)
+      return {n:list.length,ok:good.length,p95All:p95(list.map(x=>x.ms)),p95OK:p95(good.map(x=>x.ms)),
+       above10s:list.filter(x=>x.ms>10000).length}
+     }
+     const candidate=pools.filter(x=>x.network==='mainnet')
+     const paired=candidate.filter(x=>!x.error&&x.result?.verified&&controls.some(c=>c.pass===x.pass&&!c.error&&c.result?.verified))
+     const before=controls.filter(x=>paired.some(y=>y.pass===x.pass))
+     record({type:'comparison',network,planned,original:metrics(controls),candidate:metrics(candidate),
+      paired:{n:paired.length,original:p95(before.map(x=>x.ms)),candidate:p95(paired.map(x=>x.ms))},
+      preview:metrics(published),previewUpstream:metrics(published.filter(x=>x.source==='upstream'))})
+     if(paired.length!==planned||p95(paired.map(x=>x.ms)).ms>p95(before.map(x=>x.ms)).ms||
+      published.some(x=>x.error||!x.result?.verified))process.exitCode=1
+    }
     const pp=pools.filter(x=>x.network===network)
     const passed=pp.filter(x=>x.result?.verified&&x.status===200&&!x.error&&!x.unclosed&&x.starts===x.acks&&x.acks>0)
     record({type:'assembly',network,planned,bookReads:rr.length,bilateral:both,
@@ -518,11 +568,11 @@ async function run(lab,out,seriesFile,integrated){
   const totals={sent,granted,acked,poolPassed,unclosed:active.size,violations,visualSuppressed,failures:[...new Set(fail)],financialWrites:0}
   log(totals)
   record({type:'finish',...totals})
-  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16*planned+poolSent&&(seriesFile&&!prolonged||poolPassed===planned*2)&&
+  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16*planned+poolSent&&(seriesFile&&!prolonged||poolPassed===planned*(compare?3:2))&&
    Object.values(rows).every(x=>x.result),'PUBLIC_READ_INCOMPLETE')
  }finally{
   closing=true;stop.abort()
-  try{if(web)await web.dispose()}finally{if(ledger)await ledger.dispose()}
+  try{await Promise.all([web?.dispose(),priorWeb?.dispose()])}finally{if(ledger)await ledger.dispose()}
  }
 }
 module.exports={run,verdict,authorize,poolSpec,poolReply,poolVerdict}
