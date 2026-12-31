@@ -1,0 +1,38 @@
+name: PROMMX 2312A live unsigned admission and native recovery
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/lab-integrate-wire2312a.yml']
+permissions:
+  contents: read
+jobs:
+  integration:
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: [native, continuation, mainnet, testnet]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Read-only integration with SQLite and pinned workerd
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          case "${{ matrix.mode }}" in
+            native) node automation/lab/integrated-native.cjs "$lab" ;;
+            *) node automation/lab/integrated-reads.cjs "${{ matrix.mode }}" "$lab" ;;
+          esac
