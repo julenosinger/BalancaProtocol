@@ -6,7 +6,7 @@ const {balanceBuild,inputs}=require('./preview-balance.cjs')
 const root='https://prommx-2312a-preview.julenosinger.workers.dev'
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const files=["multi/reads.js","multi/registry.js","vault/forge-reader.js"]
-const after=["c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","be4ffc4163d0878234959fdf7d020df9268ea4c9e480b831707d771b1395a8d6"],before=["7892732af53dcc2c5a9eaaf5a52b60d8ec7a3d0495269554d5af10318afdf574","9a5e7abe8c8e35eed53d9c5f5e57e9192f5b28636e7d0d4b78468d7683b3d978","61c59e686da2552177db54d326c8f5bd72f029e9169fdb0e55a09081ab0cb3d1"]
+const after=["c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","a429b952744203e16ab105eb22a2ea5fe37d93c2343416cf99aba85c0c51361c"],before=["7892732af53dcc2c5a9eaaf5a52b60d8ec7a3d0495269554d5af10318afdf574","9a5e7abe8c8e35eed53d9c5f5e57e9192f5b28636e7d0d4b78468d7683b3d978","61c59e686da2552177db54d326c8f5bd72f029e9169fdb0e55a09081ab0cb3d1"]
 const online=process.env.GITHUB_ACTIONS==='true'&&process.env.LAB&&
  require('node:child_process').execFileSync('git',['log','-1','--format=%B'],{encoding:'utf8'}).includes('[display-2312a]')
 test('restrict the display build to three public browser files',()=>{
@@ -28,6 +28,7 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
   a.equal(id,mode==='live'?after[i]:before[i])
   const out=mode==='live'?body:balanceBuild(name,body,source)
   a.equal(digest(out),after[i])
+  if(name==='vault/forge-reader.js')a.match(out,/await displayHeader2312\.packet\(u,f,x\)/)
   new (require('node:vm').Script)(out,{filename:name})
   patches.set('/'+name,out)
  }
@@ -96,11 +97,25 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
      console.log('DISPLAY_RENEW',JSON.stringify(await inspect()))
     }
     await page.click('#deskDownArrow',{timeout:3000})
-    await page.fill('#deskAmount','0.15')
+    const repaint=await page.evaluate(async()=>{
+     const el=id=>document.getElementById(id),input=el('deskAmount')
+     const t=performance.now()
+     input.value='0.15'
+     input.dispatchEvent(new Event('input',{bubbles:true}))
+     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+     return {paint:Math.ceil(performance.now()-t),visible:/\d/.test(el('deskReceive').textContent)}
+    })
+    console.log('DISPLAY_PAINT',key,JSON.stringify(repaint))
     await page.waitForTimeout(4200)
     const second=await inspect()
     console.log('PREVIEW_DISPLAY_2312A',JSON.stringify({state,key,first,second,status,errors,blocked}))
-    if(key==='mainnet')await review()
+    if(key==='mainnet'){
+     if(second.phase!=='Ready'){
+      await page.waitForSelector('#liveQuoteStatus[data-quote="Ready"]',{timeout:11800}).catch(()=>{})
+      console.log('DISPLAY_BUY_RECHECK',JSON.stringify(await inspect()))
+     }
+     await review()
+    }
     a.equal(new Set(seen).size,files.length)
     a.ok(calls.includes('/api/v5/pool')&&calls.includes('/api/v5/live'))
     a.equal(calls.includes('/intent/fees'),key==='mainnet')

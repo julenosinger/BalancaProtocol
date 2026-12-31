@@ -51,7 +51,7 @@ function balanceBuild(name,source,inputs){
  ].join('\n')
  // Retain the closing header and every owner, token and runtime check.
  let w=once(wallet,'f=await t.block(e,u)','f=await displayHeader2312.take(t,e,u,i,a)')
- w=once(w,'(Eg(),Pt(Ag)).aggregate(u,f,x)','displayHeader2312.packet(u,f,x)')
+ w=once(w,'await(Eg(),Pt(Ag)).aggregate(u,f,x)','await displayHeader2312.packet(u,f,x)')
  w=once(w,'let i=e.chain===99901?', 'let i=r===KD&&t.groupWallet?displayHeader2312.sources(e):e.chain===99901?')
  w=once(w,'Wrong |Invalid token|Invalid native|Unknown network','Wrong |Invalid token|Invalid native|Unknown network|checkpoint changed|Invalid grouped|Invalid RPC|stale block')
  let out=once(source,wallet,display+'\n'+w)
