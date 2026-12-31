@@ -1,0 +1,26 @@
+name: PROMMX 2312A isolated financial reads
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['automation/lab/read02.cjs','automation/lab/paired02.cjs','automation/lab/check02.cjs','.github/workflows/lab-financial2312a.yml']
+permissions:
+  contents: read
+jobs:
+  read02:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Public input inventory only
+        run: |
+          git ls-files 'automation/infra2312a/*' 'automation/v5/*' | grep -E '(capacity|reserv|quota|quorum|plans|readout|runtime|proof|235|releases|observ)' | head -80
+      - run: node --test --test-reporter=tap automation/lab/check02.cjs
+      - name: Two public RPC endpoints, receipts and anchored state, no offer
+        if: success() && contains(github.event.head_commit.message, '[public-data-02]')
+        run: node automation/lab/paired02.cjs
