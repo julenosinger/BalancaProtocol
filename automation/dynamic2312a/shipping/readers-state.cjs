@@ -3,6 +3,39 @@
 // the original state decoder, bytecode/limit checks, freshness checks, ArbSys
 // proof, publisher-independent checkpoint and each post-state revalidation.
 // Never cache a reply between invocations or issue an unmetered read.
+// Only the unsigned 06 module can use this schedule. With one envelope in
+// flight and <=3 members every 505 ms this consumes <=6 of the 8 Testnet
+// starts in any rolling second. A separate durable grant is still mandatory
+// for every request. The verified state and finality barriers do not change.
+function testnetCadence(send,outer,net,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))){
+ if(net.chain!==99801||net.rpcURL!=='https://testnet-rpc.elysium.kinetiq.xyz')throw Error('RPC_DENIED')
+ let last=null,slow=false,tail=Promise.resolve()
+ return (url,body,signal,timeout)=>{
+  const run=tail.then(async()=>{
+   const count=Array.isArray(body)?body.length:1
+   if(url!==net.rpcURL||count<1||count>3)throw Error('RPC_DENIED')
+   let start
+   for(;;){
+    if(outer.aborted||signal.aborted)throw Error('TIMEOUT')
+    start=now()
+    if(!Number.isSafeInteger(start)||last!==null&&start<last)throw Error('CLOCK')
+    const delay=last===null?0:last+(slow?1050:505)-start
+    if(delay<=0)break
+    await wait(delay)
+   }
+   last=start
+   try{
+    const reply=await send(url,body,signal,timeout)
+    // Keep the legacy gap after any provider fault for all remaining
+    // attempts. The shared breaker and retry policy may wait longer.
+    if([].concat(reply).some(row=>!row||Object.hasOwn(row,'error')))slow=true
+    return reply
+   }catch(e){slow=true;throw e}
+  })
+  tail=run.then(()=>{},()=>{})
+  return run
+ }
+}
 function schedule({direct,S,C,anchor,check,hash,fresh}){
  return async function snapshot(p,cp,trader,signal,publicSwap){
   const a=direct(p,true,signal)
@@ -27,8 +60,8 @@ function schedule({direct,S,C,anchor,check,hash,fresh}){
    return x
   }
   async function testnet(){
-   // Exactly the same 21 logical reads. No extra provider and no change
-   // to the three-call cap, transport pacing, retry rules or final deadline.
+   // All 21 logical reads on one origin. The three-call cap, the
+   // original verification order and the final deadline still apply.
    const [b,chain,checkpoint]=await Promise.all([a('eth_getBlockByNumber',['latest',false]),
     a('eth_chainId'),a('eth_getBlockByNumber',[tag,false])])
    check(+chain===p.chain&&hash(b?.hash)&&hash(b.parentHash)&&+b.number>=cp.height,'WRONG_CHAIN')
@@ -144,8 +177,16 @@ function compiler(){
  get('../../../multi/reads.js','f31481549f133ff7379c5e8975db5d20c7afd942')
  const hook='contents:selection(file)'
  if(src.split(hook).length!==2)throw Error('STATE_BUILD')
- const transform=(name,text)=>{
+ const transform=(name,text,network)=>{
   if(name!==require.resolve('../../v5/manual234a.cjs'))return text
+  if(network==='testnet'){
+   const original='const transport=url!==net.rpcURL?send:C.paced(send,signal,Date.now,undefined,null,net.rpcURL)'
+   const status="if(!r.ok)throw Object.assign(Error('RPC_UNAVAILABLE'),{status:r.status})"
+   if([original,status].some(t=>text.split(t).length!==2))throw Error('STATE_BUILD')
+   text=testnetCadence.toString()+'\n'+text.replace(original,
+    "check(p.network==='testnet'&&p.chain===99801&&!drpc&&alternate,'RPC_DENIED');const transport=testnetCadence(send,signal,net)")
+    .replace(status,"if(!r.ok||r.headers.has('Retry-After')){await r.body?.cancel();throw Object.assign(Error('RPC_UNAVAILABLE'),{status:r.ok?503:r.status,retryAfter:r.headers.get('Retry-After')})}")
+  }
   const left='async function snapshot(',right='module.exports={state}'
   const first=text.indexOf(left),last=text.indexOf(right)
   if(first<0||last<=first||[left,right].some(k=>text.split(k).length!==2))throw Error('STATE_BUILD')
@@ -154,8 +195,8 @@ function compiler(){
  const m={exports:{}}
  // Trusted build input only. The original compiler still validates
  // manual234a and performs all capability and subset checks.
- new Function('module','require','__dirname','transform',src.replace(hook,'contents:transform(file,selection(file))'))(
+ new Function('module','require','__dirname','transform',src.replace(hook,'contents:transform(file,selection(file),network)'))(
   m,require('node:module').createRequire(file),path.dirname(file),transform)
  return m.exports.compile
 }
-module.exports={schedule,compiler}
+module.exports={schedule,compiler,testnetCadence}

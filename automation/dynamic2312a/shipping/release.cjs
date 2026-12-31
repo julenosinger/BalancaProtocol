@@ -42,6 +42,8 @@ function assemble(root){
   RPC_CAPACITY:scope.name+'#'+scope.entrypoint(id),descriptor:'readers/manifest.json'}]))
  a.equal(Object.keys(profiles).length,14)
  const ref=[
+ 'automation/group.cjs','automation/dynamic2312a/shipping/frame-views.cjs',
+ 'automation/dynamic2312a/shipping/readers-state.cjs','automation/dynamic2312a/shipping/readers-price.cjs',
  'automation/dynamic2312a/published-depth.cjs',
  'automation/dynamic2312a/shipping/economy-stress.cjs',
  'automation/dynamic2312a/shipping/economy-margin.cjs',

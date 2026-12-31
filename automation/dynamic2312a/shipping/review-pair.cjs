@@ -140,7 +140,7 @@ function atHeight(rows,fees,source,signal,read,starts=[]){
      await sleep(delay,undefined,{signal})
     }
     const queries=jobs.map(({method,params})=>{
-     ok(++count<=7,'READ_LIMIT')
+     ok(++count<=3,'READ_LIMIT')
      return {id:count,method,params,jsonrpc:'2.0'}
     })
     starts.push(...jobs.map(()=>Date.now()))
@@ -166,6 +166,7 @@ function atHeight(rows,fees,source,signal,read,starts=[]){
    if(!scheduled){scheduled=true;queueMicrotask(flush)}
   })
  }
+ const views=require('./frame-views.cjs').frameViews(rpc,h)
  const runner={
   getBlockNumber:async()=>Number(BigInt(one('eth_blockNumber'))),
   send:async(m,p)=>{ok(m==='eth_chainId'&&!p.length,'METHOD');return one(m)},
@@ -181,12 +182,12 @@ function atHeight(rows,fees,source,signal,read,starts=[]){
   },
   call:async({to,data,blockTag})=>{
    ok(to.toLowerCase()===cfg.amm.toLowerCase()&&E.toQuantity(blockTag)===tag,'CALL_SCOPE')
-   const out=await rpc('eth_call',[{to,data},tag])
+   const out=await views.get(data)
    ok(E.isHexString(out,32),'BAD_RESULT')
    return out
   }
  }
- return {runner,settle:()=>tail,complete:()=>headers===2&&count===7}
+ return {runner,settle:()=>tail,complete:()=>headers===2&&count===3&&views.complete()}
 }
 
 async function review(data,fees,capacity,start,debits,early){
@@ -199,7 +200,9 @@ async function review(data,fees,capacity,start,debits,early){
   const q=JSON.parse(opt.body)
   ok(opt.method==='POST'&&(url===providers.HYPER_INFO?q.type==='candleSnapshot':
    [providers.PUBLICNODE,providers.DRPC].includes(url)&&[].concat(q).length>0&&[].concat(q).length<=3&&
-   [].concat(q).every(x=>['eth_getBlockByNumber','eth_call'].includes(x.method))),'PUBLIC_SCOPE')
+   [].concat(q).every(x=>x.method==='eth_getBlockByNumber'?
+    x.params[0]===E.toQuantity(fees.blockNumber)&&x.params[1]===false&&x.params.length===2:
+    require('./frame-views.cjs').allowed(x)&&x.params[1]===E.toQuantity(fees.blockNumber))),'PUBLIC_SCOPE')
   const guard=AbortSignal.any([signal,opt.signal,AbortSignal.timeout(4800)])
   guard.throwIfAborted()
   sent++;logical+=[].concat(q).length
@@ -236,7 +239,7 @@ async function review(data,fees,capacity,start,debits,early){
   const observation=await frameReader(read)(pair.map(p=>p.runner),early||source(signal,times,context))
   observation.live=context.live
   times.frameMs=Date.now()-begin
-  ok(pair.every(p=>p.complete())&&!grants.size&&sent===ack&&logical>=15,'LEASE_UNCONFIRMED')
+  ok(pair.every(p=>p.complete())&&!grants.size&&sent===ack&&logical===7,'LEASE_UNCONFIRMED')
   stage='PRICE'
   const t=performance.now()
   result=amounts(observation,fees,2000000000000000n,Date.now())
@@ -265,6 +268,7 @@ async function review(data,fees,capacity,start,debits,early){
   }
  }
  times.totalMs=Date.now()-start
- return {stage,result,times,sent,logical,ack,open:grants.size,problems}
+ return {stage,result,times,sent,logical,ack,open:grants.size,problems,
+  verifiedAmmFields:pair.every(p=>p.complete())?12:0}
 }
 module.exports={prepare,review,amounts,atHeight,source,frameReader}

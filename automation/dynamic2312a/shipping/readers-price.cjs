@@ -112,10 +112,14 @@ function scheduled02(input){
  replace(`const finalized=await r.getBlock('finalized'),anchor=await r.getBlock(last.block)`,`const [finalized,anchor]=await Promise.all([r.getBlock('finalized'),r.getBlock(last.block)])`)
  replace(`  const balance={native:String(BigInt(await send('eth_getBalance',[addr,h]))),whype:await token(c.tokens[0]),
    usdc:await token(c.tokens[1]),nonce:await nonce(h)}
-`,`  const [native,whype,usdc,pinnedNonce]=await Promise.all([
-   send('eth_getBalance',[addr,h]),token(c.tokens[0]),token(c.tokens[1]),nonce(h)])
+`,`  const [native,pinnedNonce]=await Promise.all([send('eth_getBalance',[addr,h]),nonce(h)])
+  const [whype,usdc,observedPending]=await Promise.all([token(c.tokens[0]),token(c.tokens[1]),nonce('pending')])
   const balance={native:String(BigInt(native)),whype,usdc,nonce:pinnedNonce}
 `)
+ // Tagged token balances are immutable, the pending nonce shares their
+ // envelope only after the tagged nonce. Latest, gas and re-anchor still
+ // require complete replies from the preceding stage.
+ replace("  const pending=await nonce('pending')","  const pending=observedPending")
  return input
 }
 async function compile02(records){
