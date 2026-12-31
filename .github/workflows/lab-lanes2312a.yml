@@ -1,0 +1,38 @@
+name: PROMMX 2312A unsigned verifier and fee read gates
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/lab-lanes2312a.yml']
+permissions:
+  contents: read
+concurrency:
+  group: prommx-2312a-public-observations
+  cancel-in-progress: false
+jobs:
+  public-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: install
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Public read-only tests
+        run: node --test automation/lab/http02.test.cjs
+      - name: Public projection only, reconcile both origins
+        run: node automation/lab/http02.cjs continuation
+      - name: Historical documents only
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node automation/lab/roots8.cjs
+      - name: Testnet unsigned lanes
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node automation/lab/challenge.cjs testnet
+      - name: Mainnet unsigned lanes
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          sleep 62
+          node automation/lab/challenge.cjs mainnet
