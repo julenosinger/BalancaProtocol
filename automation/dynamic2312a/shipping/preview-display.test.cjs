@@ -3,30 +3,33 @@
 // Load actual read-only UI resources. No wallet. Only GET and restricted public chain reads.
 const a=require('node:assert/strict'),test=require('node:test'),{createHash}=require('node:crypto')
 const {balanceBuild,inputs}=require('./preview-balance.cjs')
+const {testnetBuild}=require('./preview-testnet.cjs')
 const root='https://prommx-2312a-preview.julenosinger.workers.dev'
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const files=["multi/reads.js","multi/registry.js","vault/forge-reader.js"]
-const after=["c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","a429b952744203e16ab105eb22a2ea5fe37d93c2343416cf99aba85c0c51361c"],before=["7892732af53dcc2c5a9eaaf5a52b60d8ec7a3d0495269554d5af10318afdf574","9a5e7abe8c8e35eed53d9c5f5e57e9192f5b28636e7d0d4b78468d7683b3d978","61c59e686da2552177db54d326c8f5bd72f029e9169fdb0e55a09081ab0cb3d1"]
+const after=["c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","39a838e31c5dfcf24b37fb3456a1f84194c60b950a413dda24d504b7b7d9d05d"],before=["c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","a429b952744203e16ab105eb22a2ea5fe37d93c2343416cf99aba85c0c51361c"]
 const online=process.env.GITHUB_ACTIONS==='true'&&process.env.LAB&&
  require('node:child_process').execFileSync('git',['log','-1','--format=%B'],{encoding:'utf8'}).includes('[display-2312a]')
 test('restrict the display build to three public browser files',()=>{
  for(const name of ['index.js','index.html','v5/deploy.js','review.js','api/intent/status','mainnet/setup'])
   a.throws(()=>balanceBuild(name,'',{}),/ASSET_SCOPE/)
+ a.throws(()=>testnetBuild('index.js',''),/ASSET_SCOPE/)
+ a.throws(()=>testnetBuild(files[2],''),/DISPLAY_SECTION/)
  a.throws(()=>balanceBuild(files[2],'',inputs()),/DISPLAY_SECTION/)
 })
-if(online)test('verify the exact preview graph on both networks and isolated public getter packets',{timeout:155000},async()=>{
+if(online)test('verify the exact preview graph on both networks and isolated public getter packets',{timeout:185000},async()=>{
  const {chromium}=require('playwright')
- const patches=new Map(),source=inputs()
+ const patches=new Map()
  let state
  for(const [i,name] of files.entries()){
   const r=await fetch(root+'/'+name,{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(16000)})
   a.equal(r.status,200)
   const body=await r.text(),id=digest(body),mode=id===after[i]?'live':'staged'
   console.log('DISPLAY_INPUT',name,id,mode)
-  if(state)a.equal(mode,state)
-  state=mode
+  if(name===files[2])state=mode
+  else a.equal(mode,'live')
   a.equal(id,mode==='live'?after[i]:before[i])
-  const out=mode==='live'?body:balanceBuild(name,body,source)
+  const out=mode==='live'?body:testnetBuild(name,body)
   a.equal(digest(out),after[i])
   if(name==='vault/forge-reader.js')a.match(out,/await displayHeader2312\.packet\(u,f,x\)/)
   new (require('node:vm').Script)(out,{filename:name})
@@ -63,6 +66,18 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
     a.equal(r.status(),200)
     await page.waitForSelector('#deskAmount:visible',{timeout:8500})
     a.equal(await page.inputValue('#netSelect'),key)
+    if(key==='testnet'){
+     await page.waitForSelector('#liveQuoteStatus a',{timeout:9000})
+     a.equal(await page.getAttribute('#liveQuoteStatus a','href'),'/?v5=99801#testnet/overview')
+     a.equal(await page.isDisabled('#deskReview'),true)
+     await page.click('#liveQuoteStatus a',{timeout:8000})
+     await page.waitForURL(root+'/?v5=99801#testnet/overview',{timeout:18000})
+     await page.waitForSelector('#deskAmount:visible',{timeout:8500})
+     a.equal(await page.inputValue('#netSelect'),'testnet')
+     a.equal(await page.locator('#liveQuoteStatus a').count(),0)
+     console.log('TESTNET_NAVIGATION',state,'EXPLICIT_V5')
+
+    }
     await page.fill('#deskAmount','0.002')
     await page.waitForTimeout(8300)
     const inspect=()=>page.evaluate(()=>{
