@@ -1,0 +1,24 @@
+name: PROMMX 2312A historical exposure and closed candles
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/lab-sources2312a.yml']
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [exposure, closed-intervals]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - run: node automation/lab/${{ matrix.check }}.cjs
