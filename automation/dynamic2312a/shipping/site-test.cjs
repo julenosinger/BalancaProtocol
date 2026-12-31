@@ -112,6 +112,16 @@ async function suite(){
   a.equal((await M.tape(net,signal)).planHash,planHash)
   a.equal(scoped.size,0)
   a.equal(ng,1)
+  const pool='/api/v5/pool?network=testnet'
+  const throttled=Response.json({chain:99801,network:'testnet',writes:0,maySign:false,planHash},
+   {status:200,headers:{'Retry-After':'7'}})
+  Object.defineProperty(throttled,'url',{value:url+pool})
+  const boot=new Map([[pool,{task:Promise.resolve(throttled),at:ms-12000,ctrl:new AbortController()}]])
+  Object.defineProperty(global,'prommxMarket2311a',{configurable:true,value:boot})
+  await a.rejects(M.read(net,'pool',signal),/delayed/)
+  a.ok(M.cooldown('testnet','pool')>=7000)
+  await a.rejects(M.read(net,'pool',signal),/delayed/)
+  a.equal(ng,1)
  }finally{
   global.fetch=before
   for(const [k,v] of [['location',descriptor],['prommxMarket2311a',saved],['performance',perf]])

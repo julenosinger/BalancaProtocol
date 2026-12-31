@@ -75,12 +75,13 @@ async function read(c,path,signal){
   if(!early.size)delete globalThis.prommxMarket2311a
   // An older preload can still carry a binding rate signal. Inspect its
   // status before discarding stale data. Never overlap its bounded GET.
+  const expired=performance.now()-entry.at>=10000
   const cancel=()=>entry.ctrl.abort()
   signal.addEventListener('abort',cancel,{once:true})
   try{r=await entry.task}finally{signal.removeEventListener('abort',cancel)}
   signal.throwIfAborted()
   check(r&&r.url===location.origin+uri,'V5 read delayed.')
-  if(r.ok&&!r.headers.has('retry-after')&&performance.now()-entry.at>=10000){
+  if(expired&&r.ok&&!r.headers.has('retry-after')){
    try{await r.body?.cancel()}catch{}
    signal.throwIfAborted()
    r=null

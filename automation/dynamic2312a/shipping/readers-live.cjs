@@ -18,6 +18,49 @@ const {pinned}=require('../../v5/releases234.cjs')
 const evm=new Set(['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call'])
 const units={l2Book:2,clearinghouseState:2,openOrders:20,metaAndAssetCtxs:20,userFillsByTime:120,candleSnapshot:21}
 const label=x=>typeof x==='string'&&/^[A-Z][A-Z_0-9]{0,36}$/.test(x)?x:'CHECK'
+// The capacity controller still owns every real lease, including its
+// durable Retry-After and half-open probe. This outer lab circuit only
+// suppresses traffic. It never creates a grant, retries the failed case,
+// or erases the first failed attempt when a different reader recovers.
+function quarantine(clock=Date.now){
+ const holds=new Map(),terminal=new Map()
+ const key=k=>k.replace(/^(HYPER_(?:INFO|EVM))_TEST$/,'$1')
+ const remaining=source=>Math.max(0,(holds.get(key(source))||0)-clock())
+ function issue(job,source,cause){
+  if(!job.issue){job.issue=cause;job.origin=source}
+ }
+ function fail(job,source,cause,retryable,hint=null){
+  issue(job,source,cause)
+  const now=clock()
+  let after=0
+  if(hint!==null){
+   if(/^\d+$/.test(hint))after=Number(hint)*1000
+   else after=Date.parse(hint)-now
+   if(!Number.isFinite(after)||after>Number.MAX_SAFE_INTEGER-now)retryable=false
+  }
+  if(!retryable)terminal.set(source,cause)
+  else{
+   // Do not immediately repeat even if the first 503 did not open the
+   // shared breaker. A longer upstream interval always wins.
+   const k=key(source)
+   holds.set(k,Math.max(holds.get(k)||0,now+Math.max(2000,after)))
+   job.wait=Math.max(job.wait,remaining(source))
+  }
+ }
+ function before(job,source){
+  const wait=remaining(source)
+  if(!terminal.has(source)&&!wait)return null
+  issue(job,source,terminal.get(source)||'COOLDOWN')
+  job.wait=Math.max(job.wait,wait)
+  return {why:terminal.has(source)?'SCOPE':'OPEN',wait}
+ }
+ function delay(p){
+  const keys=[3,6].includes(p.id)?p.network==='mainnet'?['PUBLICNODE','DRPC','KINETIQ']:['KINETIQ_TEST']:
+    ['HYPER_INFO','HYPER_EVM'].map(k=>k+(p.network==='testnet'?'_TEST':''))
+  return Math.max(0,...keys.filter(k=>!terminal.has(k)).map(remaining))
+ }
+ return {before,fail,delay}
+}
 function describe(p,source,body){
  const info=source.startsWith('HYPER_INFO')
  const hyper=source.startsWith('HYPER_EVM')
@@ -134,8 +177,8 @@ async function run(lab,out){
  }
  const {capacity,close}=await start(root,fs.mkdtempSync(path.join(root,'public-readers-')))
  const sdk=require('miniflare')
- const items=layout().filter(p=>p.id!==2),open=new Map(),seen=new Set(),stopped=new Set()
- let mf,active,accepted=0,tries=0,sent=0,ack=0,invalid=false
+ const items=layout().filter(p=>p.id!==2),open=new Map(),seen=new Set(),circuit=quarantine()
+ let mf,active,accepted=0,tries=0,sent=0,ack=0,invalid=false,pauseBudget=16000
  // Do not return two indistinguishable grants simultaneously. Once the
  // first request arrives at the outbound boundary the next may proceed.
  const pending=new Set()
@@ -150,10 +193,8 @@ async function run(lab,out){
     seen.add(x.id)
     a.equal(x.rank,p.id>=7?0:x.units===120?3:[1,4].includes(p.id)?2:1)
     if(p.id>=7)a.equal(x.lane,p.role)
-    if(stopped.has(x.source)){
-     active.issue='COOLDOWN'
-     return sdk.Response.json({why:'OPEN',wait:90000})
-    }
+    const local=circuit.before(active,x.source)
+    if(local)return sdk.Response.json(local)
     const key=JSON.stringify([p.id,x.source,x.weight,x.units,x.candle])
     while(pending.has(key))await sleep(8,undefined,{signal:active.signal})
     pending.add(key)
@@ -166,7 +207,7 @@ async function run(lab,out){
     if(!y.admit){
      pending.delete(handoff)
      active.queue=label(y.why)
-     if(y.why!=='CANDLE_PAUSE')active.issue=active.queue
+     if(y.why!=='CANDLE_PAUSE')active.issue??=active.queue
      active.wait=Math.max(active.wait,y.wait||0)
     }
     else open.set(x.id,{...x,reader:p.id,handoff})
@@ -193,7 +234,7 @@ async function run(lab,out){
    grants[0].sent=true
    a.ok(pending.delete(grants[0].handoff))
   }catch{invalid=true;return deny()}
-  if(stopped.has(source)||invalid){job.issue='COOLDOWN';return deny()}
+  if(invalid||circuit.before(job,source))return deny()
   try{
    const signal=AbortSignal.any([job.signal,AbortSignal.timeout(7500)])
    signal.throwIfAborted()
@@ -203,23 +244,26 @@ async function run(lab,out){
    const r=await fetch(providers[source],{signal,credentials:'omit',method:'POST',redirect:'manual',
     headers:{'content-type':'application/json'},body})
    if(r.status!==200||r.headers.has('retry-after')){
-    stopped.add(source)
-    job.issue='HTTP_'+r.status
     const hint=r.headers.get('retry-after')
-    job.wait=Math.max(job.wait,/^\d+$/.test(hint)?Number(hint)*1000:Math.max(0,Date.parse(hint)-Date.now())||0)
+    circuit.fail(job,source,'HTTP_'+r.status,[408,429,502,503,504].includes(r.status)||r.status===200&&hint!==null,hint)
     await r.body?.cancel()
     return new sdk.Response(null,{status:r.status===429?429:503,headers:hint?{'Retry-After':hint}:{}})
    }
    const {data,response}=await bounded(r,2097152,signal)
-   if([].concat(data).some(x=>x?.error)){job.issue='RPC';stopped.add(source)}
+   const failures=[].concat(data).filter(x=>x?.error)
+   if(failures.length){
+    const limited=failures.every(x=>[429,-32005,-32017].includes(x.error.code)||
+      /rate limit|throttl|too many requests/i.test(String(x.error.message)))
+    circuit.fail(job,source,limited?'RPC_THROTTLED':'RPC',limited)
+   }
    else{
     try{job.evidence.record(source,q,data)}
-    catch(e){job.issue=label(e.message)}
+    catch(e){job.issue??=label(e.message)}
    }
    return new sdk.Response(await response.arrayBuffer(),{headers:{'content-type':'application/json'}})
-  }catch{
-   stopped.add(source)
-   job.issue='TRANSPORT'
+  }catch(e){
+   const malformed=e instanceof SyntaxError
+   circuit.fail(job,source,malformed?'MALFORMED':'TRANSPORT',!malformed)
    return deny()
   }
  }
@@ -234,6 +278,13 @@ async function run(lab,out){
    for(const id of order){
     const p=items.find(r=>r.id===id)
     a.ok(p.network===network&&!invalid&&!open.size)
+    // Wait only between different observations. Insufficient time leaves
+    // the source blocked. The original 17.8s case deadline is unchanged.
+    const delay=circuit.delay(p)
+    if(delay>0&&delay<=pauseBudget){
+     pauseBudget-=delay
+     await sleep(delay)
+    }
     const left=60000-Date.now()%60000
     if((id>=7||id===5)&&left<12500)await sleep(left+150)
     if(tries)await sleep(900)
@@ -255,7 +306,7 @@ async function run(lab,out){
     for(let i=0;i<25&&open.size;i++)await sleep(80)
     if(!active.issue&&!active.queue&&pass&&!open.size&&!invalid)accepted++
     console.log('READERS_2312A ID='+id+' STATUS='+status+' TRANSPORT='+(active.issue||'OK')+' CONTROLLER='+(active.queue||'OK')+' '+active.evidence.counts()+
-     ' MS='+(Date.now()-start)+' SENT='+(sent-base)+' WAIT_MS='+active.wait+' LOGICAL='+active.logical+' CANDLES='+active.candles+' CERTIFIED=0')
+     ' MS='+(Date.now()-start)+' SENT='+(sent-base)+' WAIT_MS='+active.wait+' LOGICAL='+active.logical+' CANDLES='+active.candles+' ORIGIN='+(active.origin||'NA')+' CERTIFIED=0')
    }
   }
   a.ok(accepted===13&&!pending.size&&!open.size&&ack===sent&&seen.size===ack&&!invalid)
@@ -266,4 +317,5 @@ async function run(lab,out){
   try{if(mf)await mf.dispose()}finally{await close()}
  }
 }
+module.exports={quarantine}
 if(require.main===module)run(...process.argv.slice(2)).catch(()=>{console.error('READERS_2312A STOP SETUP');process.exitCode=1})
