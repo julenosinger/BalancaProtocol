@@ -2,7 +2,7 @@ name: PROMMX 2312A recovery checks
 on:
   push:
     branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
-    paths: ['.github/workflows/lab-recovery2312a.yml', 'automation/lab/reservation.cjs', 'automation/lab/fee-history.cjs', 'automation/lab/fee-input.cjs', 'automation/lab/recovery-check.cjs','automation/lab/observations.json', 'automation/lab/archive-oracle.cjs', 'automation/lab/transport-check.cjs', 'automation/lab/native-check.cjs', 'automation/lab/review-build.cjs', 'automation/lab/review-check.cjs']
+    paths: ['.github/workflows/lab-recovery2312a.yml', 'automation/lab/reservation.cjs','automation/lab/info-envelope.cjs','automation/lab/info-check.cjs','automation/lab/roots8.cjs', 'automation/lab/fee-history.cjs', 'automation/lab/fee-input.cjs', 'automation/lab/recovery-check.cjs','automation/lab/observations.json', 'automation/lab/archive-oracle.cjs', 'automation/lab/transport-check.cjs', 'automation/lab/native-check.cjs', 'automation/lab/review-build.cjs', 'automation/lab/review-check.cjs']
 permissions:
   contents: read
 jobs:
@@ -30,7 +30,7 @@ jobs:
           export BALANCA_MANIFEST="$RUNNER_TEMP/replay.json"
           node automation/v5/derive.cjs > "$RUNNER_TEMP/derive.log"
           cd automation/v5 && forge build --use 0.8.30 --quiet
-      - run: node --test --test-reporter=tap automation/lab/recovery-check.cjs automation/lab/transport-check.cjs
+      - run: node --test --test-reporter=tap automation/lab/recovery-check.cjs automation/lab/transport-check.cjs automation/lab/info-check.cjs
   gas-input:
     if: contains(github.event.head_commit.message, '[fee-read]')
     runs-on: ubuntu-latest
@@ -47,7 +47,9 @@ jobs:
         with:
           node-version: 24.14.0
       - run: npm ci --prefix vault --no-audit --no-fund
-      - run: node automation/lab/fee-input.cjs
+      - run: node automation/lab/roots8.cjs
+      - if: success() || failure()
+        run: node automation/lab/fee-input.cjs
 
   runtime-lab:
     strategy:
