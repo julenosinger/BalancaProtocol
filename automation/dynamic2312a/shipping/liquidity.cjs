@@ -5,15 +5,24 @@ function gap(x,now,pt=false){
  const t=(en,br)=>pt?br:en
  if(!x||![99801,99901].includes(x.chain))return ''
  if(x.market?.paused===true)return t('Market paused','Mercado pausado')
- if(x.errors?.book||x.errors?.context)return t('Market source unavailable','Fonte de mercado indisponível')
+ if(x.errors?.book||x.errors?.context||x.errors?.external)return t('Market source unavailable','Fonte de mercado indisponível')
  if(!x.book)return x.chain===99801?t('Depth not verified','Profundidade não verificada'):''
  if(!x.freshInfo||![x.started,x.stamp,x.book.time].every(n=>Number.isSafeInteger(n)&&n<=now&&now-n<15000))
   return t('Depth expired','Profundidade vencida')
  const {bids,asks}=x.book
- if(!Array.isArray(bids)||!Array.isArray(asks))return t('Invalid market data','Dados de mercado inválidos')
+ const side=(rows,ascending)=>{
+  if(!Array.isArray(rows)||rows.length>20)return false
+  for(let i=0;i<rows.length;i++){
+   const level=rows[i]
+   if(typeof level?.price!=='bigint'||level.price<=0n)return false
+   if('size' in level&&(typeof level.size!=='bigint'||level.size<=0n))return false
+   if(i&&(ascending?level.price<=rows[i-1].price:level.price>=rows[i-1].price))return false
+  }
+  return true
+ }
+ if(!side(bids,false)||!side(asks,true))return t('Invalid market data','Dados de mercado inválidos')
  if(!bids.length||!asks.length)return t(!asks.length&&!bids.length?'No bids or asks':!asks.length?'No asks':'No bids',
   !asks.length&&!bids.length?'Sem ofertas de compra ou venda':!asks.length?'Sem ofertas de venda':'Sem ofertas de compra')
- if(!bids[0]||!asks[0]||typeof bids[0].price!=='bigint'||typeof asks[0].price!=='bigint')return t('Invalid depth','Profundidade inválida')
  if(x.sourceGap||bids[0].price>=asks[0].price||x.chain===99801&&
   (typeof x.mark!=='bigint'||typeof x.oracle!=='bigint'||x.mark<=0n||x.oracle<=0n||
    (x.mark>x.oracle?x.mark-x.oracle:x.oracle-x.mark)*100n>x.oracle))return t('Sources disagree','Fontes divergentes')

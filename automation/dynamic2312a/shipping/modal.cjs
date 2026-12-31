@@ -34,6 +34,12 @@ function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.n
  const t=(en,br)=>pt?br:en
  let changed=false,state='ready',next=until,attempt=0,stopped=false,why='',didRenew=false
  const failures=new Map()
+ let started=0,closed
+ const hidden=()=>typeof document!=='undefined'&&document.hidden
+ function end(message){
+  stopped=true
+  return closed={end:message}
+ }
  function fail(e){
   why=reason(e,pt)
   if(!transient(e)){state='failed';return}
@@ -49,9 +55,18 @@ function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.n
  }
  if(error)fail(error)
  function update(){
+  started=clock()
   state='reading'
   Promise.resolve().then(async()=>{
    if(stopped||!valid()||clock()>=deadline)return
+   // The tab or a separate read may change between the tick and dispatch.
+   // Do not consume an attempt or start a second read in this interval.
+   const hold=Math.ceil(cooldown())
+   if(hidden()||!Number.isSafeInteger(hold)||hold>0){
+    state='waiting'
+    next=Number.isSafeInteger(hold)?clock()+Math.max(0,hold):Infinity
+    return
+   }
    const result=await read()
    if(stopped||!valid()||clock()>=deadline)return
    if(!Number.isSafeInteger(result.until)||result.until<=clock()+2000)throw Error('QUOTE_STALE')
@@ -63,23 +78,33 @@ function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.n
   }).catch(e=>{if(!stopped)fail(e)})
  }
  function tick(now=clock()){
-  if(stopped||!valid())return {end:t('Review cancelled.','Revisão cancelada.')}
-  if(now>=deadline)return {end:t('Review expired. Start a new review.','Revisão expirada. Abra uma nova revisão.')}
-  if(state==='failed')return {end:why+t('. Recovery stopped. No wallet request. Start a new review.','. Recuperação interrompida. Nenhum pedido à carteira. Abra uma nova revisão.')}
-  if(state==='reprice')return {reprice:true}
-  if(state==='ready'&&now+2000<until)return {ready:true,didRenew,changed,remaining:Math.ceil((until-now)/1000)}
-  if(typeof document!=='undefined'&&document.hidden)return {blocked:true,clock:t('Paused','Pausada'),
+  if(closed)return closed
+  if(stopped||!valid())return end(t('Review cancelled.','Revisão cancelada.'))
+  if(!Number.isFinite(now)||!Number.isFinite(deadline)||now>=deadline)
+   return end(t('Review expired. Start a new review.','Revisão expirada. Abra uma nova revisão.'))
+  if(state==='failed')return end(why+t('. Recovery stopped. No wallet request. Start a new review.','. Recuperação interrompida. Nenhum pedido à carteira. Abra uma nova revisão.'))
+  if(hidden())return {blocked:true,clock:t('Paused','Pausada'),
    notice:t('Reference only. The offer will be checked on return.','Somente referência. A oferta será conferida no retorno.')}
+  if(state==='reprice'){
+   if(now+2000<until)return {reprice:true}
+   state='waiting'
+   next=now
+  }
+  if(state==='ready'&&Number.isSafeInteger(until)&&now+2000<until)
+   return {ready:true,didRenew,changed,remaining:Math.ceil((until-now)/1000)}
   if(state!=='reading'){
    // Only live review GETs can join the next 1.5s renewal window.
    // Failed reads retain their entire backoff. The old consent never moves.
    const lead=state==='ready'?1300:0
    const remaining=Math.max(next-now-lead,Math.ceil(cooldown()))
+   if(!Number.isFinite(remaining)||now+Math.max(0,remaining)+1500>=deadline)
+    return end(t('No time for another check. Start a new review.','Sem tempo para nova verificação. Abra uma nova revisão.'))
    if(remaining<=0)update()
    else return {blocked:true,clock:t('Automatic check in ','Verificação automática em ')+Math.ceil(remaining/1000)+'s',
     notice:(why?why+' · ':'')+t('Reference only. Waiting for a fresh offer.','Somente referência. Aguardando nova oferta.')}
   }
-  return {blocked:true,clock:t('Refreshing offer','Renovando oferta'),
+  const elapsed=Math.max(0,Math.floor((now-started)/1000))
+  return {blocked:true,clock:t('Refreshing offer','Renovando oferta')+(elapsed>=2?' · '+elapsed+'s':''),
    notice:t('Reference only. Checking current fees and market.','Somente referência. Conferindo tarifas e mercado.')}
  }
  return {tick,stop(){stopped=true},cancel(){stopped=true;cancel?.()},label:t('Checking…','Verificando…'),
