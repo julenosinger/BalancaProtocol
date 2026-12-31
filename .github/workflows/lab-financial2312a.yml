@@ -2,7 +2,7 @@ name: PROMMX 2312A isolated financial reads
 on:
   push:
     branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
-    paths: ['automation/lab/read02.cjs','automation/lab/paired02.cjs','automation/lab/check02.cjs','.github/workflows/lab-financial2312a.yml']
+    paths: ['automation/lab/read02.cjs','automation/lab/continuity02.cjs','automation/lab/paired02.cjs','automation/lab/check02.cjs','.github/workflows/lab-financial2312a.yml']
 permissions:
   contents: read
 jobs:
@@ -24,3 +24,6 @@ jobs:
       - name: Two public RPC endpoints, receipts and anchored state, no offer
         if: success() && contains(github.event.head_commit.message, '[public-data-02]')
         run: node automation/lab/paired02.cjs
+      - name: Verify missing finalized segment and reconcile at a common recent block
+        if: success() && contains(github.event.head_commit.message, '[paired-continuation]')
+        run: node automation/lab/paired02.cjs continuation

@@ -1,6 +1,6 @@
 'use strict'
 // One explicit, read-only, paired run. Requests are serialized per endpoint.
-// This file never fetches user data outside the pinned public receipt set.
+// This file never fetches user data outside the pinned history and finalized continuation of the same executor.
 // Outputs are stage/role counts only. No hashes of live balances or prices.
 const E=require('../../vault/node_modules/ethers')
 const {setTimeout:sleep}=require('node:timers/promises')
@@ -15,11 +15,12 @@ const qty=n=>E.toQuantity(n)
 const allow=['eth_chainId','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getBlockByNumber',
  'eth_blockNumber','eth_getCode','eth_getStorageAt','eth_call','eth_getBalance','eth_getTransactionCount','eth_gasPrice']
 function client(url){
+ const hashes=new Set(authorized)
  let seq=0,tail=Promise.resolve(),last=0,record={stage:'CHAIN',reads:0,checked:0,state:'START'}
  const send=(method,params)=>{
   const p=tail.then(async()=>{
    check(allow.includes(method))
-   if(['eth_getTransactionReceipt','eth_getTransactionByHash'].includes(method))check(authorized.has(params[0]))
+   if(['eth_getTransactionReceipt','eth_getTransactionByHash'].includes(method))check(hashes.has(params[0]))
    if(method==='eth_call')check(/^0x(?:5c60da1b|70a08231[0-9a-f]{64})$/i.test(params[0].data))
    await sleep(Math.max(0,last+300-Date.now()))
    last=Date.now()
@@ -33,6 +34,9 @@ function client(url){
    check(j.id===id&&j.jsonrpc==='2.0')
    record.state=j.error?'RPC_ERROR':'EMPTY'
    check(!j.error&&j.result!=null);record.state='READ'
+   if(method==='eth_getBlockByNumber'&&params[1]===true){
+     for(const t of j.result.transactions)if(t.from&&E.getAddress(t.from)===c.executor)hashes.add(t.hash)
+   }
    return j.result
   })
   tail=p
@@ -77,15 +81,21 @@ function client(url){
    check(await nonce('latest')===pending&&pending===balance.nonce,'NONCE')
    return {balance,pending}
  }
- return {record,rpc,evidence,state,drain:()=>tail.catch(()=>{})}
+ const nonce=async h=>Number(BigInt(await send('eth_getTransactionCount',[c.executor,typeof h==='number'?qty(h):h])))
+ return {send,block,nonce,record,rpc,evidence,state,drain:()=>tail.catch(()=>{})}
 }
 async function run(){
  const src=origins.map(client),rpcs=src.map(x=>x.rpc)
  let stage='HISTORY',ok=false
  try{
+   let extended=null
+   if(process.argv[2]==='continuation'){
+    extended=await require('./continuity02.cjs').continuation(src,records.length)
+   }else{
    const pair=await Promise.allSettled(src.map(x=>x.evidence()))
    check(pair.every(x=>x.status==='fulfilled')&&pair[0].value===pair[1].value,'ARCHIVE')
    console.log('EVENTS_02 FINALIZED=12 SETTLED=10 UNWRAP=2 SOURCES=2')
+   }
    const mark=k=>{stage=k;for(const s of src)s.record.stage=k}
    mark('HEAD')
    const b=await net.head(rpcs)
@@ -102,12 +112,12 @@ async function run(){
      return z.hash
    })
    mark('RECONCILE')
-   const result=price({...funds,block:b,prices,providers:['PUBLICNODE','DRPC'],now:Date.now()})
+   const result=price({...funds,block:b,prices,providers:['PUBLICNODE','DRPC'],now:Date.now()},extended)
    check(!result.executable&&!result.maySign&&result.writes===0&&result.certified===0)
    mark('READ_ONLY_MATCH');ok=true
  }catch(e){
    const safe=['NONCE','UNRECONCILED','STATE_CHANGED','STALE_BLOCK','GAS_PRICE','PROJECTION','RELEASE','PRIOR_DEFICIT',
-    'ARCHIVE','NO_NATIVE_COVERAGE','BATCH_DEFICIT','FEE_CAP','ANCHOR','INVALID']
+    'ARCHIVE','NO_NATIVE_COVERAGE','BATCH_DEFICIT','FEE_CAP','ANCHOR','INVALID','ARCHIVE_BASE','REVIEW_RANGE','UNCLASSIFIED','NON_MONOTONIC','CONTINUITY']
    console.log('STOP',stage,safe.includes(e?.message)?e.message:'UNVERIFIED')
  }finally{
    await Promise.all(src.map(s=>s.drain()))

@@ -17,3 +17,18 @@ for(const [k,edit,code] of [
  ['nonce',x=>x.balance.nonce='11',/NONCE/],['unreconciled',x=>x.balance.native='1',/UNRECONCILED/],
  ['token',x=>x.balance.whype='1',/UNRECONCILED/],['stable',x=>x.balance.usdc='1',/UNRECONCILED/]
 ])test('reject '+k,()=>{const x=fixture();edit(x);a.throws(()=>price(x),code)})
+
+const {locate}=require('./continuity02.cjs')
+test('historical nonce boundary, exact height without omitting gaps',async()=>{
+ for(const delta of [1,1000,200000]){
+   const target=number+delta
+   const n=await locate(number,number+200000,12,async h=>h<target?12:13)
+   a.equal(n,target)
+ }
+ await a.rejects(locate(number,number+9999,12,async()=>11),/NON_MONOTONIC/)
+})
+test('unchanged segment and tampered suffix',()=>{
+ a.deepEqual(price(fixture(),[]),price(fixture()))
+ a.throws(()=>price(fixture(),[{kind:'unknown',confirmed:true}]),/HISTORY/)
+ a.throws(()=>price(fixture(),[{kind:'unwrap',block:1,confirmed:true}]),/HISTORY/)
+})

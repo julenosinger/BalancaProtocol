@@ -52,10 +52,12 @@ function reference(){
  check(records.length===12&&JSON.stringify(records)===JSON.stringify(sample.records),'DRIFT')
  return {records,units,stress}
 }
-function price(input){
- const {records,units,stress}=reference()
+function price(input,extra=null){
+ const {records:seed,units,stress}=reference()
+ const records=seed.concat(extra??[])
+ check(records.every((r,i)=>r.confirmed===true&&['settle','unwrap'].includes(r.kind)&&(!i||records[i-1].block<r.block)),'HISTORY')
  const {block,providers,prices,balance,pending,now}=input
- check(block&&block.number>sample.number&&E.isHexString(block.hash,32)&&typeof block.base==='bigint'&&block.base>0n&&
+ check(block&&block.number>sample.number&&block.number>=records.at(-1).block&&E.isHexString(block.hash,32)&&typeof block.base==='bigint'&&block.base>0n&&
     Number.isSafeInteger(now)&&Number.isSafeInteger(block.time)&&now>=block.time*1000&&now-block.time*1000<15000,'STALE_BLOCK')
  check(providers.length===2&&providers[0]==='PUBLICNODE'&&providers[1]==='DRPC'&&
    prices.length===2&&prices.every(p=>typeof p==='bigint'&&p>0n),'ORIGINS')
@@ -65,7 +67,8 @@ function price(input){
  // Independently calibrated from the closed archive only, never a new pool.
  const buy=(units[1]*p*320000n+2960000000000000n-1n)/2960000000000000n
  const expected=[(units[0]+47898n)*p,buy].map((fee,k)=>fee>stress[k]?fee:stress[k])
- check(rows.length===2&&rows.every((r,k)=>r.fee===expected[k]&&r.expected===p*units[k]&&r.stress===stress[k]&&r.units===units[k]),'PROJECTION')
+ if(extra!==null)require('./continuity02.cjs').compare(records,p,rows)
+ if(!extra?.length)check(rows.length===2&&rows.every((r,k)=>r.fee===expected[k]&&r.expected===p*units[k]&&r.stress===stress[k]&&r.units===units[k]),'PROJECTION')
  return {scope:'READ_ONLY_02',chain:99901,blockNumber:block.number,feeSell:String(rows[0].fee),feeBuy:String(rows[1].fee),
    gasSell:String(rows[0].expected),gasBuy:String(rows[1].expected),writes:0,maySign:false,executable:false,certified:0,deploymentAllowed:false}
 }
