@@ -60,15 +60,64 @@ function match(cases,review,manifest){
   check(valid.every(x=>x.status===200&&x.retryAfter===null),'INCOMPLETE')
   const from=source=>valid.some(q=>q.source===source)
   const target=Object.fromEntries(ref.output)
+  // Check block witnesses against the actual RPC bodies and the original
+  // normalized method/params commitment, not an extra flag in the review.
+  const wire=new Map()
+  for(const [j,r] of tape.entries()){
+   if(r.source.startsWith('HYPER_INFO')||r.status!==200)continue
+   const calls=ref.responses[j].requests,replies=[].concat(r.body)
+   check(Array.isArray(calls)&&calls.length>0&&calls.length<=12&&calls.length===replies.length&&
+     digest([r.source,calls])===r.requestHash,'REQUEST')
+   if(!wire.has(r.source))wire.set(r.source,[])
+   for(const [k,row] of replies.entries()){
+    const [m,p]=calls[k]
+    check(typeof m==='string'&&Array.isArray(p)&&row.jsonrpc==='2.0'&&!row.error&&row.result!=null,'RPC')
+    wire.get(r.source).push({method:m,params:p,result:row.result})
+   }
+  }
+  function anchor(source,chain,tag,hash,minimum=1){
+   const rows=wire.get(source)??[],chainRows=rows.filter(x=>x.method==='eth_chainId')
+   check(chainRows.length>0&&chainRows.every(x=>Number(BigInt(x.result))===chain),'CHAIN')
+   const blocks=rows.filter(x=>x.method==='eth_getBlockByNumber'&&x.params[1]===false&&
+     (tag?x.params[0]===tag:x.result.hash===hash))
+   check(blocks.length>=minimum,'ANCHOR')
+   const h=blocks[0].result,ts=Number(BigInt(h.timestamp))*1000
+   check(integer(ts)&&ref.completed>=ts&&ref.completed-ts<15000&&bytes32(h.hash)&&
+     (!hash||h.hash===hash)&&blocks.every(x=>x.result.hash===h.hash&&x.params[0]===h.number&&
+     x.result.number===h.number&&x.result.timestamp===h.timestamp&&x.result.baseFeePerGas===h.baseFeePerGas),'BLOCK')
+   return [h.number,h.hash,h.timestamp,h.baseFeePerGas]
+  }
+  if(i===4){
+   // The existing sealed C5 instrument and its post-history pressure
+   // challenge both reserve 520. A 120-unit public fills trace belongs
+   // to a different controller profile. Never relabel it for private replay.
+   const heavy=tape.flatMap((r,j)=>r.rank===3&&r.source==='HYPER_INFO'&&r.status===200?[j]:[])
+   check(heavy.length===1,'HISTORY')
+   const j=heavy[0],ev=ref.responses[j],q=ev.history,r=tape[j]
+   check(ev.units===520&&['userFillsByTime','userNonFundingLedgerUpdates'].includes(q?.type)&&
+     digest([r.source,q])===r.requestHash&&Array.isArray(r.body)&&
+     (q.type!=='userFillsByTime'||r.body.length<2000),'HISTORY_PROFILE')
+  }
   if(i===1){
    check(from('PUBLICNODE')&&from('DRPC')&&integer(target.blockNumber)&&target.blockNumber>32750801&&
      keys.slice(1).every(k=>positive(target[k])),'FEE')
+   const pair=['PUBLICNODE','DRPC']
+   const heads=pair.map(k=>{
+    const q=wire.get(k).filter(x=>x.method==='eth_blockNumber')
+    check(q.length===1&&integer(Number(BigInt(q[0].result))),'HEAD')
+    return Number(BigInt(q[0].result))
+   })
+   check(target.blockNumber===Math.min(...heads),'HEAD')
+   const [u,v]=pair.map(k=>anchor(k,c.chain,'0x'+target.blockNumber.toString(16),null,3))
+   check(same(u,v),'FORK')
    continue
   }
   if(i===2||i===5){
    check((i===2?from('PUBLICNODE')&&(from('DRPC')||from('KINETIQ')):from('KINETIQ_TEST'))&&
     /^0x[1-9a-f][a-f0-9]*$/.test(target.block)&&bytes32(target.blockHash)&&
     positive(target.revision)&&positive(target.sequence)&&/^0x[0-9a-f]{40}$/i.test(target.operatorAddress),'STATE')
+   const h=anchor(i===2?'PUBLICNODE':'KINETIQ_TEST',c.chain,target.block,target.blockHash)
+   if(i===2)check(same(h,anchor(from('DRPC')?'DRPC':'KINETIQ',c.chain,target.block,target.blockHash)),'FORK')
    continue
   }
   const main=c.chain===99901,idx=main?159:135,suffix=main?'':'_TEST'
@@ -90,11 +139,27 @@ function match(cases,review,manifest){
   const near=(x,y)=>BigInt(x)*100n>=BigInt(y)*99n&&BigInt(x)*100n<=BigInt(y)*101n
   check([mark,oracle,a,o].every(positive)&&target[prefix+'mark']===mark&&target[prefix+'oracle']===oracle&&
     bytes32(target[b+'hash'])&&near(mark,a)&&near(oracle,o)&&near(mark,oracle)&&near(a,o),'PRICES')
+  anchor('HYPER_EVM'+suffix,main?999:998,null,target[b+'hash'])
   if(first){
    const book=response({type:'l2Book',coin:'HYPE'})
+   check(Array.isArray(book?.levels)&&book.levels.length===2,'BOOK')
+   for(const [j,side] of book.levels.entries()){
+    check(Array.isArray(side)&&side.length>0&&side.length<=20,j?'EMPTY_ASK':'EMPTY_BID')
+    let prev
+    for(const level of side){
+     const p=scaled(level.px)
+     check(positive(p)&&positive(scaled(level.sz))&&(!prev||(j?BigInt(p)>prev:BigInt(p)<prev)),'BOOK')
+     prev=BigInt(p)
+    }
+   }
    const [bid,ask]=book.levels.map(side=>scaled(side[0].px))
    check(book.coin==='HYPE'&&integer(book.time)&&book.time<=ref.completed&&ref.completed-book.time<15000&&
     positive(bid)&&BigInt(ask)>BigInt(bid)&&bid===target['tape.book.bids.0.price']&&ask===target['tape.book.asks.0.price'],'BOOK')
+  }
+  if(i>=6){
+   const origins=(main?['PUBLICNODE','DRPC','KINETIQ']:['KINETIQ_TEST']).filter(from)
+   check(origins.length>0,'ORIGINS')
+   for(const source of origins)anchor(source,c.chain,target['block.number'],target['block.hash'])
   }
   if(i>=6)check(tape.every(q=>q.rank===0)&&bytes32(target['block.hash'])&&/^0x[1-9a-f][a-f0-9]*$/.test(target['block.number'])&&
    /^-?(?:0|[1-9][0-9]*)$/.test(target['info.position'])&&/^(?:0|[1-9][0-9]*)$/.test(target['info.margin'])&&

@@ -28,7 +28,16 @@ function archiveReaders(wire){
  const src=s.split('async function run(){')[0]
  return new Function('require','fetch',src+';return origins.map(client)')(createRequire(name),wire)
 }
-function independent(data,blockNumber){
+function independent(data){
+ // Recompute the common block from both heads without using the answer
+ // produced by the handler under test.
+ const blockNumber=Math.min(...origins.map(k=>{
+  const calls=data[k].filter(x=>x.method==='eth_blockNumber')
+  a.equal(calls.length,1)
+  const h=Number(BigInt(calls[0].result))
+  a.ok(Number.isSafeInteger(h)&&h>0&&'0x'+h.toString(16)===calls[0].result)
+  return h
+ }))
  const list=origins.map(k=>{
   const rows=data[k],tag='0x'+blockNumber.toString(16)
   function one(m,match=()=>true){
@@ -39,7 +48,8 @@ function independent(data,blockNumber){
   const blocks=rows.filter(v=>v.method==='eth_getBlockByNumber'&&v.params[0]===tag)
   a.ok(blocks.length>=3)
   const h=blocks[0].result
-  a.ok(blocks.every(({result:b})=>b.hash===h.hash&&b.timestamp===h.timestamp&&b.baseFeePerGas===h.baseFeePerGas))
+  a.ok(/^0x[0-9a-f]{64}$/i.test(h.hash)&&BigInt(h.hash)>0n)
+  a.ok(blocks.every(({result:b,params})=>params[1]===false&&b.number===tag&&b.hash===h.hash&&b.timestamp===h.timestamp&&b.baseFeePerGas===h.baseFeePerGas))
   a.equal(h.number,tag)
   a.equal(BigInt(one('eth_chainId')),99901n)
   const addr=executor.toLowerCase()
@@ -47,6 +57,7 @@ function independent(data,blockNumber){
     q.data==='0x70a08231'+addr.slice(2).padStart(64,'0')&&n===tag)))
   const nonce=t=>String(BigInt(one('eth_getTransactionCount',([x,n])=>x.toLowerCase()===addr&&n===t)))
   a.equal(nonce('latest'),nonce('pending'))
+  a.equal(nonce(tag),nonce('latest'))
   const balance={native:String(BigInt(one('eth_getBalance',([x,n])=>x.toLowerCase()===addr&&n===tag))),
    whype:token(tokens[0]),usdc:token(tokens[1]),nonce:nonce(tag)}
   return {block:{hash:h.hash,number:blockNumber,time:Number(h.timestamp),base:BigInt(h.baseFeePerGas)},balance,pending:nonce('pending')}
@@ -138,7 +149,7 @@ async function run(dir){
   const result=await r.json()
   stage='RECONCILE'
   a.ok(!stop&&sent===started&&closed===sent&&!open.size&&id===sent-prior)
-  a.deepEqual(result,price(independent(data,result.blockNumber),extra))
+  a.deepEqual(result,price(independent(data),extra))
   a.ok(result.writes===0&&!result.maySign&&!result.executable&&result.certified===0)
   console.log('PUBLIC_02 MATCH SOURCES=2 RECEIPTS='+verified.length,'HISTORY='+prior,'R0='+id,'ACK='+closed,'PRIVATE=0 OFFERS=0')
  }catch{

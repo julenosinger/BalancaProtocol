@@ -22,16 +22,34 @@ function example(){
      const j=tape.length
      const row={source,ordinal:0,rank:0,status:200,retryAfter:null,requestHash:digest([source,request]),body}
      tape.push(row)
-     responses.push({capture:sha('event-'+i+'-'+j),digest:digest(row),sent:1000500,received:1000900})
+     responses.push({capture:sha('event-'+i+'-'+j),digest:digest(row),sent:1000500,received:1000900,
+      ...(!source.startsWith('HYPER_INFO')?{requests:request}:{})})
    }
-   add(main?'PUBLICNODE':'KINETIQ_TEST',[],{control:i})
-   if(i===1||i===2)add('DRPC',[],{control:i})
+   const rpc=(source,chain)=>{
+    const fee=i===1,tag=fee?'0x'+data.blockNumber.toString(16):data.block
+    const calls=[['eth_chainId',[]]]
+    const results=['0x'+chain.toString(16)]
+    if(fee){calls.push(['eth_blockNumber',[]]);results.push(tag)}
+    for(let j=0;j<(fee?3:1);j++){
+     calls.push(['eth_getBlockByNumber',[tag,false]])
+     results.push({number:tag,hash:block,timestamp:'0x3e8',baseFeePerGas:'0x30'})
+    }
+    add(source,calls,results.map((result,id)=>({jsonrpc:'2.0',result,id})))
+   }
+   rpc(main?'PUBLICNODE':'KINETIQ_TEST',input.chain)
+   if(i===1||i===2)rpc('DRPC',input.chain)
    if(i!==1&&i!==2&&i!==5){
-    add('HYPER_EVM'+suffix,[],{control:i})
+    rpc('HYPER_EVM'+suffix,main?999:998)
     const universe=Array.from({length:index+1},(_,j)=>({name:j===index?'HYPE':'other',szDecimals:2}))
     add('HYPER_INFO'+suffix,{type:'metaAndAssetCtxs'},[{universe},universe.map(()=>({markPx:'30',oraclePx:'30'}))])
     if(i===0||i===3)add('HYPER_INFO'+suffix,{type:'l2Book',coin:'HYPE'},
-      {coin:'HYPE',time:1000000,levels:[[{px:'30'}],[{px:'31'}]]})
+      {coin:'HYPE',time:1000000,levels:[[{px:'30',sz:'1'}],[{px:'31',sz:'2'}]]})
+   }
+   if(i===4){
+    const history={type:'userFillsByTime',startTime:1,endTime:100}
+    add('HYPER_INFO',history,[])
+    tape.at(-1).rank=3
+    Object.assign(responses.at(-1),{history,units:520,digest:digest(tape.at(-1))})
    }
    review.cases.push({id:i+1,chain:input.chain,input:digest(input),capture:sha('case-'+i),started:1000000,completed:1001000,output,responses})
    return {...input,tape,expect:{fields:fields(i),digest:digest(output)}}
@@ -45,7 +63,7 @@ test('no executable vector or approval is issued on structural agreement',()=>{
 test('one change per case to arguments, clock, expected projection or reply is never transferable',()=>{
  const {cases,review}=example()
  for(let i=0;i<14;i++){
-   for(const mutate of [c=>c.deadlineMs++,c=>c.expect.fields.reverse(),c=>c.tape[0].ordinal++,c=>c.tape[0].body.control++]){
+   for(const mutate of [c=>c.deadlineMs++,c=>c.expect.fields.reverse(),c=>c.tape[0].ordinal++,c=>c.tape[0].body[0].result='0x00']){
     const copy=structuredClone(cases)
     mutate(copy[i]);a.throws(()=>match(copy,review,PIN))
    }
@@ -72,4 +90,23 @@ test('strict physical meter follows two independent pin checks in the unarmed re
  a.ok(c.exercise.indexOf('require("./vector.cjs").match')<c.exercise.indexOf('const {sdk,latest}=platform(root)'))
  a.ok(c.exercise.includes('trace.finish(stats)')&&c.exercise.includes('check(!diagnostic&&approved(pin)'))
  new (require('node:vm').Script)(c.vector)
+})
+
+test('a fresh digest alone cannot replace a lost ask, RPC anchor, chain id, head or request identity',()=>{
+ for(const [i,edit,code] of [
+  [3,t=>t.at(-1).body.levels[1].pop(),/EMPTY_ASK/],
+  [4,(t,r)=>r.at(-1).units=120,/HISTORY_PROFILE/],
+  [4,(t,r)=>r.at(-1).history.endTime++,/HISTORY_PROFILE/],
+  [1,t=>t[0].body[1].result='0x123',/HEAD/],
+  [1,t=>t[0].body.at(-1).result.number='0x124',/BLOCK/],
+  [2,t=>t[1].body[0].result='0x124',/CHAIN/],
+  [5,t=>t[0].body[1].result.timestamp='0x1',/BLOCK/],
+  [7,t=>t[1].body[1].result.hash='0x'+'2'.repeat(64),/ANCHOR/],
+  [11,(t,r)=>r[0].requests[0][0]='eth_blockNumber',/REQUEST/]
+ ]){
+  const {cases,review}=example(),tape=cases[i].tape,r=review.cases[i].responses
+  edit(tape,r)
+  for(const [j,q] of tape.entries())r[j].digest=digest(q)
+  a.throws(()=>match(cases,review,PIN),code)
+ }
 })
