@@ -805,6 +805,21 @@ jobs:
           path: |
             ${{ runner.temp }}/PROMMX-2312A.tar.gz
             ${{ runner.temp }}/PROMMX-2312A.tar.gz.sha256
+      - name: Recover local bindings twice with closed egress and intact SQLite quotas
+        if: ${{ !cancelled() && (steps.package.outcome == 'success' || steps.assemble.outcome == 'success') }}
+        id: isolate
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/frozen"
+          if [[ "${{ steps.package.outcome }}" = "success" ]]; then root="$RUNNER_TEMP/PROMMX-2312A"; fi
+          timeout 120 node "$S/isolated.cjs" "$LAB" "$root" "$RUNNER_TEMP/isolated" "$(sha256sum "$root/SHA256SUMS" | cut -d' ' -f1)"
+          (cd "$RUNNER_TEMP/isolated" && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.isolate.outcome == 'success' }}
+        with:
+          name: PROMMX-isolated-install-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/isolated
+          if-no-files-found: error
       - name: Public book in the release Worker with real ReadBudget
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' && contains(github.event.head_commit.message, '[book]') }}
         run: timeout 80 node "$S/capacity-live.cjs" "$LAB" "$RUNNER_TEMP/frozen"
@@ -946,4 +961,62 @@ jobs:
         with:
           name: PROMMX-window-01195c8-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/window.ndjson
+          if-no-files-found: error
+  installation-reference:
+    if: contains(github.event.head_commit.message, '[isolate-reference]')
+    permissions:
+      actions: read
+      contents: read
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Install pinned workerd for the release
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1 playwright@1.57.0
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+          echo "LAB=$lab" >> "$GITHUB_ENV"
+          echo "S=automation/dynamic2312a/shipping" >> "$GITHUB_ENV"
+      - name: Retrieve original 01195c8 package from this repository
+        uses: actions/download-artifact@v4
+        with:
+          run-id: '52974402948'
+          github-token: ${{ github.token }}
+          name: PROMMX-2.3.12A-REVIEW-01195c88e5096107955a85edbc7c7babb430b053
+          path: ${{ runner.temp }}/original
+      - name: Verify compressed distribution and every embedded object
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/original"
+          echo "645b41b56f51b252c79fd31a852bc5dd281cd5c7d402d11da37332251da3ffc2  PROMMX-2312A.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/reference"
+          tar -xzf PROMMX-2312A.tar.gz --no-same-owner -C "$RUNNER_TEMP/reference"
+          cd "$RUNNER_TEMP/reference"
+          echo "6c8f2b6802b6c2d9493319214f1ae42d48e1a4b40d07d14c66683662f61845ab  SHA256SUMS" | sha256sum -c -
+          sha256sum -c --quiet SHA256SUMS
+          node -e "require('node:assert/strict').equal(require('./release.json').commit,'01195c88e5096107955a85edbc7c7babb430b053')"
+      - name: Mount sealed archive through local bindings, restore and roll back
+        run: |
+          set -euo pipefail
+          timeout 120 node "$S/isolated.cjs" "$LAB" "$RUNNER_TEMP/reference" "$RUNNER_TEMP/isolated" 6c8f2b6802b6c2d9493319214f1ae42d48e1a4b40d07d14c66683662f61845ab
+          (cd "$RUNNER_TEMP/isolated" && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-isolated-install-01195c8-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/isolated
           if-no-files-found: error

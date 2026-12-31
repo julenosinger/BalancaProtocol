@@ -1,0 +1,89 @@
+'use strict'
+const a=require('node:assert/strict'),{test}=require('node:test')
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const {sha,profile}=require('../audit/seal.cjs')
+const {verified,bindings,recover,snapshot,verifySql}=require('./isolated.cjs')
+const dir=t=>{
+ const tmp=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'isolation-'))
+ t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}))
+ return tmp
+}
+function manifest(){
+ const readers=Array.from({length:14},(_,i)=>{
+  const id=i+1,n=String(id).padStart(2,'0'),{chain,role}=profile(i)
+  return {id,chain,role,network:chain===99901?'mainnet':'testnet',binding:'READER_'+n,
+   lane:i>=6?role:i===1?'executor':[0,3].includes(i)?'public':'coordinator',
+   file:n+'.mjs',entrypoint:i>=6?'Observation2312A':'Review2312A',method:i>=6?'observe':'inspect'}
+ })
+ return {format:'PROMMX_2312A_READ_SERVICES_V1',privateModules:0,writes:0,certified:0,
+  deploymentAllowed:false,publicRoutes:[],compatibility_date:'2026-12-26',compatibility_flags:['nodejs_als'],
+  controller:{binding:'RPC_CAPACITY',mandatory:true,sharedBy:14},
+  router:{file:'router.mjs',entrypoint:'ReaderSet2312A',bindings:readers.map(x=>x.binding)},readers}
+}
+test('require a pin for every byte and reject extra files and links',t=>{
+ const tmp=dir(t),file=path.join(tmp,'src.mjs'),sums=sha('sample')+'  src.mjs\n'
+ fs.writeFileSync(file,'sample')
+ fs.writeFileSync(path.join(tmp,'SHA256SUMS'),sums)
+ a.equal(verified(tmp,sha(sums)).get('src.mjs').toString(),'sample')
+ a.throws(()=>verified(tmp,sha('unknown')),/HASH/)
+ const outside=path.join(tmp,'extra')
+ fs.writeFileSync(outside,'extra')
+ a.throws(()=>verified(tmp,sha(sums)),/EXTRA/)
+ fs.unlinkSync(outside);fs.linkSync(file,outside)
+ a.throws(()=>verified(tmp,sha(sums)),/PATH/)
+ fs.unlinkSync(outside);fs.writeFileSync(file,'changed')
+ a.throws(()=>verified(tmp,sha(sums)),/HASH/)
+})
+test('four SQLite namespaces, fourteen common-budget readers, no active services',()=>{
+ const cap=JSON.parse(require('./capacity-build.cjs').compile()['capacity.json'])
+ const nodes=bindings(manifest(),cap)
+ const readers=nodes.filter(x=>/^reader\d\d$/.test(x.name))
+ a.equal(readers.length,14)
+ for(const node of readers)a.deepEqual(node.serviceBindings,{RPC_CAPACITY:'common'})
+ a.equal(nodes.filter(x=>x.durableObjects).length,4)
+ const site=nodes.find(x=>x.name==='site')
+ a.deepEqual(site.serviceBindings,{PUBLIC_READ:'publicread'})
+ a.equal(nodes.find(n=>n.name==='gateway').serviceBindings.ARCHIVE_UPSTREAM,'closed')
+ a.ok(!JSON.stringify(nodes).includes('ARCHIVE_TRUST'))
+ for(const mutate of [
+  x=>x.readers.splice(3,1),x=>x.readers[1].entrypoint='Price2312A',
+  x=>x.readers[7].binding=x.readers[6].binding,x=>x.readers[12].chain=99801,
+  x=>x.publicRoutes.push('/'),x=>x.deploymentAllowed=true,x=>x.privateModules=1
+ ]){
+  const r=manifest();mutate(r)
+  a.throws(()=>bindings(r,cap))
+ }
+ const normal=cap.workers['capacity.mjs'],dedicated=cap.workers['archive-capacity.mjs']
+ normal.vars.READ_LIMITS.HYPER_INFO.critical=472
+ a.throws(()=>bindings(manifest(),cap),/RESERVE/)
+ normal.vars.READ_LIMITS.HYPER_INFO.critical=688
+ dedicated.vars.READ_LIMITS=normal.vars.READ_LIMITS
+ a.throws(()=>bindings(manifest(),cap),/RESERVE/)
+})
+test('offline restore includes SQLite sidecars and fails on damage or nonempty risk',t=>{
+ const {DatabaseSync}=require('node:sqlite')
+ const tmp=dir(t),source=path.join(tmp,'current'),dest=path.join(tmp,'next')
+ fs.mkdirSync(source)
+ for(const k of ['risk','common','dedicated']){
+  const db=new DatabaseSync(path.join(source,k+'.sqlite'))
+  try{
+   db.exec(k==='risk'?'CREATE TABLE risk(end_ms INTEGER);CREATE TABLE backoff(until_ms INTEGER)':
+    'CREATE TABLE quota(units INTEGER)')
+  }finally{db.close()}
+ }
+ a.equal(verifySql(source),3)
+ const sidecar=path.join(source,'meta.sqlite-wal')
+ fs.writeFileSync(sidecar,'fixture')
+ const before=snapshot(source)
+ recover(source,dest,before)
+ a.deepEqual(snapshot(dest),before)
+ a.deepEqual(snapshot(source),before)
+ a.throws(()=>recover(source,dest,before),/STATE_DRIFT/)
+ fs.writeFileSync(sidecar,'changed')
+ const bad=path.join(tmp,'bad')
+ a.throws(()=>recover(source,bad,before),/STATE_DRIFT/)
+ a.ok(!fs.existsSync(bad))
+ const db=new DatabaseSync(path.join(dest,'risk.sqlite'))
+ try{db.exec('INSERT INTO risk VALUES (0)')}finally{db.close()}
+ a.throws(()=>verifySql(dest),/INVENTED_OBSERVATION/)
+})
