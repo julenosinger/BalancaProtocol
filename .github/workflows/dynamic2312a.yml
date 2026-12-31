@@ -139,11 +139,17 @@ jobs:
           automation/live2312a/trace.cjs
           END_PUBLIC_ADDITIONS
           cmp "$RUNNER_TEMP/added" "$RUNNER_TEMP/list"
-          git diff --quiet "$sealed" HEAD -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
+          # The sole integration change outside the market subtree is byte-pinned on both sides.
+          test "$(git show "$sealed":automation/infra2312a/pipeline.mjs | sha256sum | cut -d' ' -f1)" = 632d06db13774836b5d67629069b30c0f301bd9aa5e8363a7defbdce2e75cb79
+          test "$(git ls-tree HEAD -- automation/infra2312a/pipeline.mjs | cut -d' ' -f1)" = 100644
+          echo 'e97c338b42bac536cf70249a472837399a4110fb2eb4582a18de6a25a9aa68b8  automation/infra2312a/pipeline.mjs' | sha256sum -c -
+          git diff --quiet "$sealed" HEAD -- . ':!automation/infra2312a/pipeline.mjs' ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
           npm ci --prefix vault --no-audit --no-fund
           mkdir "$RUNNER_TEMP/evidence"
       - name: Compile the eight isolated proof readers without credentials
-        run: node automation/dynamic2312a/read-lanes.cjs
+        run: |
+          node --test automation/dynamic2312a/close.test.cjs automation/lab/{integrated,causal,pressure,trace,http02}.test.cjs
+          node automation/dynamic2312a/read-lanes.cjs
       - name: Isolated contracts
         working-directory: automation/dynamic2312a
         run: |
@@ -373,5 +379,5 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
           export NODE_PATH="$lab/node_modules"
           timeout 100 node automation/dynamic2312a/public-lanes.cjs "${{ matrix.mode }}" "$lab" > "$lab/check" 2>&1 || rc=$?
-          grep -E '^(NATIVE_OBSERVE (mainnet|testnet) (reconciler|witness|reporter|verifier) [A-Z0-9_]+ R0=[0-9]+ SENT=[0-9]+ ACK=[0-9]+ DENY=[0-9]+ INVALID=[0-9]+ INFO=[0-9]+ HYPER=[0-9]+ MINUTES=[0-9]+|OBSERVATIONS (mainnet|testnet) MATCH=[0-4]/4 INFO_UNITS=[0-9]+ HYPER_UNITS=[0-9]+ PRIVATE=0 CERTIFIED=0|RUNTIME_STOP)$' "$lab/check"
+          grep -E '^(COHORT (mainnet|testnet) ORDERED=[01] CONSISTENT=[01] UNSIGNED_ONLY|NATIVE_OBSERVE (mainnet|testnet) (reconciler|witness|reporter|verifier) [A-Z0-9_]+ R0=[0-9]+ SENT=[0-9]+ ACK=[0-9]+ DENY=[0-9]+ INVALID=[0-9]+ INFO=[0-9]+ HYPER=[0-9]+ MINUTES=[0-9]+|OBSERVATIONS (mainnet|testnet) MATCH=[0-4]/4 INFO_UNITS=[0-9]+ HYPER_UNITS=[0-9]+ PRIVATE=0 CERTIFIED=0|RUNTIME_STOP)$' "$lab/check"
           test "${rc:-0}" -eq 0

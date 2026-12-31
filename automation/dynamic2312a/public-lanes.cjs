@@ -36,7 +36,7 @@ async function run(){
     try{
      const x=await req.json()
      a.ok([info,hyper].includes(x.source)&&req.method==='POST')
-     a.ok(x.source===info?x.lane===role:x.lane===undefined)
+     a.equal(x.lane,role)
      if(x.op==='start'){
       a.ok(x.rank===0&&!seen.has(x.id))
       seen.add(x.id)
@@ -119,7 +119,7 @@ async function run(){
   if(Date.now()%60000>42000)await wait(61000-Date.now()%60000)
   cutoff=AbortSignal.timeout(24000)
   const results=await Promise.allSettled(rows.map(async(row,i)=>{
-   await wait(i*550)
+   await wait({witness:0,reporter:450,verifier:900,reconciler:1550}[row.role])
    const r=await bridges[i].fetch('https://isolated.invalid/')
    a.equal(r.status,200)
    const x=await r.json()
@@ -145,6 +145,18 @@ async function run(){
   }
   log('OBSERVATIONS',network,'MATCH='+ok+'/4','INFO_UNITS='+spent[info],'HYPER_UNITS='+spent[hyper],'PRIVATE=0 CERTIFIED=0')
   if(ok!==4)process.exitCode=1
+  else{
+   const shot=Object.fromEntries(rows.map((row,i)=>[row.role,results[i].value]))
+   const first=shot.witness.t,second=shot.reconciler.t.external
+   const at=Date.now()
+   const ordered=BigInt(second.height)>BigInt(first.external.height)&&Math.floor(second.time/1000)>Math.floor(first.account.time/1000)
+   const agree=Object.values(shot).every(({t,c})=>!t.stale&&c.end===Math.floor(at/60000)*60000&&
+    [t.account.position,t.external.position].every(p=>BigInt(p)===BigInt(second.position))&&
+    [t.started,t.account.time,t.external.time,t.orders.at,t.book.time,t.context.received].every(ts=>Number.isSafeInteger(ts)&&ts<=at&&at-ts<15000)&&
+    ['oracle','mark'].every(k=>{const x=BigInt(t.context[k]),y=BigInt(second[k]);return (x>y?x-y:y-x)*100n<=y}))
+   log('COHORT',network,'ORDERED='+Number(ordered),'CONSISTENT='+Number(agree),'UNSIGNED_ONLY')
+   if(!ordered||!agree)process.exitCode=1
+  }
  }finally{try{if(mf)await mf.dispose()}finally{await close()}}
 }
 if(require.main===module)run().catch(()=>{log('RUNTIME_STOP');process.exitCode=1})

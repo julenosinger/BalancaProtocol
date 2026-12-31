@@ -29,8 +29,8 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
     typeof capacity?.fetch!=='function'||typeof send!=='function')throw Error('SCOPE')
  const span=crypto.randomUUID()
  const write=data=>{try{emit({span,network,role,...data})}catch{}}
- let gap=null,poison=null
- const restore=recovery()
+ let gap=null,poison=null,orphan=null,candleActive=false
+ let restore=recovery()
  // The ordinary two-attempt candle reader owns retries. Widen only its
  // second request following an incomplete, otherwise valid Testnet page.
  // Both requests are charged before dispatch. No cross-market fallback.
@@ -91,7 +91,7 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
  let historySignal
  const gate=type=>({async fetch(url,opt){
   const x=JSON.parse(opt.body)
-  if(proof&&x.source.startsWith('HYPER_INFO'))x.lane=role
+  if(proof&&/^HYPER_(INFO|EVM)(_TEST)?$/.test(x.source))x.lane=role
   if(x.op==='start'){
    if(x.units===520){
     x.rank=3
@@ -128,8 +128,23 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
   write({event:'read',id:request,source,methods,weight,ms,reason,http,wait,attempt})
  },true,network)
   return async(url,init)=>{
-   const response=await read(url,init)
-   if(lost){await response.body?.cancel();throw Error('LEASE_UNCONFIRMED')}
+   let response
+   try{
+    response=await read(url,init)
+   }catch(e){
+    if(!lost)throw e
+   }
+   // An incomplete page can throw before the response reaches this scope.
+   // Never let another read consume its partial data until release is ACKed.
+   if(lost){
+    if(type==='candleSnapshot'){
+     restore=recovery()
+     gap=null
+     orphan=JSON.parse(init.body).req.endTime+1
+    }
+    try{await response?.body?.cancel()}catch{}
+    throw Error('LEASE_UNCONFIRMED')
+   }
    return response
   }
  }
@@ -138,7 +153,13 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
    if(typeof init?.body!=='string')throw Error('READ_SCOPE')
    const type=JSON.parse(init.body)?.type
    const read=scoped(type)
-   if(historyDeadline===undefined)return read(url,init)
+   if(historyDeadline===undefined){
+    if(type!=='candleSnapshot')return read(url,init)
+    if(candleActive)throw Error('CANDLE_IN_PROGRESS')
+    if(orphan===JSON.parse(init.body).req?.endTime+1)throw Error('LEASE_UNCONFIRMED')
+    candleActive=true
+    try{return await read(url,init)}finally{candleActive=false}
+   }
    if(role!=='public'||!init.signal||historySignal||!['userFillsByTime','userFunding','userNonFundingLedgerUpdates'].includes(JSON.parse(init.body)?.type))throw Error('READ_SCOPE')
    historySignal=init.signal
    try{return await read(url,init)}finally{historySignal=null}
@@ -146,7 +167,7 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
   // Call on the service boundary, including locally returned 409s.
   finish(status,reason){
    const code=['RPC_THROTTLED','BUSY','NO_MARKET','REDUCTION_ONLY','MARKET_LIMIT','STALE_BLOCK','STATE_CHANGED',
-    'INCOMPLETE_CANDLES','CANDLE_ROLLOVER','INVALID_PROOF','GAS_REVIEW','UNVERIFIED','OK'].includes(reason)?reason:'OTHER'
+    'INCOMPLETE_CANDLES','CANDLE_ROLLOVER','LEASE_UNCONFIRMED','CANDLE_IN_PROGRESS','INVALID_PROOF','GAS_REVIEW','UNVERIFIED','OK'].includes(reason)?reason:'OTHER'
    write({event:'result',status:Number.isInteger(status)&&status>=100&&status<=599?status:0,code})
   }
  }
