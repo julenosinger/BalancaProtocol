@@ -85,6 +85,82 @@ test('reproducible public staging, no rewrite of signed inputs',()=>{
  const files=source()
  for(const [n,s] of Object.entries(files)){
    a.equal(sha(fs.readFileSync(path.join(dir,n+'.cjs'))),sha(s))
-   if(['plan','exercise','driver','reservation'].includes(n))console.log('REVIEW_ONLY',n,sha(s))
+   if(['plan','exercise','driver','reservation','meter'].includes(n))console.log('REVIEW_ONLY',n,sha(s))
+ }
+})
+
+const {transport}=lib('reservation'),{meter}=lib('meter'),{stamp,checkedEvidence}=lib('exercise')
+const make=()=>({op:'start',id:require('node:crypto').randomUUID(),source:'HYPER_INFO_TEST',rank:3,units:2,weight:1,candle:false})
+const opt={ended:()=>false}
+const release=x=>({op:'release',source:x.source,id:x.id,inconclusive:true})
+const io=(m,cb)=>m.physical('https://api.hyperliquid-testnet.xyz/info',{type:'l2Book',coin:'HYPE'},cb)
+test('10 unacknowledged handoff expires locally without forging an ACK or passing the run',async()=>{
+ let t=0
+ const ops=[],g=transport({clock:()=>t,call:async x=>{ops.push(x.op);return x.op==='start'?{admit:true}:{closed:true}}})
+ const m=meter(9,new Set()),lost=make()
+ await g.dispatch(m,lost,opt)
+ t=12499;a.throws(()=>g.finish());t++
+ const n=meter(3,new Set()),y=make()
+ await g.dispatch(n,y,opt)
+ await io(n,()=>null)
+ await g.dispatch(n,release(y),opt)
+ a.deepEqual(ops,['start','start','release'])
+ a.equal(n.finish().closed,1);a.throws(()=>m.finish());a.throws(()=>g.finish())
+})
+test('a handoff after a delayed timer cannot revive a timed out waiter',async()=>{
+ let t=0,n=0
+ const g=transport({clock:()=>t,call:async x=>{n++;return x.op==='start'?{admit:true}:{closed:true}}})
+ const m=meter(3,new Set()),x=make()
+ await g.dispatch(m,x,opt)
+ const wait=g.dispatch(meter(3,new Set()),make(),opt)
+ await io(m,()=>null)
+ t=1800
+ await g.dispatch(m,release(x),opt)
+ await a.rejects(wait,/LOCAL_DEADLINE/);a.equal(n,2)
+})
+test('in-flight IO and two racing releases cannot double-close or reuse one lease',async()=>{
+ for(const race of ['read','early','close']){
+   const m=meter(3,new Set()),x=make()
+   let done,n=0
+   const block=new Promise(r=>{done=r})
+   await m.gate(x,()=>({admit:true}))
+   const close=()=>m.gate(release(x),async()=>{n++;await block;return {closed:true}})
+   const pending=io(m,()=>race==='close'?null:block)
+   if(race==='close'){
+     await pending
+     const first=close()
+     await a.rejects(close(),/RELEASE/)
+     done();await first
+   }else{
+     if(race==='read')await a.rejects(io(m,()=>null),/UNMETERED/)
+     else await a.rejects(close(),/RELEASE/)
+     done();await pending;await close()
+   }
+   a.equal(n,1);a.throws(()=>m.finish(),/INCOMPLETE/)
+ }
+})
+test('R0 each mandatory path needs its own successful response, even alongside a 200 chain ID',()=>{
+ for(let i=6;i<14;i++){
+   const suffix=profile(i).chain===99801?'_TEST':''
+   const events=['HYPER_INFO','HYPER_EVM','KINETIQ'].map((source,j)=>{
+      const type=j?'eth_call':'clearinghouseState'
+      const e={rank:0,source:source+suffix,types:[type]}
+      const q={status:200,body:j?{jsonrpc:'2.0',result:'0x'+'1'.repeat(64)}:
+        {time:123,marginSummary:{accountValue:'1.0',totalMarginUsed:'0'},assetPositions:[]}}
+      stamp(e,q,{type,user:'0x'+'2'.repeat(40)})
+      return e
+   })
+   checkedEvidence(i,events)
+   for(let k=0;k<3;k++)for(const status of [200,409,429,503]){
+     const v=structuredClone(events)
+     v.push({...v[k],types:['eth_chainId'],validCalls:[]})
+     stamp(v[k],{status,body:{jsonrpc:'2.0',result:'0x'}},{})
+     a.throws(()=>checkedEvidence(i,v),/PROOF/)
+   }
+   const bad=structuredClone(events)
+   bad[1].types.push('eth_call')
+   stamp(bad[1],{status:200,body:[{jsonrpc:'2.0',result:'0x'+'a'.repeat(64)},{jsonrpc:'2.0',error:{}}]},[])
+   a.throws(()=>checkedEvidence(i,bad),/PROOF/)
+   a.throws(()=>checkedEvidence(i,[...events,{rank:3}]),/PROOF/)
  }
 })

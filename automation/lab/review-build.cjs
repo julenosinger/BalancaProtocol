@@ -16,7 +16,7 @@ const pins={
   "plan": "981f262d2ab72947d09e200fd9ca72507270fdbedaf2989a415f214d5000882a",
   "exercise": "1ec27917a10a2c1c8d36066a95ace0e15fbbd69569275dee1a17a022eb12638c",
   "c5": "e4ee183465be72217335a3525c07452abe19957b7bd6494c112e7346b0ed0420",
-  "reservation": "b49c07d062c9a2b97941df5c6fc200a23d2e8ffd0c57d4373b18e978d1a76cbe"
+  "reservation": "ab72ae7b183147addaa74996ded979478c308c19f32b1ac22149e615bbbdbbbe"
 }
 function read(n){
  const file=path.join(__dirname,n==='c5'||n==='reservation'?'.':'../dynamic2312a/audit',n+'.cjs')
@@ -41,6 +41,13 @@ function source(){
   "      if(k==='ENVIRONMENT'){\n"+
   "        if([3,9,11].includes(i))check(cfg.chain===99801&&require('node:util').isDeepStrictEqual(p.plain,"+legacy+"),'ENVIRONMENT')\n"+
   "        else check(v===(cfg.chain===99901?'mainnet':'testnet'),'ENVIRONMENT')\n      }")
+ files.meter=change(files.meter,"grant.used&&Date.now()<grant.until,'RELEASE')",
+   "grant.used&&!grant.closing&&Date.now()<grant.until,'RELEASE')\n    grant.closing=true")
+ files.meter=change(files.meter,"reply.closed===true&&grants.delete","Date.now()<grant.until&&reply.closed===true&&grants.delete")
+ files.meter=change(files.meter,"x=>!x.used&&x.until","x=>!x.used&&!x.reading&&x.until")
+ files.meter=change(files.meter,"    lease.used=true","    lease.reading=true")
+ files.meter=change(files.meter,"    return reply(event)",
+   "    const result=await reply(event)\n    check(Date.now()<lease.until,'EXPIRED')\n    lease.used=true\n    return result")
  const review=`
 const {transport,pressure}=require('./reservation.cjs')
 const {randomUUID}=require('node:crypto')
@@ -70,6 +77,31 @@ function review(cases,layout){
     check(c.tape.every(r=>r.rank===0)&&ok('HYPER_INFO')&&ok('HYPER_EVM')&&
        (ok('KINETIQ')||!suffix&&(ok('PUBLICNODE')||ok('DRPC'))),'PROOF')
   }
+}
+// Transport success is only a prerequisite. Bind it to the exact method,
+// role, rank and reply. The independently approved input and output digests
+// remain mandatory even if these structural checks pass.
+function stamp(e,q,b){
+  e.status=q.status
+  e.validCalls=[]
+  if(q.status!==200)return
+  if(e.source.startsWith('HYPER_INFO')){
+    const v=q.body,s=v?.marginSummary
+    const amount=n=>typeof n==='string'&&/^[0-9]+([.][0-9]+)?$/.test(n)
+    if(b.type==='clearinghouseState'&&/^0x[0-9a-f]{40}$/i.test(b.user)&&!/^0x0+$/.test(b.user)&&
+       !v?.error&&Array.isArray(v?.assetPositions)&&Number.isSafeInteger(v.time)&&v.time>0&&
+       amount(s?.accountValue)&&amount(s?.totalMarginUsed))e.validCalls.push(b.type)
+    return
+  }
+  const a=Array.isArray(q.body)?q.body:[q.body]
+  if(a.length!==e.types.length)return
+  const calls=a.filter((_,k)=>e.types[k]==='eth_call')
+  if(calls.length&&calls.every(v=>v?.jsonrpc==='2.0'&&!v.error&&typeof v.result==='string'&&
+     /^0x([a-f0-9]{64})+$/i.test(v.result)))e.validCalls.push('eth_call')
+}
+function checkedEvidence(i,events){
+  check(events.length&&events.every(e=>e.rank===0),'PROOF')
+  evidencePaths(i,events.filter(e=>e.status===200&&e.validCalls?.length).map(e=>({...e,types:e.validCalls})))
 }
 async function isolatedPressure(dir,sdk,controller){
   const home=fs.mkdtempSync(path.join(dir,'pressure-'))
@@ -108,7 +140,14 @@ async function isolatedPressure(dir,sdk,controller){
     check(rows[4].notes.REPORTER_INSPECT===1&&rows[4].notes.VERIFIER_INSPECT===1,'PROOF')`)
  c=change(c,'    stats=meters.map(mon=>mon.finish())',`    stats=meters.map(mon=>mon.finish())
     check(counts.HANDOFF===stats.reduce((s,m)=>s+m.closed,0),'INCOMPLETE')`)
- c=change(c,'module.exports={exercise,bridge,gate14,evidencePaths}','module.exports={exercise,bridge,gate14,evidencePaths,review,approved}')
+ c=change(c,"      return monitor.physical(req.url,body,e=>{",
+   "      check(!done.has(i)&&!req.signal?.aborted,'AFTER_RETURN')\n      return monitor.physical(req.url,body,e=>{")
+ c=change(c,"        const q=consume(spec.tape,e,body)",
+   "        const q=consume(spec.tape,e,body)\n        stamp(e,q,body)")
+ c=change(c,"    for(let i=6;i<14;i++)evidencePaths(i,stats[i].events)",
+   "    for(const s of stats)check(s.events.some(e=>e.status===200&&e.types.some(t=>!['eth_chainId','eth_blockNumber','eth_getCode'].includes(t))),'NO_BUSINESS')\n    for(let i=6;i<14;i++)checkedEvidence(i,stats[i].events)")
+ c=change(c,"  check(!breach,'ISOLATION')","  check(!breach&&pending.n===0,'ISOLATION')")
+ c=change(c,'module.exports={exercise,bridge,gate14,evidencePaths}','module.exports={exercise,bridge,gate14,evidencePaths,review,approved,stamp,checkedEvidence}')
  files.exercise=c
  // Block before restart with no reviewed vector. No intake of operator-supplied pins.
  files.driver=change(files.driver,'  restart(root)\n  return exercise(root,dir,pin,mode===\'diagnose-july\')',

@@ -81,12 +81,24 @@ function transport({call,clock=Date.now,limit=14}){
   const record=code=>{stats[code]=(stats[code]||0)+1}
   const stop=code=>{record(code);throw Error(code)}
   function next(){
-    if(owner||!waiting.length)return
-    const item=waiting.shift()
-    owner=item.owner
-    item.done(true)
+    while(!owner&&waiting.length){
+      const item=waiting.shift()
+      if(item.signal?.aborted||clock()>=item.deadline){item.done(false);continue}
+      owner=item.owner
+      item.done(true)
+    }
+  }
+  // A missing acknowledgement invalidates the entire rehearsal. Expiry
+  // releases only local exclusion. It never manufactures a controller ACK.
+  function reap(){
+    if(owner?.until!==undefined&&clock()>=owner.until){
+      record('EXPIRED_UNACKED')
+      unlock(owner)
+    }
   }
   function queue(lease,signal,arrival){
+    reap()
+    if(signal?.aborted||clock()<arrival||clock()>=arrival+1800)return Promise.resolve(false)
     if(!owner){owner=lease;return Promise.resolve(true)}
     if(waiting.length>=limit)stop('LOCAL_FULL')
     const remaining=1800-(clock()-arrival)
@@ -94,7 +106,7 @@ function transport({call,clock=Date.now,limit=14}){
     record('QUEUED')
     return new Promise(resolve=>{
       const cancel=()=>item.done(false)
-      const item={owner:lease,done(ok){
+      const item={owner:lease,signal,deadline:arrival+1800,done(ok){
         clearTimeout(timer)
         signal?.removeEventListener('abort',cancel)
         const index=waiting.indexOf(item)
@@ -113,8 +125,10 @@ function transport({call,clock=Date.now,limit=14}){
   // late grants and local waits are terminal errors for a positive vector.
   async function dispatch(meter,x,{signal,ended,arrival=clock()}){
     return meter.gate(x,async()=>{
+      reap()
       if(x.op==='release'){
         const response=await call(x,signal)
+        reap()
         if(response?.closed===true&&owner?.meter===meter&&owner.id===x.id&&owner.source===x.source)
           unlock(owner)
         return response
@@ -122,15 +136,23 @@ function transport({call,clock=Date.now,limit=14}){
       const background=x.rank===3&&['HYPER_INFO','HYPER_INFO_TEST'].includes(x.source)
       const slot={meter,id:x.id,source:x.source}
       if(background&&!await queue(slot,signal,arrival))stop('LOCAL_DEADLINE')
-      const r=await handoff({start:x,call,signal,ended,clock,arrival})
+      if(background&&(clock()<arrival||clock()>=arrival+1800||signal?.aborted||ended())){
+        unlock(slot)
+        stop('LOCAL_DEADLINE')
+      }
+      let r
+      try{r=await handoff({start:x,call,signal,ended,clock,arrival})}
+      finally{if(background)slot.until=clock()+12500}
       if(r.state==='HANDOFF'){record('HANDOFF');return r.reply}
+      if(r.state==='UNKNOWN'||r.state==='UNCONFIRMED')stop(r.state)
       if(background)unlock(slot)
       if(r.state==='DENIED'){record('DENIED');return r.reply}
       stop(r.state)
     })
   }
   function finish(){
-    check(!owner&&!waiting.length)
+    reap()
+    check(!owner&&!waiting.length&&!stats.EXPIRED_UNACKED&&!stats.UNKNOWN&&!stats.UNCONFIRMED)
     return {...stats}
   }
   return {dispatch,finish}
