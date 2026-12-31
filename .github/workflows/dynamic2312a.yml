@@ -1005,26 +1005,39 @@ jobs:
           echo "363ef0f5ff603582876308b7fab292f5c2c86e885513244ba7ef2ec92963790d  SHA256SUMS" | sha256sum -c -
           sha256sum -c --quiet SHA256SUMS
           node -e "require('node:assert/strict').equal(require('./release.json').commit,'3e588a3ce1fd86ec48222b1b3e80d2b189356775')"
-      - name: Retrieve candidate 9c392ab package from this repository
+      - name: Retrieve candidate 3442cbb package from this repository
         uses: actions/download-artifact@v4
         with:
-          run-id: '52987179253'
+          run-id: '53032201173'
           github-token: ${{ github.token }}
-          name: PROMMX-2.3.12A-REVIEW-9c392ab6bc2f8e20893970a7e5964ecfa6a3968a
+          name: PROMMX-2.3.12A-REVIEW-3442cbb41b246836c7ca7e23101733aa79871ef8
           path: ${{ runner.temp }}/candidate
       - name: Check fixed candidate, reader inputs and unchanged code
         id: checked
         run: |
           set -euo pipefail
-          git diff --exit-code 9c392ab6bc2f8e20893970a7e5964ecfa6a3968a HEAD -- . ':!.github/workflows/dynamic2312a.yml'
+          git diff --exit-code 3442cbb41b246836c7ca7e23101733aa79871ef8 HEAD -- . ':!.github/workflows/dynamic2312a.yml'
           cd "$RUNNER_TEMP/candidate"
-          echo "b85c385e2ef90e5172c27454acc00c4b4f5a17b3e52213b98f7f5ce50fbe0b13  PROMMX-2312A.tar.gz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/final"
-          tar -xzf PROMMX-2312A.tar.gz --no-same-owner -C "$RUNNER_TEMP/final"
+          echo "049bb59d4261e42fe0ad851ad25032cbfc1023cf977348888ae09c612d637dfd  PROMMX-2312A.tar.gz" | sha256sum -c -
+          mkdir -m 700 "$RUNNER_TEMP/verified-release"
+          node "$GITHUB_WORKSPACE/$S/stage-package.cjs" "$PWD/PROMMX-2312A.tar.gz" "$RUNNER_TEMP/verified-release" \
+            "049bb59d4261e42fe0ad851ad25032cbfc1023cf977348888ae09c612d637dfd" "5231d5d444c2577c964ed11e8e6ede10bb559730808001c67547a8fd87750a92" "3442cbb41b246836c7ca7e23101733aa79871ef8" > "$RUNNER_TEMP/intake.json"
+          folder="$(node -p 'require(process.argv[1]).root' "$RUNNER_TEMP/intake.json")"
+          mv -T "$folder" "$RUNNER_TEMP/final"
           cd "$RUNNER_TEMP/final"
-          echo "31eeaf16110a18de2581f075a9bce06a402693513ef7b82ac05de88e69c21681  SHA256SUMS" | sha256sum -c -
+          echo "5231d5d444c2577c964ed11e8e6ede10bb559730808001c67547a8fd87750a92  SHA256SUMS" | sha256sum -c -
           sha256sum -c --quiet SHA256SUMS
-          node -e "require('node:assert/strict').equal(require('./release.json').commit,'9c392ab6bc2f8e20893970a7e5964ecfa6a3968a')"
+          node -e "require('node:assert/strict').equal(require('./release.json').commit,'3442cbb41b246836c7ca7e23101733aa79871ef8')"
+          node -e 'const assert=require("node:assert/strict"),fs=require("node:fs")
+          const {root,...receipt}=JSON.parse(fs.readFileSync(process.argv[1]))
+          const proof=require("./offline/private-handoff.cjs").inspect(process.cwd(),receipt.assemblySha256)
+          assert.ok(receipt.started===false && receipt.commit===proof.commit &&
+            proof.profiles===14 && proof.r0===8 && proof.privateModulesLoaded===0 &&
+            !proof.reviewedInputsBound && !proof.certified && !proof.deploymentAllowed && !proof.executable)
+          const requirements=require("./offline/requirements.json")
+          const input={...receipt,proof,requirements,sourceRun:53032201173,artifact:18356638363}
+          fs.writeFileSync(process.argv[2],JSON.stringify(input,null,2)+"\n",{mode:0o600,flag:"wx"})
+          console.log("OFFLINE_INTAKE",proof.code,proof.profiles,proof.r0,"NO_ACTIVATION")' "$RUNNER_TEMP/intake.json" "$RUNNER_TEMP/package-requirements.json"
       - name: Compare isolated releases in alternating order and measure the existing Preview
         run: |
           set -euo pipefail
@@ -1044,8 +1057,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: PROMMX-release-window-9c392ab-${{ github.run_id }}-${{ github.run_attempt }}
+          name: PROMMX-release-window-3442cbb-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
+            ${{ runner.temp }}/package-requirements.json
             ${{ runner.temp }}/paired-window.ndjson
             ${{ runner.temp }}/paired*.json
           if-no-files-found: error
