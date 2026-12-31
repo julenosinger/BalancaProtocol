@@ -259,7 +259,12 @@ jobs:
           }
           chromium.launch=async opts=>{
            const br=await launch(opts),create=br.newPage.bind(br)
+           let sessions=0
            br.newPage=async cfg=>{
+            // The immutable test requests the same eight archive records for
+            // both wallets. Isolate sessions by a full minute, outside review.
+            // Preserve all replies, including 409s, without replaying failures.
+            if(sessions++)await new Promise(resolve=>setTimeout(resolve,61000))
             const p=await create(cfg),read=p.innerText.bind(p);let n=0
             const tag=req=>req.method()==='POST'?'public':({'/api/v5/fee-receipt':'explorer','/api/activation':'checkpoint','/api/v5/release':'release'})[new URL(req.url()).pathname]
             p.on('response',r=>{const k=tag(r.request());if(k&&!r.ok())net(k,r.status())})
@@ -280,7 +285,7 @@ jobs:
             return typeof original==='function'?original(e,sites):[e.toString(),...sites.map(s=>'    at '+s)].join('\n')
           }
           JS
-          timeout 200 node -r "$RUNNER_TEMP/loc.cjs" automation/test/fee-proof.browser.cjs --published > "$RUNNER_TEMP/diagnose" 2>&1 || rc=$?
+          timeout 270 node -r "$RUNNER_TEMP/loc.cjs" automation/test/fee-proof.browser.cjs --published > "$RUNNER_TEMP/diagnose" 2>&1 || rc=$?
           python3 - <<'PY'
           import os,re,json,collections,pathlib
           data=(pathlib.Path(os.environ['RUNNER_TEMP'])/'diagnose').read_text()
@@ -782,7 +787,9 @@ jobs:
         id: refresh
         run: |
           set -euo pipefail
-          timeout 240 node "$S/readers-refresh.cjs" "$LAB" "$RUNNER_TEMP/current" "$RUNNER_TEMP/paired.json"
+          mode=()
+          if [[ "${{ contains(github.event.head_commit.message, '[series]') }}" = "true" ]]; then mode=(window); fi
+          timeout 240 node "$S/readers-refresh.cjs" "$LAB" "$RUNNER_TEMP/current" "$RUNNER_TEMP/paired.json" "${mode[@]}"
       - name: Reproduce the assembly twice and compare every byte
         id: package
         if: ${{ !cancelled() && steps.refresh.outcome == 'success' }}
@@ -836,12 +843,14 @@ jobs:
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/resume*.json
-            ${{ runner.temp }}/paired.json
+            ${{ runner.temp }}/paired*.json
       - name: Verify both protected amounts from the actual public 02 observation
         if: ${{ !cancelled() && contains(github.event.head_commit.message, '[ship]') }}
         run: |
-          node -e 'const p=require(process.argv[1]),r=p.result
-          require("node:assert/strict").ok(p.stage==="OK" && p.open===0 && p.sent===p.ack && r.executable===false && r.writes===0 && r.offers===0 && r.sides.length===2 && r.sides[0].buy===false && r.sides[1].buy===true)' "$RUNNER_TEMP/paired.json"
+          node -e 'const a=require("node:assert/strict"),files=process.argv.slice(1)
+          a.equal(files.length,${{ contains(github.event.head_commit.message, '[series]') && 3 || 1 }})
+          for(const file of files){const p=require(file),r=p.result
+          a.ok(p.stage==="OK" && p.open===0 && p.sent===p.ack && r.executable===false && r.writes===0 && r.offers===0 && r.sides.length===2 && r.sides[0].buy===false && r.sides[1].buy===true)}' "$RUNNER_TEMP"/paired*.json
       - name: Public book in the release Worker with real ReadBudget
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' && contains(github.event.head_commit.message, '[book]') }}
         run: |

@@ -39,9 +39,16 @@ async function sample(key,withPool=false){
  const [live,pool]=await Promise.all([request(key,'live'),withPool?request(key,'pool'):null])
  const size=key==='mainnet'?2000000000000000n:500000000000000n
  const v={network:key,start,size:String(size),http:live.status,source:live.source,ms:live.ms,
-   poolHTTP:pool?.status??null,poolMs:pool?.ms??null,wait:Math.max(live.wait,pool?.wait||0),
+   poolHTTP:pool?.status??null,poolMs:pool?.ms??null,poolSource:pool?.source,poolError:pool?.error,wait:Math.max(live.wait,pool?.wait||0),
    blocked:[live.status,pool?.status].includes(403),sell:live.error||'INVALID',buy:live.error||'INVALID',
    indicative:withPool?'PENDING':'NOT_SAMPLED',offers:0,complete:null,executable:null}
+ let p
+ if(pool&&!pool.error)try{
+  const now=Date.now()
+  p=projection(spec,pool.value,now)
+  if(!valid(p.stamp,now))v.poolError='STALE_POOL'
+  else v.poolResult={verified:true,paused:p.paused,ageMs:now-p.stamp}
+ }catch{v.poolError='INVALID_POOL'}
  try{
   if(live.error||!live.value?.planHash)throw Error()
   const now=Date.now(),x=model(live.value,spec,now)
@@ -54,8 +61,8 @@ async function sample(key,withPool=false){
   if(withPool){
    v.indicative=pool.error?'POOL_'+pool.error:'INVALID_POOL'
    if(pool.error)throw Error()
-   const p=projection(spec,pool.value,now)
-   if(!valid(p.stamp,now))v.indicative='STALE_POOL'
+   if(!p)throw Error()
+   if(v.poolError||!valid(p.stamp,now))v.indicative='STALE_POOL'
    else if(p.paused)v.indicative='PAUSED'
    else if(v.sell!=='OK'||v.buy!=='OK')v.indicative='BOOK_VETO'
    else if(!x.matched||x.quality!=='Within 1% at read'||!x.orders||x.orders.all!==0)v.indicative='ACCOUNT_OR_SOURCE'
@@ -83,14 +90,11 @@ async function run(){
 }
 // Same public host, V5 ABI projection and anonymous GET as the app.
 async function poolMainnet(){
- const start=Date.now(),r=await request('mainnet','pool')
- const v={from:start,status:r.status,ms:r.ms,source:r.source,wait:r.wait,blocked:r.status===403,error:r.error}
- if(!r.error)try{
-  const p=projection(registry.get('mainnet'),r.value,Date.now())
-  if(!valid(p.stamp,Date.now()))throw Error('STALE')
-  v.result={verified:true,paused:p.paused,ageMs:Date.now()-p.stamp}
- }catch{v.error='INVALID_POOL'}
- return v
+ const pair=await sample('mainnet',true)
+ return {from:pair.start,status:pair.poolHTTP,ms:pair.poolMs,source:pair.poolSource,
+  wait:pair.wait,blocked:pair.blocked,error:pair.poolError,result:pair.poolResult,
+  liveHTTP:pair.http,liveMs:pair.ms,joinedMs:pair.totalMs,buy:pair.buy,sell:pair.sell,
+  indicative:pair.indicative,offers:null,complete:null}
 }
 module.exports={sample,poolMainnet}
 if(require.main===module)run().catch(()=>{process.exitCode=1})

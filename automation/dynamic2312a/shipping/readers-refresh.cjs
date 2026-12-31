@@ -18,7 +18,11 @@ const {sha}=require('../audit/seal.cjs')
 const sources=['PUBLICNODE','DRPC']
 const allow=new Set(['eth_chainId','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getTransactionCount',
  'eth_blockNumber','eth_getBlockByNumber','eth_getCode','eth_call','eth_getBalance','eth_getStorageAt','eth_gasPrice'])
-async function refresh(lab,out,pairedOutput){
+async function refresh(lab,out,pairedOutput,series){
+ a.ok(!series||series==='window'&&pairedOutput&&path.isAbsolute(pairedOutput))
+ const rounds=series?3:1
+ let attempt=0,invoked=0
+ const blocks=new Set()
  const root=fs.realpathSync(lab)
  a.ok(out&&!fs.existsSync(out))
  const {pipeline}=await import('../../infra2312a/pipeline.mjs')
@@ -122,30 +126,53 @@ async function refresh(lab,out,pairedOutput){
     ...(res.headers.has('retry-after')?{'retry-after':res.headers.get('retry-after')}:{})}})
   }
   mf=configure(sdk,[items[1]],()=>code,binding,outbound,app)
-  early=pairedOutput?require('./review-pair.cjs').prepare():null
-  const run=await mf.getWorker('invoke'),started=Date.now(),r=await run.fetch('https://checks.invalid/2')
-  a.equal(r.status,200)
-  const value=await r.json()
-  if(why==='CHECK'&&/^(STATE_CHANGED|RELEASE|BUSY|UNVERIFIED|RPC_THROTTLED|STALE_BLOCK|FEE_CAP|UNRECONCILED)$/.test(value.error))why=value.error
-  a.ok(value.id===2&&!value.executable&&!value.maySign&&!value.writes&&value.certified===0)
-  stage='COMPARE'
-  a.ok(!stopped&&!open.size&&sent===ack&&ack===seen.size&&sent>history)
-  a.ok(logical===charged&&charged===accepted&&accepted===closed&&logical-history===54&&
-   requests.size===54&&sources.every(k=>debits[k].length===27&&data[k].length===27))
-  a.deepEqual(value.value,price(independent(data),extra))
-  // Additional raw decoder: code, slots, finality, both nonce views,
-  // exact balances and independent historical arithmetic, same replies.
-  stage='INDEPENDENT'
-  const {blockNumber,feeSell,feeBuy,gasSell,gasBuy}=value.value
-  const observed=require('./readers-vector.cjs').fees(new Map(Object.entries(data)),rows,Date.now())
-  a.deepEqual(observed,{blockNumber,feeSell,feeBuy,gasSell,gasBuy})
-  console.log('READERS_2312A INDEPENDENT_02=5 CODE=2 LEDGER='+rows.length+' CERTIFIED=0')
-  if(pairedOutput){
-   stage='INDICATIVE'
-   const report=await require('./review-pair.cjs').review(data,value.value,capacity,started,debits,early)
-   fs.writeFileSync(pairedOutput,JSON.stringify(report)+'\n',{flag:'wx',mode:0o600})
-   console.log('PAIRED_2312A '+JSON.stringify({...report,result:report.result.error||report.result.scope,
-    sides:report.result.sides?.map(x=>x.error?x:{buy:x.buy,status:'INDICATIVE'})}))
+  // Keep the archive, public meter, runtime and absolute deadline alive.
+  // Never reuse a fee or a market frame. The original 380-unit ceiling
+  // applies to the whole session, including all three sets of 54 reads.
+  a.ok(charged+rounds*54<=380)
+  for(attempt=1;attempt<=rounds;attempt++){
+   if(attempt>1){
+    await sleep(16000,undefined,{signal:deadline})
+    a.ok(!stopped&&!open.size&&accepted===closed&&sent===ack)
+    requests.clear()
+    for(const k of sources){data[k].length=0;debits[k].length=0}
+   }
+   stage='WORKER'
+   early=pairedOutput?require('./review-pair.cjs').prepare():null
+   invoked=Date.now()
+   const run=await mf.getWorker('invoke'),started=Date.now(),r=await run.fetch('https://checks.invalid/2')
+   a.equal(r.status,200)
+   const value=await r.json()
+   if(why==='CHECK'&&/^(STATE_CHANGED|RELEASE|BUSY|UNVERIFIED|RPC_THROTTLED|STALE_BLOCK|FEE_CAP|UNRECONCILED)$/.test(value.error))why=value.error
+   a.ok(value.id===2&&!value.executable&&!value.maySign&&!value.writes&&value.certified===0)
+   stage='COMPARE'
+   a.ok(!stopped&&!open.size&&sent===ack&&ack===seen.size&&sent>history)
+   a.ok(logical===charged&&charged===accepted&&accepted===closed&&logical-history===54*attempt&&
+    requests.size===54&&sources.every(k=>debits[k].length===27&&data[k].length===27))
+   a.deepEqual(value.value,price(independent(data),extra))
+   // Additional raw decoder: code, slots, finality, both nonce views,
+   // exact balances and independent historical arithmetic, same replies.
+   stage='INDEPENDENT'
+   const {blockNumber,feeSell,feeBuy,gasSell,gasBuy}=value.value
+   const observed=require('./readers-vector.cjs').fees(new Map(Object.entries(data)),rows,Date.now())
+   a.deepEqual(observed,{blockNumber,feeSell,feeBuy,gasSell,gasBuy})
+   console.log('READERS_2312A INDEPENDENT_02=5 CODE=2 LEDGER='+rows.length+' CERTIFIED=0')
+   if(pairedOutput){
+    stage='INDICATIVE'
+    const report=await require('./review-pair.cjs').review(data,value.value,capacity,started,debits,early)
+    Object.assign(report,{attempt,started,blockNumber,feeSell:String(feeSell),feeBuy:String(feeBuy)})
+    const file=attempt===1?pairedOutput:pairedOutput+'.'+attempt+'.json'
+    fs.writeFileSync(file,JSON.stringify(report)+'\n',{flag:'wx',mode:0o600})
+    console.log('PAIRED_2312A '+JSON.stringify({...report,result:report.result.error||report.result.scope,
+     sides:report.result.sides?.map(x=>x.error?x:{buy:x.buy,status:'INDICATIVE'})}))
+    early.cancel()
+    if(series){
+     a.ok(!blocks.has(blockNumber)&&report.open===0&&report.sent===report.ack&&
+      !report.problems.length&&['VETO','OK'].includes(report.stage)&&
+      !report.result.executable&&report.result.offers===0&&report.result.writes===0&&report.result.sides.length===2)
+     blocks.add(blockNumber)
+    }
+   }
   }
   stage='PACKAGE'
   const result=await build(out,rows)
@@ -155,7 +182,8 @@ async function refresh(lab,out,pairedOutput){
    ' POST='+(sent-history)+' LOGICAL_ACK='+closed+
    ' ACK='+ack+' PRIVATE=0 OFFERS=0 CERTIFIED=0')
  }catch{
-  console.error('READERS_2312A STOP '+stage+' '+why+' START='+seen.size+' SENT='+sent+' ACK='+ack+' LOGICAL='+logical+' LOGICAL_ACK='+closed)
+  console.error('READERS_2312A STOP '+stage+' '+why+' START='+seen.size+' SENT='+sent+' ACK='+ack+' LOGICAL='+logical+' LOGICAL_ACK='+closed+
+   ' ATTEMPT='+attempt+' PLANNED='+rounds+' ELAPSED_MS='+(invoked?Date.now()-invoked:0))
   process.exitCode=1
  }finally{
   stopped=true

@@ -543,9 +543,11 @@ async function run(lab,out,seriesFile,integrated,baseline){
      const before=controls.filter(x=>paired.some(y=>y.pass===x.pass))
      record({type:'comparison',network,planned,original:metrics(controls),candidate:metrics(candidate),
       paired:{n:paired.length,original:p95(before.map(x=>x.ms)),candidate:p95(paired.map(x=>x.ms))},
+      previewIndicative:published.filter(x=>x.indicative==='OK').length,
+      previewJoined:p95(published.map(x=>x.joinedMs)),previewOver10s:published.filter(x=>x.joinedMs>10000).length,
       preview:metrics(published),previewUpstream:metrics(published.filter(x=>x.source==='upstream'))})
      if(paired.length!==planned||p95(paired.map(x=>x.ms)).ms>p95(before.map(x=>x.ms)).ms||
-      published.some(x=>x.error||!x.result?.verified))process.exitCode=1
+      published.length!==planned||published.some(x=>x.error||!x.result?.verified||x.indicative!=='OK'))process.exitCode=1
     }
     const pp=pools.filter(x=>x.network===network)
     const passed=pp.filter(x=>x.result?.verified&&x.status===200&&!x.error&&!x.unclosed&&x.starts===x.acks&&x.acks>0)

@@ -35,6 +35,7 @@ function assemble(root){
  }
  write('README.md',git('show',actual+':automation/dynamic2312a/shipping/README.md')+'\n')
  const ref=[
+ 'automation/dynamic2312a/published-depth.cjs',
  'automation/dynamic2312a/shipping/economy-stress.cjs',
  'automation/dynamic2312a/shipping/economy-margin.cjs',
  'automation/dynamic2312a/shipping/history-provider.mjs',
