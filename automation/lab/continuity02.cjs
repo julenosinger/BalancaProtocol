@@ -57,8 +57,8 @@ async function continuation(clients,count){
  const final=await Promise.all(clients.map(x=>x.block('finalized')))
  const top=Math.min(...final.map(b=>b.number))
  const last=await pair(async x=>{
-  const n=await x.nonce(top)
-  ack(n===await x.nonce('pending')&&n===await x.nonce('latest'),'NONCE')
+  const n=await x.nonce('latest')
+  ack(n===await x.nonce('pending'),'NONCE')
   return n
  })
  console.log('HISTORY_DELTA',last-count)
@@ -67,6 +67,7 @@ async function continuation(clients,count){
  const rows=[],seen=[new Set(),new Set()]
  // dRPC is used for historical state discovery. No state fallback to latest.
  const archive=clients[1]
+ ack(await archive.nonce(top)===last,'NONCE')
  ack(await archive.nonce(number)===count,'ARCHIVE_BASE')
  for(let n=count;n<last;n++){
    const height=await locate(lo,top,n,archive.nonce)
