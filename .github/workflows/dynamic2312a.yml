@@ -361,6 +361,8 @@ jobs:
           timeout 220 node --require "$RUNNER_TEMP/milestones.cjs" automation/test/preview239.browser.cjs > "$RUNNER_TEMP/ui.log" 2>&1 || rc=$?
           grep -E '^ROUTE239 [12] (app|api|live|test|hyper|external) [a-z-]+ [0-9]{3} [A-Z0-9_]+ [A-Z0-9_]+ (HINT|NONE)$' "$RUNNER_TEMP/ui.log" || true
           grep -E '^STEP239 [12] [0-9]+ (goto|waitForSelector|waitForFunction|fill|click|close) (OK|ERROR|TIMEOUT) [0-9]+ \{[a-z0-9_":,]*\}$' "$RUNNER_TEMP/ui.log"
+          grep -E '^TIMES239 \{"network":"(mainnet|testnet)","balanceMs":[0-9]+,"indicativeMs":([0-9]+|null),"openedMs":[0-9]+,"depth":(true|false)\}$' "$RUNNER_TEMP/ui.log" || true
+          grep -oE '^DEPTH239 (mainnet|testnet) (true|false)' "$RUNNER_TEMP/ui.log" || true
           grep -E '^PUBLIC_PASS (mainnet|testnet) 6 tabs, no wallet write, no POST$' "$RUNNER_TEMP/ui.log" || true
           test "$rc" -eq 0
           test "$(grep -c '^PUBLIC_PASS ' "$RUNNER_TEMP/ui.log")" = 2
@@ -422,7 +424,7 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
           export NODE_PATH="$lab/node_modules"
           timeout 465 node automation/dynamic2312a/public-lanes.cjs testnet "$lab" points > "$lab/points" 2>&1 || rc=$?
-          grep -E '^(POINT [1-6] (witness|reporter|verifier|reconciler) [A-Z_]+ R0=[0-9]+ ACK=[0-9]+ BAD=[0-9]+ DENY=[0-9]+|BANDS TESTNET_OBSERVED_BANDS N=6 ROLES=4 BPS=[0-9]+ CANDLES=0 CERTIFIED=0 EXECUTABLE=0|RUNTIME_STOP)$' "$lab/points"
+          grep -E '^(BAND_CHECK [1-6] [a-z]+ MARK_ORACLE_BPS=[0-9]+ BOOK_BPS=([0-9]+|EMPTY) AGE_MS=-?[0-9]+|POINT [1-6] (witness|reporter|verifier|reconciler) [A-Z_]+ R0=[0-9]+ ACK=[0-9]+ BAD=[0-9]+ DENY=[0-9]+|BANDS TESTNET_OBSERVED_BANDS N=6 ROLES=4 BPS=[0-9]+ CANDLES=0 CERTIFIED=0 EXECUTABLE=0|RUNTIME_STOP)$' "$lab/points"
           test "${rc:-0}" -eq 0
           test "$(grep -c '^POINT [1-6] [a-z]* MATCH ' "$lab/points")" = 24
           grep -q '^BANDS TESTNET_OBSERVED_BANDS N=6 ROLES=4 BPS=[0-9]* CANDLES=0 CERTIFIED=0 EXECUTABLE=0$' "$lab/points"

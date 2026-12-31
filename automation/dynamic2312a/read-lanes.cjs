@@ -69,7 +69,7 @@ async function run(env,op){
    return {role:ROLE23,chain:CHAIN,scope:'UNSIGNED',maySign:false,writes:0,certified:0,value}
   }catch(e){
    pipe.finish(409,e?.message)
-   throw Error('UNVERIFIED')
+   throw Error(["SOURCE_IDENTITY","WRONG_CHAIN","REORG","INVALID_CONTEXT","INVALID_PRICE","UNVERIFIED_ACCOUNT","STALE_ACCOUNT","STALE_SOURCE","BYTECODE_MISMATCH","HYPER_RPC_UNAVAILABLE","CONTEXT_UNAVAILABLE","ORDERS_UNAVAILABLE","ACCOUNT_UNAVAILABLE","TIMEOUT","RPC_THROTTLED","BOOK","SPREAD","MARK_DISAGREEMENT","BAD_UNITS","SOURCE","IDENTITY","STALE","ACCOUNT","BAND","UNVERIFIED"].includes(e?.message)?e.message:'UNVERIFIED')
   }
  })
 }
@@ -82,9 +82,12 @@ export class Observation2312A extends WorkerEntrypoint{
    const spec=require('../networks.cjs').profiles.testnet
    const t=await L.observe(NETWORK,fetch,(_,signal)=>H.snapshot(C.clients(signal,undefined,NETWORK).l1,plan),plan,{atomic:true})
    const issue=require('../v5/source239.cjs').sourceIssue(t,spec,plan.roles.account)
-   if(issue||t.stale||Object.keys(t.errors).length||!t.book)throw Error('SOURCE')
+   if(issue)throw Error(issue)
+   if(!t.book||t.errors.book)throw Error('BOOK')
+   if(t.stale||Object.keys(t.errors).length)throw Error('SOURCE')
    const guard=require('../activation21/guards.cjs').inspectTape(t,spec)
-   if(!guard.agree||!guard.validSpread)throw Error('DIVERGENCE')
+   if(!guard.agree)throw Error('MARK_DISAGREEMENT')
+   if(!guard.validSpread)throw Error('SPREAD')
    return Q.copy({t,kind:'INDEX_POINT',executable:false})
   })
  }

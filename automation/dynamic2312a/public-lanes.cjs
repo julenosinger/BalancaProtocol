@@ -113,7 +113,7 @@ async function run(){
    workers.push({...opts,name,modules:[{type:'ESModule',path:name+'.mjs',contents:await compile(network,role)}],
     serviceBindings:{RPC_CAPACITY:meter},outboundService})
    workers.push({...opts,name:'bridge'+index,modules:[{type:'ESModule',path:'b'+index+'.mjs',
-    contents:"export default {async fetch(req,env){try{return Response.json(await env.READ."+(band?'point':'observe')+"())}catch{return new Response(null,{status:409})}}}"}],
+    contents:"export default {async fetch(req,env){try{return Response.json(await env.READ."+(band?'point':'observe')+"())}catch(e){return new Response(['SOURCE_IDENTITY','WRONG_CHAIN','REORG','INVALID_CONTEXT','INVALID_PRICE','UNVERIFIED_ACCOUNT','STALE_ACCOUNT','STALE_SOURCE','BYTECODE_MISMATCH','HYPER_RPC_UNAVAILABLE','CONTEXT_UNAVAILABLE','ORDERS_UNAVAILABLE','ACCOUNT_UNAVAILABLE','TIMEOUT','RPC_THROTTLED','BOOK','SPREAD','MARK_DISAGREEMENT','BAD_UNITS','SOURCE','IDENTITY','STALE','ACCOUNT','BAND','UNVERIFIED'].includes(e.message)?e.message:'SOURCE',{status:409})}}}"}],
     serviceBindings:{READ:{name,entrypoint:'Observation2312A'}},outboundService:reject})
   }
   mf=new Miniflare({host:'127.0.0.1',port:0,unsafeLocalExplorer:false,logRequests:false,log:new Log(LogLevel.NONE),workers})
@@ -135,7 +135,7 @@ async function run(){
      const before=row.ack
      await wait({witness:0,reporter:500,verifier:1050,reconciler:2800}[row.role])
      const r=await bridges[i].fetch('https://isolated.invalid/')
-     if(r.status!==200)throw Error('SOURCE')
+     if(r.status!==200)throw Error(await r.text())
      const x=await r.json(),t=x.value.t
      a.ok(x.role===row.role&&row.open===row.ack&&row.sent===row.open&&!row.pending.size&&!row.denied&&!row.bad&&!row.http&&row.ack-before===row.raw.length)
      const pointValue=point(x,end,Date.now())
@@ -169,12 +169,19 @@ async function run(){
       if(b.type==='openOrders'){a.ok(b.user===pointValue.user&&Array.isArray(data)&&!data.length);checked|=128}
      }
      a.equal(checked,255);a.equal(entries,8)
-     row.raw=[]
      return pointValue
     }))
     for(const [i,v] of all.entries()){
      const r=rows[i],reason=v.reason?.message
-     const code=v.status==='fulfilled'?'MATCH':['IDENTITY','STALE','ACCOUNT','BAND','SOURCE'].includes(reason)?reason:'INVALID'
+     const code=v.status==='fulfilled'?'MATCH':["SOURCE_IDENTITY","WRONG_CHAIN","REORG","INVALID_CONTEXT","INVALID_PRICE","UNVERIFIED_ACCOUNT","STALE_ACCOUNT","STALE_SOURCE","BYTECODE_MISMATCH","HYPER_RPC_UNAVAILABLE","CONTEXT_UNAVAILABLE","ORDERS_UNAVAILABLE","ACCOUNT_UNAVAILABLE","TIMEOUT","RPC_THROTTLED","BOOK","SPREAD","MARK_DISAGREEMENT","BAD_UNITS","SOURCE","IDENTITY","STALE","ACCOUNT","BAND","UNVERIFIED"].includes(reason)?reason:'INVALID'
+     try{
+      const get=k=>r.raw.find(([q])=>q.type===k)?.[1]
+      const z=get('metaAndAssetCtxs')[1][135],book=get('l2Book')
+      const mark=decimal(z.markPx),oracle=decimal(z.oraclePx)
+      const gap=(a,b)=>String(((a>b?a-b:b-a)*10000n+b-1n)/b)
+      const spread=book.levels.every(l=>l.length)?gap(decimal(book.levels[1][0].px),decimal(book.levels[0][0].px)):'EMPTY'
+      log('BAND_CHECK',j+1,r.role,'MARK_ORACLE_BPS='+gap(mark,oracle),'BOOK_BPS='+spread,'AGE_MS='+(Date.now()-book.time))
+     }catch{}
      log('POINT',j+1,r.role,code,'R0='+r.open,'ACK='+r.ack,'BAD='+r.bad,'DENY='+r.denied)
     }
     a.ok(all.every(v=>v.status==='fulfilled')&&!cutoff.aborted)
