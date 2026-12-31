@@ -1,0 +1,42 @@
+name: PROMMX 2312A recovery checks
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/lab-recovery2312a.yml', 'automation/lab/reservation.cjs', 'automation/lab/fee-history.cjs', 'automation/lab/fee-input.cjs', 'automation/lab/recovery-check.cjs','automation/lab/observations.json']
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Public source and local ABI
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund
+          export BALANCA_MANIFEST="$RUNNER_TEMP/replay.json"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/derive.log"
+          cd automation/v5 && forge build --use 0.8.30 --quiet
+      - run: node --test --test-reporter=tap automation/lab/recovery-check.cjs
+  gas-input:
+    if: contains(github.event.head_commit.message, '[fee-read]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - run: npm ci --prefix vault --no-audit --no-fund
+      - run: node automation/lab/fee-input.cjs
