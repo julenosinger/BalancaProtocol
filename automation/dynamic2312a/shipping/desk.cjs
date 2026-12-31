@@ -28,7 +28,7 @@ function mount({$,state,display,price}){
   status.dataset.phase=phase||name
   button.dataset.quoteGuard=name!=='Ready'||!!phase?'1':'0'
   button.disabled=button.dataset.quoteGuard==='1'||button.dataset.walletBusy==='1'
-  const label=s=>pt()?names[s]:s
+  const label=s=>operational&&s==='Ready'?say('Estimate · Review available','Estimativa · Revisão disponível'):pt()?names[s]:s
   put(status,[phase&&label(phase),label(name),detail].filter(Boolean).join(' · '))
  }
  function clearDepth(){
@@ -245,7 +245,12 @@ function mount({$,state,display,price}){
  }
  document.addEventListener('visibilitychange',()=>{if(active())render()})
  window.addEventListener('balanca-tab',()=>queueMicrotask(()=>{if(active())render()}))
- window.addEventListener('prommx-phase',e=>{if(active()){phase=e.detail;render()}})
+ window.addEventListener('prommx-phase',e=>{
+  // The original review may finish after navigation. Observe its terminal
+  // event even when inactive, without starting any reads on another chain.
+  if(active()){phase=e.detail;render()}
+  else if(e.detail==='')phase=''
+ })
  return {reset,render,canReview}
 }
 module.exports={mount}
