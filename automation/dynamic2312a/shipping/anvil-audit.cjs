@@ -99,6 +99,9 @@ async function verify(provider,c,inputs,dir){
   shortfallSides:trades.filter(v=>v.economics.hedgedCushionExFeeUSDC<0n).map(v=>v.kind),
   unconvertedNativeDebitWei:paid+failed,liveCredit:0}
  a.ok(cycle.exFeeChangeUSDC>=0n)
+ console.log('ANVIL_CYCLE_2312A '+JSON.stringify({sizeWHYPE:trades[0].reserveBase,cycle,
+  trades:trades.map(({economics,conversion})=>({economics,conversion}))},(_,v)=>typeof v==='bigint'?v.toString():v))
+ a.deepEqual(cycle.shortfallSides,[])
  const report={cycle,scope:'ANVIL_ONLY',submissionEnabled:false,liveCredit:0,independentProviders:false,rows,
   sold:{creditWHYPE:credit[0],costWei:sell,conversionReserve:unwrap,realized:false},
   bought:{creditUSDC:credit[1],costWei:buy,batchRequired:batch,realized:false},

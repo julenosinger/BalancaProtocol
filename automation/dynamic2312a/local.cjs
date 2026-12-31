@@ -11,7 +11,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms))
 const artifact=(file,name)=>JSON.parse(fs.readFileSync('out/'+file+'.sol/'+name+'.json'))
 
 const word=n=>E.zeroPadValue(E.toBeHex(n),32)
-async function run(chain,dir,exercise,native=false,signed=false){
+async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**15n){
+ a.ok(sizeWHYPE===10n**15n||sizeWHYPE===2n*10n**15n&&signed&&!exercise)
  if(signed){a.equal(chain,99901);a.equal(native,false)}
  if(native)a.equal(chain,99901)
  const deployable=signed?artifact('SignedMainnetPropAMM','SignedMainnetPropAMM'):native?artifact('MainnetPropAMM','MainnetPropAMM'):artifact('DynamicMarket','DynamicMarket')
@@ -137,11 +138,15 @@ async function run(chain,dir,exercise,native=false,signed=false){
    let s=await client.snapshot()
    if(kind!=='exit'&&s.now%60n>=52n){
     // Advance only the disposable Anvil chain to a new closed minute. The previous frame must expire.
-    const old=buildFrame(E.ZeroHash,s)
+    // A signed frame is already forbidden at :59. Assert the rejection
+    // before moving the isolated chain, never reuse a prior minute's proof.
+    const expired=signed&&s.now%60n===59n
+    if(expired)a.throws(()=>buildFrame(E.ZeroHash,s),/Expired evidence/)
+    const cutoff=expired?s.now:buildFrame(E.ZeroHash,s).validUntil
     await p.send('evm_setNextBlockTimestamp',[Number((s.now/60n+1n)*60n)])
     await p.send('evm_mine',[])
     s=await client.snapshot()
-    a.ok(s.now>old.validUntil)
+    a.ok(s.now>cutoff&&s.now%60n===0n)
    }
    if(kind==='exit')return {kind,shares:size,deadline:s.now+90n}
    if(kind==='join')return {kind,a:size,b:cash,...await proof(await m.JOIN(),s)}
@@ -236,7 +241,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
   await execute(start,await client.review(start))
   for(const asset of [x,y])await (await asset.connect(user).approve(pool,10n**19n)).wait()
   for(const buy of [false,true]){
-   const swap=await plan('swap',buy,10n**15n)
+   const swap=await plan('swap',buy,sizeWHYPE)
    const ticket=await client.review(swap)
    a.equal(ticket.approvals.length,0)
    await execute(swap,ticket)
@@ -244,7 +249,11 @@ async function run(chain,dir,exercise,native=false,signed=false){
   if(startup){
    // Isolated negative case after the successful samples. No production path
    // submits an expired order. Reproduce a previously pending tx mined late.
-   const next=await plan('swap',false,10n**15n)
+   const at=(await client.snapshot()).now
+   await p.send('evm_setNextBlockTimestamp',[Number(at-at%60n+119n)])
+   await p.send('evm_mine',[])
+   a.equal((await client.snapshot()).now%60n,59n)
+   const next=await plan('swap',false,sizeWHYPE)
    const t=await client.review(next),binding=await client.bind(t)
    const consent=await user.signTypedData(t.domain,t.types,t.message)
    const call=m.interface.encodeFunctionData('settle',[next.order,next.f,next.sig,consent])
@@ -292,4 +301,8 @@ async function run(chain,dir,exercise,native=false,signed=false){
  }finally{p.destroy();proc.kill()}
 }
 module.exports=run
-if(require.main===module)(async()=>{for(const c of [99801,99901])await run(c,process.argv[2]);await run(99901,process.argv[2],null,false,true)})().catch(e=>{console.error(e.shortMessage||e.message,e.stack.split('\n').filter(s=>s.includes('/dynamic2312a/')).slice(-4));process.exitCode=1})
+if(require.main===module)(async()=>{for(const c of [99801,99901])await run(c,process.argv[2]);await run(99901,process.argv[2],null,false,true)
+ const larger=process.argv[2]+'/signed-002'
+ fs.mkdirSync(larger)
+ await run(99901,larger,null,false,true,2n*10n**15n)
+})().catch(e=>{console.error(e.shortMessage||e.message,e.stack.split('\n').filter(s=>s.includes('/dynamic2312a/')).slice(-4));process.exitCode=1})

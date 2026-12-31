@@ -153,7 +153,9 @@ export function poolRpc(p,pipe,signal){
  function select(method,params){
   if(test||!head)return primary
   const [x]=params
-  if(method==='eth_getCode'&&x!==group.address)return contracts
+  // Keep the USDC proxy and its slot together on the primary. With
+  // 12/12/9 calls per source the code lane needs only three envelopes.
+  if(method==='eth_getCode'&&x!==group.address&&x!==p.tokens[1])return contracts
   if(method==='eth_getTransactionReceipt'||method==='eth_getTransactionByHash'||
      method==='eth_call'&&x.to===arb||
      method==='eth_getBlockByNumber'&&x!==head.number)return audit
