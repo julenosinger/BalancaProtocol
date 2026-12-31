@@ -56,9 +56,94 @@ jobs:
           git diff --quiet 942472d2a368bbf4a4588cecb8605de0b3c67e99 "$parent" -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
           git diff --raw --no-abbrev --no-renames "$parent" "$port" > "$RUNNER_TEMP/port.diff"
           printf ':100644 100644 e61630ba2e9971576fa089308abf3f02315e43bb 010173d471d06b463560be9e5b6da0db64876728 M\tautomation/live2311/ceremony.cjs\n' | cmp - "$RUNNER_TEMP/port.diff"
-          git diff --quiet "$port" HEAD -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
+          # The sealed recovery work since the Windows port added files only.
+          # Check that exact ancestry and inventory, then freeze every one
+          # of those additions as well as all previously protected paths.
+          sealed=071b45e7cbe219ba4e5d902c882564f6c57e49c0
+          git merge-base --is-ancestor "$port" "$sealed"
+          git merge-base --is-ancestor "$sealed" HEAD
+          git diff --quiet --no-renames --diff-filter=CDMRTUXB "$port" "$sealed" -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
+          git diff --no-renames --name-only "$port" "$sealed" -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml' | LC_ALL=C sort > "$RUNNER_TEMP/added"
+          cat > "$RUNNER_TEMP/list" <<'END_PUBLIC_ADDITIONS'
+          .github/workflows/c5-offline2312a.yml
+          .github/workflows/lab-archive2312a.yml
+          .github/workflows/lab-financial2312a.yml
+          .github/workflows/lab-integrate-admission2312a.yml
+          .github/workflows/lab-integrate-hedge2312a.yml
+          .github/workflows/lab-integrate-sources2312a.yml
+          .github/workflows/lab-integrate-wire2312a.yml
+          .github/workflows/lab-integrity2312a.yml
+          .github/workflows/lab-lanes2312a.yml
+          .github/workflows/lab-pulse2312a.yml
+          .github/workflows/lab-r02312a.yml
+          .github/workflows/lab-recovery2312a.yml
+          .github/workflows/lab-regression2312a.yml
+          .github/workflows/lab-risk2312a.yml
+          .github/workflows/lab-sources2312a.yml
+          .github/workflows/lab-trace2312a.yml
+          .github/workflows/lab-window2312a.yml
+          .github/workflows/public-linux2312a.yml
+          automation/infra2312a/build-budget.cjs
+          automation/infra2312a/pipeline.mjs
+          automation/infra2312a/pressure.cjs
+          automation/lab/C5-PUBLIC.sha256
+          automation/lab/C5-RETOMADA.md
+          automation/lab/C5-VALIDACAO.md
+          automation/lab/C5-WINDOW.md
+          automation/lab/C5-WINDOW.sha256
+          automation/lab/SignedExposure.t.sol
+          automation/lab/archive-oracle.cjs
+          automation/lab/c5-check.cjs
+          automation/lab/c5.cjs
+          automation/lab/causal.test.cjs
+          automation/lab/challenge.cjs
+          automation/lab/check02.cjs
+          automation/lab/closed-intervals.cjs
+          automation/lab/competition.cjs
+          automation/lab/continuity02.cjs
+          automation/lab/current-code.cjs
+          automation/lab/dual-native.cjs
+          automation/lab/exposure.cjs
+          automation/lab/fee-history.cjs
+          automation/lab/fee-input.cjs
+          automation/lab/http02.cjs
+          automation/lab/http02.test.cjs
+          automation/lab/info-check.cjs
+          automation/lab/info-envelope.cjs
+          automation/lab/integrated-native.cjs
+          automation/lab/integrated-reads.cjs
+          automation/lab/integrated.test.cjs
+          automation/lab/native-check.cjs
+          automation/lab/native-competition.cjs
+          automation/lab/native-gaps.cjs
+          automation/lab/observations.json
+          automation/lab/paired02.cjs
+          automation/lab/pressure.test.cjs
+          automation/lab/public-linux2312a.sh
+          automation/lab/r0-check.cjs
+          automation/lab/r0-public.cjs
+          automation/lab/read02.cjs
+          automation/lab/recovery-check.cjs
+          automation/lab/reservation.cjs
+          automation/lab/review-build.cjs
+          automation/lab/review-check.cjs
+          automation/lab/role-oracle.cjs
+          automation/lab/root-check.cjs
+          automation/lab/roots8.cjs
+          automation/lab/subscription.cjs
+          automation/lab/trace-review.cjs
+          automation/lab/trace.test.cjs
+          automation/lab/transport-check.cjs
+          automation/lab/verify-archive.cjs
+          automation/live2312a/read-entry.cjs
+          automation/live2312a/trace.cjs
+          END_PUBLIC_ADDITIONS
+          cmp "$RUNNER_TEMP/added" "$RUNNER_TEMP/list"
+          git diff --quiet "$sealed" HEAD -- . ':!automation/dynamic2312a' ':!.github/workflows/dynamic2312a.yml' ':!.github/workflows/review-regression2312a.yml'
           npm ci --prefix vault --no-audit --no-fund
           mkdir "$RUNNER_TEMP/evidence"
+      - name: Compile the eight isolated proof readers without credentials
+        run: node automation/dynamic2312a/read-lanes.cjs
       - name: Isolated contracts
         working-directory: automation/dynamic2312a
         run: |

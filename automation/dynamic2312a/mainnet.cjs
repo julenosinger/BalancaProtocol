@@ -134,13 +134,28 @@ function mainnet(config,abi,sources){
   }
   return height
  }
+ // One observation per request. Never re-sample a different book between
+ // collecting the frame and verifying the four signatures on that frame.
+ async function prepareAdmission(action,inputs,clock=Date.now){
+  requireThat(signed,'Signed route only')
+  await identity(true)
+  const {packet,frame}=await require('./evidence-read.cjs').collect(config,action,inputs,clock)
+  const opened=clock()
+  let used=false
+  async function review(plan){
+   const at=clock()
+   requireThat(!used&&Number.isSafeInteger(at)&&at>=opened&&BigInt(at)<frame.validUntil*1000n,'Expired evidence')
+   used=true
+   const result=await checkSigned(structuredClone(plan),packet,at,true)
+   const end=clock()
+   requireThat(end>=at&&BigInt(end)<frame.validUntil*1000n,'Expired evidence')
+   return result
+  }
+  return {frame:structuredClone(frame),review,submissionEnabled:false}
+ }
  async function signedAdmission(plan,action,inputs,clock=Date.now){
   requireThat(signed&&['join','swap'].includes(plan.kind),'Signed route only')
-  await identity()
-  const {packet,frame}=await require('./evidence-read.cjs').collect(config,action,inputs,clock)
-  const result=await checkSigned(plan,packet,clock(),true)
-  requireThat(BigInt(clock())<frame.validUntil*1000n,'Expired evidence')
-  return result
+  return (await prepareAdmission(action,inputs,clock)).review(plan)
  }
  async function checkSigned(plan,packet,now=Date.now(),verifyLegacy=false){
   const started=performance.now()
@@ -158,7 +173,7 @@ function mainnet(config,abi,sources){
   requireThat(fingerprint(a)===fingerprint(b),'Divergent review')
   const end=now+Math.ceil(performance.now()-started)
   requireThat(Number.isSafeInteger(now)&&BigInt(end)<a.deadline*1000n&&BigInt(end)<f.validUntil*1000n,'Expired review')
-  return {ticket:a,coverage:coverage(f,a),submissionEnabled:false}
+  return {ticket:a,coverage:coverage(f,a),legacyVerified:verifyLegacy===true,submissionEnabled:false}
  }
  async function simulate(tx,packet,now=Date.now()){
   const started=performance.now()
@@ -213,6 +228,6 @@ function mainnet(config,abi,sources){
    return closeReverted(store,key,a,b,inspectQueue)
   })
  }
- return {identity,checkSigned,signedAdmission,simulate,resolve,resolveReverted}
+ return {identity,checkSigned,prepareAdmission,signedAdmission,simulate,resolve,resolveReverted}
 }
 module.exports={bindLegacy,coverage,mainnet,validateList,hedgeCheck,compatibleFee,policyHash}
