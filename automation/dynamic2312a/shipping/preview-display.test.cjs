@@ -60,6 +60,11 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
    page.on('response',r=>{
     const p=new URL(r.url()).pathname
     if(calls.includes(p))status.push([p,r.status()])
+    if(p==='/intent/fees'){
+     const h=r.headers(),get=k=>String(h['x-quote-'+k]||'').slice(0,22)
+     console.log('READ_WINDOW',r.status(),JSON.stringify({source:get('source'),category:get('class'),
+      attempts:get('attempts'),retry:h['retry-after']||'',left:Number(get('until'))>0?Number(get('until'))-Date.now():null}))
+    }
    })
    try{
     const r=await page.goto(root+'/#'+key+'/overview',{waitUntil:'domcontentloaded',timeout:24000})
@@ -162,6 +167,8 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
      faults.push('method');return route.abort()
     }
     batch.push(rows.length)
+    const started=performance.now()
+    r.response().then(res=>console.log('DISPLAY_HOP',key,rows.length,Math.ceil(performance.now()-started),res?.status()||0)).catch(()=>{})
     return route.continue()
    })
    await page.goto(root+'/')
@@ -190,6 +197,19 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
     console.log('DISPLAY_BALANCE',JSON.stringify({key,state,prepared,...data,batch}))
     if(!data.ok)failed.push(key+' '+prepared)
     await page.waitForTimeout(640)
+   }
+   if(key==='testnet'){
+    const support=await page.evaluate(async()=>{
+     const c=ChainRegistry.get('testnet'),signal=AbortSignal.timeout(6000)
+     const rpc=ChainRegistry.rpc(c,signal,undefined,'wallet')
+     try{
+      const b=await ChainRegistry.block(c,rpc),ref={blockHash:b.hash,requireCanonical:true}
+      const [code,decimals,balance,header]=await Promise.all([rpc('eth_getCode',[c.wrapped,ref]),
+       rpc('eth_call',[{to:c.wrapped,data:'0x313ce567'},ref]),rpc('eth_getBalance',[c.wrapped,ref]),rpc('eth_getBlockByNumber',[b.tag,false])])
+      return code.length>4&&BigInt(decimals)===18n&&BigInt(balance)>=0n&&header.hash===b.hash&&header.number===b.tag
+     }catch(e){return 'unsupported or unavailable '+(Number.isInteger(e.rpcCode)?e.rpcCode:e.name)}
+    })
+    console.log('TESTNET_CANONICAL_SELECTOR',support)
    }
    a.deepEqual(faults,[])
   }finally{await page.close()}
