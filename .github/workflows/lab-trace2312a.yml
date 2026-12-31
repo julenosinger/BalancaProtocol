@@ -1,0 +1,39 @@
+name: PROMMX 2312A lifecycle guard audit
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/lab-trace2312a.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Both unarmed instruments, all original audit guards
+        working-directory: automation/lab
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$testFile"' EXIT
+          testFile="$(mktemp --suffix=.cjs ./generated-XXXXXX)"
+          test "$(grep -c "require('./review-build.cjs')" review-check.cjs)" = 2
+          sed 's|./review-build\.cjs|./trace-review.cjs|g' review-check.cjs > "$testFile"
+          node --test --test-reporter=tap review-check.cjs trace.test.cjs "$testFile"
+  sparse-testnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - run: node automation/lab/native-gaps.cjs
