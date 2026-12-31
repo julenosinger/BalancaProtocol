@@ -29,7 +29,7 @@ export async function attested(trust,network,deadline,now=Date.now()){
    'HYPER_INFO','HYPER_INFO_TEST',1200,from,until])
  }catch{return false}
 }
-export const base='https://archive.invalid/'
+const base='https://archive.invalid/'
 const receipt='X-Archive-Receipt'
 const challenge='X-Archive-Challenge'
 const ttl='X-Archive-Deadline'

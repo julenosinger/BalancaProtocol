@@ -22,7 +22,7 @@ async function refresh(lab,out){
  const root=fs.realpathSync(lab)
  a.ok(out&&!fs.existsSync(out))
  const {pipeline}=await import('../../infra2312a/pipeline.mjs')
- const {capacity,close}=await require('../../lab/integrated-native.cjs').start(root,fs.mkdtempSync(path.join(root,'archive02-')))
+ const {capacity,close}=await require('./readers-meter.cjs').start(root,fs.mkdtempSync(path.join(root,'archive02-')))
  const sdk=require('miniflare')
  const open=new Map(),seen=new Set(),data={PUBLICNODE:[],DRPC:[]}
  const deadline=AbortSignal.timeout(185000)

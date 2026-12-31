@@ -30,7 +30,7 @@ function assemble(root){
  a(stages.exercise.includes('const reviewedPin=null')&&stages.exercise.includes('const referencePin=null'))
  fs.mkdirSync(p.join(root,'offline'))
  for(const [name,data] of Object.entries(stages)){
-  a(/^[a-zA-Z0-9_-]+$/.test(name))
+  a(name==='audit.test'||/^[a-zA-Z0-9_-]+$/.test(name))
   write('offline/'+name+'.cjs',data)
  }
  const ref=['automation/dynamic2312a/private-reference.cjs','automation/dynamic2312a/private-vector.cjs',
@@ -60,7 +60,7 @@ function assemble(root){
  })
  for(const item of ['site/index.mjs','site/candidate.mjs','infrastructure/risk.mjs','infrastructure/history-reader.mjs',
  'infrastructure/capacity.mjs','infrastructure/history-archive.mjs','infrastructure/archive-capacity.mjs',
- 'readers/router.mjs','readers/02.mjs','private/economy.cjs'])a(names.includes(item),item)
+ 'readers/router.mjs','readers/02.mjs','private/economy.cjs','private/history-provider.mjs'])a(names.includes(item),item)
  write('SHA256SUMS',names.map(k=>hash(read(k))+'  '+k+'\n').join(''))
  console.log('CANDIDATE_2312A SHA256SUMS='+hash(read('SHA256SUMS'))+' FILES='+names.length+' PRIVATE_INPUTS=0 PUBLISHED=0')
 }

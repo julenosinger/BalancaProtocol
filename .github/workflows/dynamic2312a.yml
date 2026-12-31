@@ -777,16 +777,6 @@ jobs:
           pin="$(sha256sum "$ledger" | cut -d' ' -f1)"
           bash "$S/release.sh" "$RUNNER_TEMP/frozen" "$ledger" "$pin"
           diff -qr "$RUNNER_TEMP/seed" "$RUNNER_TEMP/frozen/readers"
-      - name: Independently re-read finalized debits through 2312A in Chromium
-        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[site-fees]') }}
-        run: |
-          set -euo pipefail
-          export CHROME=/usr/bin/google-chrome
-          mkdir -p "$RUNNER_TEMP/site-fees"
-          node automation/v5/derive.cjs
-          bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/site-fees"
-          node "$S/capacity-build.cjs" "$RUNNER_TEMP/site-fees"
-          timeout 300 node "$S/fees-browser.cjs" "$RUNNER_TEMP/site-fees"
       - name: Reconcile the actual ledger continuation and two independent 02 reads
         if: ${{ !cancelled() && contains(github.event.head_commit.message, '[ship]') }}
         id: refresh
@@ -815,6 +805,77 @@ jobs:
           path: |
             ${{ runner.temp }}/PROMMX-2312A.tar.gz
             ${{ runner.temp }}/PROMMX-2312A.tar.gz.sha256
+      - name: Public book in the release Worker with real ReadBudget
+        if: ${{ !cancelled() && steps.assemble.outcome == 'success' && contains(github.event.head_commit.message, '[book]') }}
+        run: timeout 80 node "$S/capacity-live.cjs" "$LAB" "$RUNNER_TEMP/frozen"
+  site-checks:
+    if: contains(github.event.head_commit.message, '[site-fees]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Install pinned workerd for the release
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1 playwright@1.57.0
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+          echo "LAB=$lab" >> "$GITHUB_ENV"
+          echo "S=automation/dynamic2312a/shipping" >> "$GITHUB_ENV"
+      - name: Time the pinned wallet read without a signer
+        run: |
+          mkdir -p "$RUNNER_TEMP/wallet"
+          bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/wallet" balances
+      - name: Independently re-read finalized debits through 2312A in Chromium
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[site-fees]') }}
+        run: |
+          set -euo pipefail
+          export CHROME=/usr/bin/google-chrome
+          mkdir -p "$RUNNER_TEMP/site-fees"
+          node automation/v5/derive.cjs
+          bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/site-fees"
+          node "$S/capacity-build.cjs" "$RUNNER_TEMP/site-fees"
+          timeout 300 node "$S/fees-browser.cjs" "$RUNNER_TEMP/site-fees"
+  role-checks:
+    if: contains(github.event.head_commit.message, '[window]') || contains(github.event.head_commit.message, '[whole]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Install pinned workerd for the release
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1 playwright@1.57.0
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+          echo "LAB=$lab" >> "$GITHUB_ENV"
+          echo "S=automation/dynamic2312a/shipping" >> "$GITHUB_ENV"
+      - name: Assemble reader and risk services
+        run: node "$S/readers.cjs" "$RUNNER_TEMP/seed"
       - name: Six UTC windows via private risk interface on local workerd, public inputs only
         if: ${{ !cancelled() && contains(github.event.head_commit.message, '[window]') }}
         run: |
@@ -822,3 +883,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/risk"
           node "$S/risk-build.cjs" "$RUNNER_TEMP/risk"
           timeout 450 node "$S/readers-window.cjs" "$LAB" "$RUNNER_TEMP/seed" "$RUNNER_TEMP/risk/risk.mjs"
+      - name: Bounded public inputs for 13 remaining reader projections
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[whole]') }}
+        run: |
+          if [[ -d "$RUNNER_TEMP/risk" ]]; then sleep 61; fi
+          timeout 330 node "$S/readers-live.cjs" "$LAB" "$RUNNER_TEMP/seed"

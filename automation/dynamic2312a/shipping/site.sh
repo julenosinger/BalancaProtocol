@@ -25,6 +25,10 @@ ln -s "$root/vault/node_modules" "$out/vault/node_modules"
  node automation/live2312a/networks.cjs
  node automation/dynamic2312a/shipping/install.cjs
  node automation/v5/derive.cjs
+ if [[ "${2:-}" = balances ]]; then
+  node automation/dynamic2312a/shipping/wallet-check.cjs
+  exit 0
+ fi
  if [[ "${2:-}" = review ]]; then
   node automation/live2312a/slow-review.cjs
   exit 0

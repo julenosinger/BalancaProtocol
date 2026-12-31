@@ -15,6 +15,7 @@ const safe=v=>/^[A-Z][A-Z_0-9]{0,38}$/.test(v)?v:'CHECK'
 async function sample(lab,out,riskFile){
  const dir=fs.realpathSync(out),root=fs.realpathSync(lab)
  const risk=riskFile&&fs.readFileSync(riskFile,'utf8')
+ const budget=risk?216:196
  const manifest=JSON.parse(fs.readFileSync(path.join(dir,'manifest.json')))
  const get=file=>{
   const code=fs.readFileSync(path.join(dir,file),'utf8')
@@ -23,7 +24,7 @@ async function sample(lab,out,riskFile){
  }
  const items=layout().filter(p=>p.id>=7&&p.chain===99801)
  a.equal(items.length,4)
- const {capacity,close}=await require('../../lab/integrated-native.cjs').start(root,fs.mkdtempSync(path.join(root,'windows-')))
+ const {capacity,close}=await require('./readers-meter.cjs').start(root,fs.mkdtempSync(path.join(root,'windows-')))
  const sdk=require('miniflare')
  let mf,deadline,end,page,wait=0,why='CHECK',sent=0,ack=0,windows=0,stopped=false
  const open=new Map(),seen=new Set(),queries=new Set()
@@ -34,7 +35,7 @@ async function sample(lab,out,riskFile){
    a.ok(x.lane===p.role&&[info,evm].includes(x.source))
    if(x.op==='start'){
     deadline.throwIfAborted()
-    a.ok(!stopped&&x.rank===0&&x.weight===1&&x.candle===page&&!seen.has(x.id)&&seen.size<196)
+    a.ok(!stopped&&x.rank===0&&x.weight===1&&x.candle===page&&!seen.has(x.id)&&seen.size<budget)
     seen.add(x.id)
    }else a.ok(x.op==='release'&&open.get(x.id)?.source===x.source&&open.get(x.id).lane===x.lane)
    const res=await capacity.fetch(req.url,{method:'POST',body:JSON.stringify(x)})
@@ -106,19 +107,19 @@ async function sample(lab,out,riskFile){
   for(let j=0;j<6;j++){
    end=first+60000*j
    const x=await call(false)
-   a.equal(ack,(j+1)*32)
+   a.equal(ack,j*(risk?36:32)+32)
    if(risk)a.ok(x.status==='INDEXED'&&x.end===end)
    else series.push(x.series.map(v=>({...v,lo:BigInt(v.lo),hi:BigInt(v.hi),lots:BigInt(v.lots),height:BigInt(v.height)})))
    windows++
    console.log('READERS_2312A INDEXED='+windows+' ACK='+ack+' CERTIFIED=0')
    if(risk||j===5){
     const y=await call(true)
-    if(j<5)a.ok(y.status==='WARMING'&&ack===windows*32)
+    if(j<5)a.ok(y.status==='WARMING'&&ack===windows*36)
     else if(risk){a.equal(y.status,'MEASURED');stress=y.stress}
     else stress=require('../sparse-risk.cjs').measure(series,y.pages,Date.now())
    }
   }
-  a.ok(ack===196&&stress.end===end&&stress.actual+stress.missing===6&&stress.candleCredit===0&&
+  a.ok(ack===budget&&stress.end===end&&stress.actual+stress.missing===6&&stress.candleCredit===0&&
     !stress.executable&&stress.certified===0&&/^\d+$/.test(stress.floor))
   console.log('READERS_2312A SPARSE ACTUAL='+stress.actual+' MISSING='+stress.missing+' EMPTY='+stress.incompleteBook+
     ' BASIS='+stress.basisVeto+' STRESS_BPS='+stress.floor+' ACK='+ack+' EXECUTABLE=0 CERTIFIED=0')

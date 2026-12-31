@@ -67,6 +67,12 @@ async function run(){
    await page.goto(origin+'/v5/testnet')
    await page.waitForFunction(()=>document.querySelector('#connection').innerText.includes('Treasury connected'))
    for(let attempt=0;attempt<2;attempt++){
+    // Force a second independent cold check. A warm review reuses
+    // already finalized history and would not re-fetch the checkpoint.
+    if(attempt){
+     await page.reload()
+     await page.waitForFunction(()=>document.querySelector('#connection').innerText.includes('Treasury connected'))
+    }
     await page.click('#review')
     await page.waitForFunction(()=>!document.querySelector('#review').disabled)
     const status=await page.innerText('#status')
@@ -80,11 +86,12 @@ async function run(){
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('balanca.v5.verified.99801')))
     assert.deepEqual(saved.hashes,archive.hashes);assert.deepEqual(saved.gas.incidents,[1,2,8])
     assert.equal(saved.gas.feeWei,'1252993080000000')
-    assert(saved.gas.rows.every(r=>r.projection.source==='Wallet RPC'))
+    assert(saved.gas.rows.every(r=>r.projection.source==='Wallet RPC'&&r.projection.origin==='Treasury debit and finalized checkpoint'))
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    }
    assert.equal(seen.size,8);assert.equal(blocked,0);assert.deepEqual(failures,[])
 
+   console.log('FEE_APP FINALITY',name,anchors)
    assert(anchors>=2)
    console.log('FEE_APP PASS',name,'HASHES=8 REVIEWS=2 EXPLORER=0 SENDS=0 ANCHORS='+anchors)
    await page.close()

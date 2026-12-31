@@ -81,3 +81,33 @@ const head='<link rel="preload" href="vault/quote-start2311.js" as="script">'
 replace('index.html',[[head,'<link rel="preload" href="vault/forge-reader.js" as="script" fetchpriority="high"><link rel="preload" href="review.js" as="script">'+head],[tag,tag+'<script src="vault/dynamic2312a.js"></script>']])
 require('../../../vault/node_modules/esbuild').buildSync({entryPoints:[__dirname+'/economy-panel.cjs'],
  bundle:true,minify:true,platform:'browser',globalName:'DynamicPanel',outfile:'vault/dynamic2312a.js'})
+// Three round trips for the display. Preserve the trailing canonical
+// header, independent wallet-time verification and the full rate backoff.
+// No balance, native amount, nonce or allowance is cached across accounts.
+fs.copyFileSync(__dirname+'/balances.mjs','vault/fast-balances.mjs')
+replace('vault/swap-wallet.cjs',[
+ ["require('../worker/aggregate.mjs').aggregate(raw,b,entries)","require('./fast-balances.mjs').aggregate(raw,b,entries)"],
+ ["if(signal.aborted||source===sources.at(-1)||/Wrong |Invalid token|Invalid native|Unknown network/",
+  "if(signal.aborted||source===sources.at(-1)||/Wrong |Invalid token|Invalid native|Unknown network|checkpoint changed|Invalid grouped|Invalid RPC|stale block/"]
+])
+replace('multi/registry.js',[
+ ['{capacity:1,spacing:260,timeout:2900}', '{capacity:1,spacing:260,timeout:2900,display:true}']
+])
+replace('multi/reads.js',[
+ ['capacity=2,spacing=650}', 'capacity=2,spacing=650,display=false}'],
+ ['const remaining=Math.max(lane.until,lane.breaker[category]||0)-now()',`// Spacing after a successful grouped call governs subsequent calls.
+      // The final header may proceed. Server backoff still applies to all reads.
+      const header=display&&jobs.length===1&&jobs[0].body.method==='eth_getBlockByNumber'&&
+       /^0x[0-9a-f]+$/i.test(jobs[0].body.params[0])
+      const remaining=Math.max(lane.until,lane.breaker[category]||0,header?0:lane.callsUntil||0)-now()`],
+ ["if(batch&&jobs.some(j=>j.body.method==='eth_call'))lane.until=",
+  "if(batch&&jobs.some(j=>j.body.method==='eth_call'))lane[display?'callsUntil':'until']="],
+ ["if(jobs.length>1&&e.status===400){","if(jobs.length>1&&e.status===400&&!e.retryAfter){"],
+ ["if(!transient(e))throw unavailable(e,methods)",`if(!transient(e)){
+        if(e.retryAfter||e.status===409){
+         const h=e.retryAfter,d=h&&(/^\\d+$/.test(h)?Number(h)*1000:Date.parse(h)-now())
+         lane.until=Math.max(lane.until,now()+Math.max(1000,Number.isSafeInteger(d)?d:h?30000:0))
+        }
+        throw unavailable(e,methods)
+       }`]
+])
