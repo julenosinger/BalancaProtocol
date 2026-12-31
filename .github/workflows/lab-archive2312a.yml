@@ -2,7 +2,7 @@ name: PROMMX 2312A historical read cross-check
 on:
   push:
     branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
-    paths: ['.github/workflows/lab-archive2312a.yml','automation/lab/verify-archive.cjs']
+    paths: ['.github/workflows/lab-archive2312a.yml','automation/lab/verify-archive.cjs','automation/lab/current-code.cjs']
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,16 @@ jobs:
           node-version: 24.14.0
       - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
       - run: node automation/lab/verify-archive.cjs
+  current-read:
+    if: contains(github.event.head_commit.message, '[current-read]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - run: node automation/lab/current-code.cjs
