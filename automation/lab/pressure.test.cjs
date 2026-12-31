@@ -143,3 +143,23 @@ test('Per-response mask does not credit missing rows recovered on another read',
  const r=s.add([])
  a.deepEqual([r.mask,r.responseMask,r.complete,r.responseComplete],['111111','000000',true,false])
 })
+
+test('Combined 260 + 344 window defers a 520 history until the declared demand really drops',()=>{
+ const {init,cycle}=rule(),s=init()
+ const op=(now,x)=>cycle(s,{critical:604,review:130,now,...x}).outcome
+ a.equal(op(1,{kind:'queue',key:'test-ledger',expire:100000,after:1}),'PENDING')
+ a.equal(op(1,{kind:'take'}),'DEFER')
+ let now=10
+ for(let i=0;i<8;i++){
+   for(const units of [20,2,2,20,21,...i%2?[21]:[]]){
+     now+=180
+     a.equal(op(now,{kind:'pulse',rank:0,units}),'CHARGE')
+   }
+   if(i<6)a.equal(op(now+=180,{kind:'pulse',rank:1,units:20}),'CHARGE')
+   if(i<5)a.equal(op(now+=180,{kind:'pulse',rank:1,units:2}),'CHARGE')
+ }
+ a.equal(s.rows.reduce((a,b)=>a+b.units,0),734)
+ a.equal(op(now+60001,{kind:'take'}),'DEFER')
+ a.equal(op(now+60002,{kind:'take',critical:260}),'test-ledger')
+ a.equal(s.pending.length,0)
+})
