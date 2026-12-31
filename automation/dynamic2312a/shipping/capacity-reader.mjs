@@ -12,8 +12,8 @@ import {parseUnits} from '../../readonly-ethers.mjs'
 import {parseBook,parseContext} from '../../../market/sources.js'
 import {accountState} from '../../../vault/positions.cjs'
 const base='https://prommx-237-preview.julenosinger.workers.dev'
-const own=new Set(['/api/v5/live','/api/v5/funding','/api/v5/margin'])
-const legacy=new Set(['/api/v5/pool','/api/v5/history','/api/v5/release','/api/v5/quorum',
+const own=new Set(['/api/v5/pool','/api/v5/live','/api/v5/funding','/api/v5/margin'])
+const legacy=new Set(['/api/v5/history','/api/v5/release','/api/v5/quorum',
  '/api/v5/mandate-log','/api/v5/native','/api/v5/guardian-receipt','/api/v5/fee-receipt',
  '/api/live','/api/market','/api/protocol','/api/protocol/health','/api/wallet','/api/activation'])
 const respondJSON=(v,status=200,extra={})=>new Response(stringify(v),{status,headers:{
@@ -41,7 +41,20 @@ export default {
   }catch{return respondJSON({error:'SOURCE_UNAVAILABLE'},503,{'Retry-After':'2'})}
  }
 }
-function channel(env,p,stop){
+// A finalized deployment receipt is historical public context. Despite
+// its RPC method it must never consume the queue for in-flight settlements.
+function publicPoolMeter(binding,p){
+ return {async fetch(url,opt){
+  const x=JSON.parse(opt.body)
+  check(url==='https://capacity.invalid/read'&&x.source===(p.network==='testnet'?'KINETIQ_TEST':'PUBLICNODE'),'POOL_ORIGIN')
+  if(x.op==='start'){
+   check(x.weight>=1&&x.weight<=3&&[0,2].includes(x.rank),'POOL_COST')
+   x.rank=2
+  }
+  return binding.fetch(url,{...opt,body:JSON.stringify(x)})
+ }}
+}
+function channel(env,p,stop,pool){
  const stats={wait:0,limited:false}
  const emit=e=>{
   // A local 520-unit refusal is not an upstream rate-limit signal.
@@ -61,7 +74,7 @@ function channel(env,p,stop){
   }
   return new Response(await bounded(r,2097152,signal),{headers:{'content-type':'application/json'}})
  }
- const shared={capacity:env.RPC_CAPACITY,send}
+ const shared={capacity:pool?publicPoolMeter(env.RPC_CAPACITY,p):env.RPC_CAPACITY,send}
  const pipe=pipeline({...shared,network:p.network,role:'public',emit})
  let id=0
  const call=async(method,params)=>{
@@ -149,15 +162,16 @@ export class PublicWindows{
   if(!x||!own.has(x.path))return respondJSON({error:'SCOPE'},404)
   const p=PLANS[x.network],env=this.env
   if(!env.RPC_CAPACITY?.fetch)return respondJSON({error:'CAPACITY_DOWN'},503,{'Retry-After':'2'})
-  const start=Date.now(),end=start+11500,k=x.network+x.path
+  const pool=x.path==='/api/v5/pool'
+  const start=Date.now(),end=start+(pool?9800:11500),k=x.network+x.path
   const prior=this.cache.get(k)
   if(prior&&prior.start<=start&&prior.until>start)return this.respond(prior,start)
   let c
   try{
    const value=await this.one(k,end,async()=>{
     const stop=AbortSignal.timeout(Math.max(1,end-Date.now()))
-    c=channel(env,p,stop)
-    const result=x.path==='/api/v5/live'?await this.live(c,p,start):
+    c=channel(env,p,stop,pool)
+    const result=pool?await readPool(p,c.pipe,stop):x.path==='/api/v5/live'?await this.live(c,p,start):
      x.path==='/api/v5/funding'?await this.funding(c,p,start,stop):await this.margin(c,p,start,stop)
     c.pipe.finish(200,'OK')
     return {start,text:stringify(result.data),until:result.until,headers:result.headers||{}}

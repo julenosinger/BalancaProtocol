@@ -25,6 +25,7 @@ async function refresh(lab,out,pairedOutput){
  const {capacity,close}=await require('./readers-meter.cjs').start(root,fs.mkdtempSync(path.join(root,'archive02-')))
  const sdk=require('miniflare')
  const open=new Map(),seen=new Set(),data={PUBLICNODE:[],DRPC:[]}
+ const debits={PUBLICNODE:[],DRPC:[]}
  const deadline=AbortSignal.timeout(185000)
  let mf,group,stopped=false,critical=false,stage='HISTORY',why='CHECK',sent=0,ack=0
  const meter=async(u,o)=>{
@@ -55,6 +56,7 @@ async function refresh(lab,out,pairedOutput){
   const grants=[...open.values()].filter(x=>x.source===source&&!x.sent)
   a.equal(grants.length,1)
   grants[0].sent=true;sent++
+  if(critical)debits[source].push(Date.now())
   const signal=AbortSignal.any([deadline,opt.signal,AbortSignal.timeout(5400)])
   const r=await fetch(providers[source],{signal,redirect:'manual',credentials:'omit',method:'POST',
    headers:{'content-type':'application/json'},body:opt.body})
@@ -117,9 +119,10 @@ async function refresh(lab,out,pairedOutput){
   console.log('READERS_2312A INDEPENDENT_02=5 CODE=2 LEDGER='+rows.length+' CERTIFIED=0')
   if(pairedOutput){
    stage='INDICATIVE'
-   const report=await require('./review-pair.cjs').review(data,value.value,capacity,started)
+   const report=await require('./review-pair.cjs').review(data,value.value,capacity,started,debits)
    fs.writeFileSync(pairedOutput,JSON.stringify(report)+'\n',{flag:'wx',mode:0o600})
-   console.log('PAIRED_2312A '+JSON.stringify({...report,result:report.result.error||report.result.scope}))
+   console.log('PAIRED_2312A '+JSON.stringify({...report,result:report.result.error||report.result.scope,
+    sides:report.result.sides?.map(x=>x.error?x:{buy:x.buy,status:'INDICATIVE'})}))
   }
   stage='PACKAGE'
   const result=await build(out,rows)

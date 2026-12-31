@@ -30,6 +30,26 @@ Cada intervalo conserva os extremos válidos e inclui os preços efetivamente ne
 
 Abertura do livro sem arquivo isolado exige oito leituras por rede. O histórico de fills de 120 unidades só é antecipado quando o serviço dedicado comprova o isolamento. A consulta explícita de funding tem orçamento próprio por classe. A antecipação de saldos captura apenas um cabeçalho público, por até 1,5 s, consumido uma vez. O encadeamento da carteira valida novamente o hash no fim da leitura. As medições frias, com preparação e de ponta a ponta são separadas.
 
+## Instalação isolada e retomada local
+
+O job shipping confere o mesmo arquivo montado duas vezes e instala a distribuição em workerd com saída de rede fechada. Cada perfil permanece no seu próprio namespace SQLite. Os 14 leitores usam o mesmo controlador de capacidade em tempo real. A ativação física do arquivo histórico exige uma saída dedicada, cota independente e atestado verificável. O perfil local não comprova a contratação dessas condições.
+
+O instalador recebe a pasta de dependências do job, a distribuição descompactada, uma pasta de saída inédita, o SHA-256 externo de SHA256SUMS e a pasta de estado dentro de LAB. O ambiente e as versões estão em .github/workflows/dynamic2312a.yml. Use caminhos absolutos. O kit exporta installation.json, recovery.json, os módulos auxiliares e as somas. A pasta de estado fica local e deve ser protegida separadamente.
+
+```sh
+node automation/dynamic2312a/shipping/isolated.cjs "$LAB" "$OUT" "$KIT" "$ASSEMBLY_PIN" "$LAB/isolated-state"
+(cd "$KIT" && sha256sum -c SHA256SUMS)
+node "$KIT/shipping/isolated.cjs" resume "$LAB" "$OUT" "$LAB/isolated-state" "$ASSEMBLY_PIN" "$LAST_STATE_PIN" "$NEXT"
+```
+
+Guarde stateSha256 de recovery.json em registro independente. LAST_STATE_PIN deve corresponder ao último registro confirmado. Depois de cada retomada bem-sucedida, registre o novo stateSha256 do arquivo NEXT e use outro caminho inédito na próxima retomada. Uma divergência, um bloqueio de processo ou um estado ausente interrompem o procedimento. Preserve os arquivos para reconciliação. Reinicializar a base apagaria os débitos e os bloqueios de proteção.
+
+## Leitura da pool e cálculo bilateral
+
+A rota pública da pool usa o mesmo orçamento que os leitores. Mesmo o recibo histórico de configuração usa prioridade pública. A consulta confere inclusão, finalização, bytecode, configurações, saldos e hash após as leituras. O perfil de Testnet mantém a pausa e a ausência de vendedores como impedimentos distintos de HTTP 503. A ausência de arquivo dedicado nunca permite ignorar os limites do provedor.
+
+A etapa de revisão usa o bloco reconciliado do leitor 02, os dois RPCs, as seis observações fechadas, o quórum e a proteção externa original. Os dois lados usam o mesmo tamanho de negociação de 0,002 WHYPE antes da tarifa do executor. Os campos pay e receive são expressos nas unidades mínimas dos respectivos ativos de entrada e saída. As tarifas da pool e as diferenças de limites são em micro-USDC. Uma recusa preserva o motivo de cada lado e reprova a verificação bilateral. O arquivo paired.json registra cálculos indicativos. Nenhuma oferta é registrada, nenhuma assinatura é solicitada e os dados históricos do teste não servem para admissão.
+
 ## Limites do pacote
 
 offline/requirements.json fixa a topologia, os módulos esperados e os campos por consumidor. readers-vector.cjs é o verificador externo no checkout referenciado. A especificação e o vetor independentes ainda precisam dos respectivos hashes revisados. Valores nulos impedem aceitação automática. A integração instalada, a referência independente, os limites físicos e os exercícios dos serviços privados exigem comprovação separada. Não usar o pacote para emitir ofertas, alterar serviços, movimentar ativos ou atestar prontidão.

@@ -24,15 +24,27 @@ function amounts(observation,fees,size,now){
  ok(now+1500<frame.until,'OFFER_WINDOW')
  ok(typeof size==='bigint'&&size>0n&&size<=BigInt(cfg.maxSize),'SIZE')
  const sides=[false,true].map(buy=>{
-  const executor=BigInt(buy?fees.feeBuy:fees.feeSell)
-  ok(executor>0n&&executor<=BigInt(cfg.executorFeeCaps[+buy]),'FEE_CAP')
-  const book=limit(tape,buy,size,now)
-  const x=protect(quote(frame,buy,size,now),book,buy)
-  const input=(buy?x.value:size)+executor,output=buy?size:x.value
-  ok(input<=x.maximum+executor&&output>=x.minimum,'BOUNDS')
-  return {buy,size:String(size),pay:String(input),receive:String(output),poolFeeUSDC:String(x.fee),
-    executorFee:String(executor),feeAsset:buy?'USDC':'WHYPE',externalUSDC:String(book.value),
-    maxIn:String(x.maximum+executor),minOut:String(x.minimum),maxPoolFee:String(x.maxPoolFee)}
+  let book,pool
+  try{
+   const executor=BigInt(buy?fees.feeBuy:fees.feeSell)
+   ok(executor>0n&&executor<=BigInt(cfg.executorFeeCaps[+buy]),'FEE_CAP')
+   book=limit(tape,buy,size,now)
+   pool=quote(frame,buy,size,now)
+   const x=protect(pool,book,buy)
+   const input=(buy?x.value:size)+executor,output=buy?size:x.value
+   ok(input<=x.maximum+executor&&output>=x.minimum,'BOUNDS')
+   return {buy,size:String(size),pay:String(input),receive:String(output),poolFeeUSDC:String(x.fee),
+     executorFee:String(executor),feeAsset:buy?'USDC':'WHYPE',externalUSDC:String(book.value),
+     maxIn:String(x.maximum+executor),minOut:String(x.minimum),maxPoolFee:String(x.maxPoolFee)}
+  }catch(error){
+   // Keep both outcomes without ever exposing rejected amounts as terms.
+   const veto={buy,error:named(error)}
+   if(veto.error==='V5_BOOK_LIMIT'&&book&&pool){
+    veto.shortfallUSDC=String(!buy&&pool.value<book.minimum?book.minimum-pool.value:0n)
+    veto.excessPoolFeeUSDC=String(!buy&&pool.fee>book.maxPoolFee?pool.fee-book.maxPoolFee:0n)
+   }
+   return veto
+  }
  })
  return {block:frame.height,hash:frame.hash,observedAt:now,until:frame.until,sides,
    scope:'INDICATIVE_ONLY',maySign:false,writes:0,executable:false,offers:0,certified:0}
@@ -71,7 +83,7 @@ function source(signal,times){
 // Only share facts already independently checked in this same invocation.
 // All new getters use its exact tag. Re-read and compare the block AFTER
 // these getters on both providers, even if the cached header is recent.
-function atHeight(rows,fees,source,signal,read){
+function atHeight(rows,fees,source,signal,read,starts=[]){
  const tag=E.toQuantity(fees.blockNumber)
  const one=(method,test=()=>true)=>{
   const xs=rows.filter(r=>r.method===method&&test(r.params))
@@ -80,11 +92,17 @@ function atHeight(rows,fees,source,signal,read){
  }
  const h=rows.find(r=>r.method==='eth_getBlockByNumber'&&r.params[0]===tag)?.result
  ok(h?.number===tag&&E.isHexString(h.hash,32),'FEE_ANCHOR')
- let tail=Promise.resolve(),last=Date.now(),count=0,headers=0
+ let tail=Promise.resolve(),count=0,headers=0
  function rpc(method,params){
   const task=tail.then(async()=>{
-   await sleep(Math.max(0,last+155-Date.now()),undefined,{signal})
-   last=Date.now()
+   const {pacing}=require('./pacing.cjs')
+   for(;;){
+    signal.throwIfAborted()
+    const delay=pacing(starts,Date.now())
+    if(!delay)break
+    await sleep(delay,undefined,{signal})
+   }
+   starts.push(Date.now())
    ok(++count<=7,'READ_LIMIT')
    const body=JSON.stringify({id:count,method,params,jsonrpc:'2.0'})
    const r=await read(providers[source],{method:'POST',headers:{'content-type':'application/json'},body,signal})
@@ -119,7 +137,7 @@ function atHeight(rows,fees,source,signal,read){
  return {runner,settle:()=>tail,complete:()=>headers===2&&count===7}
 }
 
-async function review(data,fees,capacity,start){
+async function review(data,fees,capacity,start,debits){
  const begin=Date.now(),times={feesMs:begin-start}
  const stop=new AbortController(),signal=AbortSignal.any([stop.signal,AbortSignal.timeout(9900)])
  const {pipeline}=await import('../../infra2312a/pipeline.mjs')
@@ -157,7 +175,7 @@ async function review(data,fees,capacity,start){
   p.then(done,done)
   return p
  }
- const pair=['PUBLICNODE','DRPC'].map(id=>atHeight(data[id],fees,id,signal,read))
+ const pair=['PUBLICNODE','DRPC'].map(id=>atHeight(data[id],fees,id,signal,read,debits[id].slice(-7)))
  let result
  try{
   stage='FRAME'
@@ -170,7 +188,7 @@ async function review(data,fees,capacity,start){
   times.bilateralMs=Math.ceil(performance.now()-t)
   signal.throwIfAborted()
   ok(result.until>Date.now()+1500,'OFFER_WINDOW')
-  stage='OK'
+  stage=result.sides.some(x=>x.error)?'VETO':'OK'
  }catch(e){
   result={error:named(e),scope:'UNAVAILABLE',offers:0,writes:0,executable:false}
  }finally{

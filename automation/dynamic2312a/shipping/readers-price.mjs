@@ -13,10 +13,14 @@ export class Review2312A extends WorkerEntrypoint {
    emit:e=>{if(e.event==='read'&&Number.isSafeInteger(e.wait)&&e.wait>0)until=Math.max(until,Date.now()+e.wait)}})
   const read=async(origin,method,params,signal)=>{
    if(!Object.hasOwn(origins,origin)||until>Date.now())throw Error('RPC_THROTTLED')
-   const delay=(last[origin]||0)+145-Date.now()
-   if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay))
-   if(signal.aborted||until>Date.now())throw Error('BUSY')
-   last[origin]=Date.now()
+   const starts=last[origin]??=[]
+   for(;;){
+    if(signal.aborted||until>Date.now())throw Error('BUSY')
+    const delay=pacing(starts,Date.now())
+    if(!delay)break
+    await new Promise(resolve=>setTimeout(resolve,delay))
+   }
+   starts.push(Date.now())
    const q={method,params,jsonrpc:'2.0',id:++id}
    const response=await pipe.read(origins[origin],{method:'POST',body:JSON.stringify(q),signal,
     headers:{'content-type':'application/json'}})

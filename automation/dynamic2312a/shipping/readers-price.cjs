@@ -89,7 +89,7 @@ async function compile02(records){
  "import {pipeline} from '../../infra2312a/pipeline.mjs'",
  "import {Interface,toQuantity,isHexString,keccak256,sha256,toUtf8Bytes} from '../../../vault/node_modules/ethers/lib.esm/index.js'",
  "const E={Interface,toQuantity,isHexString,keccak256,sha256,toUtf8Bytes}",
- source(),
+ source(),require('./pacing.cjs').pacing.toString(),
  'const records=JSON.parse('+JSON.stringify(raw)+'),seal="0x'+sha(raw)+'"',
  fs.readFileSync(path.join(__dirname,'readers-price.mjs'),'utf8')
  ].join('\n')

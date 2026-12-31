@@ -98,6 +98,150 @@ function verdict(row,data){
  return {depth,sourceGap:x.sourceGap,basis:status.basis,accountMatched:x.matched,
   vwapBuy:vwap(true),vwapSell:vwap(false),ageMs:now-Math.min(x.started,x.stamp,x.book.time,x.external.time)}
 }
+// Single-run public reserve verification. Use only the selected deployment,
+// the original release checkpoint and the two designated R2 providers.
+function poolSpec(network,pack){
+ const p=pack.plans[network],{art}=pack
+ const {Interface,id}=require('../../../vault/node_modules/ethers')
+ const r=require('../../v5/releases234.cjs').pinned(p.chain,p)
+ const T=require('../../v5/tokens23.cjs').resolve(p.chain)
+ const source=network==='mainnet'?'PUBLICNODE':'KINETIQ_TEST'
+ const origin=require('../audit/meter.cjs').providers[source]
+ const arb=require('../../v5/anchor233.cjs').address
+ const key=(a,v)=>a.toLowerCase()+'/'+v
+ const getters=new Set(),portfolio=new Set(),group=new Set()
+ const owners=[p.roles.account,p.roles.treasury]
+ const abi=new Interface([
+  'function aggregate((address target,bytes callData)[])',
+  'function tryAggregate(bool,(address target,bytes callData)[])',
+  'function getChainId()','function getCurrentBlockTimestamp()',
+  'function getEthBalance(address)','function balanceOf(address)',
+  'function ledger(address)','function available(address)','function reconcile(address)'])
+ for(const [a,v] of [[p.amm,art.AtomicAMM],[p.mandate,art.AtomicMandate]]){
+  new Interface(v.abi).forEachFunction(f=>{
+   if(f.constant&&!f.inputs.length)group.add(key(a,f.selector))
+  })
+ }
+ for(const t of p.tokens){
+  for(const name of ['ledger','available','reconcile'])portfolio.add(key(p.amm,abi.encodeFunctionData(name,[t])))
+  for(const a of owners)portfolio.add(key(t,abi.encodeFunctionData('balanceOf',[a])))
+ }
+ for(const a of owners)portfolio.add(key(address,abi.encodeFunctionData('getEthBalance',[a])))
+ for(const name of ['getChainId','getCurrentBlockTimestamp']){
+  const k=key(address,abi.encodeFunctionData(name))
+  portfolio.add(k);group.add(k)
+ }
+ getters.add(key(p.proofs,id('vault()').slice(0,10)))
+ getters.add(key(T.beacon,'0x5c60da1b'))
+ for(const name of ['arbBlockNumber()','arbChainID()','arbOSVersion()'])getters.add(key(arb,id(name).slice(0,10)))
+ const contracts=[p.amm,p.mandate,p.proofs,...p.tokens,...Object.keys(T.code),address].map(x=>x.toLowerCase())
+ const slots=[key(p.tokens[0],T.wrapSlot),key(p.tokens[1],T.beaconSlot)]
+ const entry=r.history[7],tx=r.hashes[7]
+ check(tx===entry.tx&&origin&&entry.hash,'POOL_RELEASE')
+ const row={p,origin,source,rpc:[],ids:new Set(),counts:{},starts:0,weight:0,acks:0,
+  codes:new Set(),slots:new Set(),status:0,entry,tx,contracts}
+ function call(arg){
+  check(Object.keys(arg).sort().join('/')==='data/to'&&typeof arg.to==='string'&&
+   typeof arg.data==='string'&&/^0x(?:[0-9a-f]{2}){4,}$/i.test(arg.data),'POOL_CALL')
+  const k=key(arg.to,arg.data)
+  if(getters.has(k)||portfolio.has(k)||group.has(k))return
+  if(k===key(arb,id('arbBlockHash(uint256)').slice(0,10)+(BigInt(row.head.number)-1n).toString(16).padStart(64,'0')))return
+  check(arg.to.toLowerCase()===address.toLowerCase(),'POOL_TARGET')
+  const decoded=abi.parseTransaction({data:arg.data})
+  check(decoded&&['aggregate','tryAggregate'].includes(decoded.name)&&
+   abi.encodeFunctionData(decoded.name,decoded.args)===arg.data,'POOL_ENCODING')
+  const small=decoded.name==='tryAggregate'
+  const list=decoded.args[small?1:0]
+  check((!small||decoded.args[0]===false)&&list.length>2&&list.length<=(small?14:66)&&
+   list.every(([to,data])=>(small?portfolio:group).has(key(to,data))),'POOL_GETTERS')
+ }
+ row.authorize=(req,body)=>{
+  check(req.url===origin&&req.method==='POST'&&!req.headers.has('Authorization')&&!req.headers.has('Cookie')&&
+   body.length<=65536&&row.rpc.length<18,'POOL_EGRESS')
+  const raw=JSON.parse(body),jobs=[].concat(raw)
+  check(jobs.length>0&&jobs.length<=3&&JSON.stringify(raw)===body,'POOL_BATCH')
+  for(const q of jobs){
+   const {method:m,params:a,id}=q
+   check(Object.keys(q).sort().join('/')==='id/jsonrpc/method/params'&&q.jsonrpc==='2.0'&&
+    Number.isSafeInteger(id)&&id>0&&!row.ids.has(id)&&Array.isArray(a),'POOL_REQUEST')
+   row.ids.add(id)
+   const [x,y]=a,h=row.head?.number
+   if(m==='eth_chainId')check(a.length===0,'POOL_CHAIN')
+   else if(m==='eth_getBlockByNumber'){
+    const heights=['latest','finalized','0x'+entry.height.toString(16)]
+    if(h)heights.push(h,'0x'+(BigInt(h)-1n).toString(16))
+    if(row.final)heights.push(row.final.number)
+    check(a.length===2&&y===false&&heights.includes(x),'POOL_BLOCK')
+   }else if(m==='eth_getTransactionReceipt'||m==='eth_getTransactionByHash')
+    check(a.length===1&&x===tx,'POOL_DEPLOYMENT')
+   else{
+    check(h&&a.at(-1)===h,'POOL_CHECKPOINT')
+    if(m==='eth_getStorageAt'){
+     check(a.length===3&&slots.includes(key(x,y)),'POOL_STORAGE')
+     row.slots.add(key(x,y))
+    }else{
+     check(a.length===2,'POOL_INPUT')
+     if(m==='eth_getCode'){
+      check(contracts.includes(x.toLowerCase()),'POOL_CODE')
+      row.codes.add(x.toLowerCase())
+     }else if(m==='eth_getBalance')check(owners.includes(x),'POOL_BALANCE')
+     else{check(m==='eth_call','POOL_METHOD');call(x)}
+    }
+   }
+   row.counts[m]=(row.counts[m]||0)+1
+  }
+  return {source,units:jobs.length,jobs,m:jobs.map(q=>q.method).join('/'),batched:Array.isArray(raw)}
+ }
+ return row
+}
+function poolReply(row,tag,bytes){
+ const value=JSON.parse(bytes),list=[].concat(value)
+ check(Array.isArray(value)===tag.batched&&list.length===tag.jobs.length,'POOL_ENVELOPE')
+ for(const q of tag.jobs){
+  const match=list.filter(x=>x?.id===q.id)
+  check(match.length===1&&match[0].jsonrpc==='2.0'&&
+   Object.hasOwn(match[0],'result')!==Object.hasOwn(match[0],'error'),'POOL_RESPONSE')
+  if('error' in match[0]){
+   check(Number.isInteger(match[0].error?.code),'POOL_ERROR')
+   tag.rpcError=true
+   continue
+  }
+  const v=match[0].result
+  check(v!=null,'POOL_RESPONSE')
+  if(q.method==='eth_chainId')check(BigInt(v)===BigInt(row.p.chain),'POOL_CHAIN')
+  if(q.method==='eth_getBlockByNumber'){
+   const target=q.params[0]
+   check(/^0x[0-9a-f]+$/i.test(v.number)&&/^0x[0-9a-f]{64}$/i.test(v.hash)&&BigInt(v.hash)>0n,'POOL_HEADER')
+   if(target==='latest'||target==='finalized'){
+    const k=target==='latest'?'head':'final'
+    check(!row[k]||row[k].hash===v.hash,'POOL_CHANGED')
+    row[k]={number:v.number,hash:v.hash,stamp:Number(BigInt(v.timestamp))*1000}
+   }else{
+    check(v.number===target,'POOL_HEIGHT')
+    if(target===row.head?.number)check(row.head.hash===v.hash,'POOL_CHANGED')
+    if(target===row.final?.number)check(row.final.hash===v.hash,'POOL_FINALITY')
+    if(BigInt(target)===BigInt(row.entry.height))check(v.hash===row.entry.hash,'POOL_ARCHIVE')
+   }
+  }
+  if(q.method==='eth_getTransactionReceipt'||q.method==='eth_getTransactionByHash')
+   check((q.method==='eth_getTransactionReceipt'?v.transactionHash:v.hash)===row.tx&&
+    v.blockHash===row.entry.hash&&Number(BigInt(v.blockNumber))===row.entry.height,'POOL_TRANSACTION')
+ }
+}
+function poolVerdict(row,data){
+ const {p,counts,head,final}=row
+ const config={key:p.network,chain:p.chain,wrapped:p.tokens[0],usdc:p.tokens[1]}
+ const now=Date.now()
+ const parsed=require('../../../vault/market234.cjs').projection(config,data,now)
+ check(!data.error&&head&&final&&parsed.hash===head.hash&&BigInt(parsed.height)===BigInt(head.number)&&
+  parsed.stamp===head.stamp&&now-parsed.stamp<15000&&parsed.finalized.hash===final.hash&&
+  BigInt(parsed.finalized.height)===BigInt(final.number)&&BigInt(final.number)>=BigInt(row.entry.height)&&
+  BigInt(final.number)<=BigInt(head.number),'POOL_FRESHNESS')
+ check(counts.eth_chainId===1&&counts.eth_getTransactionReceipt===1&&counts.eth_getTransactionByHash===1&&
+  counts.eth_getBlockByNumber>=5&&counts.eth_call>=4&&row.codes.size===row.contracts.length&&
+  row.slots.size===2&&row.ids.size===row.weight,'POOL_INCOMPLETE')
+ return {verified:true,paused:parsed.paused,ageMs:now-parsed.stamp}
+}
 async function run(lab,out,seriesFile){
  const planned=seriesFile?20:1,observations=[],until={mainnet:0,testnet:0}
  const record=x=>{
@@ -124,6 +268,7 @@ async function run(lab,out,seriesFile){
  const js=(path,contents)=>({type:'ESModule',path,contents})
  const date='2026-12-26'
  let closing=false,violations=0,ledger,web,visualSuppressed=0,granted=0,acked=0,sent=0
+ let pool=null,poolSent=0,poolPassed=0
  const stop=new AbortController(),active=new Map(),seen=new Set(),fail=[]
  const deny=(why='OUTBOUND')=>{
   violations++
@@ -141,9 +286,16 @@ async function run(lab,out,seriesFile){
    try{
     check(req.method==='POST'&&req.url==='https://capacity.invalid/read','METER_ROUTE')
     const x=await req.json()
-    check(/^HYPER_(?:INFO|EVM)(?:_TEST)?$/.test(x.source)&&/^[a-f0-9-]{36}$/.test(x.id),'METER_SCOPE')
+    const reserve=pool&&pool.source===x.source?pool:null
+    check((reserve||!pool&&/^HYPER_(?:INFO|EVM)(?:_TEST)?$/.test(x.source))&&/^[a-f0-9-]{36}$/.test(x.id),'METER_SCOPE')
     if(x.op==='start'){
-     check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<16*planned&&x.weight===1&&!x.candle&&
+     if(reserve){
+      check(!seriesFile&&!closing&&!stop.signal.aborted&&!seen.has(x.id)&&x.rank===2&&
+       !x.candle&&Number.isInteger(x.weight)&&x.weight>=1&&x.weight<=3&&
+       (x.units===undefined||x.units===x.weight)&&reserve.starts<18,'POOL_METER')
+      reserve.starts++
+      reserve.weight+=x.weight
+     }else check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<16*planned&&x.weight===1&&!x.candle&&
       (x.source.startsWith('HYPER_INFO')?[2,20]:[1]).includes(x.units)&&
       x.rank===2,'METER_START')
      seen.add(x.id)
@@ -153,11 +305,14 @@ async function run(lab,out,seriesFile){
     check(result.status===200,'METER_TRANSPORT')
     const y=await result.json()
     if(x.op==='start'){
-     if(y.admit){active.set(x.id,{source:x.source,units:x.units,used:false});granted++}
+     if(y.admit){active.set(x.id,{source:x.source,units:reserve?x.weight:x.units,used:false});granted++}
      else fail.push('DENIED_'+(reason({message:y.why})))
     }else{
      check(y.closed===true,'LEASE_ACK')
-     if(x.op==='release'){active.delete(x.id);acked++}
+     if(x.op==='release'){
+      if(reserve){if(!active.get(x.id)?.used)fail.push('POOL_UNUSED');reserve.acks++}
+      active.delete(x.id);acked++
+     }
     }
     return Response.json(y)
    }catch(e){return deny(reason(e))}
@@ -170,40 +325,52 @@ async function run(lab,out,seriesFile){
    let row,body,tag
    try{
     check(!closing&&!stop.signal.aborted,'CLOSED')
-    row=Object.values(rows).find(({p})=>{
+    row=pool||Object.values(rows).find(({p})=>{
      const x=profiles[p.network]
      return req.url===x.network.infoURL||req.url===x.hyper.rpcURL
     })
     check(row,'ORIGIN')
     body=await req.text()
-    check(body.length<=16384,'REQUEST_SIZE')
-    tag=authorize(row,req,body)
+    if(pool)tag=row.authorize(req,body)
+    else{
+     check(body.length<=16384,'REQUEST_SIZE')
+     tag=authorize(row,req,body)
+    }
     const token=[...active.values()].find(x=>x.source===tag.source&&x.units===tag.units&&!x.used)
     check(token,'UNMETERED')
     token.used=true
    }catch(e){return deny(reason(e))}
    const t=performance.now(),item={method:tag.m,units:tag.units,status:0}
    row.rpc.push(item);sent++
+   if(tag.jobs)poolSent++
    try{
     const signal=AbortSignal.any([stop.signal,AbortSignal.timeout(7500)])
     const res=await fetch(req.url,{method:'POST',body,headers:{'Content-Type':'application/json'},
      credentials:'omit',redirect:'manual',signal})
     item.status=res.status
     const hint=res.headers.get('Retry-After')
-    if(res.status!==200||hint){
+    if(res.status!==200||hint||tag.jobs&&hint!==null){
      item.failed=true
      await res.body?.cancel()
      return new Response(null,{status:res.status>=400?res.status:503,headers:hint?{'Retry-After':hint}:{}})
     }
     const bytes=await bodyOf(res)
-    if(tag.m==='eth_call'){
+    if(tag.jobs){
+     poolReply(row,tag,bytes)
+     if(tag.rpcError){item.failed=true;item.error='POOL_RPC_ERROR'}
+    }
+    else if(tag.m==='eth_call'){
      const v=JSON.parse(bytes)
      const result=v.result
      if(v.id===JSON.parse(body).id&&typeof result==='string'&&/^0x[a-f0-9]{64}/i.test(result))
       row.height='0x'+(BigInt(result.slice(0,66))-1n).toString(16)
     }
     return new Response(bytes,{headers:{'Content-Type':'application/json'}})
-   }catch{item.failed=true;return new Response(null,{status:503})}
+   }catch(e){
+    item.failed=true
+    if(tag.jobs)item.error=reason(e)
+    return new Response(null,{status:503})
+   }
    finally{item.ms=elapsed(t)}
   }
   web=new Miniflare({...opts,durableObjectsPersist:path.join(dir,'public'),workers:[
@@ -268,6 +435,37 @@ async function run(lab,out,seriesFile){
    if(seriesFile)console.log('SAMPLE_2312A '+JSON.stringify({pass,from,network,status,ms,error,result,preview:publicRead[network]}))
   }
   }
+  if(!seriesFile){
+   const inputs=require('../../v5/runtime234.cjs').reader()
+   // Keep both networks separate from the rolling market observation
+   // series. Only one origin can hold grants during a reserve inspection.
+   for(const network of ['testnet','mainnet']){
+    const r=poolSpec(network,inputs),at=performance.now()
+    pool=r
+    try{
+     check(!violations&&!active.size&&!stop.signal.aborted,'POOL_CLOSED')
+     const remaining=began+73000-Date.now()
+     check(remaining>500,'POOL_DEADLINE')
+     const res=await client.fetch(app+'/api/v5/pool?network='+network,{
+      method:'GET',redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(Math.min(15800,remaining))})
+     r.status=res.status
+     const data=await res.json()
+     r.ms=elapsed(at)
+     check(res.status===200&&!res.headers.has('Retry-After'),'POOL_HTTP_'+res.status)
+     r.result=poolVerdict(r,data)
+    }catch(e){r.error=reason(e);fail.push(r.error)}
+    finally{
+     r.ms??=elapsed(at)
+     for(let i=0;i<80&&active.size&&Date.now()<began+77000;i++)await wait(50)
+     const {status,ms,error,result,rpc,source,weight,starts,acks,counts}=r
+     if(active.size||!starts||starts!==acks||acks!==rpc.length||weight!==r.ids.size||
+        rpc.some(x=>x.failed||x.status!==200))fail.push('POOL_TRACE')
+     else if(result)poolPassed++
+     log({network,path:'pool',source,status,ms,error,result,starts,weight,acks,counts,rpc,unclosed:active.size})
+     pool=null
+    }
+   }
+  }
   closing=true
   if(seriesFile)for(const network of ['mainnet','testnet']){
    const rr=observations.filter(v=>v.network===network)
@@ -288,14 +486,14 @@ async function run(lab,out,seriesFile){
   const totals={sent,granted,acked,unclosed:active.size,violations,visualSuppressed,failures:[...new Set(fail)],financialWrites:0}
   log(totals)
   record({type:'finish',...totals})
-  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16*planned&&
+  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16*planned+poolSent&&(seriesFile||poolPassed===2)&&
    Object.values(rows).every(x=>x.result),'PUBLIC_READ_INCOMPLETE')
  }finally{
   closing=true;stop.abort()
   try{if(web)await web.dispose()}finally{if(ledger)await ledger.dispose()}
  }
 }
-module.exports={run,verdict,authorize}
+module.exports={run,verdict,authorize,poolSpec,poolReply,poolVerdict}
 if(require.main===module)run(...process.argv.slice(2)).catch(e=>{
  log({stop:reason(e),line:e.stack?.match(/capacity-live\.cjs:(\d+)/)?.[1]})
  process.exitCode=1

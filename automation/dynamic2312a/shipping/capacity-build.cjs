@@ -6,7 +6,9 @@ const {createHash}=require('node:crypto')
 const {buildSync}=require('../../../vault/node_modules/esbuild')
 const {integrate}=require('../../infra2312a/build-budget.cjs')
 const root=path.resolve(__dirname,'../../..')
+const pool=require('./pool-build.cjs')
 const files={
+ ...pool.pins,
  'automation/live.cjs':'20fa280ec06da50f3343e2f5cc6342efb5d03de8',
  'automation/activation21/margin236.cjs':'b0204e7f5de96cac9ad5788083e0e912dd8074c5',
  'automation/activation21/route237.cjs':'45470e13372949adf367c4f3ca7d12fd8cef3724',
@@ -106,7 +108,7 @@ function compile(){
   alias:{ethers:path.resolve(__dirname,'../../readonly-ethers.mjs')},
   bundle:true,platform:'browser',format:'esm',minify:true,target:'es2022',write:false}).outputFiles[0].text
  const source=name=>fs.readFileSync(path.resolve(__dirname,name),'utf8')
- const reader=bundle(source('capacity-reader.mjs')+'\n'+pure,'capacity-reader.mjs')
+ const reader=bundle(source('capacity-reader.mjs')+'\n'+pure+'\n'+pool.compile(pinned,part),'capacity-reader.mjs')
  const gateway=bundle(source('history-archive.mjs'),'history-archive.mjs')
  for(const body of [reader,gateway]){
   const checked=body.replaceAll('/PRIVATE_KEY|MNEMONIC|SEED|SECRET|PASSWORD|TOKEN/i','')
