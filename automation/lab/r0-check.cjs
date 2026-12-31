@@ -56,3 +56,32 @@ test('risk attribution uses actual residual and hedge direction, no fixed trade 
  a.equal(check(0n,0n).deficit,true)
  a.equal(check(-2n*s.economicExposure).reduceSell,true)
 })
+
+const {decimal,minutes,make}=require('./role-oracle.cjs')
+test('independent decimal and closed series match production on varied windows',()=>{
+ const {history}=require('../../market/oracle.cjs')
+ const end=1800000000000
+ a.equal(decimal('-0.000000000000000001'),-1n)
+ for(const bad of ['3e1','0.0000000000000000001',null,2])a.throws(()=>decimal(bad))
+ for(let seed=0;seed<64;seed++){
+   const rows=Array.from({length:6},(_,i)=>{
+      const t=end-(6-i)*60000
+      return {s:'HYPE',i:'1m',t,T:t+59999,o:'60',h:'90',l:'5',c:String(45+((i+3)*seed*7)%41)}
+   })
+   a.equal(minutes(rows,end,end+100),history(rows,'mainnet',end).rmsBps)
+   a.throws(()=>minutes(rows,end,end+60000),/REFERENCE_TIME/)
+   a.throws(()=>minutes(rows.slice(1),end,end),/REFERENCE_COUNT/)
+   a.throws(()=>minutes(rows.toReversed(),end,end),/REFERENCE_WINDOW/)
+   rows[1].h='3'
+   a.throws(()=>minutes(rows,end,end),/REFERENCE_OHLC/)
+ }
+})
+test('one observation never borrows a response from another role',()=>{
+ const a1=make('testnet','account'),a2=make('testnet','account')
+ const b={type:'clearinghouseState',user:'account'}
+ a1.capture('INFO',b,{})
+ a.throws(()=>a1.capture('INFO',b,{}),/DUPLICATE_INPUT/)
+ a.throws(()=>a2.capture('INFO',{...b,user:'other'},{}))
+ a.throws(()=>a2.check({},0),/REFERENCE_COUNT/)
+ a.throws(()=>a2.capture('HYPER',{id:1,method:'eth_call'},{id:2,result:'0x',jsonrpc:'2.0'}),/REFERENCE_BATCH/)
+})

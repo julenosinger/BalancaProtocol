@@ -12,6 +12,7 @@ const log=(...args)=>process.stdout.write(args.join(' ')+'\n')
 const check=ok=>{if(!ok)throw Error('SCOPE')}
 const cost=new Map(Object.entries({metaAndAssetCtxs:20,l2Book:2,candleSnapshot:21,openOrders:20,clearinghouseState:2}))
 const methods=new Set(['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call'])
+const {make}=require('./role-oracle.cjs')
 const origin=url=>new URL(url).href
 const role=new AsyncLocalStorage(),request=globalThis.fetch
 if(require.main===module)for(const k of ['log','warn','info','debug','error'])console[k]=()=>{}
@@ -37,7 +38,7 @@ async function collect(network){
  const deadline=AbortSignal.timeout(25000),closed=new Set(),calls=new Map(),delays=new Map(),failures=new Map()
  const counters=Object.fromEntries(Q.roles.map(k=>[k,{info:0,hyper:0,complete:false}]))
  const limits={INFO:390,HYPER:46,PUBLICNODE:115,DRPC:10,KINETIQ:115}
- let breach=false
+ let breach=false,slot=0,referenceError=false
  console.warn=msg=>{
    try{
      const e=JSON.parse(msg)
@@ -47,7 +48,7 @@ async function collect(network){
  }
  const guard=ok=>{if(!ok){breach=true;check(false)}}
  globalThis.fetch=async (url,opts)=>{
-   const href=origin(url),host=hosts.get(href),k=role.getStore(),who=counters[k]
+   const href=origin(url),host=hosts.get(href),{k,ref}=role.getStore()||{},who=counters[k]
    guard(host&&opts.method==='POST'&&typeof opts.body==='string')
    const body=JSON.parse(opts.body),batch=[].concat(body)
    if(host==='INFO'){
@@ -69,6 +70,10 @@ async function collect(network){
      if(who&&host==='HYPER')who.hyper+=weight
      try{
        const r=await request(href,{method:'POST',body:opts.body,headers:{'content-type':'application/json'},redirect:'error',credentials:'omit',signal})
+       if(r.ok&&who&&['INFO','HYPER'].includes(host)){
+         try{ref.capture(host,body,await r.clone().json())}
+         catch{referenceError=true;log('REFERENCE_CAPTURE_ERROR',network,k,host)}
+       }
        if(r.ok&&host==='INFO'&&body.type==='candleSnapshot'){
          try{
            const rows=await r.clone().json(),times=new Set()
@@ -83,16 +88,30 @@ async function collect(network){
        return r
      }catch(e){failures.set(host,signal.aborted?'ABORTED':'TRANSPORT');throw e}
    }
-   const pending=(delays.get(host)||Promise.resolve()).then(job)
-   delays.set(host,pending.catch(()=>{}).then(()=>wait(['INFO','HYPER'].includes(host)?120:65)))
+   // Two Info slots. Each has a 240 ms guard after the response.
+   // Reserve no extra tokens. A failed or cancelled call cannot open a third slot.
+   const lane=host==='INFO'?host+(slot++%2):host
+   const pending=(delays.get(lane)||Promise.resolve()).then(job)
+   delays.set(lane,pending.catch(()=>{}).then(()=>wait(host==='INFO'?240:130)))
    return pending
  }
- const samples={},services=Object.fromEntries(Q.roles.map(k=>[k,{observe:()=>role.run(k,async()=>{
+ const samples={},services=Object.fromEntries(Q.roles.map(k=>[k,{observe:()=>role.run({k,ref:make(network,p.roles.account)},async()=>{
    const {t,c}=await S.collect(p,true,k)
    const missing=['external','orders','account','book','context'].filter(n=>!t[n])
    if(!c||c.count!==6)missing.push('CANDLES')
    if(missing.length)log('MISSING',network,k,...missing)
    counters[k].complete=missing.length===0
+   if(!missing.length){
+     try{
+       const flags=role.getStore().ref.check({t,c},Date.now())
+       log('REFERENCE_CHECK',network,k,...Object.entries(flags).map(([id,b])=>id+'='+b))
+       if(!Object.values(flags).every(Boolean))referenceError=true
+     }catch(e){
+       const code=/^REFERENCE_[A-Z_]{1,16}$/.test(e?.message)?e.message:'REFERENCE_STRUCTURE'
+       log('REFERENCE_STOP',network,k,code)
+       referenceError=true
+     }
+   }
    return Q.copy({t,c})
  })}]))
  let phase='evidence',both=0
@@ -105,6 +124,7 @@ async function collect(network){
    const signal=AbortSignal.timeout(7200)
    const g={finalized_hash:cp.hash,finalized_number:'0x'+cp.height.toString(16)}
    check(await P.anchors({...C.clients(signal,undefined,p.network),live235:true,direct:M.direct(p,true,signal)},p,block,samples,g))
+   if(referenceError)throw Error('INVALID_PROOF')
    phase='assembly'
    const riskFlags=risk(s,samples)
    log('POSITION_CHECK',network,...Object.entries(riskFlags).map(([k,b])=>k+'='+b))
@@ -126,7 +146,7 @@ async function collect(network){
    for(const [k,v] of Object.entries(counters))log('READ_SET',network,k,v.info,v.hyper,+v.complete)
    for(const [host,n] of calls)log('READ_UNITS',network,host,n,failures.get(host)||'NO_HTTP_FAILURE')
    log('PUBLIC_ONLY',network,'SIDES='+both,'SCOPE_BREACH='+breach,'CERTIFIED=0')
-   if(both!==2||breach||failures.size)process.exitCode=1
+   if(both!==2||breach||failures.size||referenceError)process.exitCode=1
  }
 }
 module.exports={risk}

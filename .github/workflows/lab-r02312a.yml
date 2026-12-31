@@ -2,7 +2,7 @@ name: PROMMX 2312A unsigned role checks
 on:
   push:
     branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
-    paths: ['automation/lab/r0-check.cjs','automation/lab/r0-public.cjs','.github/workflows/lab-r02312a.yml']
+    paths: ['automation/lab/role-oracle.cjs','automation/lab/r0-check.cjs','automation/lab/r0-public.cjs','.github/workflows/lab-r02312a.yml']
 permissions:
   contents: read
 jobs:
