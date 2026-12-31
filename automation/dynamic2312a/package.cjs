@@ -57,4 +57,20 @@ write('build-only.json',manifest)
 console.log('PACKAGE_SIGNED',manifest.signedAlternative.creationSHA256,E.dataLength(creation),manifest.signedAlternative.templateSHA256,E.dataLength(template))
 console.log('PACKAGE_CREATION',manifest.creationSHA256,manifest.creationBytes)
 console.log('PACKAGE_TEMPLATE',manifest.templateSHA256,E.dataLength(runtime))
-write('SHA256SUMS',fs.readdirSync(dir).sort().map(n=>hash(fs.readFileSync(path.join(dir,n)))+'  '+n+'\n').join(''))
+// Keep both signed Anvil sizes in the evidence seal, including all of
+// the second cycle's receipts. Only accept regular files and directories.
+function inventory(prefix=''){
+ const names=[]
+ for(const item of fs.readdirSync(path.join(dir,prefix),{withFileTypes:true})){
+  if(/[\\\r\n]/.test(item.name))throw Error('EVIDENCE_NAME')
+  const n=prefix+item.name
+  if(item.isDirectory())names.push(...inventory(n+'/'))
+  else if(item.isFile())names.push(n)
+  else throw Error('EVIDENCE_TYPE')
+ }
+ return names
+}
+const files=inventory().sort()
+for(const name of ['signed-coverage.json','signed-002/signed-coverage.json'])
+ if(!files.includes(name))throw Error('MISSING_CYCLE')
+write('SHA256SUMS',files.map(n=>hash(fs.readFileSync(path.join(dir,n)))+'  '+n+'\n').join(''))

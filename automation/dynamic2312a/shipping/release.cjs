@@ -34,6 +34,13 @@ function assemble(root){
   write('offline/'+name+'.cjs',data)
  }
  write('README.md',git('show',actual+':automation/dynamic2312a/shipping/README.md')+'\n')
+ const scope=require('./isolated-scope.cjs')
+ fs.mkdirSync(p.join(root,'shipping'))
+ write(scope.name,scope.source())
+ write('offline/capacity.md',git('show',actual+':automation/dynamic2312a/shipping/capacity.md')+'\n')
+ const profiles=Object.fromEntries(readers.readers.map(({file,id})=>['readers/'+file,{
+  RPC_CAPACITY:scope.name+'#'+scope.entrypoint(id),descriptor:'readers/manifest.json'}]))
+ a.equal(Object.keys(profiles).length,14)
  const ref=[
  'automation/dynamic2312a/published-depth.cjs',
  'automation/dynamic2312a/shipping/economy-stress.cjs',
@@ -61,8 +68,9 @@ function assemble(root){
  write('release.json',{phase:'2.3.12A',commit:actual,branch,base,preview,pins,toolchain:{node:process.versions.node,
   esbuild:require('../../../vault/node_modules/esbuild').version},
   bindings:{'site/index.mjs':{PUBLIC_READ:'infrastructure/history-reader.mjs',PRICE_2312A:'unchanged:Price2312A',EXECUTOR:'unchanged'},
-   'infrastructure/history-reader.mjs':{LEGACY_READ:'prommx-237-preview',RISK_SUMMARY:'infrastructure/risk.mjs#RiskSummary2312A',RPC_CAPACITY:'infrastructure/capacity.mjs',descriptor:'capacity.json'},
-   'readers/*':{RPC_CAPACITY:'infrastructure/capacity.mjs',descriptor:'manifest.json'},
+   'infrastructure/history-reader.mjs':{ARCHIVE_TRUST:null,ARCHIVE_CAPACITY:'infrastructure/archive-capacity.mjs',ARCHIVE_EGRESS:'infrastructure/history-archive.mjs',LEGACY_READ:'prommx-237-preview',RISK_SUMMARY:'infrastructure/risk.mjs#RiskSummary2312A',RPC_CAPACITY:'infrastructure/capacity.mjs',descriptor:'capacity.json'},
+   'infrastructure/history-archive.mjs':{ARCHIVE_UPSTREAM:'closed',ARCHIVE_TRUST:null},
+   [scope.name]:{COMMON:'infrastructure/capacity.mjs'},...profiles,
    'infrastructure/risk.mjs':{entrypoint:'Risk2312A',summaryEntrypoint:'RiskSummary2312A',cron:'* * * * *',RISK_WINDOWS:'RiskWindows',READER_SET:'readers/router.mjs#ReaderSet2312A',network:'testnet',utcSeconds:[50,2]}},
   archive02:readers.archive,publicRoutesAddedToFinancialServices:0,signedOrCertified:0,
   privateInputsIncluded:false,operationalApproval:false,automaticDeployment:false})

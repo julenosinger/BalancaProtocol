@@ -50,6 +50,14 @@ A rota pública da pool usa o mesmo orçamento que os leitores. Mesmo o recibo h
 
 A etapa de revisão usa o bloco reconciliado do leitor 02, os dois RPCs, as seis observações fechadas, o quórum e a proteção externa original. Os dois lados usam o mesmo tamanho de negociação de 0,002 WHYPE antes da tarifa do executor. Os campos pay e receive são expressos nas unidades mínimas dos respectivos ativos de entrada e saída. As tarifas da pool e as diferenças de limites são em micro-USDC. Uma recusa preserva o motivo de cada lado e reprova a verificação bilateral. O arquivo paired.json registra cálculos indicativos. Nenhuma oferta é registrada, nenhuma assinatura é solicitada e os dados históricos do teste não servem para admissão.
 
+## Conferência dos serviços isolados
+
+Em release.json, cada leitor recebe apenas a entrada Meter01 a Meter14 correspondente ao seu identificador. O módulo shipping/reader-scope.mjs valida a origem e a prioridade e separa os identificadores de pedido. Todos os perfis compartilham o mesmo ReadBudget. Confira o código emitido, as entradas e os quatro namespaces SQLite antes de avaliar a retomada. O gateway de histórico começa fechado. Os requisitos para comprovar contrato, saída e autoridade independentes constam em offline/capacity.md.
+
+Na Mainnet, a leitura da pool confere o bloco principal na PublicNode. A Kinetiq verifica bytecode e a dRPC consulta a publicação e a ancoragem. A coleta exige consenso sobre rede, altura, hash, pai, horário e tarifa base. A leitura 02 independente mantém o mesmo par de provedores, as 54 verificações e a ordem de nonce, gás e bloco final. Antes de usar dados carregados em paralelo, a revisão confirma a validade do livro, o quórum e as restrições da conta.
+
+O campo economics atribui o desvio até o limite V5 em micro-USDC e separa o ajuste de inventário da tarifa do executor. A capacidade calculada apenas pelo livro representa um limite necessário. Os resultados de Anvil em signed-coverage.json e signed-002/signed-coverage.json distinguem a margem condicional com reposição, a perda possível sem cobertura, o custo de conversão e o débito de uma transação revertida. Nenhum deles comprova execução externa.
+
 ## Limites do pacote
 
 offline/requirements.json fixa a topologia, os módulos esperados e os campos por consumidor. readers-vector.cjs é o verificador externo no checkout referenciado. A especificação e o vetor independentes ainda precisam dos respectivos hashes revisados. Valores nulos impedem aceitação automática. A integração instalada, a referência independente, os limites físicos e os exercícios dos serviços privados exigem comprovação separada. Não usar o pacote para emitir ofertas, alterar serviços, movimentar ativos ou atestar prontidão.

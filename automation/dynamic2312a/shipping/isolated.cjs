@@ -96,6 +96,20 @@ function plan(files,pin){
   rel.operationalApproval===false&&rel.privateInputsIncluded===false&&rel.signedOrCertified===0&&
   rel.publicRoutesAddedToFinancialServices===0,'RELEASE')
  const nodes=bindings(reader,cap)
+ // The frozen 01195c8 evidence predates scoped bindings. Its optional offline
+ // rehearsal is still wrapped by the current, more restrictive local adapter.
+ if(rel.commit!=='01195c88e5096107955a85edbc7c7babb430b053'){
+  check(files.get(scope.name)?.toString('utf8')===scope.source()&&
+   rel.bindings?.[scope.name]?.COMMON==='infrastructure/capacity.mjs'&&
+   !Object.hasOwn(rel.bindings,'readers/*')&&
+   rel.bindings['infrastructure/history-reader.mjs']?.ARCHIVE_CAPACITY==='infrastructure/archive-capacity.mjs'&&
+   rel.bindings['infrastructure/history-reader.mjs']?.ARCHIVE_EGRESS==='infrastructure/history-archive.mjs'&&
+   rel.bindings['infrastructure/history-archive.mjs']?.ARCHIVE_UPSTREAM==='closed'&&
+   rel.bindings['infrastructure/history-reader.mjs'].ARCHIVE_TRUST===null&&
+   rel.bindings['infrastructure/history-archive.mjs'].ARCHIVE_TRUST===null,'PROFILE_PIN')
+  for(const {file,id} of reader.readers)
+   check(rel.bindings['readers/'+file]?.RPC_CAPACITY===scope.name+'#'+scope.entrypoint(id),'PROFILE_ROUTE')
+ }
  for(const name of ['router.mjs','archive02.json',...reader.readers.map(x=>x.file)]){
   check(reader.sha256[name]===sha(files.get('readers/'+name)),'READER_PIN')
  }
