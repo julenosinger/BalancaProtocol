@@ -1,20 +1,20 @@
 'use strict'
 // Explicit publication checks only. Ordinary local and CI tests stay offline.
-// Load actual read-only UI resources. No provider injection, POST or user data.
+// Load actual read-only UI resources. No wallet. Only GET and restricted public chain reads.
 const a=require('node:assert/strict'),test=require('node:test'),{createHash}=require('node:crypto')
-const {displayBuild,inputs}=require('./preview-display.cjs')
+const {balanceBuild,inputs}=require('./preview-balance.cjs')
 const root='https://prommx-2312a-preview.julenosinger.workers.dev'
 const digest=x=>createHash('sha256').update(x).digest('hex')
-const files=['vault/forge-reader.js','vault/quote-start2311.js']
-const after=["61c59e686da2552177db54d326c8f5bd72f029e9169fdb0e55a09081ab0cb3d1","51da76c2822377ee692a4505e645bc3a3a519352a213a41855fd779facfe5cda"],before=["f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11","0c551e95b9593c2f3030bdb6cc60050ff1842224e0f911cadda5cbe662a62990"]
+const files=["multi/reads.js","multi/registry.js","vault/forge-reader.js"]
+const after=["c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","be4ffc4163d0878234959fdf7d020df9268ea4c9e480b831707d771b1395a8d6"],before=["7892732af53dcc2c5a9eaaf5a52b60d8ec7a3d0495269554d5af10318afdf574","9a5e7abe8c8e35eed53d9c5f5e57e9192f5b28636e7d0d4b78468d7683b3d978","61c59e686da2552177db54d326c8f5bd72f029e9169fdb0e55a09081ab0cb3d1"]
 const online=process.env.GITHUB_ACTIONS==='true'&&process.env.LAB&&
  require('node:child_process').execFileSync('git',['log','-1','--format=%B'],{encoding:'utf8'}).includes('[display-2312a]')
-test('restrict the display build to two public browser files',()=>{
+test('restrict the display build to three public browser files',()=>{
  for(const name of ['index.js','index.html','v5/deploy.js','review.js','api/intent/status','mainnet/setup'])
-  a.throws(()=>displayBuild(name,'',{}),/ASSET_SCOPE/)
- a.throws(()=>displayBuild(files[0],'',inputs()),/DISPLAY_SECTION/)
+  a.throws(()=>balanceBuild(name,'',{}),/ASSET_SCOPE/)
+ a.throws(()=>balanceBuild(files[2],'',inputs()),/DISPLAY_SECTION/)
 })
-if(online)test('verify the exact preview graph on both networks with GET only',{timeout:105000},async()=>{
+if(online)test('verify the exact preview graph on both networks and isolated public getter packets',{timeout:155000},async()=>{
  const {chromium}=require('playwright')
  const patches=new Map(),source=inputs()
  let state
@@ -26,7 +26,7 @@ if(online)test('verify the exact preview graph on both networks with GET only',{
   if(state)a.equal(mode,state)
   state=mode
   a.equal(id,mode==='live'?after[i]:before[i])
-  const out=mode==='live'?body:displayBuild(name,body,source)
+  const out=mode==='live'?body:balanceBuild(name,body,source)
   a.equal(digest(out),after[i])
   new (require('node:vm').Script)(out,{filename:name})
   patches.set('/'+name,out)
@@ -66,16 +66,42 @@ if(online)test('verify the exact preview graph on both networks with GET only',{
     await page.waitForTimeout(8300)
     const inspect=()=>page.evaluate(()=>{
      const el=k=>document.getElementById(k)
-     return {phase:el('liveQuoteStatus').dataset.quote||'display',text:el('liveQuoteStatus').textContent.slice(0,128),
+     const c=el('deskCosts').children
+     return {constraint:el('liveQuoteStatus').dataset.constraint||'',
+      boundary:el('liveQuoteStatus').dataset.constraint==='V5_BOOK_LIMIT'?Array.from(c).slice(-6).map(k=>k.textContent):[],
+      phase:el('liveQuoteStatus').dataset.quote||'display',text:el('liveQuoteStatus').textContent.slice(0,128),
       quoted:/\d/.test(el('deskReceive').textContent),blocked:el('deskReview').disabled}
     })
+    async function review(){
+     const result=await page.evaluate(()=>{
+      const el=id=>document.getElementById(id),b=el('deskReview')
+      if(window.ethereum||/^0x[0-9a-f]{40}$/i.test(el('address').textContent.trim())||el('forgeTrader').value)throw Error('Unexpected account')
+      let invoked=0
+      const count=()=>invoked++
+      el('forgeQuote').addEventListener('click',count,true)
+      const blocked=b.disabled
+      b.click()
+      el('forgeQuote').removeEventListener('click',count,true)
+      return {invoked,blocked,dialog:!!el('txReview').open,disabled:b.disabled,hint:/Connect wallet to review|Conecte a carteira para revisar/.test(el('liveQuoteStatus').textContent)}
+     })
+     console.log('DISPLAY_REVIEW',key,JSON.stringify(result))
+     a.equal(result.invoked,0)
+     a.equal(result.dialog,false)
+     if(!result.blocked)a.ok(result.hint||result.disabled)
+    }
     const first=await inspect()
+    if(key==='mainnet'){
+     await review()
+     await page.waitForTimeout(6800)
+     console.log('DISPLAY_RENEW',JSON.stringify(await inspect()))
+    }
     await page.click('#deskDownArrow',{timeout:3000})
     await page.fill('#deskAmount','0.15')
     await page.waitForTimeout(4200)
     const second=await inspect()
     console.log('PREVIEW_DISPLAY_2312A',JSON.stringify({state,key,first,second,status,errors,blocked}))
-    a.equal(new Set(seen).size,2)
+    if(key==='mainnet')await review()
+    a.equal(new Set(seen).size,files.length)
     a.ok(calls.includes('/api/v5/pool')&&calls.includes('/api/v5/live'))
     a.equal(calls.includes('/intent/fees'),key==='mainnet')
     a.deepEqual(errors,[])
@@ -86,5 +112,59 @@ if(online)test('verify the exact preview graph on both networks with GET only',{
     }
    }finally{await page.close()}
   }
+  const failed=[]
+
+ // Separate page, no wallet provider. Only the network's public WHYPE
+ // contract is used as the address. Never print a balance or an address.
+ const common=await fetch(root+'/balances/common.js',{credentials:'omit',redirect:'error'}).then(r=>r.text())
+ a.equal(digest(common),'7b38f358f02fbced95fcffd74f7579dfa337c9f82810cbe80bfceacb30cbab77')
+ for(const key of ['mainnet','testnet']){
+  const page=await browser.newPage({serviceWorkers:'block'})
+  const batch=[],faults=[]
+  const origins=key==='mainnet'?['https://elysium-rpc.publicnode.com','https://rpc.elysium.kinetiq.xyz']:['https://testnet-rpc.elysium.kinetiq.xyz']
+  try{
+   await page.route('**/*',async route=>{
+    const r=route.request(),u=new URL(r.url())
+    if(r.isNavigationRequest()&&u.href===root+'/')return route.fulfill({status:200,contentType:'text/html',body:'<!doctype html><title>Read only</title>'})
+    if(!origins.includes(u.origin)||u.pathname!=='/'||u.search||r.method()!=='POST')return route.abort()
+    const rows=[].concat(r.postDataJSON())
+    if(!rows.length||rows.length>5||rows.some(q=>!['eth_chainId','eth_getBlockByNumber','eth_getBalance','eth_getCode','eth_call'].includes(q.method))){
+     faults.push('method');return route.abort()
+    }
+    batch.push(rows.length)
+    return route.continue()
+   })
+   await page.goto(root+'/')
+   // Keep the production modules and skip the dashboard boot in this isolated page.
+   for(const data of [common,patches.get('/multi/reads.js'),patches.get('/multi/registry.js')])await page.addScriptTag({content:data})
+   const bundle=patches.get('/vault/forge-reader.js')
+   a.ok(bundle.trimEnd().endsWith('G10();})();'))
+   const isolated=bundle.slice(0,bundle.lastIndexOf('G10();})();')).replace('ZD.exports={mount:s10','globalThis.preparePublic=displayHeader2312.warm;ZD.exports={mount:s10')+
+    "globalThis.checkpoint=XD().refresh;})();"
+   await page.addScriptTag({content:isolated})
+   a.equal(await page.evaluate(()=>typeof globalThis.checkpoint),'function')
+   for(const prepared of [false,true]){
+    batch.length=0
+    const data=await page.evaluate(async({key,prepared})=>{
+     const c=ChainRegistry.get(key),r={...ChainRegistry,groupWallet:true}
+     const start=performance.now()
+     let joined=start
+     try{
+      if(prepared){await globalThis.preparePublic(r,c);joined=performance.now()}
+      const v=await checkpoint(r,c,c.wrapped,AbortSignal.timeout(7400))
+      const ok=v.chain===c.chain&&v.block.chain===c.chain&&v.owner.toLowerCase()===c.wrapped.toLowerCase()&&
+        [v.native,v.base.balance,v.quote.balance,v.base.allowance,v.quote.allowance].every(n=>typeof n==='bigint'&&n>=0n)
+      return {ok,total:Math.ceil(performance.now()-start),read:Math.ceil(performance.now()-joined)}
+     }catch(e){return {ok:false,total:Math.ceil(performance.now()-start),reason:e.name,kind:/checkpoint|Invalid|Wrong|Timeout|Cancelled|network|rate limit/i.exec(e.message)?.[0]||'unavailable'}}
+    },{key,prepared})
+    console.log('DISPLAY_BALANCE',JSON.stringify({key,state,prepared,...data,batch}))
+    if(!data.ok)failed.push(key+' '+prepared)
+    await page.waitForTimeout(640)
+   }
+   a.deepEqual(faults,[])
+  }finally{await page.close()}
+ }
+ a.deepEqual(failed,[])
+
  }finally{await browser.close()}
 })
