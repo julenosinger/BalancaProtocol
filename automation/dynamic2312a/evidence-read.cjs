@@ -81,7 +81,8 @@ async function collect(policy,action,inputs,clock=Date.now){
  const account=E.getAddress(policy.hedge)
  check(policy.chain===99901&&policy.mode==='SIGNED'&&account!==E.ZeroAddress&&
   policy.excluded.length&&!policy.excluded.some(x=>equal(x,account)),'Segregation')
- check(sources[1].origin===policy.readProvider&&info.origin===policy.infoProvider&&
+ check([info,...sources].every(s=>typeof s.origin==='string'&&s.origin===s.origin.trim()&&s.origin)&&
+  sources[1].origin===policy.readProvider&&info.origin===policy.infoProvider&&
   Array.isArray(policy.headerProviders)&&policy.headerProviders.length===2&&
   sources.every((s,i)=>policy.headerProviders[i]===s.origin)&&
   !sources.some(s=>s.origin.toLowerCase()===info.origin.toLowerCase()),'Source policy')
@@ -92,21 +93,26 @@ async function collect(policy,action,inputs,clock=Date.now){
  // Use the selected finalized header as the conservative lower bound for
  // the open-orders query. All observers must agree on this exact time.
  const ordersTime=second.time
- const [raw,orders,read,bookRaw,candles,ledger]=await Promise.all([
+ const [raw,orders,pair,bookRaw,candles,ledger]=await Promise.all([
   info.read({type:'clearinghouseState',user:account}),info.read({type:'openOrders',user:account}),
-  l1(policy,sources[1],second),info.read({type:'l2Book',coin:'HYPE'}),
+  Promise.all(sources.map(s=>l1(policy,s,second))),info.read({type:'l2Book',coin:'HYPE'}),
   inputs.closedCandles(Math.floor(start/60000)*60000),registry(account,policy.market)])
+ const [peer,read]=pair
+ check(['responseHash','free','position','oracle','bid','ask'].every(k=>read[k]===peer[k]),'Hedge sources disagree')
  const accountState=infoState(raw,orders)
+ const margin=read.free<accountState.free?read.free:accountState.free
  check(ledger.chain===99901&&ledger.market===policy.market&&equal(ledger.account,account)&&ledger.exclusive===true&&
   ledger.reconciled===true&&ledger.pending===false&&ledger.openOrders===0n&&ledger.position===accountState.position&&
+  ledger.position===read.position&&
   word(ledger.anchor)&&ledger.anchor===action.anchor.hash&&Number.isSafeInteger(ledger.time)&&ledger.time>=first.time&&
   ledger.time<=clock()&&!equal(ledger.legacyAccount,account)&&equal(ledger.legacyAccount,policy.excluded[0]),'Hedge reconciliation')
  const b=parse(bookRaw)
  check(b.coin==='HYPE'&&b.levels?.length===2,'Book')
  const [bids,asks]=b.levels.map(side=>side.map(x=>[decimal(x.px,6),decimal(x.sz,18)]))
  const limit=await risk({market:policy.market,account,anchor:second.hash,bookHash:commit(bookRaw),
-  position:read.position,margin:read.free<accountState.free?read.free:accountState.free})
- check(limit.mandate===policy.mandate&&limit.market===policy.market&&limit.anchor===second.hash&&
+  position:read.position,margin})
+ check(limit.position===read.position&&limit.margin===margin&&
+  limit.mandate===policy.mandate&&limit.market===policy.market&&limit.anchor===second.hash&&
   limit.bookHash===commit(bookRaw)&&equal(limit.account,account)&&limit.hedgeDepth>0n,'Mandate mismatch')
  const common={account,market:policy.market,asset:159,reconciled:true,pending:false,openOrders:0n}
  const packet={action:action.action,revision:action.revision,anchor:action.anchor,size:action.size,buy:action.buy,candles,

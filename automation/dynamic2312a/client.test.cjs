@@ -442,6 +442,17 @@ test('signed admission reads raw HYPE data, two finalized headers and an exclusi
  a.equal(r.frame.freeInfo,100000n);a.equal(r.frame.ask,67010000n)
  a.throws(()=>infoState(JSON.stringify(response),'[{}]'),/Outstanding/)
  a.throws(()=>infoState(JSON.stringify({...response,assetPositions:[{position:{coin:'BTC'}}]}),'[]'),/Other asset/)
+ const peer=inputs.sources[0].rpc,send=peer.send,risk=inputs.risk
+ for(const [n,x] of [[0x803,100001],[0x807,670001]]){
+  peer.send=async(m,p)=>m==='eth_call'&&Number(p[0].to)===n?abi.encode(['uint64'],[x]):send(m,p)
+  await a.rejects(read(),/Hedge sources disagree/)
+  peer.send=send
+ }
+ for(const diff of [{margin:100001n},{position:0n}]){
+  inputs.risk=async x=>({...await risk(x),...diff})
+  await a.rejects(read(),/Mandate mismatch/)
+  inputs.risk=risk
+ }
  divergence=true;await a.rejects(read(),/Header fork/);divergence=false
  ledger.exclusive=false;await a.rejects(read(),/Hedge reconciliation/);ledger.exclusive=true
  response.assetPositions[0].position.szi='-0.02';await a.rejects(read(),/Hedge reconciliation/)
@@ -510,3 +521,44 @@ test('feeHistory is pinned to the observed RPC height even if latest advances be
  p[1].rpc.send=async(m,args)=>m==='eth_feeHistory'?{...await send(m,args),oldestBlock:'0x15'}:send(m,args)
  await a.rejects(cold.observeFees(p,()=>2000),/Gas history height/)
 })
+
+{
+ const E=require('../../vault/node_modules/ethers')
+ const L=require('../live239/release.json'),{bindLegacy,coverage}=require('./mainnet.cjs')
+ const addr=i=>E.getAddress(E.zeroPadValue(E.toBeHex(i),20)),pin=E.id('test-block')
+ function pair(){
+  const roles=[...L.tokens,...[81,82,83,84,85,86].map(addr)],excluded=[addr(87),addr(88)],pool=addr(89)
+  const market=E.keccak256(E.AbiCoder.defaultAbiCoder().encode(['uint256','address','address[8]','address[]'],[99901,pool,roles,excluded]))
+  const cfg={mode:'SIGNED',chain:99901,pool,market,excluded,base:roles[0],usd:roles[1],guardian:roles[2],hedge:roles[3],observers:roles.slice(4)}
+  const rows=[0,1].map(()=>({hash:pin,ammHash:L.expected.amm,mandateHash:L.expected.mandate,mandate:L.mandate,account:excluded[0]}))
+  return {cfg,rows}
+ }
+ test('signed market binds both legacy readings and full exclusion list',()=>{
+  const {cfg,rows}=pair()
+  a.doesNotThrow(()=>bindLegacy(cfg,pin,rows))
+  a.throws(()=>bindLegacy(cfg,pin,rows.slice(1)),/Legacy sources/)
+  for(const diff of [{chain:99801},{pool:L.amm},{hedge:cfg.excluded[0]},{excluded:cfg.excluded.slice(0,1)},
+    {observers:[...cfg.observers].reverse()}])a.throws(()=>bindLegacy({...cfg,...diff},pin,rows),/Market segregation/)
+ })
+ for(const i of [0,1])test('signed admission rejects fork or reassigned hedge on provider '+i,()=>{
+  const {cfg,rows}=pair()
+  for(const patch of [{hash:E.id('other')},{ammHash:E.ZeroHash},{mandateHash:E.ZeroHash},{mandate:addr(90)},
+   {account:cfg.hedge},{account:cfg.excluded[1]}]){
+   const copy=rows.map((r,j)=>i===j?{...r,...patch}:r)
+   a.throws(()=>bindLegacy(cfg,pin,copy),/Legacy identity|Hedge reassigned/)
+  }
+ })
+ test('segregated collateral bounds both directions and full redemption at 2x through 1000x',()=>{
+  for(const scale of [1n,2n,10n,100n,1000n]){
+   const w=10n**18n*scale,x=2n*w,f={oracle:50000000n,freeInfo:100000000n*scale,freeRead:80000000n*scale,
+    infoPosition:-w,readPosition:-w,openOrders:0n,volatilityBps:10,costBps:10,marginBps:2000,
+    hedgeDepth:4n*w,bidDepth:3n*w,askDepth:5n*w}
+   const buy={kind:'swap',s:{x},message:{buy:true},q:{output:w}},sell={...buy,message:{buy:false},q:{input:w}}
+   a.deepEqual(coverage(f,buy),{residual:0n,capacity:3n*w})
+   a.deepEqual(coverage(f,sell),{residual:2n*w,capacity:3n*w})
+   a.throws(()=>coverage({...f,freeRead:1n},sell),/Hedge coverage/)
+   a.throws(()=>coverage({...f,hedgeDepth:w-1n},{kind:'join',s:{x:0n},a:w}),/Hedge coverage/)
+   a.throws(()=>coverage({...f,openOrders:1n},buy),/Hedge frame/)
+  }
+ })
+}

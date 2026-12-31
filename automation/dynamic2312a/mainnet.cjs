@@ -52,6 +52,32 @@ function compatibleFee(history,quote,ticket,config,now){
   quote.validUntil>=now&&ticket.deadline>=now&&quote.fee===BigInt(ticket.message.executorFee)&&
   quote.gasCeiling>0n&&quote.input===ticket.q.input&&ticket.total<=BigInt(ticket.message.maxIn),'Price2312A mismatch')
 }
+const legacyRelease=require('../live239/release.json')
+function bindLegacy(c,pin,rows){
+ const L=legacyRelease,roles=[c.base,c.usd,c.guardian,c.hedge,...c.observers]
+ const market=E.keccak256(E.AbiCoder.defaultAbiCoder().encode(['uint256','address','address[8]','address[]'],[99901,c.pool,roles,c.excluded]))
+ requireThat(c.mode==='SIGNED'&&c.chain===99901&&L.chain===c.chain&&market===c.market&&c.excluded.length>0&&
+  !c.excluded.some(x=>same(x,E.ZeroAddress)||same(x,c.hedge))&&
+  ![L.amm,L.mandate,L.proofs,L.executor,L.router,L.implementation].some(x=>same(x,c.pool)||same(x,c.hedge)),'Market segregation')
+ requireThat(E.isHexString(pin,32)&&pin!==E.ZeroHash&&rows.length===2,'Legacy sources')
+ for(const r of rows){
+  requireThat(r.hash===pin&&r.ammHash===L.expected.amm&&r.mandateHash===L.expected.mandate&&same(r.mandate,L.mandate),'Legacy identity')
+  requireThat(same(r.account,c.excluded[0])&&!same(r.account,c.hedge),'Hedge reassigned')
+ }
+}
+// Mirror Inventory.coverage in the signed application before returning a review.
+// Check the full-redemption endpoint as well as post-trade residual exposure.
+function coverage(f,t){
+ const W=10n**18n,D=10000n,abs=x=>x<0n?-x:x,min=(x,y)=>x<y?x:y
+ const p=f.infoPosition,m=min(f.freeInfo,f.freeRead),cost=BigInt(f.volatilityBps)+BigInt(f.costBps)+BigInt(f.marginBps)
+ const upper=(f.oracle*10050n+D-1n)/D
+ requireThat(p===f.readPosition&&f.openOrders===0n&&upper>0n&&f.marginBps>0&&cost>0n,'Hedge frame')
+ const capacity=min(min(f.bidDepth,f.askDepth),min(f.hedgeDepth,m*W*D/(upper*cost)))
+ const next=t.kind==='join'?t.s.x+t.a:t.message.buy?t.s.x-t.q.output:t.s.x+t.q.input
+ requireThat(capacity>0n&&next>=0n&&abs(p)<=capacity&&abs(next+p)<=capacity&&
+  (t.kind!=='swap'||abs(t.s.x+p)<=capacity),'Hedge coverage')
+ return {residual:next+p,capacity}
+}
 function mainnet(config,abi,sources){
  const signed=config.mode==='SIGNED'
  requireThat(signed||config.mode==='NATIVE','Explicit market mode required')
@@ -66,7 +92,7 @@ function mainnet(config,abi,sources){
    config.excluded.length&&!config.excluded.some(x=>same(x,config.hedge)),'Segregation')
  const clients=sources.map(s=>route(config,s.rpc,abi))
  const iface=new E.Interface(abi)
- async function identity(){
+ async function identity(verifyLegacy=false){
   const height=Math.min(...await Promise.all(sources.map(s=>s.rpc.getBlockNumber())))
   const ids=await Promise.all(sources.map(async({rpc})=>{
    requireThat(BigInt(await rpc.send('eth_chainId',[]))===99901n,'Network')
@@ -93,27 +119,33 @@ function mainnet(config,abi,sources){
    return block.hash
   }))
   requireThat(ids[0]===ids[1],'Fork mismatch')
+  if(verifyLegacy){
+   const L=legacyRelease,at={blockTag:height}
+   const rows=await Promise.all(sources.map(async({rpc})=>{
+    const old=new E.Contract(L.amm,['function hedgeMandate() view returns(address)'],rpc)
+    const policy=new E.Contract(L.mandate,['function account() view returns(address)'],rpc)
+    const [amm,code,mandate,account]=await Promise.all([rpc.getCode(L.amm,height),rpc.getCode(L.mandate,height),
+     old.hedgeMandate(at),policy.account(at)])
+    const head=await rpc.send('eth_getBlockByNumber',[E.toQuantity(height),false])
+    requireThat(head?.number!=null&&BigInt(head.number)===BigInt(height),'Legacy height')
+    return {hash:head.hash,ammHash:E.keccak256(amm),mandateHash:E.keccak256(code),mandate,account}
+   }))
+   bindLegacy(config,ids[0],rows)
+  }
   return height
  }
  async function signedAdmission(plan,action,inputs,clock=Date.now){
   requireThat(signed&&['join','swap'].includes(plan.kind),'Signed route only')
-  const height=await identity()
-  const historic='0xC80648b76312C2F0D8867811e0a4488F6CA001F6'
-  await Promise.all(sources.map(async({rpc})=>{
-   const legacy=new E.Contract(historic,['function hedgeMandate() view returns(address)'],rpc)
-   const mandate=await legacy.hedgeMandate({blockTag:height})
-   const who=await new E.Contract(mandate,['function account() view returns(address)'],rpc).account({blockTag:height})
-   requireThat(same(who,config.excluded[0])&&!same(who,config.hedge),'Hedge reassigned')
-  }))
+  await identity()
   const {packet,frame}=await require('./evidence-read.cjs').collect(config,action,inputs,clock)
-  const result=await checkSigned(plan,packet,clock())
+  const result=await checkSigned(plan,packet,clock(),true)
   requireThat(BigInt(clock())<frame.validUntil*1000n,'Expired evidence')
   return result
  }
- async function checkSigned(plan,packet,now=Date.now()){
+ async function checkSigned(plan,packet,now=Date.now(),verifyLegacy=false){
   const started=performance.now()
   requireThat(signed&&['join','swap'].includes(plan.kind),'Signed route only')
-  await identity()
+  await identity(verifyLegacy)
   const S=require('./signed-source.cjs')
   const f=S.frame(config,packet,now),tuple=iface.getFunction('firm').inputs[1]
   const expected=S.verify(config,abi,f,plan.sig)
@@ -126,15 +158,15 @@ function mainnet(config,abi,sources){
   requireThat(fingerprint(a)===fingerprint(b),'Divergent review')
   const end=now+Math.ceil(performance.now()-started)
   requireThat(Number.isSafeInteger(now)&&BigInt(end)<a.deadline*1000n&&BigInt(end)<f.validUntil*1000n,'Expired review')
-  return {ticket:a,submissionEnabled:false}
+  return {ticket:a,coverage:coverage(f,a),submissionEnabled:false}
  }
  async function simulate(tx,packet,now=Date.now()){
   const started=performance.now()
-  await identity()
   requireThat(same(tx.to,config.pool)&&BigInt(tx.value||0)===0n,'Call identity')
   const {name,args}=iface.parseTransaction({data:tx.data})
   requireThat(iface.encodeFunctionData(name,args)===tx.data,'Noncanonical call')
   requireThat(['join','exit','settle'].includes(name)&&same(tx.from,name==='settle'?config.executor:config.owner),'Route')
+  await identity(signed&&name!=='exit')
   if(signed&&name!=='exit'){
    const S=require('./signed-source.cjs'),frame=S.frame(config,packet,now)
    const tuple=iface.getFunction('firm').inputs[1],offset=name==='join'?4:1
@@ -183,4 +215,4 @@ function mainnet(config,abi,sources){
  }
  return {identity,checkSigned,signedAdmission,simulate,resolve,resolveReverted}
 }
-module.exports={mainnet,validateList,hedgeCheck,compatibleFee,policyHash}
+module.exports={bindLegacy,coverage,mainnet,validateList,hedgeCheck,compatibleFee,policyHash}
