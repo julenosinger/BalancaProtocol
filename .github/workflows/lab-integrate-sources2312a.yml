@@ -1,0 +1,24 @@
+name: PROMMX 2312A Testnet qualified observations
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/lab-integrate-sources2312a.yml']
+permissions:
+  contents: read
+jobs:
+  independent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 11
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --no-audit --no-fund --ignore-scripts
+      - name: Official subscription versus closed native intervals
+        run: node automation/lab/subscription.cjs
+      - name: Compare native snapshot history and trade coverage
+        if: success() || failure()
+        run: node automation/lab/native-gaps.cjs
