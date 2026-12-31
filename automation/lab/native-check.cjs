@@ -2,12 +2,12 @@
 // Exercise the new delivery guard in a real workerd process against the public
 // pre-reservation controller only. The private controller is never uploaded.
 // A rank-3 refusal here is intentional; do not use this file to test quota policy.
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const fs=require('node:fs'),path=require('node:path')
 const {randomUUID}=require('node:crypto')
 const {spawnSync}=require('node:child_process')
 const a=require('node:assert/strict')
 const {configure}=require('../dynamic2312a/audit/compat.cjs')
-const {sha}=require('../dynamic2312a/audit/seal.cjs')
+const {sha,ancestry}=require('../dynamic2312a/audit/seal.cjs')
 const {opts,call}=require('../dynamic2312a/audit/budget.cjs')
 const {meter}=require('../dynamic2312a/audit/meter.cjs')
 const {transport}=require('./reservation.cjs')
@@ -57,10 +57,13 @@ async function child(root,dir,mode){
  }finally{await mf.dispose()}
 }
 function parent(){
- const root=fs.realpathSync.native(process.argv[2]),dir=fs.mkdtempSync(path.join(os.tmpdir(),'transport-'))
+ const root=fs.realpathSync.native(process.argv[2])
+ ancestry(root)
+ const dir=fs.mkdtempSync(path.join(root,'transport-'))
  try{
   for(const mode of ['write','read']){
    const cwd=fs.mkdtempSync(path.join(dir,'child-'))
+   ancestry(cwd)
    const p=spawnSync(process.execPath,[__filename,root,dir,mode],{cwd,stdio:'inherit',timeout:90000})
    a.equal(p.status,0)
    const db=path.join(dir,'sqlite')

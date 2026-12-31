@@ -2,7 +2,7 @@ name: PROMMX 2312A recovery checks
 on:
   push:
     branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
-    paths: ['.github/workflows/lab-recovery2312a.yml', 'automation/lab/reservation.cjs', 'automation/lab/fee-history.cjs', 'automation/lab/fee-input.cjs', 'automation/lab/recovery-check.cjs','automation/lab/observations.json', 'automation/lab/archive-oracle.cjs', 'automation/lab/transport-check.cjs', 'automation/lab/native-check.cjs']
+    paths: ['.github/workflows/lab-recovery2312a.yml', 'automation/lab/reservation.cjs', 'automation/lab/fee-history.cjs', 'automation/lab/fee-input.cjs', 'automation/lab/recovery-check.cjs','automation/lab/observations.json', 'automation/lab/archive-oracle.cjs', 'automation/lab/transport-check.cjs', 'automation/lab/native-check.cjs', 'automation/lab/review-build.cjs', 'automation/lab/review-check.cjs']
 permissions:
   contents: read
 jobs:
@@ -13,6 +13,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
       - uses: actions/setup-node@v4
         with:
           node-version: 24.14.0
@@ -35,6 +39,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
       - uses: actions/setup-node@v4
         with:
           node-version: 24.14.0
@@ -56,10 +64,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
       - uses: actions/setup-node@v4
         with:
           node-version: 24.14.0
+      - run: node --test --test-reporter=tap automation/lab/review-check.cjs
       - name: Native lease handoff and restart, public controller only
+        if: success() || failure()
         shell: bash
         env:
           ASSET: ${{ matrix.asset }}
