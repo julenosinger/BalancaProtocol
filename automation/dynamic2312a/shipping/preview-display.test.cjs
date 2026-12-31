@@ -6,7 +6,7 @@ const {displayBuild,inputs}=require('./preview-display.cjs')
 const root='https://prommx-2312a-preview.julenosinger.workers.dev'
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const files=['vault/forge-reader.js','vault/quote-start2311.js']
-const after=["e1d22aa833a9f69b33d832f1a8d6004f036e7e83ca63f32bd65bf1ed7b4a6724","51da76c2822377ee692a4505e645bc3a3a519352a213a41855fd779facfe5cda"],before=["f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11","0c551e95b9593c2f3030bdb6cc60050ff1842224e0f911cadda5cbe662a62990"]
+const after=["61c59e686da2552177db54d326c8f5bd72f029e9169fdb0e55a09081ab0cb3d1","51da76c2822377ee692a4505e645bc3a3a519352a213a41855fd779facfe5cda"],before=["f7d3ae0496e579668e96370f8cefed9d50e05d19433c95fa0fb4623104247d11","0c551e95b9593c2f3030bdb6cc60050ff1842224e0f911cadda5cbe662a62990"]
 const online=process.env.GITHUB_ACTIONS==='true'&&process.env.LAB&&
  require('node:child_process').execFileSync('git',['log','-1','--format=%B'],{encoding:'utf8'}).includes('[display-2312a]')
 test('restrict the display build to two public browser files',()=>{
@@ -79,7 +79,8 @@ if(online)test('verify the exact preview graph on both networks with GET only',{
     a.ok(calls.includes('/api/v5/pool')&&calls.includes('/api/v5/live'))
     a.equal(calls.includes('/intent/fees'),key==='mainnet')
     a.deepEqual(errors,[])
-    if(key==='mainnet')for(const sample of [first,second]){
+    for(const sample of [first,second]){
+     if(key==='testnet'){if(sample.phase==='Unavailable')a.equal(sample.blocked,true);continue}
      if(sample.phase==='Ready')a.match(sample.text,/Estimate|Estimativa/)
      else a.equal(sample.blocked,true)
     }

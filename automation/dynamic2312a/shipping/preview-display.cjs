@@ -58,6 +58,34 @@ function displayBuild(name,source,inputs){
  }
  if(desk.includes('require('))throw Error('DISPLAY_LINK')
  desk=once(desk,"[say('Max swap','Swap máximo')","[say('Dynamic PropAMM','PropAMM dinâmica'),say('Inactive','Inativa')],\n   [say('Max swap','Swap máximo')")
+ // This view never constructs a transaction. It may suppress review on
+ // Testnet until a current V5 market and a usable two-sided book exist.
+ const watch=[
+  "const selected=$('netSelect').value",
+  "if(selected==='testnet'){",
+  " const view=state().projection,now=Date.now(),m=view?.market",
+  " const reason=!view?.atomic||view.chain!==99801||!m||m.historical?",
+  "  say('Testnet pool not verified · retrying','Pool Testnet não verificada · tentando novamente'):displayLiquidity2312A.gap(view,now,pt())",
+  " if(reason){",
+  "  if(key)reset()",
+  "  button.dataset.testnetHold='1';button.dataset.quoteGuard='1';button.disabled=true",
+  "  put(out,'—');out.removeAttribute('title');cost.replaceChildren()",
+  "  if(view?.chain===99801&&view.atomic&&m&&!m.historical&&typeof m.fee==='bigint'&&m1().valid(m.stamp,now)){",
+  "   const dt=document.createElement('dt'),dd=document.createElement('dd')",
+  "   dt.textContent=say('Pool fee','Taxa da pool');dd.textContent=display(m.fee,2,2)+'%';cost.append(dt,dd)",
+  "  }",
+  "  status.dataset.quote='Unavailable';status.dataset.phase='Unavailable';put(status,reason)",
+  "  put($('deskRiskText'),say('Dynamic PropAMM inactive','PropAMM dinâmica inativa'))",
+  "  return true",
+  " }",
+  "}",
+  "if(button.dataset.testnetHold==='1'){",
+  " delete button.dataset.testnetHold;delete button.dataset.quoteGuard",
+  " delete status.dataset.quote;delete status.dataset.phase",
+  " button.disabled=button.dataset.walletBusy==='1'||!!phase",
+  "}"
+ ]
+ desk=once(desk,'function render(){','function render(){\n'+watch.join('\n')+'\n')
  // Interface only. Keep the release's original data-to-order boundary.
  const ui=[
   'const displayLiquidity2312A=(()=>{',gap,'return {gap,information}})()',
@@ -89,19 +117,6 @@ function displayBuild(name,source,inputs){
   ['!T||T.key!==m||S.w.from!==T.owner','!belongs(T)||T.key!==m||S.w.from!==T.owner']
  ])changed=once(changed,a,b)
  out=once(out,wallet,changed)
- // A stale observation is never evidence of a genuinely empty side.
- const anchor='let T=o,O=T.market,C=document.documentElement.lang==="pt-BR",I,B=!1,U,_,H=e("deskAmount").value.trim().replace(",",".");'
- const testnet=[
-  'if(T.atomic&&T.chain===99801){',
-  'const reason=(()=>{\n'+gap+'\nreturn gap(T,Date.now(),C)})();',
-  'if(reason){D.removeAttribute("title");n("deskReceive","—");e("deskCosts").replaceChildren();',
-  'if(O&&!O.historical&&m1().valid(O.stamp,Date.now())&&typeof O.fee==="bigint"){',
-  'const row=document.createElement("dt"),value=document.createElement("dd");',
-  'row.textContent=C?"Taxa da pool":"Pool fee";value.textContent=Ce(O.fee,2,2)+"%";e("deskCosts").append(row,value)}',
-  'n("liveQuoteStatus",reason);n("deskRiskText",C?"PropAMM dinâmica inativa":"Dynamic PropAMM inactive");return}',
-  '}'
- ]
- out=once(out,anchor,anchor+testnet.join('\n'))
  return out
 }
 function inputs(){
