@@ -132,7 +132,7 @@ function recover(source,dest,expected){
  check(same(snapshot(tmp),expected)&&same(snapshot(source),expected),'COPY')
  fs.renameSync(tmp,dest)
 }
-function verifySql(dir){
+function verifySql(dir,marker,seed=false){
  const {DatabaseSync}=require('node:sqlite')
  let checked=0,risk=0
  for(const k of list(dir)){
@@ -140,7 +140,7 @@ function verifySql(dir){
   const data=read(dir,k)
   if(!data.length)continue
   check(data.subarray(0,16).toString()==='SQLite format 3\0','SQL_HEADER')
-  const db=new DatabaseSync(p.join(dir,k),{readOnly:true,allowExtension:false})
+  const db=new DatabaseSync(p.join(dir,k),{readOnly:!seed,allowExtension:false})
   try{
    const checkRows=db.prepare('PRAGMA integrity_check').all()
    check(checkRows.length===1&&checkRows[0].integrity_check==='ok','SQL_INTEGRITY')
@@ -148,6 +148,17 @@ function verifySql(dir){
    if(tables.includes('risk')){
     check(tables.includes('backoff'),'SQL_SCHEMA')
     check(db.prepare('SELECT COUNT(*) AS n FROM risk').get().n===0,'INVENTED_OBSERVATION')
+    // Isolated, stopped lab only. The sole fixture is a deny-only
+    // cooldown. Never insert an observation, a price or an authorization.
+    if(marker!==undefined){
+     check(Number.isSafeInteger(marker)&&marker>0,'GUARD')
+     if(seed){
+      check(marker>Date.now()&&db.prepare('SELECT COUNT(*) AS n FROM backoff').get().n===0,'GUARD_INIT')
+      db.prepare('INSERT INTO backoff(id,until_ms) VALUES(1,?)').run(marker)
+     }
+     const rows=db.prepare('SELECT id,until_ms FROM backoff').all()
+     check(rows.length===1&&rows[0].id===1&&rows[0].until_ms===marker,'GUARD_LOST')
+    }
     risk++
    }
    checked++
@@ -186,7 +197,7 @@ function mount(sdk,files,pin,db,quarantine){
  return new sdk.Miniflare({host:cfg.host,port:0,unsafeLocalExplorer:false,logRequests:false,
   log:new sdk.Log(sdk.LogLevel.NONE),durableObjectsPersist:db,workers})
 }
-async function quota(mf,mode){
+async function quota(mf,mode,state){
  const normal=await mf.getWorker('common'),dedicated=await mf.getWorker('dedicated')
  const ticket=(source,units,rank)=>({op:'start',id:randomUUID(),source,units,rank,weight:1,candle:units===21,deadline:Date.now()+9000})
  const call=async(c,x)=>{
@@ -205,18 +216,56 @@ async function quota(mf,mode){
  // These are local storage checks. No request is ever sent to a provider.
  check((await call(normal,ticket('HYPER_INFO_TEST',520,3))).why==='NO_HEADROOM','CRITICAL')
  check((await call(dedicated,ticket('HYPER_INFO',520,0))).why==='SCOPE','SEPARATION')
- if(mode===0){
-  await release(normal,ticket('HYPER_INFO',21,0),true)
+ // For a later offline process, a real rolling window may have elapsed.
+ // Distinguish expiry from preservation. Charge new local test units only
+ // after the latest possible expiry. Never reset either database.
+ const stale=async (row,ttl)=>{
+  check(row&&Number.isSafeInteger(row.from)&&Number.isSafeInteger(row.to)&&
+   row.from<=row.to&&row.to<=Date.now(),'CLOCK')
+  if(Date.now()<row.from+ttl-2000)return false
+  const remaining=row.to+ttl+250-Date.now()
+  if(remaining>0){
+   check(remaining<20000,'CLOCK')
+   await new Promise(resolve=>setTimeout(resolve,remaining))
+  }
+  return true
+ }
+ const events={}
+ if(mode===0||await stale(state.archive,60000)){
+  const from=Date.now()
   await release(dedicated,ticket('HYPER_INFO',520,3))
   await release(dedicated,ticket('HYPER_INFO_TEST',520,3))
+  state.archive={from,to:Date.now(),units:1040}
+  events.archive=mode===0?'INITIAL':'EXPIRED_RECHECKED'
+ }else events.archive='RETAINED'
+ if(mode>0&&state.archive.units===1040){
+  await release(dedicated,ticket('HYPER_INFO',120,3))
+  state.archive.to=Date.now()
+  state.archive.units=1160
  }
- await closed(normal,ticket('HYPER_INFO_TEST',21,0))
  await closed(dedicated,ticket('HYPER_INFO',520,3))
- // This second circuit is introduced only in the quarantine generation.
- // Its presence after rollback proves that restoring old bindings did not
- // erase newer debits, even across the two HyperEVM networks.
- if(mode===1)await release(normal,ticket('HYPER_EVM_TEST',1,0),true)
- if(mode>0)await closed(normal,ticket('HYPER_EVM',1,0))
+ if(mode>0)await closed(dedicated,ticket('HYPER_INFO_TEST',120,3))
+ // Common and archive prove independence by simultaneously admitting
+ // 168 + 1040 units, an impossible combination on one 1200-unit meter.
+ if(mode===0||await stale(state.info,180000)){
+  for(let i=0;i<7;i++)await release(normal,ticket(i%2?'HYPER_INFO':'HYPER_INFO_TEST',21,0))
+  const from=Date.now()
+  await release(normal,ticket('HYPER_INFO',21,0),true)
+  state.info={from,to:Date.now()}
+  events.info=mode===0?'INITIAL':'EXPIRED_RECHECKED'
+ }else events.info='RETAINED'
+ await closed(normal,ticket('HYPER_INFO_TEST',21,0))
+ // The EVM circuit first appears while the history binding is disabled.
+ if(mode>0){
+  if(mode===1||await stale(state.evm,180000)){
+   const from=Date.now()
+   await release(normal,ticket('HYPER_EVM_TEST',1,0),true)
+   state.evm={from,to:Date.now()}
+   events.evm=mode===1?'INITIAL':'EXPIRED_RECHECKED'
+  }else events.evm='RETAINED'
+  await closed(normal,ticket('HYPER_EVM',1,0))
+ }
+ return events
 }
 async function smoke(mf,mode){
  const inspect=await mf.getWorker('verify')
@@ -239,57 +288,132 @@ async function smoke(mf,mode){
  const rows=await Promise.all(Array.from({length:14},(_,i)=>view(i+1)))
  check(rows.every(x=>x.blocked===true),'READER_AUTHORITY')
 }
-async function install(lab,root,output,pin){
- check([lab,root,output].every(x=>p.isAbsolute(x)&&p.resolve(x)===x),'DIR')
+const helpers=['shipping/isolated.cjs','audit/compat.cjs','audit/seal.cjs']
+const helper=k=>read(p.resolve(__dirname,'..'),k)
+const runtimePin=()=>sha(JSON.stringify(helpers.map(k=>[k,sha(helper(k))])))
+const stage=(state,generation)=>p.join(state,'generation-'+generation)
+function validate(lab,root,output,state){
+ check([lab,root,output,state].every(x=>p.isAbsolute(x)&&p.resolve(x)===x),'DIR')
  ancestry(lab);ancestry(root);ancestry(p.dirname(output))
- check(!fs.existsSync(output)&&!output.startsWith(root+p.sep)&&!lab.startsWith(root+p.sep),'DESTINATION')
- const files=verified(root,pin),cfg=plan(files,pin)
- const tmp=fs.mkdtempSync(p.join(lab,'isolated-'))
+ const within=(child,parent)=>child===parent||child.startsWith(parent+p.sep)
+ check(p.dirname(state)===lab&&/^isolated-[A-Za-z0-9_-]{1,64}$/.test(p.basename(state))&&
+  !fs.existsSync(output)&&!within(state,root)&&!within(root,state)&&!within(output,root)&&
+  !within(output,state)&&!within(lab,root),'DESTINATION')
+}
+// Commit only after shutdown, SQL integrity and per-file rehash. The index
+// is kept outside the DB. Never infer an acceptable previous pin from it.
+function commitState(state,generation,pin,meters,prior=null){
+ const dir=stage(state,generation),files=snapshot(dir)
+ const bytes=encode({schema:'LOCAL_DENY_2312A_2',closed:Date.now(),generation,release:pin,
+  implementation:runtimePin(),previous:prior,meters,files})
+ const pending=p.join(state,'pending.json')
+ write(pending,bytes)
+ fs.renameSync(pending,p.join(state,'current.json'))
+ return sha(bytes)
+}
+function restorePoint(state,pin,prior){
+ check(hash(prior)&&hash(pin),'PIN')
+ const x=json(read(state,'current.json',prior))
+ check(x.schema==='LOCAL_DENY_2312A_2'&&x.implementation===runtimePin()&&x.release===pin&&
+  Number.isSafeInteger(x.generation)&&x.generation>=2&&x.generation<10000&&
+  Number.isSafeInteger(x.closed)&&x.closed<=Date.now()&&Number.isSafeInteger(x.meters?.riskUntil)&&
+  x.meters.archive?.units===1160,'RESUME_SCOPE')
+ const members=['current.json','lock',...Array.from({length:x.generation+1},(_,n)=>'generation-'+n)]
+ check(same(fs.readdirSync(state).sort(),members.sort()),'INCOMPLETE_GENERATION')
+ const current=stage(state,x.generation)
+ check(same(snapshot(current),x.files),'STATE_DRIFT')
+ return x
+}
+async function boot(sdk,files,pin,dir,mode,meters,step){
+ const before=Date.now(),mf=mount(sdk,files,pin,dir,mode===1)
+ let events
+ try{
+  const locked=await mf.getWorker('closed')
+  check((await locked.fetch('https://local.invalid/')).status===403,'INGRESS')
+  events=await quota(mf,mode,meters)
+  await smoke(mf,mode)
+ }finally{await mf.dispose()}
+ const count=verifySql(dir,meters.riskUntil,mode===0)
+ return {step,ms:Date.now()-before,sqliteIntegrityOk:count,
+  closedSnapshotSha256:sha(JSON.stringify(snapshot(dir))),archiveRollingDebit:meters.archive.units,
+  infoCircuitRetained:events.info==='RETAINED',evmCircuitRetained:events.evm==='RETAINED',
+  riskCooldown:mode===0?'INITIAL':'RETAINED',riskObservations:0,events}
+}
+function sdkFor(lab){
+ const tmp=fs.mkdtempSync(p.join(lab,'local-engine-'))
  configure(lab,tmp,true)
- const sdk=require('miniflare')
- const checks=[]
+ return require('miniflare')
+}
+async function install(lab,root,output,pin,state=p.join(lab,'isolated-state')){
+ validate(lab,root,output,state)
+ const files=verified(root,pin),cfg=plan(files,pin)
+ mkdir(state)
+ const sdk=sdkFor(lab)
+ const checks=[],meters={riskUntil:Date.now()+3600000}
  let previous,seal
  for(let mode=0;mode<3;mode++){
-  const dir=p.join(tmp,'generation-'+mode)
+  const dir=stage(state,mode)
   if(mode===0)mkdir(dir)
   else recover(previous,dir,seal)
-  const before=Date.now(),mf=mount(sdk,files,pin,dir,mode===1)
-  try{
-   const locked=await mf.getWorker('closed')
-   check((await locked.fetch('https://local.invalid/')).status===403,'INGRESS')
-   await quota(mf,mode)
-   await smoke(mf,mode)
-  }finally{await mf.dispose()}
-  const count=verifySql(dir)
+  const label=['initialize','restore-quarantined','rollback-bindings'][mode]
+  checks.push(await boot(sdk,files,pin,dir,mode,meters,label))
   previous=dir;seal=snapshot(dir)
-  checks.push({step:['initialize','restore-quarantined','rollback-bindings'][mode],
-   ms:Date.now()-before,sqliteIntegrityOk:count,closedSnapshotSha256:sha(JSON.stringify(seal)),
-   archiveRollingDebit:1040,infoCircuitRetained:true,evmCircuitRetained:mode>0})
  }
- // Never include SQLite data or runtime binaries in the review output.
- // Publish the local report only after the final consistency gate.
+ // Twice remount exactly the same directory, without copying, reinitializing
+ // or issuing a new quota under a different identity.
+ for(let n=1;n<=2;n++)checks.push(await boot(sdk,files,pin,previous,3,meters,'restart-in-place-'+n))
  check(same(verified(root,pin),files),'MODIFIED')
+ const stateSha256=commitState(state,2,pin,meters)
  const ready=fs.mkdtempSync(p.join(p.dirname(output),'state-proof-'))
  write(p.join(ready,'installation.json'),encode(cfg))
- write(p.join(ready,'recovery.json'),encode({phase:cfg.phase,commit:cfg.commit,
+ write(p.join(ready,'recovery.json'),encode({phase:cfg.phase,commit:cfg.commit,stateSha256,generation:2,
   assemblySha256:pin,installationSha256:sha(encode(cfg)),mode:cfg.mode,checks,
   routedRefusals:14,r0Consumers:8,executor02:'REVIEW_ONLY',publications:0,providerRequests:0,
   actualQuotaVerified:false,archiveBlocked:true,privateChecksCompleted:false,operationalApproval:false}))
  const bundle=['installation.json','recovery.json']
- for(const file of ['shipping/isolated.cjs','audit/compat.cjs','audit/seal.cjs']){
+ for(const file of helpers){
   const path=p.join(ready,file)
   fs.mkdirSync(p.dirname(path),{recursive:true,mode:0o700})
-  write(path,read(p.resolve(__dirname,'..'),file))
+  write(path,helper(file))
   bundle.push(file)
  }
  write(p.join(ready,'SHA256SUMS'),bundle.sort().map(k=>sha(read(ready,k))+'  '+k+'\n').join(''))
  fs.renameSync(ready,output)
- console.log('ISOLATED_2312A PASS STAGES=3 READERS=14 R0=8 ROLLBACK=1 SQLITE=OK ARCHIVE=BLOCKED NETWORK=0 APPROVED=0')
+ console.log('ISOLATED_2312A PASS STAGES=5 RESTARTS=2 READERS=14 R0=8 ROLLBACK=1 SQLITE=OK ARCHIVE=BLOCKED NETWORK=0 APPROVED=0')
 }
-module.exports={verified,bindings,plan,snapshot,recover,verifySql,install}
-if(require.main===module)install(...process.argv.slice(2)).catch(e=>{
- const why=/^[A-Z_]{1,36}$/.test(e.message)?e.message:'RUNTIME'
- const line=e.stack?.match(/isolated\.cjs:(\d+)/)?.[1]
- console.error('ISOLATED_2312A STOP '+why+' L='+line)
- process.exitCode=1
-})
+// A new Node process proves recovery with both release and most recent state
+// digests supplied by the caller. A stale lock, uncommitted directory or
+// obsolete receipt is a hard stop. Prior generations are never modified.
+async function resume(lab,root,state,pin,prior,output){
+ validate(lab,root,output,state)
+ ancestry(state)
+ const files=verified(root,pin),cfg=plan(files,pin)
+ const lock=p.join(state,'lock')
+ write(lock,randomUUID())
+ try{
+  const record=restorePoint(state,pin,prior)
+  const next=record.generation+1,dir=stage(state,next),meters=record.meters
+  const sdk=sdkFor(lab)
+  recover(stage(state,record.generation),dir,record.files)
+  verifySql(dir,meters.riskUntil)
+  const checks=[await boot(sdk,files,pin,dir,3,meters,'process-resume'),
+   await boot(sdk,files,pin,dir,3,meters,'process-restart-in-place')]
+  check(same(verified(root,pin),files),'MODIFIED')
+  check(same(snapshot(stage(state,record.generation)),record.files),'STATE_DRIFT')
+  const stateSha256=commitState(state,next,pin,meters,prior)
+  write(output,encode({phase:cfg.phase,commit:cfg.commit,generation:next,mode:cfg.mode,
+   assemblySha256:pin,previousStateSha256:prior,stateSha256,checks,publications:0,providerRequests:0,
+   actualQuotaVerified:false,archiveBlocked:true,privateChecksCompleted:false,operationalApproval:false}))
+  console.log('ISOLATED_2312A RESUME PASS GENERATION='+next+' RESTARTS=1 SQLITE=OK ARCHIVE=BLOCKED NETWORK=0 APPROVED=0')
+ }finally{fs.unlinkSync(lock)}
+}
+module.exports={verified,bindings,plan,snapshot,recover,verifySql,install,resume,commitState,restorePoint}
+if(require.main===module){
+ const args=process.argv.slice(2),fn=args[0]==='resume'?(args.shift(),resume):install
+ fn(...args).catch(e=>{
+  const why=/^[A-Z_]{1,36}$/.test(e.message)?e.message:'RUNTIME'
+  const line=e.stack?.match(/isolated\.cjs:(\d+)/)?.[1]
+  console.error('ISOLATED_2312A STOP '+why+' L='+line)
+  process.exitCode=1
+ })
+}

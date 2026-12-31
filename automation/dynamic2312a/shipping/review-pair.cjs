@@ -1,0 +1,183 @@
+'use strict'
+// Join a verified, public 02 observation to the V5 pool and book. No key,
+// offer store, intent client, transaction route or private binding. The only
+// external GETs are the status reads prescribed by net.book(). No /check.
+const {setTimeout:sleep}=require('node:timers/promises')
+const {createHash}=require('node:crypto')
+const {createRequire}=require('node:module')
+const {readFileSync}=require('node:fs')
+const E=require('../../../vault/node_modules/ethers')
+const cfg=require('../../live239/release.json')
+const {quote,protect,validate}=require('../../live239/execution-price.cjs')
+const {limit}=require('../../live239/policy.cjs')
+const {bounded}=require('../../lab/r0-public.cjs')
+const {providers}=require('../audit/meter.cjs')
+const ok=(x,reason)=>{if(!x)throw Error(reason)}
+const named=e=>/^[A-Z][A-Z_0-9]{1,48}$/.test(e?.message)?e.message:e?.name==='TimeoutError'?'TIMEOUT':'READ_FAILED'
+function amounts(observation,fees,size,now){
+ const {frame,tape,block}=observation
+ validate(frame,now)
+ ok(fees?.scope==='READ_ONLY_02'&&fees.chain===99901&&fees.maySign===false&&fees.writes===0&&
+   fees.executable===false&&fees.certified===0&&fees.deploymentAllowed===false&&
+   fees.blockNumber===frame.height&&block.number===frame.height&&block.hash===frame.hash&&
+   block.time*1000<=now&&now-block.time*1000<15000,'FEE_ANCHOR')
+ ok(now+1500<frame.until,'OFFER_WINDOW')
+ ok(typeof size==='bigint'&&size>0n&&size<=BigInt(cfg.maxSize),'SIZE')
+ const sides=[false,true].map(buy=>{
+  const executor=BigInt(buy?fees.feeBuy:fees.feeSell)
+  ok(executor>0n&&executor<=BigInt(cfg.executorFeeCaps[+buy]),'FEE_CAP')
+  const book=limit(tape,buy,size,now)
+  const x=protect(quote(frame,buy,size,now),book,buy)
+  const input=(buy?x.value:size)+executor,output=buy?size:x.value
+  ok(input<=x.maximum+executor&&output>=x.minimum,'BOUNDS')
+  return {buy,size:String(size),pay:String(input),receive:String(output),poolFeeUSDC:String(x.fee),
+    executorFee:String(executor),feeAsset:buy?'USDC':'WHYPE',externalUSDC:String(book.value),
+    maxIn:String(x.maximum+executor),minOut:String(x.minimum),maxPoolFee:String(x.maxPoolFee)}
+ })
+ return {block:frame.height,hash:frame.hash,observedAt:now,until:frame.until,sides,
+   scope:'INDICATIVE_ONLY',maySign:false,writes:0,executable:false,offers:0,certified:0}
+}
+// Keep the exact release frame reader, including six-candle history, stress,
+// timestamps, liquidity, market policy, quorum and code validations. Inject
+// only the closed-over Info transport, never mutate a global fetch binding.
+function frameReader(read){
+ const file=require.resolve('../../live239/market-frame.cjs'),bytes=readFileSync(file)
+ ok(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')==='506460f3c2ac3934262d6cee507d0b8d29598436','FRAME_DRIFT')
+ const m={exports:{}}
+ new Function('module','require','fetch',bytes.toString())(m,createRequire(file),read)
+ return m.exports.makeReader()
+}
+const root='https://prommx-237-preview.julenosinger.workers.dev'
+function source(signal,times){
+ const allowed=new Map(['live','quorum'].map(k=>[root+'/api/v5/'+k+'?network=mainnet',k]))
+ return {async fetch(req){
+  const k=allowed.get(req.url),start=Date.now()
+  ok(k&&cfg.source===root&&req.method==='GET'&&req.body===null&&![...req.headers].length,'PUBLIC_SCOPE')
+  allowed.delete(req.url)
+  try{
+   const r=await fetch(req.url,{method:'GET',credentials:'omit',redirect:'error',cache:'no-store',signal})
+   times[k+'HTTP']=r.status
+   if(r.status!==200||r.headers.has('retry-after')){
+    await r.body?.cancel()
+    throw Error(r.headers.has('retry-after')?'RETRY_AFTER':'HTTP_'+r.status)
+   }
+   const {data:x,response}=await bounded(r,1048576,signal)
+   ok(x.chain===99901&&x.planHash===cfg.planHash&&(k==='live'?
+    x.writes===0&&x.maySign===false: x.automatic===false&&x.operator===false&&x.broadcast===false),'SOURCE_IDENTITY')
+   return response
+  }finally{times[k+'Ms']=Date.now()-start}
+ }}
+}
+// Only share facts already independently checked in this same invocation.
+// All new getters use its exact tag. Re-read and compare the block AFTER
+// these getters on both providers, even if the cached header is recent.
+function atHeight(rows,fees,source,signal,read){
+ const tag=E.toQuantity(fees.blockNumber)
+ const one=(method,test=()=>true)=>{
+  const xs=rows.filter(r=>r.method===method&&test(r.params))
+  ok(xs.length&&xs.every(x=>x.result===xs[0].result),'CONFLICT')
+  return xs[0].result
+ }
+ const h=rows.find(r=>r.method==='eth_getBlockByNumber'&&r.params[0]===tag)?.result
+ ok(h?.number===tag&&E.isHexString(h.hash,32),'FEE_ANCHOR')
+ let tail=Promise.resolve(),last=Date.now(),count=0,headers=0
+ function rpc(method,params){
+  const task=tail.then(async()=>{
+   await sleep(Math.max(0,last+155-Date.now()),undefined,{signal})
+   last=Date.now()
+   ok(++count<=7,'READ_LIMIT')
+   const body=JSON.stringify({id:count,method,params,jsonrpc:'2.0'})
+   const r=await read(providers[source],{method:'POST',headers:{'content-type':'application/json'},body,signal})
+   ok(r.status===200&&!r.headers.has('retry-after'),'RPC_THROTTLED')
+   const j=await r.json()
+   ok(j.id===count&&j.jsonrpc==='2.0'&&!j.error&&j.result!=null,'BAD_RPC')
+   return j.result
+  })
+  tail=task
+  return task
+ }
+ const runner={
+  getBlockNumber:async()=>Number(BigInt(one('eth_blockNumber'))),
+  send:async(m,p)=>{ok(m==='eth_chainId'&&!p.length,'METHOD');return one(m)},
+  getCode:async(addr,n)=>{
+   ok(n===fees.blockNumber&&addr===cfg.amm,'CODE_SCOPE')
+   return one('eth_getCode',([a,t])=>a.toLowerCase()===cfg.amm.toLowerCase()&&t===tag)
+  },
+  getBlock:async n=>{
+   ok(n===fees.blockNumber&&++headers<=2,'HEIGHT')
+   const b=headers===1?h:await rpc('eth_getBlockByNumber',[tag,false])
+   ok(['hash','number','timestamp','baseFeePerGas','parentHash'].every(k=>b[k]===h[k]),'REORG')
+   return {number:+b.number,hash:b.hash,timestamp:+b.timestamp,baseFeePerGas:BigInt(b.baseFeePerGas)}
+  },
+  call:async({to,data,blockTag})=>{
+   ok(to.toLowerCase()===cfg.amm.toLowerCase()&&E.toQuantity(blockTag)===tag,'CALL_SCOPE')
+   const out=await rpc('eth_call',[{to,data},tag])
+   ok(E.isHexString(out,32),'BAD_RESULT')
+   return out
+  }
+ }
+ return {runner,settle:()=>tail,complete:()=>headers===2&&count===7}
+}
+
+async function review(data,fees,capacity,start){
+ const begin=Date.now(),times={feesMs:begin-start}
+ const stop=new AbortController(),signal=AbortSignal.any([stop.signal,AbortSignal.timeout(9900)])
+ const {pipeline}=await import('../../infra2312a/pipeline.mjs')
+ const grants=new Set(),pending=new Set(),problems=[]
+ let sent=0,ack=0,stage='TRANSPORT'
+ const send=async(url,opt)=>{
+  const q=JSON.parse(opt.body)
+  ok(opt.method==='POST'&&(url===providers.HYPER_INFO?q.type==='candleSnapshot':
+   [providers.PUBLICNODE,providers.DRPC].includes(url)&&['eth_getBlockByNumber','eth_call'].includes(q.method)),'PUBLIC_SCOPE')
+  const guard=AbortSignal.any([signal,opt.signal,AbortSignal.timeout(4800)])
+  guard.throwIfAborted()
+  sent++
+  const r=await fetch(url,{method:'POST',redirect:'error',credentials:'omit',headers:{'content-type':'application/json'},body:opt.body,signal:guard})
+  if(r.status!==200||r.headers.has('retry-after')){
+   const hint=r.headers.get('retry-after')
+   problems.push('HTTP_'+r.status)
+   await r.body?.cancel()
+   return new Response(null,{status:r.ok?503:r.status,headers:hint?{'Retry-After':hint}:{}})
+  }
+  return (await bounded(r,1048576,guard)).response
+ }
+ const pipe=pipeline({network:'mainnet',role:'public',capacity,send,emit:e=>{
+  if(e.event==='lease'){
+   if(e.cause==='GRANTED')grants.add(e.id)
+   else if(e.cause==='CLOSED'&&grants.delete(e.id))ack++
+   else problems.push(e.cause)
+  }
+  if(e.event==='read'&&e.reason!=='OK')problems.push(e.reason)
+ }})
+ const read=(url,options)=>{
+  signal.throwIfAborted()
+  const p=pipe.read(url,{...options,signal:AbortSignal.any([signal,options.signal])})
+  pending.add(p)
+  const done=()=>pending.delete(p)
+  p.then(done,done)
+  return p
+ }
+ const pair=['PUBLICNODE','DRPC'].map(id=>atHeight(data[id],fees,id,signal,read))
+ let result
+ try{
+  stage='FRAME'
+  const observation=await frameReader(read)(pair.map(p=>p.runner),source(signal,times))
+  times.frameMs=Date.now()-begin
+  ok(pair.every(p=>p.complete())&&!grants.size&&sent===ack&&sent>=15,'LEASE_UNCONFIRMED')
+  stage='PRICE'
+  const t=performance.now()
+  result=amounts(observation,fees,2000000000000000n,Date.now())
+  times.bilateralMs=Math.ceil(performance.now()-t)
+  signal.throwIfAborted()
+  ok(result.until>Date.now()+1500,'OFFER_WINDOW')
+  stage='OK'
+ }catch(e){
+  result={error:named(e),scope:'UNAVAILABLE',offers:0,writes:0,executable:false}
+ }finally{
+  stop.abort()
+  await Promise.allSettled([...pending,...pair.map(x=>x.settle())])
+ }
+ times.totalMs=Date.now()-start
+ return {stage,result,times,sent,ack,open:grants.size,problems}
+}
+module.exports={review,amounts,atHeight,source,frameReader}

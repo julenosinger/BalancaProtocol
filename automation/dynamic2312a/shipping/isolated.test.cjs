@@ -2,7 +2,7 @@
 const a=require('node:assert/strict'),{test}=require('node:test')
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
 const {sha,profile}=require('../audit/seal.cjs')
-const {verified,bindings,recover,snapshot,verifySql}=require('./isolated.cjs')
+const {verified,bindings,recover,snapshot,verifySql,commitState,restorePoint}=require('./isolated.cjs')
 const dir=t=>{
  const tmp=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'isolation-'))
  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}))
@@ -67,17 +67,23 @@ test('offline restore includes SQLite sidecars and fails on damage or nonempty r
  for(const k of ['risk','common','dedicated']){
   const db=new DatabaseSync(path.join(source,k+'.sqlite'))
   try{
-   db.exec(k==='risk'?'CREATE TABLE risk(end_ms INTEGER);CREATE TABLE backoff(until_ms INTEGER)':
+   db.exec(k==='risk'?'CREATE TABLE risk(end_ms INTEGER);CREATE TABLE backoff(id INTEGER PRIMARY KEY,until_ms INTEGER NOT NULL)':
     'CREATE TABLE quota(units INTEGER)')
   }finally{db.close()}
  }
  a.equal(verifySql(source),3)
+ const guard=Date.now()+180000
+ a.equal(verifySql(source,guard,true),3)
+ a.equal(verifySql(source,guard),3)
+ a.throws(()=>verifySql(source,guard+1),/GUARD_LOST/)
+ a.throws(()=>verifySql(source,guard,true),/GUARD_INIT/)
  const sidecar=path.join(source,'meta.sqlite-wal')
  fs.writeFileSync(sidecar,'fixture')
  const before=snapshot(source)
  recover(source,dest,before)
  a.deepEqual(snapshot(dest),before)
  a.deepEqual(snapshot(source),before)
+ a.equal(verifySql(dest,guard),3)
  a.throws(()=>recover(source,dest,before),/STATE_DRIFT/)
  fs.writeFileSync(sidecar,'changed')
  const bad=path.join(tmp,'bad')
@@ -86,4 +92,31 @@ test('offline restore includes SQLite sidecars and fails on damage or nonempty r
  const db=new DatabaseSync(path.join(dest,'risk.sqlite'))
  try{db.exec('INSERT INTO risk VALUES (0)')}finally{db.close()}
  a.throws(()=>verifySql(dest),/INVENTED_OBSERVATION/)
+})
+
+test('new processes require the most recent independently retained receipt and the same implementation',t=>{
+ const state=dir(t),pin=sha('release'),meters={riskUntil:Date.now()+180000,archive:{units:1160}}
+ const folder=i=>path.join(state,'generation-'+i)
+ for(const i of [0,1,2]){
+  fs.mkdirSync(folder(i))
+  fs.writeFileSync(path.join(folder(i),'state.bin'),'closed-'+i)
+ }
+ fs.writeFileSync(path.join(state,'lock'),'exclusive')
+ const prior=commitState(state,2,pin,meters)
+ a.equal(restorePoint(state,pin,prior).generation,2)
+ a.throws(()=>restorePoint(state,sha('other'),prior),/RESUME_SCOPE/)
+ a.throws(()=>restorePoint(state,pin,sha('unknown')),/HASH/)
+ a.throws(()=>restorePoint(state,pin,null),/PIN/)
+ fs.writeFileSync(path.join(state,'pending.json'),'partial')
+ a.throws(()=>restorePoint(state,pin,prior),/INCOMPLETE_GENERATION/)
+ fs.unlinkSync(path.join(state,'pending.json'))
+ recover(folder(2),folder(3),snapshot(folder(2)))
+ a.throws(()=>restorePoint(state,pin,prior),/INCOMPLETE_GENERATION/)
+ const latest=commitState(state,3,pin,meters,prior)
+ const next=restorePoint(state,pin,latest)
+ a.equal(next.previous,prior)
+ a.equal(next.generation,3)
+ a.throws(()=>restorePoint(state,pin,prior),/HASH/)
+ fs.writeFileSync(path.join(folder(3),'state.bin'),'modified')
+ a.throws(()=>restorePoint(state,pin,latest),/STATE_DRIFT/)
 })

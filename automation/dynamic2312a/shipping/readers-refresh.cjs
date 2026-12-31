@@ -18,7 +18,7 @@ const {sha}=require('../audit/seal.cjs')
 const sources=['PUBLICNODE','DRPC']
 const allow=new Set(['eth_chainId','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getTransactionCount',
  'eth_blockNumber','eth_getBlockByNumber','eth_getCode','eth_call','eth_getBalance','eth_getStorageAt','eth_gasPrice'])
-async function refresh(lab,out){
+async function refresh(lab,out,pairedOutput){
  const root=fs.realpathSync(lab)
  a.ok(out&&!fs.existsSync(out))
  const {pipeline}=await import('../../infra2312a/pipeline.mjs')
@@ -100,7 +100,7 @@ async function refresh(lab,out){
     ...(res.headers.has('retry-after')?{'retry-after':res.headers.get('retry-after')}:{})}})
   }
   mf=configure(sdk,[items[1]],()=>code,binding,outbound,app)
-  const run=await mf.getWorker('invoke'),r=await run.fetch('https://checks.invalid/2')
+  const run=await mf.getWorker('invoke'),started=Date.now(),r=await run.fetch('https://checks.invalid/2')
   a.equal(r.status,200)
   const value=await r.json()
   if(why==='CHECK'&&/^(STATE_CHANGED|RELEASE|BUSY|UNVERIFIED|RPC_THROTTLED|STALE_BLOCK|FEE_CAP|UNRECONCILED)$/.test(value.error))why=value.error
@@ -115,6 +115,12 @@ async function refresh(lab,out){
   const observed=require('./readers-vector.cjs').fees(new Map(Object.entries(data)),rows,Date.now())
   a.deepEqual(observed,{blockNumber,feeSell,feeBuy,gasSell,gasBuy})
   console.log('READERS_2312A INDEPENDENT_02=5 CODE=2 LEDGER='+rows.length+' CERTIFIED=0')
+  if(pairedOutput){
+   stage='INDICATIVE'
+   const report=await require('./review-pair.cjs').review(data,value.value,capacity,started)
+   fs.writeFileSync(pairedOutput,JSON.stringify(report)+'\n',{flag:'wx',mode:0o600})
+   console.log('PAIRED_2312A '+JSON.stringify({...report,result:report.result.error||report.result.scope}))
+  }
   stage='PACKAGE'
   const result=await build(out,rows)
   a.equal(result.sha256['02.mjs'],sha(code))

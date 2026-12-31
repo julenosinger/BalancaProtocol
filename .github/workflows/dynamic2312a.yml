@@ -782,7 +782,7 @@ jobs:
         id: refresh
         run: |
           set -euo pipefail
-          timeout 240 node "$S/readers-refresh.cjs" "$LAB" "$RUNNER_TEMP/current"
+          timeout 240 node "$S/readers-refresh.cjs" "$LAB" "$RUNNER_TEMP/current" "$RUNNER_TEMP/paired.json"
       - name: Reproduce the assembly twice and compare every byte
         id: package
         if: ${{ !cancelled() && steps.refresh.outcome == 'success' }}
@@ -812,7 +812,16 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/frozen"
           if [[ "${{ steps.package.outcome }}" = "success" ]]; then root="$RUNNER_TEMP/PROMMX-2312A"; fi
-          timeout 120 node "$S/isolated.cjs" "$LAB" "$root" "$RUNNER_TEMP/isolated" "$(sha256sum "$root/SHA256SUMS" | cut -d' ' -f1)"
+          pin="$(sha256sum "$root/SHA256SUMS" | cut -d' ' -f1)"
+          out="$RUNNER_TEMP/isolated"
+          state="$LAB/isolated-state"
+          timeout 120 node "$S/isolated.cjs" "$LAB" "$root" "$out" "$pin" "$state"
+          from="$out/recovery.json"
+          for number in 1 2; do
+            prior="$(node -p 'require(process.argv[1]).stateSha256' "$from")"
+            from="$RUNNER_TEMP/resume$number.json"
+            timeout 120 node "$out/shipping/isolated.cjs" resume "$LAB" "$root" "$state" "$pin" "$prior" "$from"
+          done
           (cd "$RUNNER_TEMP/isolated" && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.isolate.outcome == 'success' }}
@@ -820,6 +829,19 @@ jobs:
           name: PROMMX-isolated-install-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/isolated
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && (steps.isolate.outcome == 'success' || steps.refresh.outcome == 'success') }}
+        with:
+          name: PROMMX-state-checkpoints-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/resume*.json
+            ${{ runner.temp }}/paired.json
+      - name: Verify both protected amounts from the actual public 02 observation
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[ship]') }}
+        run: |
+          node -e 'const p=require(process.argv[1]),r=p.result
+          require("node:assert/strict").ok(p.stage==="OK" && p.open===0 && p.sent===p.ack && r.executable===false && r.writes===0 && r.offers===0 && r.sides.length===2 && r.sides[0].buy===false && r.sides[1].buy===true)' "$RUNNER_TEMP/paired.json"
       - name: Public book in the release Worker with real ReadBudget
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' && contains(github.event.head_commit.message, '[book]') }}
         run: timeout 80 node "$S/capacity-live.cjs" "$LAB" "$RUNNER_TEMP/frozen"
