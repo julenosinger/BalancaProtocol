@@ -142,3 +142,5 @@ replace('multi/reads.js',[
         throw unavailable(e,methods)
        }`]
 ])
+
+require('./startup.cjs').assemble(read,fs.writeFileSync,replace)

@@ -34,10 +34,10 @@ function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.n
  const t=(en,br)=>pt?br:en
  let changed=false,state='ready',next=until,attempt=0,stopped=false,why='',didRenew=false
  const failures=new Map()
- let started=0,closed
+ let started=0,closed,repaint
  const hidden=()=>typeof document!=='undefined'&&document.hidden
  function end(message){
-  stopped=true
+  stopped=true;repaint=null
   return closed={end:message}
  }
  function fail(e){
@@ -75,7 +75,11 @@ function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.n
    state=error?'reprice':'ready'
    didRenew=true
    failures.clear();attempt=0;why='';until=result.until;next=until
-  }).catch(e=>{if(!stopped)fail(e)})
+  }).catch(e=>{if(!stopped)fail(e)}).then(()=>{
+   // Notify only the current review. The normal timer still enforces
+   // expiry, validity and the cooldown when the tab becomes visible.
+   if(!stopped&&!hidden()&&repaint&&valid())repaint()
+  }).catch(()=>{if(!stopped){repaint=null;state='failed';why=reason(null,pt)}})
  }
  function tick(now=clock()){
   if(closed)return closed
@@ -107,7 +111,8 @@ function monitor({until,deadline,valid,read,cooldown,error,pt=false,clock=Date.n
   return {blocked:true,clock:t('Refreshing offer','Renovando oferta')+(elapsed>=2?' · '+elapsed+'s':''),
    notice:t('Reference only. Checking current fees and market.','Somente referência. Conferindo tarifas e mercado.')}
  }
- return {tick,stop(){stopped=true},cancel(){stopped=true;cancel?.()},label:t('Checking…','Verificando…'),
+ return {tick,onUpdate(fn){if(!stopped&&typeof fn==='function')repaint=fn},
+  stop(){stopped=true;repaint=null},cancel(){stopped=true;repaint=null;cancel?.()},label:t('Checking…','Verificando…'),
   renewed:t('Renewed','Renovada'),review:t('Review updated terms','Revisar novos termos'),
   info:t('Reference only. The offer changed. Check all new terms before confirming.','Somente referência. A oferta mudou. Confira os novos termos antes de confirmar.'),change:t('Checking updated terms…','Conferindo termos atualizados…')}
 }

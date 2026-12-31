@@ -8,6 +8,16 @@ function pacing(times,now,weight=1){
  const n=times.length,k=n+weight-8
  return Math.max(0,n?times[n-1]+75-now:0,k>=0?times[k]+1015-now:0)
 }
+// During a forced break a two-item batch can strand a single debit in
+// the next window. Wait for the third only for an existing backlog and
+// bounded extra time. The same clock and admission checks run again on
+// wake. Never delay a ready read, create a read or cross a stage barrier.
+function batchDelay(times,at,count){
+ const earliest=pacing(times,at)
+ if(count<3||earliest<250||pacing(times,at,2)!==earliest)return earliest
+ const full=pacing(times,at,3)
+ return full-earliest<=180?full:earliest
+}
 function pause(ms,signal){
  return new Promise((resolve,reject)=>{
   const abort=()=>{clearTimeout(timer);reject(signal.reason)}
@@ -27,7 +37,7 @@ function feeQueue(dispatch,now=Date.now,wait=pause){
     signal.throwIfAborted()
     // Fill the available window even when only one or two debits fit.
     for(;;){
-     const delay=pacing(starts,now())
+     const delay=batchDelay(starts,now(),queue.length)
      if(!delay)break
      await wait(delay,signal)
      signal.throwIfAborted()
@@ -70,4 +80,4 @@ function feeQueue(dispatch,now=Date.now,wait=pause){
   })
  }
 }
-module.exports={pacing,feeQueue}
+module.exports={pacing,feeQueue,batchDelay}

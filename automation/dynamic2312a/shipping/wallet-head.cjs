@@ -34,4 +34,11 @@ async function take(r,c,raw,provider,signal){
  if(performance.now()-x.t>=1500||!Number.isSafeInteger(age)||age<0||age>5000)return r.block(c,raw)
  return b
 }
-module.exports={warm,take,sources}
+// One preparation slot even when both controls refer to the same node.
+// Never request an account or intercept the user's click.
+function listen(controls,prepare){
+ for(const trigger of new Set(controls))if(trigger){
+  for(const type of ['pointerenter','focus','pointerdown'])trigger.addEventListener(type,prepare)
+ }
+}
+module.exports={warm,take,sources,listen}

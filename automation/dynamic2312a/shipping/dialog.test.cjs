@@ -85,3 +85,31 @@ test('only a fresh, valid one-sided book is labelled as missing offers',()=>{
   a.equal(gap({...x,book:{...x.book,bids}},now,true),'Dados de mercado inválidos')
  }
 })
+
+test('the open dialog paints a completed renewal before the next periodic tick',async()=>{
+ for(const mode of ['success','changed','cooldown','cancel','stop','hidden','invalid']){
+  let finish,ok=true,reads=0,painted=[]
+  const ui=monitor({until:1200,deadline:15000,valid:()=>ok,clock:()=>1000,cooldown:()=>0,jitter:()=>0,
+   read:()=>new Promise(resolve=>{reads++;finish=resolve})})
+  ui.onUpdate(()=>painted.push(ui.tick()))
+  a.equal(ui.tick().blocked,true)
+  await drain()
+  if(mode==='cancel')ui.cancel()
+  if(mode==='stop')ui.stop()
+  if(mode==='invalid')ok=false
+  const saved=globalThis.document
+  try{
+   if(mode==='hidden')globalThis.document={hidden:true}
+   finish(mode==='cooldown'?Promise.reject(Object.assign(Error('QUOTE_THROTTLED'),{retryMs:3500})):
+     {until:7000,same:mode!=='changed'})
+   await drain();await drain()
+   a.equal(reads,1)
+   if(mode==='cooldown')a.match(painted[0].clock,/4s$/)
+   else if(['success','changed'].includes(mode)){
+    a.equal(painted.length,1)
+    a.equal(painted[0].ready,true)
+    a.equal(painted[0].changed,mode==='changed')
+   }else a.equal(painted.length,0)
+  }finally{if(saved===undefined)delete globalThis.document;else globalThis.document=saved}
+ }
+})

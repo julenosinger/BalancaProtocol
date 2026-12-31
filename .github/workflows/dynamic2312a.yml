@@ -818,7 +818,16 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/frozen"
-          if [[ "${{ steps.package.outcome }}" = "success" ]]; then root="$RUNNER_TEMP/PROMMX-2312A"; fi
+          if [[ "${{ steps.package.outcome }}" = "success" ]]; then
+            mkdir -m 700 "$RUNNER_TEMP/intake"
+            archive="$RUNNER_TEMP/PROMMX-2312A.tar.gz"
+            digest="$(sha256sum "$RUNNER_TEMP/comparison.tar.gz" | cut -d' ' -f1)"
+            sums="$(sha256sum "$RUNNER_TEMP/comparison/SHA256SUMS" | cut -d' ' -f1)"
+            node "$S/stage-package.cjs" "$archive" "$RUNNER_TEMP/intake" "$digest" "$sums" "$GITHUB_SHA" > "$RUNNER_TEMP/intake.json"
+            root="$(node -p 'require(process.argv[1]).root' "$RUNNER_TEMP/intake.json")"
+            diff -qr "$root" "$RUNNER_TEMP/comparison"
+            echo "INTAKE_2312A ARCHIVE=$digest SUMS=$sums COMMIT=$GITHUB_SHA STARTED=0"
+          fi
           pin="$(sha256sum "$root/SHA256SUMS" | cut -d' ' -f1)"
           out="$RUNNER_TEMP/isolated"
           state="$LAB/isolated-state"
