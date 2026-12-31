@@ -10,26 +10,33 @@ const extra=edits(source,[
  ['  const first=await snapshot()',`  const hasDepth=async()=>/VWAP 70\\.18 USD/.test((await page.getAttribute('#deskReceive','title'))||'')
   // A late terminal event is possible when history navigation changes
   // the selection before an open review finishes. Keep walletBusy distinct.
-  const navigation=await page.evaluate(()=>{
+  const locked=await page.evaluate(()=>{
    const select=document.getElementById('netSelect'),button=document.getElementById('deskReview')
    const phase=detail=>window.dispatchEvent(new CustomEvent('prommx-phase',{detail}))
-   const prior=button.dataset.walletBusy
    phase('Reviewing')
-   const locked=button.disabled
+   const held=button.disabled
    select.value='testnet'
    phase('')
    select.value='mainnet'
-   button.dataset.walletBusy='1'
-   window.dispatchEvent(new Event('balanca-tab'))
-   return Promise.resolve().then(()=>{
-    const guarded=button.disabled
-    if(prior===undefined)delete button.dataset.walletBusy
-    else button.dataset.walletBusy=prior
-    window.dispatchEvent(new Event('balanca-tab'))
-    return {locked,guarded}
-   })
+   // Tab navigation synchronizes the real wallet state on every render.
+   window.dispatchEvent(new CustomEvent('balanca-tab',{detail:'homeTab'}))
+   return held
   })
-  a.deepEqual(navigation,{locked:true,guarded:true})
+  a.equal(locked,true)
+  // The terminal event while inactive must be sufficient by itself.
+  await ready()
+  const guarded=await page.evaluate(()=>{
+   const button=document.getElementById('deskReview'),prior=button.dataset.walletBusy
+   const done=()=>window.dispatchEvent(new CustomEvent('prommx-phase',{detail:''}))
+   button.dataset.walletBusy='1'
+   done()
+   const held=button.disabled
+   if(prior===undefined)delete button.dataset.walletBusy
+   else button.dataset.walletBusy=prior
+   done()
+   return held
+  })
+  a.equal(guarded,true)
   await ready()
   a.equal((await snapshot()).attempts.length,0)
   console.log('REVIEW_NAVIGATION_PASS',width)

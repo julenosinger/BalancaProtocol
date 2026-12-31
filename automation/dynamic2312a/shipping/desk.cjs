@@ -48,7 +48,9 @@ function mount({$,state,display,price}){
   clearDepth()
   seq++;clearTimeout(timer);clearTimeout(expiry)
   const keep=preserve&&operational&&retained&&active()&&same()===key
-  pending=false;deadline=retry=0;refusal=''
+  pending=false;deadline=0
+  // Editing an amount cannot clear a fee refusal for the same network.
+  if(drop){retry=0;refusal=''}
   route.detach(drop)
   if(keep)return mark('Updating',say('Checking wallet','Conferindo carteira'))
   retained=false;key=''
@@ -228,13 +230,17 @@ function mount({$,state,display,price}){
  }
  const menu=$('accountMenu')
  if(operational){
-  const {watchAmount,usable}=require('../automation/dynamic2312a/shipping/fee-intent.cjs')
+  const {watchAmount,usable,due}=require('../automation/dynamic2312a/shipping/fee-intent.cjs')
   watchAmount($('deskAmount'),()=>{
-   if(!active()||!visible()||input()||phase||pending||Date.now()<retry||route.nextRead()>0||
-    route.schedule(config)||$('txReview')?.open||menu?.classList.contains('wrong')||button.dataset.walletBusy==='1')return false
-   const x=state().projection
+   if(!active()||!visible()||phase||pending||Date.now()<retry||route.nextRead()>0||
+    $('txReview')?.open||menu?.classList.contains('wrong')||button.dataset.walletBusy==='1')return false
+   const {projection:x,buy}=state()
+   if(!due(input(),route.schedule(config),Date.now(),buy?6:18))return false
    return usable(x,config)&&!Depth.stale(x)&&!require('./liquidity2312a.cjs').gap(x,Date.now())
-  },()=>route.pricing(config))
+  },()=>{
+   const slot=route.schedule(config)
+   if(due(input(),slot,Date.now(),state().buy?6:18))return route.pricing(config,!!slot)
+  })
  }
  if(menu&&typeof MutationObserver==='function'){
   let wrong=menu.classList.contains('wrong')

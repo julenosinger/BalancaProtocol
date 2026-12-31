@@ -122,6 +122,42 @@ async function suite(){
   a.ok(M.cooldown('testnet','pool')>=7000)
   await a.rejects(M.read(net,'pool',signal),/delayed/)
   a.equal(ng,1)
+  const feed=(replay,age)=>{
+   Object.defineProperty(replay,'url',{value:url+uri})
+   let finish
+   const task=new Promise(resolve=>{finish=()=>resolve(replay)})
+   Object.defineProperty(global,'prommxMarket2311a',{configurable:true,
+    value:new Map([[uri,{task,at:ms-age,ctrl:new AbortController()}]])})
+   return finish
+  }
+  // Cross the 10 s preload boundary while awaiting headers. Never reset
+  // the overall budget and never allow a late response into the view.
+  const finish=feed(Response.json({}),9000)
+  const slow=M.read(cfg,'live',signal)
+  ms+=6000
+  finish()
+  a.equal((await slow).planHash,release.planHash)
+  a.equal(ng,2)
+  const end=feed(Response.json({}),10000)
+  const expired=M.read(cfg,'live',signal)
+  ms+=16500
+  end()
+  await a.rejects(expired,/delayed/)
+  a.equal(ng,2)
+  for(const status of [200,409,429,503]){
+   const send=feed(Response.json({}, {status,headers:{'Retry-After':'7'}}),1000)
+   const cancel=new AbortController()
+   const read=M.read(cfg,'live',cancel.signal)
+   send()
+   cancel.abort(Error('navigation'))
+   await a.rejects(read,/navigation/)
+   a.ok(M.cooldown('mainnet')>=7000)
+   a.equal(M.cooldown('testnet'),0)
+   a.equal(M.cooldown('mainnet','pool'),0)
+   a.equal(await M.tape(cfg,signal),null)
+   a.equal(ng,2)
+   ms+=7300
+  }
  }finally{
   global.fetch=before
   for(const [k,v] of [['location',descriptor],['prommxMarket2311a',saved],['performance',perf]])

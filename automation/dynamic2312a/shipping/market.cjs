@@ -61,6 +61,7 @@ function backoff(uri,r){
 }
 async function read(c,path,signal){
  signal.throwIfAborted()
+ const deadline=performance.now()+16500
  const uri='/api/v5/'+path+'?network='+c.key
  check(!(blackout.get(uri)>performance.now()),'V5 read delayed.')
  const origin=globalThis.location?.origin
@@ -75,27 +76,42 @@ async function read(c,path,signal){
   if(!early.size)delete globalThis.prommxMarket2311a
   // An older preload can still carry a binding rate signal. Inspect its
   // status before discarding stale data. Never overlap its bounded GET.
-  const expired=performance.now()-entry.at>=10000
   const cancel=()=>entry.ctrl.abort()
   signal.addEventListener('abort',cancel,{once:true})
   try{r=await entry.task}finally{signal.removeEventListener('abort',cancel)}
-  signal.throwIfAborted()
   check(r&&r.url===location.origin+uri,'V5 read delayed.')
-  if(expired&&r.ok&&!r.headers.has('retry-after')){
+  // Do not drop a binding status when the consumer leaves in the same
+  // microtask. A successful preload ages while its headers are in flight.
+  if(r.ok&&!r.headers.has('retry-after')&&
+     (signal.aborted||!Number.isFinite(entry.at)||performance.now()-entry.at>=10000)){
    try{await r.body?.cancel()}catch{}
    signal.throwIfAborted()
    r=null
   }
  }
- if(!r)r=await fetch(uri,{signal:AbortSignal.any([signal,AbortSignal.timeout(16500)]),
-  credentials:'omit',cache:'no-store',redirect:'error'})
+ if(!r){
+  // The preload and a replacement share a single elapsed-time budget.
+  // Another consumer may have learned a cooldown while we were waiting.
+  const left=deadline-performance.now()
+  check(left>0&&!(blackout.get(uri)>performance.now()),'V5 read delayed.')
+  signal.throwIfAborted()
+  r=await fetch(uri,{signal:AbortSignal.any([signal,AbortSignal.timeout(Math.ceil(left))]),
+   credentials:'omit',cache:'no-store',redirect:'error'})
+ }
  if(!r.ok||r.headers.has('retry-after')){
   backoff(uri,r)
   try{await r.body?.cancel()}catch{}
+  signal.throwIfAborted()
+  throw Error('V5 read delayed.')
+ }
+ if(signal.aborted||performance.now()>=deadline||blackout.get(uri)>performance.now()){
+  try{await r.body?.cancel()}catch{}
+  signal.throwIfAborted()
   throw Error('V5 read delayed.')
  }
  const body=await r.json()
  signal.throwIfAborted()
+ check(performance.now()<deadline&&!(blackout.get(uri)>performance.now()),'V5 read delayed.')
  scope(c,body)
  return body
 }

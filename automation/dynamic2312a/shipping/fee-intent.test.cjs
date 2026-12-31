@@ -37,3 +37,36 @@ test('prefetch vetoes mismatched, absent and unhealthy projections',()=>{
   {orders:null},{orders:{all:1}},{error:'failed'},{errors:{context:'STALE'}}])
   a.equal(usable({...x,...d},c),false)
 })
+
+test('typing a partial amount joins renewal only inside the worker window',async()=>{
+ const {due}=require('./fee-intent.cjs')
+ const events={},field={addEventListener:(k,f)=>{events[k]=f}}
+ let now=10000,raw='0.',slot={until:11500},cooling=false
+ const requests=[]
+ watchAmount(field,()=>!cooling&&due(raw,slot,now,6),()=>requests.push(!!slot),()=>now,()=>true)
+ const type=(trusted=true)=>events.input({type:'input',isTrusted:trusted})
+ type()
+ a.deepEqual(requests,[])
+ now++
+ type(false)
+ cooling=true
+ type()
+ a.deepEqual(requests,[])
+ cooling=false
+ type()
+ raw='0.002'
+ type()
+ a.deepEqual(requests,[true])
+ now+=12000
+ slot=null
+ for(raw of ['abc','0.002','0.0000000','-1','1.2.','5'])type()
+ a.deepEqual(requests,[true])
+ raw='0.0'
+ type()
+ type()
+ a.deepEqual(requests,[true,false])
+ a.equal(due('',null,now,18),true)
+ a.equal(due('0.',{until:now+1500},now,6),false)
+ a.equal(due('0.',{until:now+1499},now,6),true)
+ a.equal(due('1.',{until:NaN},now,6),false)
+})
