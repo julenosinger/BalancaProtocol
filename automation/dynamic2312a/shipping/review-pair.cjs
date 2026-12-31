@@ -187,7 +187,7 @@ function atHeight(rows,fees,source,signal,read,starts=[]){
    return out
   }
  }
- return {runner,settle:()=>tail,complete:()=>headers===2&&count===3&&views.complete()}
+ return {runner,evm:views.evm,settle:()=>tail,complete:()=>headers===2&&count===3&&views.complete()}
 }
 
 async function review(data,fees,capacity,start,debits,early){
@@ -240,6 +240,7 @@ async function review(data,fees,capacity,start,debits,early){
   observation.live=context.live
   times.frameMs=Date.now()-begin
   ok(pair.every(p=>p.complete())&&!grants.size&&sent===ack&&logical===7,'LEASE_UNCONFIRMED')
+  ok(pair[0].evm()>0n&&pair[0].evm()===pair[1].evm(),'EVM_DIVERGENCE')
   stage='PRICE'
   const t=performance.now()
   result=amounts(observation,fees,2000000000000000n,Date.now())

@@ -38,10 +38,18 @@ function assemble(root){
  fs.mkdirSync(p.join(root,'shipping'))
  write(scope.name,scope.source())
  write('offline/capacity.md',git('show',actual+':automation/dynamic2312a/shipping/capacity.md')+'\n')
+ write('offline/private-handoff.cjs',git('show',actual+':automation/dynamic2312a/shipping/private-handoff.cjs')+'\n')
  const profiles=Object.fromEntries(readers.readers.map(({file,id})=>['readers/'+file,{
   RPC_CAPACITY:scope.name+'#'+scope.entrypoint(id),descriptor:'readers/manifest.json'}]))
  a.equal(Object.keys(profiles).length,14)
+ write('offline/economy-settlement.md',git('show',actual+':automation/dynamic2312a/shipping/economy-settlement.md')+'\n')
  const ref=[
+ 'automation/dynamic2312a/shipping/economy-receipts.cjs',
+ 'automation/dynamic2312a/shipping/economy-settlement.cjs',
+ 'automation/dynamic2312a/shipping/economy-settlement.md',
+ 'automation/dynamic2312a/shipping/history-link.cjs',
+ 'automation/dynamic2312a/shipping/history-link.mjs',
+ 'automation/dynamic2312a/shipping/private-handoff.cjs',
  'automation/group.cjs','automation/dynamic2312a/shipping/frame-views.cjs',
  'automation/dynamic2312a/shipping/readers-state.cjs','automation/dynamic2312a/shipping/readers-price.cjs',
  'automation/dynamic2312a/published-depth.cjs',
@@ -63,7 +71,7 @@ function assemble(root){
  const pins=Object.fromEntries(ref.map(name=>[name,hash(exec('git',['show',actual+':'+name],{maxBuffer:8*1024*1024}))]))
  a.equal(pins['automation/live2312a/policy.cjs'],'b1fdd01e2042b9a649cf82e27d2315054c33a9c8fbac868ed3d4a54dfe76ad03')
  write('offline/requirements.json',{expectedModulesSha256:PIN,topologySha256:TOPOLOGY,
-  inputs:['expected-modules.json','topology.json','lab/prepared','exec-spec.json','reference-2312a.json'],
+  inputs:['expected-modules.json','topology.json','sealed','lab/prepared','lab/prepared/originals','exec-spec.json','reference-2312a.json'],
   reviewedSpecSha256:null,independentlyReviewedReferenceSha256:null,
   requiredMode:'independent-read-only',cases:readers.readers.map((v,i)=>({id:v.id,chain:v.chain,role:v.role,fields:fields(i)})),
   physicalMeterRequired:true,publicExamplesAccepted:false,ready:false})
@@ -82,10 +90,13 @@ function assemble(root){
   a(item.isFile()||item.isDirectory())
   return item.isFile()
  })
- for(const item of ['site/index.mjs','site/candidate.mjs','infrastructure/risk.mjs','infrastructure/history-reader.mjs',
+ for(const item of ['private/history-link.cjs','infrastructure/history-link.mjs','site/index.mjs','site/candidate.mjs','infrastructure/risk.mjs','infrastructure/history-reader.mjs',
  'infrastructure/capacity.mjs','infrastructure/history-archive.mjs','infrastructure/archive-capacity.mjs',
  'readers/router.mjs','readers/02.mjs','private/economy.cjs','private/history-provider.mjs'])a(names.includes(item),item)
  write('SHA256SUMS',names.map(k=>hash(read(k))+'  '+k+'\n').join(''))
+ const handoff=require('./private-handoff.cjs').inspect(root,hash(read('SHA256SUMS')))
+ a(handoff.profiles===14&&handoff.r0===8&&!handoff.reviewedInputsBound)
+ console.log('OFFLINE_2312A PROFILES=14 R0=8 REVIEWED_INPUTS=0 PRIVATE=0 CERTIFIED=0')
  console.log('CANDIDATE_2312A SHA256SUMS='+hash(read('SHA256SUMS'))+' FILES='+names.length+' PRIVATE_INPUTS=0 PUBLISHED=0')
 }
 if(require.main===module)assemble(process.argv[2])

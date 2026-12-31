@@ -11,6 +11,8 @@ const {propose,observeFees,standardRate}=require('../startup.cjs')
 const {adapter}=require('../adapter.cjs')
 const {conservation}=require('./economy-ledger.cjs')
 const {assess,burden}=require('./economy-margin.cjs')
+const {matched,conversion:converted,evidence,journal}=require('./economy-settlement.cjs')
+const {history:receipts,dedicated}=require('./economy-receipts.cjs')
 const {tokensHash}=require('../../live239/release.json')
 const ok=(v,k)=>{if(!v)throw Error(k)}
 const pair=async(sources,fn)=>{
@@ -66,6 +68,10 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
   ])
   const t=review.ticket,s=t.s
   const economics=assess(t,p)
+  // Signed DynamicMarket only. Never substitute this path for an existing
+  // V5 intent or adjust the reviewed executor fee to clear a book veto.
+  if(p.kind==='swap')ok(economics.bookSurplusBps>=0n&&economics.hedgedCushionExFeeUSDC>=0n,
+    'DYNAMIC_REPLACEMENT_SHORTFALL')
   const [ledger,rows]=await Promise.all([
    readExecutor({market:cfg.market,account:cfg.executor,height:s.at.blockTag,anchor:s.block}),
    Promise.all(routes.map(x=>snapshot(x.rpc,cfg,s)))
@@ -74,7 +80,8 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
   const r=reconcile(cfg,review,p.f,state,rows,start,now)
   const fee=p.kind==='swap'?checkFee(cfg,state,t,p,header,now):null
   const sensitivity=fee?' · Conditional replacement cushion ex LP fee '+
-   E.formatUnits(economics.hedgedCushionExFeeUSDC,6)+' USDC · Unhedged band delta '+
+   E.formatUnits(economics.hedgedCushionExFeeUSDC,6)+' USDC · External limit headroom '+
+   E.formatUnits(economics.bookHeadroomUSDC,6)+' USDC · Unhedged band delta '+
    E.formatUnits(economics.unhedgedBandDeltaUSDC,6)+' USDC · No confirmed hedge':' · Both reserve ratios protected'
   const desc=fee?'ceiling '+E.formatUnits(fee.ceiling,18)+' HYPE · '+fee.mode:'wallet estimate required'
   details.set(t,desc+' · Segregated margin '+E.formatUnits(r.margin,6)+' USDC · Required '+
@@ -149,4 +156,38 @@ async function finalized({config,abi,sources,ticket,plan,record,hash}){
   executorWHYPE:value.delta.executorW,executorUSDC:value.delta.executorU,poolFee:value.delta.poolFee,
   shares:value.delta.lp,submissionEnabled:false,certified:false})
 }
-module.exports={economy,finalized}
+// Private read-only historical interface. The host supplies the reviewed
+// pins separately from the two archive payloads. All mutable inputs must
+// be snapshotted before the first asynchronous provider call.
+async function reconcileCycle({config,abi,sources,orders,archives}){
+ const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
+ scope(cfg,routes)
+ dedicated(cfg)
+ const statement=evidence(cfg.cyclePins,archives)
+ journal(statement,cfg)
+ ok(Array.isArray(orders)&&orders.length===statement.fills.length,'CYCLE_SIZE')
+ const items=orders.map(({ticket,plan,record,hash},i)=>{
+  ok(ticket?.kind==='swap'&&ticket.message.executor===cfg.executor&&ticket.message.owner===cfg.owner&&
+    hash===statement.fills[i].hash&&record.hash===hash,'ORDER_SCOPE')
+  // ethers.Result is a Proxy. Retain all named fields prior to cloning.
+  const plain=x=>x?.toObject?x.toObject():x
+  return structuredClone({hash,record,ticket:{...ticket,q:plain(ticket.q)},
+   plan:{kind:plan.kind,f:plain(plan.f),order:plain(plan.order),sig:Array.from(plan.sig)}})
+ })
+ const api=new E.Interface(abi).fragments
+ await mainnet(cfg,api,routes).identity(true)
+ const verified=[]
+ for(const item of items){
+  const proof=await finalized({config:cfg,abi:api,sources:routes,...item})
+  verified.push({...item,...proof})
+ }
+ const rows=await pair(routes,({rpc})=>receipts(rpc,cfg,api,statement,verified))
+ const times=rows.filter(x=>x.kind==='settle')
+ const trades=verified.map((v,i)=>({...v,at:times[i].at}))
+ const inventory=matched(trades,statement.fills)
+ const executor=converted(rows,trades,inventory.legs,cfg.openingNative,cfg.firstNonce)
+ return Object.freeze({scope:'HISTORICAL_MATCHED_CYCLES',inventory,executor,
+  cycleCostsCovered:inventory.covered&&executor.covered,anchor:statement.closingAnchor,
+  submissionEnabled:false,certified:false,executable:false,offers:0,liveCredit:0})
+}
+module.exports={economy,finalized,reconcileCycle}

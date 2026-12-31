@@ -13,6 +13,7 @@ node "$here/capacity-build.cjs" "$dest/infrastructure"
 node "$here/risk-build.cjs" "$dest/infrastructure"
 node "$here/economy-build.cjs" "$dest/private"
 node -e 'require("./automation/dynamic2312a/shipping/capacity-provider.cjs").build(process.argv[1])' "$dest/private"
+node "$here/history-link.cjs" "$dest/private" "$dest/infrastructure"
 node "$here/readers.cjs" "$dest/readers" "$2" "$3"
 node "$here/release.cjs" "$dest"
 (

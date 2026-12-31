@@ -49,6 +49,14 @@ function assess(t,p){
  const replace=buy?up((f.ask+1n)*size,W):(f.bid-1n)*size/W
  const basis=buy?replace:up(f.bid*size,W)
  const provision=up(basis*variable,D)
+ // Invert the actual rounded, external 50 bp quote band. Fee and final
+ // rounding can consume a basis point even when raw depth is ample.
+ const notional=buy?up(f.ask*size,W):f.bid*size/W
+ const budget=(buy?q.bookBound-notional:notional-q.bookBound)-m.poolFee
+ ok(notional>0n&&budget>=0n,'DYNAMIC_PRECISION')
+ const maximum=min(39n,budget*D/notional)
+ ok(risk+impact<=maximum,'DYNAMIC_BOOK_LIMIT')
+ const minScale=up(size*100n,maximum-risk)
  const gross=buy?m.dy-replace:m.dy+replace
  const cushion=gross-m.poolFee-provision
  // A separate sensitivity if the hedge does not fill and the mark moves
@@ -56,6 +64,9 @@ function assess(t,p){
  const adverseMark=buy?up(f.oracle*size*10050n,W*D):f.oracle*size*9950n/(W*D)
  const unhedged=m.dy+(buy?-adverseMark:adverseMark)
  return {...state,buy,skewBps:tilt,impactBps:impact,variableBps:variable,
+  minimumScaleWHYPE:minScale,bookSurplusBps:maximum-risk-impact,
+  minimumTradeReserve:buy?-min(-minScale,-size-1n):
+   -min(-up(f.bid*minScale,W),-up(f.bid*size,W)-1n),
   bookHeadroomUSDC:buy?q.bookBound-q.input:q.output-q.bookBound,
   capacityHeadroomWHYPE:capacity-size,marginHeadroomUSDC:r.margin-r.needed,
   hedgeDepthHeadroom:r.depth-r.peak,poolFeeUSDC:m.poolFee,provisionUSDC:provision,

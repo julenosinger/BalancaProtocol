@@ -75,7 +75,14 @@ function envelope(tape,buy,size){
  // 50 bp minus 10 bp LP fee minus one bp integer headroom.
  const room=budget<0n?-1n:min(39n,budget*D/gross)
  const minImpact=up(size*100n,depth)
+ // Gross units available for all variable expenses within the original
+ // external band, AFTER the LP fee. This is not an admissible V5 price.
+ const aggregateExpenseCeiling=room<minImpact?0n:min(budget,gross*room/D)
  return {scope:'BOOK_ONLY',minimumImpactBps:minImpact,
+  externalBoundUSDC:bound,referenceUSDC:gross,
+  maximumAllInExpenseExLPUSDC:aggregateExpenseCeiling,
+  feasibleAtMinimumImpact:room>=minImpact,
+  requiresOwnSignedFrame:true,mayReplaceV5:false,
   maximumRiskPlusImpactBps:room,maximumVolatilityCostAndSkewBps:room-minImpact,
   bilateralDepthWHYPE:min(sides[0].depth,sides[1].depth),
   minimumScaleWHYPE:room>0n?up(size*100n,room):null,

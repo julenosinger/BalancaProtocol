@@ -11,21 +11,24 @@ const queries=['economicExposure()','target()','maxSize()','paused()'].map(selec
 for(const token of cfg.tokens)queries.push(selector('available(address)')+token.slice(2).toLowerCase().padStart(64,'0'))
 const items=queries.map(q=>[cfg.amm,q]).concat([[address,selector('getCurrentBlockTimestamp()')],[address,selector('getChainId()')]])
 const encoded=abi.encodeFunctionData('aggregate',[items])
-function decode(code,result,h){
+function decode(code,result,h,onNumber){
  ok(E.isHexString(code)&&E.keccak256(code)===codeHash&&E.isHexString(result)&&result.length<4096)
- return unpack(result,h)
+ return unpack(result,h,onNumber)
 }
-function unpack(result,h){
+function unpack(result,h,onNumber){
  const [number,values]=abi.decodeFunctionResult('aggregate',result)
- ok(number===BigInt(h.number)&&number>0n&&values.length===8&&values.every(x=>E.isHexString(x,32))&&
+ // Elysium EVM NUMBER differs from the RPC height (see automation/group.cjs).
+ // Compare NUMBER across independent providers in addition to both tagged headers.
+ ok(/^0x[1-9a-f][0-9a-f]*$/.test(h.number)&&number>0n&&values.length===8&&values.every(x=>E.isHexString(x,32))&&
    abi.encodeFunctionResult('aggregate',[number,values])===result.toLowerCase()&&
    BigInt(values[6])===BigInt(h.timestamp)&&BigInt(values[7])===99901n&&
    BigInt(values[3])<=1n&&[1,2,4,5].every(i=>BigInt(values[i])<1n<<128n))
- return values.slice(0,6)
+ onNumber?.(number)
+ return Array.from(values).slice(0,6)
 }
 function frameViews(rpc,h){
  const requested=new Set()
- let batch,verified=false
+ let batch,verified=false,evm
  return {async get(data){
   const i=queries.indexOf(data)
   ok(i>=0&&!requested.has(i))
@@ -35,9 +38,9 @@ function frameViews(rpc,h){
   batch??=Promise.all([
    rpc('eth_getCode',[address,h.number]),
    rpc('eth_call',[{to:address,data:encoded},h.number])
-  ]).then(([code,result])=>{const items=decode(code,result,h);verified=true;return items})
+  ]).then(([code,result])=>{const items=decode(code,result,h,n=>{evm=n});verified=true;return items})
   return (await batch)[i]
- },complete:()=>verified&&requested.size===6}
+ },evm:()=>evm,complete:()=>verified&&requested.size===6}
 }
 function allowed(q){
  const [to,tag]=q.params||[]

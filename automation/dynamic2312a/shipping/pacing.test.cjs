@@ -39,13 +39,14 @@ test('02 full logical charge, ordered stages and frame headroom under fast and s
    active--
    return Array.isArray(body)?rows.reverse().map(reply):reply(body)
   },()=>t,async ms=>{t+=ms})
-  for(const size of [2,1,2,13,1,4,1,1,1,1]){
+  for(const size of [2,1,2,13,1,2,3,1,1,1]){
    const wave=Array.from({length:size},()=>q(++id))
    a.deepEqual(await Promise.all(wave.map(x=>enqueue(x,signal))),wave.map(x=>reply(x).result))
   }
   a.equal(id,27)
   a.equal(times.length,27)
-  a.ok(batches.length<27&&batches.slice(-4).every(n=>n===1))
+  a.ok(batches.length<27&&batches.slice(-3).every(n=>n===1))
+  a.ok(batches.at(-4)>=1&&batches.at(-4)<=3)
   for(let i=0;i<27;i++){
    serial+=pacing(original,serial)
    original.push(serial)
@@ -89,8 +90,13 @@ test('02 schedule leaves pinned release, accounting and all terminal vetoes inta
  const {source,scheduled02}=require('./readers-price.cjs')
  const original=source(),updated=scheduled02(original)
  a.equal(original.split('function rpc(')[0],updated.split('function rpc(')[0])
- a.equal(original.split('  const pending=')[1].split('const finalized=')[0],
-  updated.split('  const pending=')[1].split('const [finalized,anchor]=')[0])
+ const pending="nonce('pending')"
+ a.equal(updated.split(pending).length,2)
+ a.ok(updated.includes("token(c.tokens[0]),token(c.tokens[1]),"+pending+"]"))
+ a.ok(updated.includes("const pending=observedPending\n  ok(await nonce('latest')===pending&&pending===balance.nonce)"))
+ const check="ok(await nonce('latest')"
+ a.equal(original.split(check)[1].split('const finalized=')[0],
+  updated.split(check)[1].split('const [finalized,anchor]=')[0])
  const finality='ok(finalized.number>=last.block'
  a.ok(updated.includes(finality))
  a.equal(original.slice(original.indexOf(finality)),updated.slice(updated.indexOf(finality)))

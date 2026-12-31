@@ -11,7 +11,10 @@ const encode=(n,x)=>E.AbiCoder.defaultAbiCoder().encode(['uint256','bytes[]'],[n
 test('canonical frame requires exact header, six typed results and network',()=>{
  const complete=expected.concat(word(240),word(99901))
  a.deepEqual(unpack(encode(35,complete),h),expected)
- for(const bad of [encode(35,complete)+'00',encode(34,complete),encode(35,complete.slice(1)),
+ let seen
+ a.deepEqual(unpack(encode(34,complete),h,n=>{seen=n}),expected)
+ a.equal(seen,34n)
+ for(const bad of [encode(35,complete)+'00',encode(0,complete),encode(35,complete.slice(1)),
   ...[[0,'0xab'],[3,word(2)],[4,word(1n<<128n)],[6,word(241)],[7,word(99801)]].map(([i,x])=>encode(35,complete.with(i,x)))])
   a.throws(()=>unpack(bad,h))
  a.throws(()=>decode('0x6001',encode(35,complete),h),/FRAME_BATCH/)

@@ -88,6 +88,12 @@ function controllers(){
   s.checkedAt=now
   const item=[...s.q,...s.busy].find(t=>t.id===x.id&&t.end>now)
   if(x.source&&item&&item.meterOrigin!==x.source)return {why:'SCOPE',wait:1000}
+  // Dedicated quota across BOTH networks. Background fills cannot spend
+  // the two 520-unit reservations, including while either chain is quiet.
+  if(x.op==='start'&&x.units===120){
+   const prior=(s.charges||[]).find(c=>c.units===120&&c.time>now-60000)
+   if(prior)return {why:'OPEN',wait:Math.max(1,prior.time+60000-now,(s.until||0)-now)}
+  }
   const reply=originalDecision(s,x.op==='start'?{...x,rank:2}:x,now,limits)
   for(const t of [...s.q,...s.busy])if(t.id===x.id)t.meterOrigin=x.source
   return reply

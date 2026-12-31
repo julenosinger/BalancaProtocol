@@ -37,7 +37,7 @@ async function write(root){
  a.equal(sha(first),sha(second))
  fs.writeFileSync(dest,first,{mode:0o600,flag:'wx'})
  a.equal(sha(fs.readFileSync(dest)),sha(first))
- a.deepEqual(Object.keys(require(dest)).sort(),['economy','finalized'])
+ a.deepEqual(Object.keys(require(dest)).sort(),['economy','finalized','reconcileCycle'])
  console.log('ECONOMY_BUILD SHA256='+sha(first),'PRICE_SOURCE='+pin,'SUBMISSION=0')
 }
 module.exports={compile,rateOnly}

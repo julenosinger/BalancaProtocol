@@ -77,7 +77,11 @@ async function verify(provider,c,inputs,dir){
   }
   const economics=assess(t,plan)
   const conversion=t.kind==='swap'?burden(t.message.buy,BigInt(t.message.executorFee),r.fee):null
-  if(conversion)a.ok(conversion.contingentSurplus>=0n)
+  if(conversion){
+   a.ok(conversion.contingentSurplus>=0n&&economics.bookSurplusBps>=0n&&economics.bookHeadroomUSDC>=0n)
+   a.ok(economics.minimumTradeReserve<=(t.message.buy?t.s.x:t.s.y))
+   a.equal(economics.hedgeConfirmed,false)
+  }
   rows.push({kind:move.kind,economics,conversion,gasPayer:t.kind==='swap'?'executor':'LP',costWei:r.fee,
    lp:move.lp,reserveBase:move.dx,reserveUSD:move.dy,poolFeeUSDC:move.poolFee,
    executorWHYPE:move.executorW,executorUSDC:move.executorU,risk})
@@ -102,7 +106,7 @@ async function verify(provider,c,inputs,dir){
  console.log('ANVIL_CYCLE_2312A '+JSON.stringify({sizeWHYPE:trades[0].reserveBase,cycle,
   trades:trades.map(({economics,conversion})=>({economics,conversion}))},(_,v)=>typeof v==='bigint'?v.toString():v))
  a.deepEqual(cycle.shortfallSides,[])
- const report={cycle,scope:'ANVIL_ONLY',submissionEnabled:false,liveCredit:0,independentProviders:false,rows,
+ const report={cycle,cycleCostsCovered:null,scope:'ANVIL_ONLY',submissionEnabled:false,liveCredit:0,independentProviders:false,rows,
   sold:{creditWHYPE:credit[0],costWei:sell,conversionReserve:unwrap,realized:false},
   bought:{creditUSDC:credit[1],costWei:buy,batchRequired:batch,realized:false},
   failedWei:failed,executorNativeSpent:paid+failed}

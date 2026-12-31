@@ -145,3 +145,21 @@ test('missing capacity and upstream 429/503 fail closed, do not fabricate a zero
   }finally{globalThis.fetch=saved}
  }
 })
+
+test('dedicated fills preserve both heavy reads for 60 seconds across networks',async()=>{
+ const decide=(await worker('archive-capacity.mjs')).decide
+ const state={starts:[],busy:[],q:[],until:0,errors:0}
+ const attempt=(t,units,source='HYPER_INFO')=>{
+  const q={source,op:'start',id:crypto.randomUUID(),rank:3,units,weight:1,deadline:t+30000}
+  const x=decide(state,q,t,archive[source])
+  if(x.admit)a.equal(decide(state,{...q,op:'release'},t,archive[source]).closed,true)
+  return x
+ }
+ a.equal(attempt(1000,120).admit,true)
+ a.deepEqual(attempt(14000,120,'HYPER_INFO_TEST'),{why:'OPEN',wait:47000})
+ a.equal(attempt(15000,520).admit,true)
+ a.equal(attempt(16000,520,'HYPER_INFO_TEST').admit,true)
+ a.equal(state.charges.reduce((a,c)=>a+c.units,0),1160)
+ a.equal(attempt(60999,120).wait,1)
+ a.equal(attempt(61000,120,'HYPER_INFO_TEST').admit,true)
+})
