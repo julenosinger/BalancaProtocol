@@ -7,6 +7,46 @@ const path=require('node:path')
 const {createHash}=require('node:crypto')
 const {roles}=require('../v5/quorum23.cjs')
 const valid=x=>{if(!x)throw Error('BUILD_SCOPE')}
+// The original CJS files also export signing and DB code. A named import
+// cannot tree-shake those exports. Select only sealed, unmodified read functions.
+const pins={
+ "guards.cjs":"8636ae0e9408a6fb946668d10baee539632d06f25cc5e472c1bd717214e581cf",
+ "private23.cjs": "f0614a460712939eb5c5fa48980e0dc78b7dcbcc1531d4d9a4052ce50c7b731d",
+ "operations232.cjs": "8e38cd80f39a834e13a63fe9cd9b7781f2a96a3a65bc6ba147cc1e82da0b4d79",
+ "manual234a.cjs": "955f849f64035e9fd4d77329114a174a38251e4f427e8252011d0f79d367084d",
+ "quorum23.cjs": "9a785c51c2f685c74b210ac746cce549c64b6a3be93590b9ee1c1081a70ecab9"
+}
+function subset(name,src){
+ valid(createHash('sha256').update(src).digest('hex')===pins[name])
+ const between=(a,b)=>{
+  valid(src.split(a).length===2&&src.split(b).length===2&&src.indexOf(a)<src.indexOf(b))
+  return src.slice(src.indexOf(a),src.indexOf(b))
+ }
+ switch(name){
+  case 'guards.cjs':
+   return between("const {check}","const lanes=Object.freeze")+between("function inspectTape(","function checkIdentity(")+"\nmodule.exports={inspectTape}"
+  case 'private23.cjs':
+   return between("const {pricesForIndex}","const {SigningKey,")+between("async function anchors(","function privateRole(")+"\nmodule.exports={anchors}"
+  case 'manual234a.cjs':
+   return between("const {check,hash,fresh}","const {access}")+between("const S=require(","const all=roles(")+
+     between("function direct(","async function manage(")+"\nmodule.exports={direct,state}"
+  case 'operations232.cjs':
+   return between("const E=require(","const {permit,validate}")+between("const lanes=v=>","function roleService(")+"\nmodule.exports={verifyLane}"
+  case 'quorum23.cjs':
+   return between("const roles=[","const fingerprint=")+"\nmodule.exports={roles,copy}"
+  default:throw Error('UNKNOWN_INPUT')
+ }
+}
+const subsetPlugin={name:'only-read-paths',setup(b){
+ b.onLoad({filter:/[\\/]activation21[\\/]guards\.cjs$/},({path:file})=>{
+  valid(file===path.resolve(__dirname,'../activation21/guards.cjs'))
+  return {loader:'js',contents:subset('guards.cjs',require('node:fs').readFileSync(file,'utf8'))}
+ })
+ b.onLoad({filter:/[\\/]v5[\\/](private23|manual234a|operations232|quorum23)\.cjs$/},({path:file})=>{
+  valid(path.dirname(file)===path.resolve(__dirname,'../v5'))
+  return {loader:'js',contents:subset(path.basename(file),require('node:fs').readFileSync(file,'utf8'))}
+ })
+}}
 const entry=`
 import {WorkerEntrypoint} from 'cloudflare:workers'
 import {pipeline} from '../infra2312a/pipeline.mjs'
@@ -19,7 +59,7 @@ import M from '../v5/manual234a.cjs'
 const plan=S.release,cp=MANUAL234A
 const deny=()=>new Response(null,{status:404})
 async function run(env,op){
- if(plan.network!==NETWORK||plan.chain!==CHAIN||!Q.roles.includes(ROLE23)||!env.RPC_CAPACITY)throw Error('SCOPE')
+ if(plan.network!==NETWORK||plan.chain!==CHAIN||!Q.roles.includes(ROLE23)||!env.RPC_CAPACITY||Object.keys(env).some(k=>k!=='RPC_CAPACITY'))throw Error('SCOPE')
  const pipe=pipeline({network:NETWORK,role:ROLE23,capacity:env.RPC_CAPACITY,
    send:(u,o)=>globalThis.fetch(u,o),emit:event=>console.log(JSON.stringify(event))})
  return activeRead.run(pipe.read,async()=>{
@@ -79,10 +119,15 @@ async function compile(network,role){
      if(path.basename(a.importer)!=='receipts.cjs')return {path:path.resolve(__dirname,'../controlled/post-config.cjs')}
     })
   }}]:[],define:{...Object.fromEntries(Object.entries(defs).map(([k,v])=>[k,JSON.stringify(v)])),fetch:'scopedFetch2312a'}}
+ opts.plugins.push(subsetPlugin)
  const out=(await build(opts)).outputFiles[0].text
  valid(out.includes('scopedFetch2312a')&&out.includes('RPC_CAPACITY')&&out.includes('Observation2312A'))
  // The guard contains text rejecting eth_sendRawTransaction on scoped routes.
- valid(!/eth_sign|wallet_send|signTransaction|signMessage|\.signTypedData\(|PRIVATE_KEY|PILOT_GRANT/.test(out))
+ // The literal in config.validate is a prohibition, not a credential lookup.
+ const scanned=out.replaceAll('/PRIVATE_KEY|MNEMONIC|SEED|SECRET|PASSWORD|TOKEN/i','')
+ for(const [i,re] of [/eth_sign/,/wallet_send/,/signTransaction/,/signMessage/,/\.signTypedData\(/,/PRIVATE_KEY/,/PILOT_GRANT/].entries()){
+  if(re.test(scanned))throw Error('FORBIDDEN_'+i)
+ }
  return out
 }
 async function check(){
@@ -92,5 +137,5 @@ async function check(){
   console.log('READ_LANE',network,role,createHash('sha256').update(out).digest('hex'),'UNSIGNED_ONLY')
  }
 }
-if(require.main===module)check().catch(()=>{console.error('BUILD_REJECTED');process.exitCode=1})
+if(require.main===module)check().catch(e=>{console.error('BUILD_REJECTED',/^FORBIDDEN_\d$/.test(e.message)?e.message:'SCOPE');process.exitCode=1})
 module.exports={compile}

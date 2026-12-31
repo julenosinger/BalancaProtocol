@@ -174,6 +174,10 @@ jobs:
         with:
           name: mainnet-read
           path: ${{ runner.temp }}/evidence
+      - name: Explicitly refuse the eight unsigned reads at the service boundary
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/dynamic2312a/deny-readers.cjs
       - name: Public source, local reports and unconfigured bytecode
         working-directory: automation/dynamic2312a
         run: |
