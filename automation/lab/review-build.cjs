@@ -16,7 +16,7 @@ const pins={
   "plan": "981f262d2ab72947d09e200fd9ca72507270fdbedaf2989a415f214d5000882a",
   "exercise": "1ec27917a10a2c1c8d36066a95ace0e15fbbd69569275dee1a17a022eb12638c",
   "c5": "e4ee183465be72217335a3525c07452abe19957b7bd6494c112e7346b0ed0420",
-  "reservation": "ab72ae7b183147addaa74996ded979478c308c19f32b1ac22149e615bbbdbbbe"
+  "reservation": "994b0f65df2e739474db2b3b7f1cebf11288575e420a8fc45b87b6d8e1b3fe63"
 }
 function read(n){
  const file=path.join(__dirname,n==='c5'||n==='reservation'?'.':'../dynamic2312a/audit',n+'.cjs')
@@ -89,7 +89,7 @@ function stamp(e,q,b){
     const v=q.body,s=v?.marginSummary
     const amount=n=>typeof n==='string'&&/^[0-9]+([.][0-9]+)?$/.test(n)
     if(b.type==='clearinghouseState'&&/^0x[0-9a-f]{40}$/i.test(b.user)&&!/^0x0+$/.test(b.user)&&
-       !v?.error&&Array.isArray(v?.assetPositions)&&Number.isSafeInteger(v.time)&&v.time>0&&
+       !v?.error&&Array.isArray(v?.assetPositions)&&Number.isSafeInteger(v.time)&&v.time>0&&Number.isSafeInteger(e.at)&&v.time<=e.at&&e.at-v.time<15000&&
        amount(s?.accountValue)&&amount(s?.totalMarginUsed))e.validCalls.push(b.type)
     return
   }
@@ -101,6 +101,21 @@ function stamp(e,q,b){
 }
 function checkedEvidence(i,events){
   check(events.length&&events.every(e=>e.rank===0),'PROOF')
+  // A successful call cannot mask a failed request to some other selector
+  // or account on the same origin. Only the final attempt for that exact
+  // request may discharge its obligation in the independently pinned tape.
+  const required=new Map()
+  for(const e of events){
+    for(const kind of ['clearinghouseState','eth_call']){
+      if(!e.types.includes(kind))continue
+      check(/^[a-f0-9]{64}$/.test(e.requestHash)&&Number.isSafeInteger(e.ordinal),'PROOF')
+      const key=e.source+'/'+kind+'/'+e.requestHash
+      const prior=required.get(key)
+      check(e.ordinal===(prior?prior.ordinal+1:0),'PROOF')
+      required.set(key,{ordinal:e.ordinal,ok:e.status===200&&e.validCalls?.includes(kind)})
+    }
+  }
+  check([...required.values()].every(x=>x.ok),'PROOF')
   evidencePaths(i,events.filter(e=>e.status===200&&e.validCalls?.length).map(e=>({...e,types:e.validCalls})))
 }
 async function isolatedPressure(dir,sdk,controller){

@@ -77,7 +77,14 @@ async function pressure({call:send,uuid,clock=Date.now,pause=ms=>new Promise(res
 function transport({call,clock=Date.now,limit=14}){
   check(typeof call==='function'&&Number.isSafeInteger(limit)&&limit>=1&&limit<=14)
   const waiting=[],stats=Object.create(null)
-  let owner=null
+  let owner=null,wake=null
+  function arm(){
+    if(wake!==null){clearTimeout(wake);wake=null}
+    if(waiting.length&&owner?.until!==undefined){
+      const held=owner
+      wake=setTimeout(()=>{wake=null;if(owner===held){reap();arm()}},Math.max(1,Math.ceil(held.until-clock())))
+    }
+  }
   const record=code=>{stats[code]=(stats[code]||0)+1}
   const stop=code=>{record(code);throw Error(code)}
   function next(){
@@ -111,15 +118,17 @@ function transport({call,clock=Date.now,limit=14}){
         signal?.removeEventListener('abort',cancel)
         const index=waiting.indexOf(item)
         if(index!==-1)waiting.splice(index,1)
+        if(!waiting.length)arm()
         resolve(ok)
       }}
       const timer=setTimeout(cancel,remaining)
       signal?.addEventListener('abort',cancel,{once:true})
       waiting.push(item)
+      arm()
     })
   }
   function unlock(slot){
-    if(owner===slot){owner=null;next()}
+    if(owner===slot){owner=null;next();arm()}
   }
   // The original strict meter must authorize each dispatch. Unknown replies,
   // late grants and local waits are terminal errors for a positive vector.
@@ -142,7 +151,7 @@ function transport({call,clock=Date.now,limit=14}){
       }
       let r
       try{r=await handoff({start:x,call,signal,ended,clock,arrival})}
-      finally{if(background)slot.until=clock()+12500}
+      finally{if(background){slot.until=clock()+12500;arm()}}
       if(r.state==='HANDOFF'){record('HANDOFF');return r.reply}
       if(r.state==='UNKNOWN'||r.state==='UNCONFIRMED')stop(r.state)
       if(background)unlock(slot)

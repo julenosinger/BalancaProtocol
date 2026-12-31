@@ -144,7 +144,7 @@ test('R0 each mandatory path needs its own successful response, even alongside a
    const suffix=profile(i).chain===99801?'_TEST':''
    const events=['HYPER_INFO','HYPER_EVM','KINETIQ'].map((source,j)=>{
       const type=j?'eth_call':'clearinghouseState'
-      const e={rank:0,source:source+suffix,types:[type]}
+      const e={rank:0,source:source+suffix,types:[type],requestHash:sha(source+suffix),ordinal:0,at:124}
       const q={status:200,body:j?{jsonrpc:'2.0',result:'0x'+'1'.repeat(64)}:
         {time:123,marginSummary:{accountValue:'1.0',totalMarginUsed:'0'},assetPositions:[]}}
       stamp(e,q,{type,user:'0x'+'2'.repeat(40)})
@@ -157,10 +157,36 @@ test('R0 each mandatory path needs its own successful response, even alongside a
      stamp(v[k],{status,body:{jsonrpc:'2.0',result:'0x'}},{})
      a.throws(()=>checkedEvidence(i,v),/PROOF/)
    }
+   // Successful unrelated read at the same origin with a different hash.
+   const missed={...events[1],requestHash:sha('different'),status:503,validCalls:[]}
+   a.throws(()=>checkedEvidence(i,[missed,...events]),/PROOF/)
+   checkedEvidence(i,[{...events[1],status:429,validCalls:[]},events[0],{...events[1],ordinal:1},events[2]])
+   const stale={...events[0],at:15123}
+   stamp(stale,{status:200,body:{time:123,assetPositions:[],marginSummary:{accountValue:'2',totalMarginUsed:'0'}}},
+     {type:'clearinghouseState',user:'0x'+'2'.repeat(40)})
+   a.throws(()=>checkedEvidence(i,[stale,...events.slice(1)]),/PROOF/)
    const bad=structuredClone(events)
    bad[1].types.push('eth_call')
    stamp(bad[1],{status:200,body:[{jsonrpc:'2.0',result:'0x'+'a'.repeat(64)},{jsonrpc:'2.0',error:{}}]},[])
    a.throws(()=>checkedEvidence(i,bad),/PROOF/)
    a.throws(()=>checkedEvidence(i,[...events,{rank:3}]),/PROOF/)
  }
+})
+
+test('10 local orphan expiry wakes an eligible waiter without outside traffic',async t=>{
+ t.mock.timers.enable({apis:['setTimeout','Date'],now:1})
+ const ids=new Set(),ops=[]
+ const g=transport({call:async x=>{ops.push(x.op);return x.op==='start'?{admit:true}:{closed:true}}})
+ const lost=meter(9,ids),next=meter(3,ids),y=make()
+ await g.dispatch(lost,make(),opt)
+ t.mock.timers.tick(12499)
+ const p=g.dispatch(next,y,opt)
+ t.mock.timers.tick(1)
+ a.equal((await p).admit,true)
+ await io(next,()=>null)
+ await g.dispatch(next,release(y),opt)
+ a.deepEqual(ops,['start','start','release'])
+ a.equal(next.finish().closed,1)
+ a.throws(()=>lost.finish(),/INCOMPLETE/)
+ a.throws(()=>g.finish(),/LEASE_INPUT/)
 })
