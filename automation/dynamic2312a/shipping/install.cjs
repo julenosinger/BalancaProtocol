@@ -77,6 +77,7 @@ replace('worker/deploy23.cjs',[
  ["'/api/activation?network='+p.network,{cache:'no-store',signal:", "'/api/activation?network='+p.network,{cache:'no-store',credentials:'omit',redirect:'error',signal:"]
 ])
 const tag='<script src="vault/forge-reader.js"></script>'
-replace('index.html',[[tag,tag+'<script src="vault/dynamic2312a.js"></script>']])
+const head='<link rel="preload" href="vault/quote-start2311.js" as="script">'
+replace('index.html',[[head,'<link rel="preload" href="vault/forge-reader.js" as="script" fetchpriority="high"><link rel="preload" href="review.js" as="script">'+head],[tag,tag+'<script src="vault/dynamic2312a.js"></script>']])
 require('../../../vault/node_modules/esbuild').buildSync({entryPoints:[__dirname+'/economy-panel.cjs'],
- bundle:true,platform:'browser',globalName:'DynamicPanel',outfile:'vault/dynamic2312a.js'})
+ bundle:true,minify:true,platform:'browser',globalName:'DynamicPanel',outfile:'vault/dynamic2312a.js'})

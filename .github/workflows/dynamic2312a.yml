@@ -730,3 +730,95 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/slow"
           bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/slow" review
+  shipping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Install pinned workerd for the release
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1 playwright@1.57.0
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+          echo "LAB=$lab" >> "$GITHUB_ENV"
+          echo "S=automation/dynamic2312a/shipping" >> "$GITHUB_ENV"
+      - name: Check application consumers, SQLite, history, accounting and index arithmetic
+        id: unit
+        run: node --test "$S"/*.test.cjs
+      - name: Produce 14 modules and test cold denial, 503, and releases
+        if: ${{ !cancelled() }}
+        id: seed
+        run: |
+          set -euo pipefail
+          node "$S/readers.cjs" "$RUNNER_TEMP/seed"
+          node "$S/readers-runtime.cjs" "$LAB" "$RUNNER_TEMP/seed"
+      - name: Simultaneous critical and archive capacity with separate signed lease
+        if: ${{ !cancelled() }}
+        run: node "$S/capacity-native.cjs" "$LAB"
+      - name: Rebuild against reviewed immutable ledger
+        id: assemble
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          ledger="$RUNNER_TEMP/seed/archive02.json"
+          pin="$(sha256sum "$ledger" | cut -d' ' -f1)"
+          bash "$S/release.sh" "$RUNNER_TEMP/frozen" "$ledger" "$pin"
+          diff -qr "$RUNNER_TEMP/seed" "$RUNNER_TEMP/frozen/readers"
+      - name: Independently re-read finalized debits through 2312A in Chromium
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[site-fees]') }}
+        run: |
+          set -euo pipefail
+          export CHROME=/usr/bin/google-chrome
+          mkdir -p "$RUNNER_TEMP/site-fees"
+          node automation/v5/derive.cjs
+          bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/site-fees"
+          node "$S/capacity-build.cjs" "$RUNNER_TEMP/site-fees"
+          timeout 300 node "$S/fees-browser.cjs" "$RUNNER_TEMP/site-fees"
+      - name: Reconcile the actual ledger continuation and two independent 02 reads
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[ship]') }}
+        id: refresh
+        run: |
+          set -euo pipefail
+          timeout 240 node "$S/readers-refresh.cjs" "$LAB" "$RUNNER_TEMP/current"
+      - name: Reproduce the assembly twice and compare every byte
+        id: package
+        if: ${{ !cancelled() && steps.refresh.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          ledger="$RUNNER_TEMP/current/archive02.json"
+          pin="$(sha256sum "$ledger" | cut -d' ' -f1)"
+          for name in PROMMX-2312A comparison; do
+            bash "$S/release.sh" "$RUNNER_TEMP/$name" "$ledger" "$pin"
+            diff -qr "$RUNNER_TEMP/current" "$RUNNER_TEMP/$name/readers"
+          done
+          cmp "$RUNNER_TEMP/PROMMX-2312A.tar.gz" "$RUNNER_TEMP/comparison.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum PROMMX-2312A.tar.gz | tee PROMMX-2312A.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.package.outcome == 'success' }}
+        with:
+          name: PROMMX-2.3.12A-REVIEW-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/PROMMX-2312A.tar.gz
+            ${{ runner.temp }}/PROMMX-2312A.tar.gz.sha256
+      - name: Six UTC windows via private risk interface on local workerd, public inputs only
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[window]') }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/risk"
+          node "$S/risk-build.cjs" "$RUNNER_TEMP/risk"
+          timeout 450 node "$S/readers-window.cjs" "$LAB" "$RUNNER_TEMP/seed" "$RUNNER_TEMP/risk/risk.mjs"
