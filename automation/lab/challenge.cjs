@@ -27,7 +27,7 @@ function build(){
    const gross=BigInt(s.economicExposure),bound=BigInt(s.maxResidual)
    const agrees=Q.roles.every(k=>[samples[k].t.external,samples[k].t.account].every(o=>BigInt(o.position)===refPos))
    log('OBSERVED_HEDGE',network,'ALIGNED='+agrees,'FLAT='+(refPos===0n),
-      'SHORT='+(refPos<0n),'GROSS_OVER='+(gross>bound),'NET_LONG_OVER='+(gross+refPos>bound))
+      'SHORT='+(refPos<0n),'SPOT_ABOVE_RESIDUAL_LIMIT='+(gross>bound),'NET_LONG_OVER='+(gross+refPos>bound))
    check(agrees)
    // One fresh second snapshot and one independent second anchor per lane.
    // Both directions challenge precisely the same read set; no fallback

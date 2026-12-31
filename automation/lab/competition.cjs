@@ -5,7 +5,7 @@
 function rule(){
  const ok=x=>{if(!x)throw Error('ADMISSION')}
  const uint=x=>Number.isSafeInteger(x)&&x>=0
- const init=()=>({time:0,rows:[],pending:[],version:0,submitted:0,served:0,duplicates:0,expired:0,cancelled:0,denied:0})
+ const init=()=>({time:0,rows:[],pending:[],version:0,halt:0,submitted:0,served:0,duplicates:0,expired:0,cancelled:0,denied:0})
  const cycle=(s,op)=>{
    const {now,critical,review}=op
    ok(uint(now)&&now>=s.time&&uint(critical)&&uint(review)&&critical+review<=1200)
@@ -17,13 +17,19 @@ function rule(){
      s.expired++
      return false
    })
-   const high=Math.max(472,critical),middle=Math.max(130,review)
+   // Bounds for all overlapping windows, including carry-in, must be supplied
+   // by the caller. Optional incremental reservations are additional, never
+   // a replacement for debits of either network or earlier bursts.
+   const extra=op.remaining??[0,0]
+   ok(Array.isArray(extra)&&extra.length===2&&extra.every(uint))
    const weights=[0,0,0,0]
    for(const x of s.rows)weights[x.rank]+=x.units
+   const high=Math.max(472,critical,weights[0]+extra[0])
+   const middle=Math.max(130,review,weights[1]+extra[1])
    const amount=()=>weights.reduce((a,b)=>a+b,0)
    function admit(rank,units){
      ok(uint(rank)&&rank<=3&&[2,20,21,520].includes(units)&&(units!==520||rank===3))
-     const fits=amount()+units<=1200&&(rank===0||
+     const fits=now>=s.halt&&amount()+units<=1200&&(rank===0||
         Math.max(weights[0],high)+(rank===1?weights[1]:Math.max(weights[1],middle))+
         weights[2]+weights[3]+units<=1200)
      if(fits){
@@ -33,17 +39,21 @@ function rule(){
      return fits
    }
    let outcome
-   if(op.kind==='pulse'){
+   if(op.kind==='pause'){
+     ok(uint(op.until)&&op.until>=now)
+     s.halt=Math.max(s.halt,op.until)
+     outcome='BACKOFF'
+   }else if(op.kind==='pulse'){
      ok(op.rank<3&&op.units!==520)
      outcome=admit(op.rank,op.units)?'CHARGE':'LIMIT'
      if(outcome==='LIMIT')s.denied++
    }else if(op.kind==='take'){
-     const head=s.pending[0]
-     if(!head)outcome='EMPTY'
-     else if(now<head.after||!admit(3,520))outcome='DEFER'
+     const i=s.pending.findIndex(x=>now>=x.after)
+     if(!s.pending.length)outcome='EMPTY'
+     else if(i<0||!admit(3,520))outcome='DEFER'
      else{
        s.served++
-       outcome=s.pending.shift().key
+       outcome=s.pending.splice(i,1)[0].key
      }
    }else{
      ok(['main-fills','test-ledger','test-fills','main-ledger'].includes(op.key))
@@ -61,7 +71,11 @@ function rule(){
          held.after=Math.max(held.after,op.after)
          held.expire=Math.min(held.expire,op.expire)
          s.duplicates++
-         outcome='DUPLICATE'
+         if(held.after>=held.expire){
+           s.pending.splice(i,1)
+           s.expired++
+           outcome='NO_INTERVAL'
+         }else outcome='DUPLICATE'
        }else{
          ok(s.pending.length<4)
          s.submitted++

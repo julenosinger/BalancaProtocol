@@ -115,3 +115,31 @@ test('Risk, candles, BUSY and diverging prices remain distinct from RPC throttli
    a.deepEqual([r.status,r.headers.get('X-Quote-Class')],[409,kind])
  }
 })
+
+test('Delayed ticket never blocks eligible later ticket, impossible duplicate expires',()=>{
+ const {init,cycle}=rule(),s=init()
+ const run=(kind,key,after=1,expire=60000)=>cycle(s,{kind,key,now:1,critical:472,review:130,after,expire}).outcome
+ a.equal(run('queue','main-fills',3000,5000),'PENDING')
+ a.equal(run('queue','test-fills'),'PENDING')
+ a.equal(run('take'),'test-fills')
+ a.equal(run('queue','main-fills',6000,9000),'NO_INTERVAL')
+ a.equal(s.pending.length,0)
+ a.equal(s.expired,1)
+})
+test('An overlapping seventh early pulse fits only with a carry-in aware reserve',()=>{
+ const {init,cycle}=rule(),s=init()
+ const run=(now,op)=>cycle(s,{now,critical:472,review:130,...op}).outcome
+ const read=(now,rank)=>run(now,{kind:'pulse',rank,units:20})
+ for(let j=0;j<22;j++)a.equal(read(1000+j*300,0),'CHARGE')
+ for(let j=0;j<6;j++)a.equal(read(8000+j*300,1),'CHARGE')
+ run(11000,{kind:'queue',key:'main-fills',after:11000,expire:100000})
+ a.equal(run(11000,{kind:'take',remaining:[140,0]}),'DEFER')
+ for(let j=0;j<7;j++)a.equal(read(12000+j*300,0),'CHARGE')
+ a.equal(run(71000,{kind:'take'}),'main-fills')
+})
+test('Per-response mask does not credit missing rows recovered on another read',()=>{
+ const s=session(end,()=>end)
+ a.equal(s.add(prices()).mask,'111111')
+ const r=s.add([])
+ a.deepEqual([r.mask,r.responseMask,r.complete,r.responseComplete],['111111','000000',true,false])
+})

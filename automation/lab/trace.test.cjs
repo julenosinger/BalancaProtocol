@@ -73,3 +73,11 @@ test('10 pre-handoff cancellation can close but cannot produce credit',()=>{
  a.equal(t.report()[0].state,'ABANDONED')
  a.throws(()=>t.finish([{closed:1,denied:0}]))
 })
+
+test('Early return remains visible and invalid even when a later ACK arrives',()=>{
+ const t=audit(1),id=randomUUID()
+ for(const c of ['ENTER','SEND','GRANTED','HANDOFF','BUILT','PHYSICAL','FINISHED','RELEASE','RETURN','CLOSED'])t.mark(0,id,c)
+ a.throws(()=>t.finish([{closed:1,denied:0}]))
+ a.ok(t.report()[0].steps.some(([s])=>s==='RETURN'))
+ a.match(fs.readFileSync(dir+'/exercise.cjs','utf8'),/row\.steps\.some/)
+})

@@ -66,6 +66,22 @@ async function child(root,dir,which){
    if(which===3){
      a.deepEqual([s.version,s.submitted,s.served,s.expired,s.cancelled,s.duplicates,s.denied,s.pending.length],[429,6,4,1,1,1,1,0])
    }
+   if(which===3){
+     const base=end.time+61000
+     const send=(dt,kind,params={})=>hit({now:base+dt,critical:260,review:130,kind,...params})
+     const ticket=(key,after=0)=>({key,expire:base+100000,after:base+after})
+     const first=ticket('main-fills'),second=ticket('test-ledger')
+     for(const x of [first,second])a.equal((await send(0,'queue',x)).outcome,'PENDING')
+     a.equal((await send(0,'pause',{until:base+10000})).outcome,'BACKOFF')
+     a.equal((await send(1,'pause',{until:base+100})).outcome,'BACKOFF')
+     a.equal((await send(9999,'take')).outcome,'DEFER')
+     const concurrent=await Promise.all([send(10000,'take'),send(10000,'take')])
+     a.deepEqual(concurrent.map(r=>r.outcome).sort(),['DEFER','main-fills'])
+     a.equal((await send(69999,'take')).outcome,'DEFER')
+     a.equal((await send(70000,'take')).outcome,'test-ledger')
+     a.equal((await hit({inspect:true})).pending.length,0)
+     console.log('NATIVE_BACKOFF EXACT_BOUNDARY FIFO_DUAL_TAKE ONE_DEBIT')
+   }
    console.log('PUBLIC_SQLITE',version,which,'EVENTS='+s.version,'R0='+high,'PAIRS='+pairs,
      'MAX='+peak,'DONE='+s.served,'PENDING='+s.pending.length,'CERTIFIED=0')
  }finally{await mf.dispose()}

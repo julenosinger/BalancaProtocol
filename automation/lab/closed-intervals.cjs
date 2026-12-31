@@ -26,7 +26,8 @@ function session(end,clock=Date.now){
    }
    const selected=Array.from(union.values()).sort((a,b)=>a.t-b.t)
    const mask=Array.from({length:6},(_,i)=>union.has(target.startTime+i*minute)?'1':'0').join('')
-   const result={received:exact.length,mask,complete:false}
+   const responseMask=Array.from({length:6},(_,i)=>exact.some(x=>x.t===target.startTime+i*minute)?'1':'0').join('')
+   const result={received:exact.length,mask,responseMask,responseComplete:exact.length===6,complete:false}
    if(selected.length===6){
      const independent=minutes(selected,end,now)
      const validated=history(selected,'testnet',end)
@@ -54,8 +55,8 @@ async function probe(){
        signal:AbortSignal.timeout(4500),headers:{'Content-Type':'application/json'},
        body:JSON.stringify({type:'candleSnapshot',req:{coin:'HYPE',interval:'1m',startTime:end-width*minute,endTime:end-1}})})
      check(r.ok,r.status===429?'THROTTLED':'HTTP')
-     const rows=await r.json(),v=s.add(rows)
-     console.log('TESTNET_CANDLES','WIDTH='+width,'RETURNED='+rows.length,'IN_WINDOW='+v.received,'MASK='+v.mask,'CONSISTENT_SIX='+v.complete)
+     const {data:rows}=await require('./r0-public.cjs').bounded(r,524288,AbortSignal.timeout(4500)),v=s.add(rows)
+     console.log('TESTNET_CANDLES','WIDTH='+width,'RETURNED='+rows.length,'IN_WINDOW='+v.received,'RESPONSE='+v.responseMask,'UNION='+v.mask,'UNION_SIX='+v.complete)
      if(n===2)check(v.complete,'MISSING_CLOSED')
    }
  }catch(e){

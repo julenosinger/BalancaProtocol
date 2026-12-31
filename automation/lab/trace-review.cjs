@@ -99,8 +99,7 @@ function source(){
       return response`)
  e=edit(e,'done.add(i);inFlight--','trace.returned(i);done.add(i);inFlight--')
  e=edit(e,'stats=meters.map(mon=>mon.finish())','stats=meters.map(mon=>mon.finish())\n    trace.finish(stats)')
- e=edit(e,'    if(!barrierOK)try{barrier.end()}catch{}',
-  "    for(const row of trace.report())if(row.state!=='CLOSED'&&row.state!=='DENIED')console.log('UNFINISHED',JSON.stringify(row))\n    if(!barrierOK)try{barrier.end()}catch{}")
+
  // A compulsory pressure database must not spend 520 of the 598 ordinary
  // units in the positive database before the oracle requests its history.
  // Retain the original simultaneous second attempt and all 14 barriers.
@@ -111,7 +110,8 @@ function source(){
  e=edit(e,'    const take=client(budget)',`    stress=new sdk.Miniflare(opts(sdk,stressDir,controller))
     const take=client(await stress.getWorker('read-budget'))`)
  e=edit(e,'    if(!barrierOK)try{barrier.end()}catch{}\n    await mf.dispose()',
-   '    if(!barrierOK)try{barrier.end()}catch{}\n    try{await stress?.dispose()}finally{await mf.dispose()}')
+   '    if(!barrierOK)try{barrier.end()}catch{}\n    try{try{await stress?.dispose()}finally{await mf.dispose()}}finally{'+
+   "for(const row of trace.report())if(!['CLOSED','DENIED'].includes(row.state)||row.steps.some(s=>['RETURN','ABORT'].includes(s[0])))console.log('UNFINISHED',JSON.stringify(row))}")
  // Require a second refusal on the SAME handler budget immediately after
  // ID 05's own physical history, in addition to the isolated pressure case.
  e=edit(e,'    trace.finish(stats)',`    trace.finish(stats)

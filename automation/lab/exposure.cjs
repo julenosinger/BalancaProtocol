@@ -34,13 +34,13 @@ function source(url){
    const r=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000),
      headers:{'content-type':'application/json'},body:JSON.stringify({id:stat.reads,jsonrpc:'2.0',method,params})})
    stat.result='HTTP_'+r.status;insist(r.ok)
-   const q=await r.json()
+   const {data:q}=await require('./r0-public.cjs').bounded(r,8388608,AbortSignal.timeout(6000))
    stat.result=q.error?'RPC_'+(Number.isSafeInteger(q.error.code)?q.error.code:'ERROR'):'EMPTY'
    insist(q.jsonrpc==='2.0'&&q.id===stat.reads&&!q.error&&q.result!==null&&q.result!==undefined)
    stat.result='OK'
    return q.result
  }
- const block=n=>send('eth_getBlockByNumber',[n==='latest'?n:tag(n),false])
+ const block=n=>send('eth_getBlockByNumber',[n==='latest'||n==='finalized'?n:tag(n),false])
  async function read(n,k,args=[]){
    const to=['maxResidual','position','lastObservation'].includes(k)?c.mandate:pool
    const data=A.encodeFunctionData(k,args)
@@ -123,4 +123,36 @@ async function run(){
  }finally{sources.forEach((x,i)=>console.log('RPC',i,x.stat.reads,x.stat.method,x.stat.result))}
 }
 if(require.main===module)run().catch(()=>{console.log('EXPOSURE_SETUP');process.exitCode=1})
-module.exports={bracket}
+// A fixed historical boundary. No discovery, transaction request or present-day
+// risk parameters are substituted for a historical state read.
+async function atBoundary(){
+ const h=33139801
+ const archive=[...endpoints,'https://rpc.elysium.kinetiq.xyz'].map(source)
+ const valid=[]
+ for(const x of archive){
+   let stage='CHAIN'
+   try{
+     insist(+await x.send('eth_chainId',[])===99901)
+     stage='FINALITY'
+     const f=await x.block('finalized')
+     insist(+f.number>=h)
+     stage='HASH'
+     const parent=await x.block(h-1),child=await x.block(h)
+     insist(parent.hash===child.parentHash&&+parent.number===h-1&&+child.number===h&&E.isHexString(child.hash,32))
+     stage='BEFORE'
+     const a=await x.inspect(h-1)
+     stage='AFTER'
+     const b=await x.inspect(h)
+     insist(a.hash===parent.hash&&b.hash===child.hash&&a.x<=cap&&b.x>cap&&a.pos===b.pos&&a.last===b.last)
+     valid.push([a,b])
+     console.log('AT_DEPOSIT','SOURCE='+archive.indexOf(x),'BEFORE_WITHIN=true AFTER_OVER=true SAME_RECORDED_HEDGE=true FINALIZED=true')
+   }catch{
+     console.log('ARCHIVE_STOP',archive.indexOf(x),stage,x.stat.method,x.stat.result)
+   }
+   if(valid.length>=2)break
+ }
+ const same=valid.length===2&&require('node:util').isDeepStrictEqual(valid[0],valid[1])
+ console.log('HISTORICAL_LIMIT',h,'PROVIDERS='+valid.length,'MATCH='+same,'CURRENT_HEDGE_CREDIT=0')
+ if(!same)process.exitCode=1
+}
+module.exports={bracket,atBoundary}
