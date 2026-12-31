@@ -17,8 +17,11 @@ async function start(root,tmp){
  }
  for(const k of ['PUBLICNODE','DRPC','KINETIQ','KINETIQ_TEST'])a.deepEqual(shared[k],{starts:8,slots:2})
  console.log('READERS_2312A CONTROLLER_SHA256='+sha(module)+' SHARED=1 ARCHIVE=0')
+ // The negative runtime test deliberately injects HTTP 503 and 17s of
+ // synthetic Retry-After into root/meters. All actual public readers
+ // share one distinct persistent database, including across restarts.
  const manager=new sdk.Miniflare({host:'127.0.0.1',port:0,unsafeLocalExplorer:false,logRequests:false,
-  durableObjectsPersist:path.join(root,'meters'),workers:[{name:'meter',compatibilityDate:'2026-12-26',
+  durableObjectsPersist:path.join(root,'public-shared-meters'),workers:[{name:'meter',compatibilityDate:'2026-12-26',
    bindings:{READ_LIMITS:shared},modules:[{type:'ESModule',path:'meter.mjs',contents:module}],
    outboundService:()=>new sdk.Response(null,{status:403}),
    durableObjects:{READ_BUDGET:{className:'ReadBudget',useSQLite:true}}}]})

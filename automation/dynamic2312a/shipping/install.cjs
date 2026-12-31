@@ -44,6 +44,9 @@ replace('vault/forge-ui.cjs',[[`.then(raw=>V.projection(c,raw)).catch(async()=>{
     const m=await Atomic.release(c,signal),s=await Atomic.open(ChainRegistry,c,signal,m)
     return {...await require('./operations.cjs').readProjection(s),deploymentEvents:m.events}
    }).then(row=>{`,'.then(raw=>V.projection(c,raw)).then(row=>{']])
+replace('vault/live-model.cjs',[
+ ["error:raw.lastError||raw.indexError,errors:t?.errors||{}", "error:raw.lastError||raw.indexError,errors:t?.errors||{},riskWindow:c.chain===99801?raw.riskWindow:undefined"]
+])
 replace('vault/dashboard.cjs',[
  ['  let q,invalid=false,n,net',`  const gate=$('deskReview')
   const issue=x.chain===99801&&x.atomic?require('./liquidity2312a.cjs').gap(x,Date.now(),br):''
@@ -54,7 +57,7 @@ replace('vault/dashboard.cjs',[
    output.removeAttribute('title')
    $('deskCosts').replaceChildren()
    put('liveQuoteStatus',issue)
-   put('deskRiskText',issue)
+   put('deskRiskText',require('./liquidity2312a.cjs').information(x,Date.now(),br)||issue)
    return
   }
   if(gate.dataset.emptyBook){

@@ -47,7 +47,7 @@ function describe(p,source,body){
  return [qs.length,hyper?qs.length:undefined,false]
 }
 function evidence(p){
- const rows=new Map(),info=new Map(),oracle=make(p.network,p.account)
+ const rows=new Map(),info=new Map(),hyperRows=[],oracle=make(p.network,p.account)
  let depth='NA',bars='NA'
  function record(source,q,r){
   if(source.startsWith('HYPER_INFO')){
@@ -65,7 +65,7 @@ function evidence(p){
    if(p.id>=7)oracle.capture('INFO',q,r)
    info.set(q.type,{q,r})
   }else if(source.startsWith('HYPER_EVM')){
-   rpc(q,r)
+   hyperRows.push(...rpc(q,r))
    if(p.id>=7)oracle.capture('HYPER',q,r)
   }else{
    if(!rows.has(source))rows.set(source,[])
@@ -94,6 +94,13 @@ function evidence(p){
   const context=p.id===5?v.market.prices:v.tape.context
   a.ok(decimal(z.markPx)===BigInt(context.mark)&&decimal(z.oraclePx)===BigInt(context.oracle))
   const dedicated=p.id===5?v.market.dedicated:v.tape.account
+  const h=require('./readers-vector.cjs').hyper(hyperRows,p.account,index,now)
+  const src=p.id===5?v.market.prices:v.tape.external
+  a.equal(src.hash,h.hash)
+  a.equal(p.id===5?src.externalMark:src.mark,h.mark)
+  a.equal(p.id===5?src.externalOracle:src.oracle,h.oracle)
+  a.equal(String(dedicated.position),h.position)
+  a.equal(String(dedicated.free),h.margin)
   const diff=decimal(account.marginSummary.accountValue)-decimal(account.marginSummary.totalMarginUsed)
   const positions=account.assetPositions.filter(x=>x.position.coin==='HYPE')
   a.ok(positions.length<=1&&BigInt(dedicated.position)===decimal(positions[0]?.position.szi??'0')&&
@@ -113,7 +120,7 @@ function evidence(p){
    }
    a.deepEqual(v.tape.fills.rows.map(x=>x.tid),fills.filter(f=>f.coin==='HYPE').map(x=>x.tid))
   }
-  return 'INFO_MATCH'
+  return 'INFO_L1_MATCH'
  }
  return {record,check,counts:()=>'DEPTH='+depth+' BARS='+bars}
 }

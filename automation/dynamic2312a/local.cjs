@@ -62,7 +62,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
    a.equal(await p.getCode(E.dataSlice(word(0xe15),12)),'0x')
   }
   const client=route(config,p,deployable.abi)
-  const rows=[],confirmedCalls=[]
+  const rows=[],confirmedCalls=[],segregated=[]
   // Two test transports share one local chain. This checks calldata and
   // recovery logic only. Independent providers are an operational gate.
   const providers=['test-local-A','test-local-B'].map(origin=>({origin,rpc:{send:(method,params)=>p.send(method,params)}}))
@@ -214,6 +214,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
    const confirmed=client.receipt(ticket,r)
    confirmedCalls.push({ticket,binding,hash:r.hash})
    const after=await client.snapshot()
+   if(startup)segregated.push({ticket,plan,after,hash:r.hash,comparison})
    a.equal(after.rev,confirmed.revision)
    if(plan.kind==='swap'){
     a.equal(after.nonce,ticket.s.nonce+1n)
@@ -255,6 +256,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
    await p.send('evm_setAutomine',[true])
    const failed=await p.getTransactionReceipt(stalled.hash)
    a.equal(failed.status,0)
+   segregated.push({hash:failed.hash})
    await p.send('anvil_mine',['0x100','0x1'])
    await a.rejects(client.inspect(t,binding,stalled.hash,'local'))
    const proof=await client.reverted(binding,stalled.hash,'local')
@@ -283,6 +285,7 @@ async function run(chain,dir,exercise,native=false,signed=false){
   }
   const [firstCall,other]=confirmedCalls
   await a.rejects(client.inspect(firstCall.ticket,firstCall.binding,other.hash,'local'))
+  if(startup)await require('./shipping/anvil-audit.cjs').verify(p,config,segregated,dir)
   console.log('LOCAL_FINALIZED',chain,confirmedCalls.length)
   fs.writeFileSync(dir+'/local-'+(signed?'signed-':native?'fixture-':'')+chain+(exercise?'-browser':'')+'.json',JSON.stringify({localOnly:true,chain,rows},null,2))
   console.log(signed?'LOCAL_SIGNED':native?'LOCAL_MOCK_NATIVE':'LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))

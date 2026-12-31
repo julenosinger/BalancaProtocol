@@ -116,7 +116,7 @@ function compile(){
  const names={'capacity.mjs':{object:{READ_BUDGET:'ReadBudget'},vars:{READ_LIMITS:shared}},
   'archive-capacity.mjs':{object:{READ_BUDGET:'ReadBudget'},vars:{READ_LIMITS:archive},dedicatedOnly:true},
   'history-reader.mjs':{publicBinding:'PUBLIC_READ',object:{PUBLIC_WINDOWS:'PublicWindows'},
-   services:['RPC_CAPACITY','LEGACY_READ'],optional:['MAINNET_STATUS','TESTNET_STATUS'],
+   services:['RPC_CAPACITY','LEGACY_READ'],optional:['MAINNET_STATUS','TESTNET_STATUS','RISK_SUMMARY'],
    optionalArchive:['ARCHIVE_EGRESS','ARCHIVE_CAPACITY','ARCHIVE_TRUST']},
   'history-archive.mjs':{services:['ARCHIVE_UPSTREAM'],requiredVars:['ARCHIVE_TRUST'],dedicatedOnly:true}}
  const manifest={scope:'PUBLIC_READ_ONLY',compatibilityDate:'2026-12-26',automatedDeployment:false,

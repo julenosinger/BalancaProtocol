@@ -59,6 +59,18 @@ function runtime(WorkerEntrypoint,DurableObject,measure){
    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS risk(end_ms INTEGER NOT NULL, phase TEXT NOT NULL, tries INTEGER NOT NULL, next_ms INTEGER NOT NULL, data TEXT, result TEXT, PRIMARY KEY(end_ms,phase))')
    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS backoff(id INTEGER PRIMARY KEY, until_ms INTEGER NOT NULL)')
   }
+  // The public market can retrieve a summary, never trigger a measurement.
+  current(...args){
+   if(args.length)return null
+   const end=Math.floor(Date.now()/minute)*minute
+   const row=this.ctx.storage.sql.exec("SELECT result FROM risk WHERE end_ms=? AND phase='pages'",end).toArray()[0]
+   if(!row?.result)return null
+   const r=JSON.parse(row.result),s=r?.stress
+   if(!Object.keys(scope).every(k=>r[k]===scope[k])||r.status!=='MEASURED'||r.end!==end||
+      s?.kind!=='OBSERVED_STRESS'||s.end!==end||s.candleCredit!==0||s.executable!==false||s.certified!==0)return null
+   return {...scope,end,actual:s.actual,missing:s.missing,stressBps:s.floor,
+    basisVeto:s.basisVeto,incompleteBook:s.incompleteBook}
+  }
   async observe(...args){
    if(args.length)return denied('ARGUMENTS')
    const start=Date.now(),key=slot(start)
@@ -129,6 +141,13 @@ function runtime(WorkerEntrypoint,DurableObject,measure){
    return result
   }
  }
+ class RiskSummary2312A extends WorkerEntrypoint{
+  async current(...args){
+   if(args.length)return null
+   try{return await this.env.RISK_WINDOWS.getByName('testnet-99801-HYPE-2312A').current()}
+   catch{return null}
+  }
+ }
  class Risk2312A extends WorkerEntrypoint{
   async observe(...args){
    if(args.length)return denied('ARGUMENTS')
@@ -136,14 +155,27 @@ function runtime(WorkerEntrypoint,DurableObject,measure){
    catch{return denied('JOURNAL_UNAVAILABLE')}
   }
  }
- return {Risk2312A,RiskWindows}
+ // The trigger is not provisioned by this package. No event replay,
+ // missed-minute catch-up, artificial clock or HTTP observation route.
+ async function scheduled(event,env){
+  const base=event.scheduledTime,now=Date.now()
+  if(event.cron!=='* * * * *'||!Number.isSafeInteger(base)||base%minute||now<base||now>=base+minute)return
+  const journal=env.RISK_WINDOWS.getByName('testnet-99801-HYPE-2312A')
+  for(const [target,limit] of [[2000,9000],[50000,55000]]){
+   const wait=base+target-Date.now()
+   if(wait>0)await new Promise(done=>setTimeout(done,wait))
+   if(Date.now()>=base+target&&Date.now()<base+limit)await journal.observe()
+  }
+ }
+ return {Risk2312A,RiskWindows,RiskSummary2312A,scheduled}
 }
 async function compile(){
  // Bundle the original measurement and its original numerical dependencies.
  // Exclude unrelated RPC decoders, ethers and the private capture machinery.
  const entry="import {WorkerEntrypoint,DurableObject} from 'cloudflare:workers'\n"+
   "import {measure} from '../sparse-risk.cjs'\n"+
-  "export const {Risk2312A,RiskWindows}=("+runtime.toString()+")(WorkerEntrypoint,DurableObject,measure)"
+  "const {Risk2312A,RiskWindows,RiskSummary2312A,scheduled}=("+runtime.toString()+")(WorkerEntrypoint,DurableObject,measure)\n"+
+  "export {Risk2312A,RiskWindows,RiskSummary2312A}\nexport default {scheduled}"
  const section=(src,start,stop)=>{
   const i=src.indexOf(start),j=src.indexOf(stop)
   a.ok(i>=0&&j>i&&i===src.lastIndexOf(start)&&j===src.lastIndexOf(stop))

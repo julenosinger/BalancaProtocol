@@ -104,6 +104,21 @@ const report=x=>x?.message==='HISTORY_NO_HEADROOM'?'NO_HEADROOM':
  x?.message==='LEASE_UNCONFIRMED'?'LEASE_UNCONFIRMED':
  x?.message==='HISTORY_UPSTREAM'?'HISTORY_UPSTREAM':'HISTORY_UNAVAILABLE'
 const tooMany=(e,s)=>s.limited||e?.status===429||e?.message==='RPC_THROTTLED'
+// Only the Testnet summary interface is available here. No capture method
+// is exposed, and a public GET cannot create or renew an observation.
+async function stress(binding){
+ if(!binding?.current)return null
+ try{
+  const r=await Promise.race([binding.current(),wait(100).then(()=>null)])
+  if(r?.scope!=='UNSIGNED'||r.network!=='testnet'||r.chain!==99801||r.writes!==0||
+    r.maySign!==false||r.executable!==false||r.deploymentAllowed!==false||r.certified!==0||
+    r.end!==Math.floor(Date.now()/60000)*60000||
+    ![r.actual,r.missing,r.basisVeto,r.incompleteBook].every(n=>Number.isInteger(n)&&n>=0&&n<=6)||
+    r.actual+r.missing!==6||typeof r.stressBps!=='string'||!/^\d{1,40}$/.test(r.stressBps))return null
+  return {end:r.end,actual:r.actual,missing:r.missing,basisVeto:r.basisVeto,incompleteBook:r.incompleteBook,
+    stressBps:r.stressBps,executable:false}
+ }catch{return null}
+}
 export class PublicWindows{
  constructor(ctx,env){
   this.ctx=ctx;this.env=env
@@ -163,9 +178,10 @@ export class PublicWindows{
  }
  async live(c,p,stamp){
   const key=p.network,env=this.env
-  const [t,reference,monitor]=await Promise.all([
+  const [t,reference,monitor,risk]=await Promise.all([
     observe(key,c.pipe.read,()=>snapshot(c.call,p),p,{atomic:true}),
-    key==='mainnet'?this.reference():null,controls(key==='mainnet'?env.MAINNET_STATUS:env.TESTNET_STATUS,p)])
+    key==='mainnet'?this.reference():null,controls(key==='mainnet'?env.MAINNET_STATUS:env.TESTNET_STATUS,p),
+    key==='testnet'?stress(env.RISK_SUMMARY):null])
   const fault=sourceIssue(t,profiles[key],p.roles.account)
   if(fault)throw Error(fault)
   const now=Date.now(),status=condition(t,now)
@@ -180,7 +196,7 @@ export class PublicWindows{
   const expires=Math.min(stamp+4000,Math.min(t.started,t.book.time,t.context.received,t.external.time,
     t.account.time,t.orders.at,t.fills?.end??stamp)+13000)
   return {data:{network:key,chain:p.chain,planHash:p.planHash,maySign:false,writes:0,tape:t,reference,
-    controls:monitor,marketCondition:status},until:expires}
+    controls:monitor,marketCondition:status,...(risk?{riskWindow:risk}:{})},until:expires}
  }
  async reference(){
   // Preserve the optional benchmark, never block a quote on this visual read.

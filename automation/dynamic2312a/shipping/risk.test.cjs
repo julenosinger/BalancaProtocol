@@ -25,7 +25,7 @@ async function setup(t){
  const source=Buffer.from(bundle).toString().replace(/import\s*\{[^}]*\}\s*from\s*["']cloudflare:workers["'];?/,
   'class DurableObject {constructor(ctx,env){this.ctx=ctx;this.env=env}} class WorkerEntrypoint extends DurableObject {}')
  a.doesNotMatch(source,/cloudflare:workers|ethers|\.fetch\(/)
- const {Risk2312A,RiskWindows}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
+ const {Risk2312A,RiskWindows,RiskSummary2312A}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'))
  const db=new DatabaseSync(':memory:')
  t.after(()=>db.close())
  const storage={sql:{exec(q,...args){
@@ -43,12 +43,14 @@ async function setup(t){
   async pages(){calls++;return {...scope,pages:pages(Math.floor((now-first)/60000))}}
  }
  // Reconstruct the journal object on every invocation, like eviction.
- const service=new Risk2312A({}, {RISK_WINDOWS:{getByName:()=>new RiskWindows({storage},{READER_SET:reader})}})
+ const env={RISK_WINDOWS:{getByName:()=>new RiskWindows({storage},{READER_SET:reader})}}
+ const service=new Risk2312A({},env),summary=new RiskSummary2312A({},env)
+ a.equal(typeof summary.observe,'undefined')
  a.equal(typeof service.fetch,'undefined')
- return {run:(ms,...args)=>{now=ms;return service.observe(...args)},reader,calls:()=>calls,advance:n=>{now+=n}}
+ return {summary,run:(ms,...args)=>{now=ms;return service.observe(...args)},reader,calls:()=>calls,advance:n=>{now+=n}}
 }
 test('bundled six-window acquisition, eviction, gaps and market vetoes',async t=>{
- const {run,calls}=await setup(t)
+ const {run,calls,summary}=await setup(t)
  for(let i=0;i<6;i++){
   const index=await run(end(i)-10000)
   a.equal(index.status,'INDEXED')
@@ -62,11 +64,17 @@ test('bundled six-window acquisition, eviction, gaps and market vetoes',async t=
   a.equal(v.stress.actual,2)
   a.equal(v.stress.tradeJump,'455')
   a.equal(v.stress.candleCredit,0)
+  const actual=await summary.current()
+  a.equal(actual.stressBps,v.stress.floor)
+  a.equal(actual.actual,2);a.equal(actual.missing,4)
+  a.equal(actual.executable,false)
+  a.equal(await summary.current(0),null)
   a.deepEqual(v.vetoes,['UNSIGNED','BASIS','EMPTY_SIDE','SPARSE_TRADES'])
   a.ok(!JSON.stringify(v).includes('0x'))
  }
  a.equal(calls(),12)
  a.equal((await run(end(7)+2000)).status,'WARMING')
+ a.equal(await summary.current(),null)
 })
 test('caller clock, duplicate attempts, cooldown and delayed responses',async t=>{
  const {run,reader,calls,advance}=await setup(t)

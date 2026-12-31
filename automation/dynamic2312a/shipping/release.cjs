@@ -33,7 +33,8 @@ function assemble(root){
   a(name==='audit.test'||/^[a-zA-Z0-9_-]+$/.test(name))
   write('offline/'+name+'.cjs',data)
  }
- const ref=['automation/dynamic2312a/private-reference.cjs','automation/dynamic2312a/private-vector.cjs',
+ write('README.md',git('show',actual+':automation/dynamic2312a/shipping/README.md')+'\n')
+ const ref=['automation/dynamic2312a/shipping/readers-vector.cjs','automation/dynamic2312a/audit/seal.cjs','automation/dynamic2312a/audit/plan.cjs','automation/dynamic2312a/private-reference.cjs','automation/dynamic2312a/private-vector.cjs',
  'automation/lab/role-oracle.cjs','automation/lab/archive-oracle.cjs','automation/lab/continuity02.cjs',
  'automation/dynamic2312a/paired-entry.cjs','automation/live2312a/policy.cjs','automation/v5/testnet-history233.json',
  'vault/package-lock.json','worker/parallel2312a.mjs']
@@ -47,9 +48,9 @@ function assemble(root){
  write('release.json',{phase:'2.3.12A',commit:actual,branch,base,preview,pins,toolchain:{node:process.versions.node,
   esbuild:require('../../../vault/node_modules/esbuild').version},
   bindings:{'site/index.mjs':{PUBLIC_READ:'infrastructure/history-reader.mjs',PRICE_2312A:'unchanged:Price2312A',EXECUTOR:'unchanged'},
-   'infrastructure/history-reader.mjs':{LEGACY_READ:'prommx-237-preview',RPC_CAPACITY:'infrastructure/capacity.mjs',descriptor:'capacity.json'},
+   'infrastructure/history-reader.mjs':{LEGACY_READ:'prommx-237-preview',RISK_SUMMARY:'infrastructure/risk.mjs#RiskSummary2312A',RPC_CAPACITY:'infrastructure/capacity.mjs',descriptor:'capacity.json'},
    'readers/*':{RPC_CAPACITY:'infrastructure/capacity.mjs',descriptor:'manifest.json'},
-   'infrastructure/risk.mjs':{entrypoint:'Risk2312A',RISK_WINDOWS:'RiskWindows',READER_SET:'readers/router.mjs#ReaderSet2312A',network:'testnet',utcSeconds:[50,2]}},
+   'infrastructure/risk.mjs':{entrypoint:'Risk2312A',summaryEntrypoint:'RiskSummary2312A',cron:'* * * * *',RISK_WINDOWS:'RiskWindows',READER_SET:'readers/router.mjs#ReaderSet2312A',network:'testnet',utcSeconds:[50,2]}},
   archive02:readers.archive,publicRoutesAddedToFinancialServices:0,signedOrCertified:0,
   privateInputsIncluded:false,operationalApproval:false,automaticDeployment:false})
  const names=fs.readdirSync(root,{recursive:true}).sort().filter(k=>{

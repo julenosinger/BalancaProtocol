@@ -108,6 +108,13 @@ async function refresh(lab,out){
   stage='COMPARE'
   a.ok(!stopped&&!open.size&&sent===ack&&ack===seen.size&&sent>history)
   a.deepEqual(value.value,price(independent(data),extra))
+  // Additional raw decoder: code, slots, finality, both nonce views,
+  // exact balances and independent historical arithmetic, same replies.
+  stage='INDEPENDENT'
+  const {blockNumber,feeSell,feeBuy,gasSell,gasBuy}=value.value
+  const observed=require('./readers-vector.cjs').fees(new Map(Object.entries(data)),rows,Date.now())
+  a.deepEqual(observed,{blockNumber,feeSell,feeBuy,gasSell,gasBuy})
+  console.log('READERS_2312A INDEPENDENT_02=5 CODE=2 LEDGER='+rows.length+' CERTIFIED=0')
   stage='PACKAGE'
   const result=await build(out,rows)
   a.equal(result.sha256['02.mjs'],sha(code))
