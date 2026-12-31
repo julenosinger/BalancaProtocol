@@ -1,4 +1,4 @@
-name: PROMMX 2312A isolated dynamic market
+name: PROMMX 2312A application and isolated market
 on:
   push:
     branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
@@ -163,7 +163,8 @@ jobs:
           node --test client.test.cjs | tee "$RUNNER_TEMP/evidence/client.txt"
           node local.cjs "$RUNNER_TEMP/evidence"
           node segregated-cost.cjs "$RUNNER_TEMP/evidence"
-      - name: Local browser against the disposable preview build
+          node shipping/economy-local.cjs "$RUNNER_TEMP/evidence"
+      - name: Browser against the release application
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 miniflare@4.20260730.0 --no-audit --no-fund
@@ -704,3 +705,28 @@ jobs:
           grep -E '^PUBLIC_02 [A-Z0-9_= ]+$' "$lab/price02"
           test "${rc:-0}" -eq 0
           grep -q '^PUBLIC_02 MATCH ' "$lab/price02"
+
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: dependencies
+        run: |
+          npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/browser" playwright@1.57.0 --ignore-scripts --no-audit --no-fund
+      - name: Build and test actual release Worker
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          mkdir -p "$RUNNER_TEMP/site"
+          bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/site" verify
+      - name: Slow reviews and delayed wallet, no network
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/slow"
+          bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/slow" review

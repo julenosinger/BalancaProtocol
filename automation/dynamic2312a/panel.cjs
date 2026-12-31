@@ -83,7 +83,7 @@ function mount(adapter){
    el('terms').textContent=next.summary;offer=next;attempt=0
    message(past&&past!==next.summary?'Terms changed. Review again before confirming.':'Review current terms.')
    el('accept').textContent=next.action
-   el('accept').disabled=false
+   el('accept').disabled=adapter.readOnly===true
    timer=setTimeout(()=>review(true),Math.max(1,Math.min(next.until,started+210000)-Date.now()-250))
   }catch(error){
    if(id!==generation||!current())return

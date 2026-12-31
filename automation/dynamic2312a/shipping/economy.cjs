@@ -1,0 +1,146 @@
+'use strict'
+// This is a server-side review service. Its only browser-facing methods take
+// a direction and decimal strings. All providers, inputs, reserve records,
+// account identity and role bindings come from the pinned installation.
+const E=require('../../../vault/node_modules/ethers')
+const {isDeepStrictEqual:same}=require('node:util')
+const {identity,route}=require('../client.cjs')
+const {mainnet}=require('../mainnet.cjs')
+const {snapshot,reconcile}=require('../segregation.cjs')
+const {propose,observeFees,standardRate}=require('../startup.cjs')
+const {adapter}=require('../adapter.cjs')
+const {project,conservation}=require('./economy-ledger.cjs')
+const {tokensHash}=require('../../live239/release.json')
+const ok=(v,k)=>{if(!v)throw Error(k)}
+const pair=async(sources,fn)=>{
+ const [a,b]=await Promise.all(sources.map(fn))
+ ok(a!==b&&same(a,b),'STATE_CHANGED')
+ return a
+}
+function checkFee(cfg,state,t,plan,header,now){
+ const buy=t.message.buy
+ const q=propose(cfg,state,buy,header,now)
+ if(q.mode==='STARTUP_MAXIMUM'){
+  // Keep the fee exactly as reviewed. The post-consent gas comparison is
+  // still required. A ceiling is neither a charge nor an approved order.
+  ok(q.fee===BigInt(t.message.executorFee)&&q.nonce===state.nonce&&q.market===cfg.market,'GAS_REVIEW')
+  return {mode:q.mode,ceiling:q.ceiling,expected:null}
+ }
+ const g=plan.gas,offer=plan.quote
+ ok(q.mode==='Price2312A'&&g&&offer&&g.hash===header.hash&&BigInt(g.block)===header.block&&
+   BigInt(g.maxFee)===header.maxFee&&BigInt(g.price)>0n&&BigInt(g.price)<=header.maxFee&&
+   offer.chain===cfg.chain&&offer.market===cfg.market&&offer.digest===t.digest,'GAS_REVIEW')
+ const {estimate}=standardRate(cfg,state,t,offer,g,now)
+ return {mode:q.mode,ceiling:estimate.ceiling,expected:estimate.expected}
+}
+function scope(config,sources){
+ ok(config.mode==='SIGNED'&&config.chain===99901&&sources.length===2&&
+  sources.every(x=>x.rpc&&x.origin&&x.origin===x.origin.trim())&&
+  sources[0].rpc!==sources[1].rpc&&sources[0].origin.toLowerCase()!==sources[1].origin.toLowerCase(),'ECONOMIC_SCOPE')
+ return identity(config)
+}
+function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info,history,clock=Date.now}){
+ const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
+ const key=scope(cfg,routes)
+ const clients=routes.map(({rpc})=>route(cfg,rpc,abi))
+ const checkSession=async()=>{
+  ok(await session()===key,'Session changed')
+ }
+ const account=()=>pair(clients,c=>c.snapshot())
+ const details=new WeakMap()
+ const client={key,snapshot:account,async review(p){
+  const start=clock()
+  if(p.kind==='exit'){
+   // No fee service, hedge, executor, book, oracle, candle or pause gate.
+   // The original route verifies balances, code and a simulation of exit.
+   const t=await pair(clients,c=>c.review(p))
+   project(t,p)
+   details.set(t,'wallet gas not charged here · Proportional redemption checked')
+   return t
+  }
+  const service=mainnet(cfg,abi,routes)
+  const [review,header]=await Promise.all([
+   service.signedAdmission(p,p.action,inputs,clock),
+   p.kind==='swap'?observeFees(routes,clock):null
+  ])
+  const t=review.ticket,s=t.s
+  project(t,p)
+  const [ledger,rows]=await Promise.all([
+   readExecutor({market:cfg.market,account:cfg.executor,height:s.at.blockTag,anchor:s.block}),
+   Promise.all(routes.map(x=>snapshot(x.rpc,cfg,s)))
+  ])
+  const state=structuredClone(ledger),now=clock()
+  const r=reconcile(cfg,review,p.f,state,rows,start,now)
+  const fee=p.kind==='swap'?checkFee(cfg,state,t,p,header,now):null
+  const desc=fee?'ceiling '+E.formatUnits(fee.ceiling,18)+' HYPE · '+fee.mode:'wallet estimate required'
+  details.set(t,desc+' · Segregated margin '+E.formatUnits(r.margin,6)+' USDC · Required '+
+   E.formatUnits(r.needed,6)+' USDC · Peak exposure '+E.formatUnits(r.peak,18)+' WHYPE')
+  return t
+ }}
+ const getPlan=async(kind,buy,size,cash)=>{
+  // Redeem without consulting the trading planner, including during pauses.
+  if(kind==='exit')return {kind,shares:size,deadline:BigInt(Math.floor(clock()/1000))+90n}
+  const p=structuredClone(await plan(kind,buy,size,cash))
+  ok(p?.action&&p.f&&p.sig&&p.kind===kind,'UNVERIFIED')
+  return p
+ }
+ const ui=adapter({config:cfg,client,plan:getPlan,session,store,clock,
+  label:'Read only · PMX-LP',info:info|| (async()=>null),history:history|| (async()=>''),
+  estimate:async ticket=>{const text=details.get(ticket);ok(text,'UNVERIFIED');return text}})
+ return Object.freeze({chain:cfg.chain,label:ui.label,readOnly:true,submissionEnabled:false,
+  async state(){
+   await checkSession()
+   const v=await ui.state()
+   await checkSession()
+   return v
+  },
+  async review(direction,amount,cash=''){
+   ok(['buy','sell','join','exit'].includes(direction)&&typeof amount==='string'&&
+    typeof cash==='string'&&amount.length<=80&&cash.length<=80,'REQUEST')
+   const {until,summary}=await ui.review(direction,amount,cash)
+   await checkSession()
+   ok(Number.isSafeInteger(until)&&until>clock(),'Expired review')
+   return Object.freeze({until,summary,action:'Read only',readOnly:true,submissionEnabled:false})
+  }})
+}
+// Reconcile a completed, isolated transition without touching the receipt
+// journal. Both pinned providers must observe the original finalized record
+// and the same balances at the original review and settlement heights.
+async function finalized({config,abi,sources,ticket,plan,record,hash}){
+ const cfg=structuredClone(config),key=scope(cfg,sources)
+ ok(ticket.s.key===key&&record.kind===ticket.kind&&['join','swap','exit'].includes(ticket.kind)&&
+   (!record.hash||record.hash===hash)&&hash!==E.ZeroHash&&E.isHexString(hash,32),'RECORD')
+ const iface=new E.Interface(abi)
+ const value=await pair(sources,async({rpc,origin})=>{
+  const original=await route(cfg,rpc,abi).inspect(ticket,record,hash,origin)
+  const {source,...proof}=original
+  const raw=await rpc.send('eth_getTransactionReceipt',[hash])
+  const h=Number(BigInt(raw.blockNumber))
+  ok(raw.transactionHash===hash&&raw.blockHash===proof.block&&Number.isSafeInteger(h)&&h>ticket.s.at.blockTag,'RECEIPT')
+  const pinned=async(height,block)=>{
+   const tag=E.toQuantity(height)
+   const header=await rpc.send('eth_getBlockByNumber',[tag,false])
+   ok(header.hash===block&&BigInt(header.number)===BigInt(height)&&
+    E.keccak256(await rpc.send('eth_getCode',[cfg.pool,tag]))===cfg.codeHash,'FORK')
+   const data=iface.encodeFunctionData('accountState',[cfg.owner])
+   const result=await rpc.send('eth_call',[{to:cfg.pool,data},tag])
+   const [s]=iface.decodeFunctionResult('accountState',result)
+   ok(iface.encodeFunctionResult('accountState',[s])===result&&s[0]===cfg.market&&s[1]===cfg.base&&s[2]===cfg.usd,'IDENTITY')
+   const point={key,at:{blockTag:height},block,now:BigInt(header.timestamp),base:s[1],usd:s[2],x:s[3],y:s[4],
+    supply:s[5],shares:s[6],fee:s[7],rev:s[8],capital:s[9],nonce:s[10],paused:s[11],a:s[12],b:s[13],aa:s[14],ab:s[15]}
+   const balance=await snapshot(rpc,cfg,point)
+   ok(same(balance.hashes,tokensHash)&&balance.lp.every(n=>n===0n),'SEGREGATION')
+   return {point,balance}
+  }
+  const before=await pinned(ticket.s.at.blockTag,ticket.s.block)
+  ok(same(before.point,ticket.s),'REVIEW')
+  const after=await pinned(h,proof.block)
+  const delta=conservation(ticket,plan,after.point,before.balance.amounts,after.balance.amounts)
+  ok(proof.revision===after.point.rev&&proof.cost>0n&&proof.gas>0n,'RECEIPT')
+  return {delta,proof,before,after}
+ })
+ return Object.freeze({kind:value.delta.kind,block:value.proof.block,hash,gas:value.proof.gas,cost:value.proof.cost,
+  executorWHYPE:value.delta.executorW,executorUSDC:value.delta.executorU,poolFee:value.delta.poolFee,
+  shares:value.delta.lp,submissionEnabled:false,certified:false})
+}
+module.exports={economy,finalized}
