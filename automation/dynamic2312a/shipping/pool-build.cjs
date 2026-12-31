@@ -44,13 +44,13 @@ function compile(pinned,part){
   "import {portfolio} from '../../../worker/portfolio234.mjs'",
   "import Releases from '../../v5/releases234.cjs'",
   "import {Interface,keccak256,id,getAddress} from '../../v5/hash23.mjs'",
-  "import {hash} from '../../v5/finality.cjs'",
+  "import {hash as releaseHash} from '../../v5/finality.cjs'",
   "import {grouped} from '../../group.cjs'",
   "import {pins} from '../../config.cjs'",
   "import Tokens from '../../v5/tokens23.cjs'",
   "import Anchor from '../../v5/anchor233.cjs'",
   "import Fees from '../../v5/fees233a.cjs'",
-  'const readPool=(()=>{',
+  'const readPool=(()=>{const hash=releaseHash;',
   'const pack='+JSON.stringify(pack)+',chains='+JSON.stringify(chains),
   'const Receipt=(()=>{',line(t,'const match='),part(t,'function execution(','function inspectReceipt('),
   'return {assessReceipt}})()',
@@ -62,9 +62,14 @@ function compile(pinned,part){
     const key=scope.network,c=chains[key],p=pack.plans[key]
     check(c.chain===scope.chain&&p.planHash===scope.planHash,'POOL_SCOPE')
     const {hashes}=Releases.pinned(c.chain,p)
-    const raw=poolRpc({...p,hashes},pipe,signal)
+    const ctrl=new AbortController()
+    const guarded=AbortSignal.any([ctrl.signal,signal])
+    const raw=poolRpc({...p,hashes},pipe,guarded)
     const call=portfolio(raw,p)
-    const row=await ledger(c,pack,signal,{rpc:()=>call,block,provider:key==='mainnet'?'PUBLICNODE':'KINETIQ_TEST'})
+    let row
+    try{
+     row=await ledger(c,pack,guarded,{rpc:()=>call,block,provider:key==='mainnet'?'PUBLICNODE':'KINETIQ_TEST'})
+    }finally{ctrl.abort()}
     const now=Date.now()
     check(!signal.aborted&&row.chain===c.chain&&row.address===p.amm&&
       row.stamp<=now+1500&&row.stamp+13500>now,'STALE_READING')

@@ -844,7 +844,21 @@ jobs:
           require("node:assert/strict").ok(p.stage==="OK" && p.open===0 && p.sent===p.ack && r.executable===false && r.writes===0 && r.offers===0 && r.sides.length===2 && r.sides[0].buy===false && r.sides[1].buy===true)' "$RUNNER_TEMP/paired.json"
       - name: Public book in the release Worker with real ReadBudget
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' && contains(github.event.head_commit.message, '[book]') }}
-        run: timeout 80 node "$S/capacity-live.cjs" "$LAB" "$RUNNER_TEMP/frozen"
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/frozen"
+          if [[ "${{ steps.package.outcome }}" = "success" ]]; then root="$RUNNER_TEMP/PROMMX-2312A"; fi
+          if [[ "${{ contains(github.event.head_commit.message, '[soak]') }}" = "true" ]]; then
+            timeout 1250 node "$S/capacity-live.cjs" "$LAB" "$root" "$RUNNER_TEMP/integrated.ndjson" integrated
+          else
+            timeout 80 node "$S/capacity-live.cjs" "$LAB" "$root"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[soak]') && steps.assemble.outcome == 'success' }}
+        with:
+          name: PROMMX-2312A-integrated-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/integrated.ndjson
   site-checks:
     if: contains(github.event.head_commit.message, '[site-fees]')
     runs-on: ubuntu-latest

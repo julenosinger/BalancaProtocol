@@ -242,7 +242,9 @@ function poolVerdict(row,data){
   row.slots.size===2&&row.ids.size===row.weight,'POOL_INCOMPLETE')
  return {verified:true,paused:parsed.paused,ageMs:now-parsed.stamp}
 }
-async function run(lab,out,seriesFile){
+async function run(lab,out,seriesFile,integrated){
+ const prolonged=integrated==='integrated'
+ check(!integrated||prolonged&&seriesFile,'SCOPE')
  const planned=seriesFile?20:1,observations=[],until={mainnet:0,testnet:0}
  const record=x=>{
   if(seriesFile)fs.appendFileSync(seriesFile,JSON.stringify(x)+'\n',{mode:0o600})
@@ -290,12 +292,12 @@ async function run(lab,out,seriesFile){
     check((reserve||!pool&&/^HYPER_(?:INFO|EVM)(?:_TEST)?$/.test(x.source))&&/^[a-f0-9-]{36}$/.test(x.id),'METER_SCOPE')
     if(x.op==='start'){
      if(reserve){
-      check(!seriesFile&&!closing&&!stop.signal.aborted&&!seen.has(x.id)&&x.rank===2&&
+      check((!seriesFile||prolonged)&&!closing&&!stop.signal.aborted&&!seen.has(x.id)&&x.rank===2&&
        !x.candle&&Number.isInteger(x.weight)&&x.weight>=1&&x.weight<=3&&
        (x.units===undefined||x.units===x.weight)&&reserve.starts<18,'POOL_METER')
       reserve.starts++
       reserve.weight+=x.weight
-     }else check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<16*planned&&x.weight===1&&!x.candle&&
+     }else check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<16*planned+poolSent&&x.weight===1&&!x.candle&&
       (x.source.startsWith('HYPER_INFO')?[2,20]:[1]).includes(x.units)&&
       x.rank===2,'METER_START')
      seen.add(x.id)
@@ -389,7 +391,7 @@ async function run(lab,out,seriesFile){
    }
    nextStart=Date.now()+31000
    const from=Date.now(),prev=sent,firstIssue=fail.length,publicRead={}
-   if(seriesFile){
+   if(seriesFile&&!prolonged){
     for(const key of ['mainnet','testnet']){
      if(Date.now()<until[key]){publicRead[key]={start:Date.now(),network:key,indicative:'BACKOFF'};continue}
      const v=publicRead[key]=await require('../published-depth.cjs').sample(key,true)
@@ -434,8 +436,7 @@ async function run(lab,out,seriesFile){
     unclosed:active.size,sent:sent-prev,issues:fail.slice(firstIssue)})
    if(seriesFile)console.log('SAMPLE_2312A '+JSON.stringify({pass,from,network,status,ms,error,result,preview:publicRead[network]}))
   }
-  }
-  if(!seriesFile){
+  if(!seriesFile||prolonged){
    const inputs=require('../../v5/runtime234.cjs').reader()
    // Keep both networks separate from the rolling market observation
    // series. Only one origin can hold grants during a reserve inspection.
@@ -444,7 +445,7 @@ async function run(lab,out,seriesFile){
     pool=r
     try{
      check(!violations&&!active.size&&!stop.signal.aborted,'POOL_CLOSED')
-     const remaining=began+73000-Date.now()
+     const remaining=from+73000-Date.now()
      check(remaining>500,'POOL_DEADLINE')
      const res=await client.fetch(app+'/api/v5/pool?network='+network,{
       method:'GET',redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(Math.min(15800,remaining))})
@@ -456,18 +457,21 @@ async function run(lab,out,seriesFile){
     }catch(e){r.error=reason(e);fail.push(r.error)}
     finally{
      r.ms??=elapsed(at)
-     for(let i=0;i<80&&active.size&&Date.now()<began+77000;i++)await wait(50)
+     for(let i=0;i<80&&active.size&&Date.now()<from+77000;i++)await wait(50)
      const {status,ms,error,result,rpc,source,weight,starts,acks,counts}=r
      if(active.size||!starts||starts!==acks||acks!==rpc.length||weight!==r.ids.size||
         rpc.some(x=>x.failed||x.status!==200))fail.push('POOL_TRACE')
      else if(result)poolPassed++
-     log({network,path:'pool',source,status,ms,error,result,starts,weight,acks,counts,rpc,unclosed:active.size})
+     const point={type:'pool',pass,from,network,path:'pool',source,status,ms,error,result,starts,weight,acks,counts,rpc,unclosed:active.size}
+     if(prolonged)record(point)
+     else log(point)
      pool=null
     }
    }
   }
+  }
   closing=true
-  if(seriesFile)for(const network of ['mainnet','testnet']){
+  if(seriesFile&&!prolonged)for(const network of ['mainnet','testnet']){
    const rr=observations.filter(v=>v.network===network)
    const p95=list=>{
     const v=list.filter(x=>Number.isFinite(x)).sort((a,b)=>a-b)
@@ -483,10 +487,10 @@ async function run(lab,out,seriesFile){
      above10s:rr.filter(x=>x.ms>10000||x.preview.totalMs>10000).length,observedErrors:rr.filter(x=>x.error||x.preview.indicative!=='OK').length})
    if(both!==planned||displayed!==planned)process.exitCode=1
   }
-  const totals={sent,granted,acked,unclosed:active.size,violations,visualSuppressed,failures:[...new Set(fail)],financialWrites:0}
+  const totals={sent,granted,acked,poolPassed,unclosed:active.size,violations,visualSuppressed,failures:[...new Set(fail)],financialWrites:0}
   log(totals)
   record({type:'finish',...totals})
-  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16*planned+poolSent&&(seriesFile||poolPassed===2)&&
+  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16*planned+poolSent&&(seriesFile&&!prolonged||poolPassed===planned*2)&&
    Object.values(rows).every(x=>x.result),'PUBLIC_READ_INCOMPLETE')
  }finally{
   closing=true;stop.abort()
