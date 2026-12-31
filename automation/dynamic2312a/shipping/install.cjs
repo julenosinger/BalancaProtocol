@@ -55,7 +55,16 @@ replace('vault/dashboard.cjs',[
    gate.disabled=true
    put('deskReceive',dash)
    output.removeAttribute('title')
-   $('deskCosts').replaceChildren()
+   const fees=$('deskCosts')
+   fees.replaceChildren()
+   // Keep the verified fee visible even during a real liquidity veto. No
+   // receive amount, review or execution control comes from the rate alone.
+   if(s&&s.chain===99801&&!s.historical&&MarketView.valid(s.stamp,Date.now())&&typeof s.fee==='bigint'){
+    const dt=document.createElement('dt'),dd=document.createElement('dd')
+    dt.textContent=br?'Taxa da pool':'Pool fee'
+    dd.textContent=display(s.fee,2,2)+'%'
+    fees.append(dt,dd)
+   }
    put('liveQuoteStatus',issue)
    put('deskRiskText',require('./liquidity2312a.cjs').information(x,Date.now(),br)||issue)
    return
@@ -88,7 +97,12 @@ require('../../../vault/node_modules/esbuild').buildSync({entryPoints:[__dirname
 // header, independent wallet-time verification and the full rate backoff.
 // No balance, native amount, nonce or allowance is cached across accounts.
 fs.copyFileSync(__dirname+'/balances.mjs','vault/fast-balances.mjs')
+replace('vault/quote-start2311.js',[
+ ["if((operational&&wantsMainnet||","// Resolve network before any speculative access. Do not contact an executor\n// or send wallet data on Testnet. Reuse each anonymous response only once.\nif(operational&&tab==='overview'&&!document.hidden&&['mainnet','testnet'].includes(selected)){\n const link=document.createElement('link')\n link.rel='preconnect'\n link.crossOrigin='anonymous'\n link.href=selected==='mainnet'?'https://elysium-rpc.publicnode.com':'https://testnet-rpc.elysium.kinetiq.xyz'\n document.head.appendChild(link)\n if(selected==='testnet'){\n  const requests=new Map()\n  for(const part of ['pool','live']){\n   const path='/api/v5/'+part+'?network=testnet'\n   const ctrl=new AbortController()\n   const at=performance.now()\n   const task=fetch(path,{cache:'no-store',redirect:'error',credentials:'omit',priority:'high',\n    signal:AbortSignal.any([ctrl.signal,AbortSignal.timeout(16500)])}).catch(()=>null)\n   requests.set(path,{ctrl,at,task})\n  }\n  Object.defineProperty(window,'prommxMarket2311a',{value:requests,configurable:true})\n }\n}\n"+"if((operational&&wantsMainnet||"]
+])
 replace('vault/swap-wallet.cjs',[
+ ["const sources=c.chain===99901?['wallet','wallet-backup']:['wallet']",
+  "const sources=registry.groupWallet&&read===snapshot?require('./wallet-head.cjs').sources(c):c.chain===99901?['wallet','wallet-backup']:['wallet']"],
  ["b=await registry.block(c,raw)","b=await require('./wallet-head.cjs').take(registry,c,raw,provider,signal)"],
  [" connect.onclick=()=>$('lpConnect').click()",` const prepareHeader=()=>{
   const x=scope()
@@ -104,7 +118,13 @@ replace('vault/swap-wallet.cjs',[
 replace('multi/registry.js',[
  ['{capacity:1,spacing:260,timeout:2900}', '{capacity:1,spacing:260,timeout:2900,display:true}']
 ])
+replace('balances/common.js',[
+ ["if(!res.ok)throw Object.assign(Error('Source unavailable · HTTP '+res.status),",
+  "if(res.ok&&res.headers?.has?.('Retry-After'))throw Object.assign(Error('RPC rate limit'),{status:429,retryAfter:res.headers.get('Retry-After')})\n   if(!res.ok)throw Object.assign(Error('Source unavailable · HTTP '+res.status),"]
+])
 replace('multi/reads.js',[
+ ["if(attempt>=2||delay>6000){","if(attempt>=(display?1:2)||delay>6000||display&&delay>=timeout){"],
+ ["const delay=Math.max(retry||0,500*2**attempt)", "const delay=Math.max(Number.isSafeInteger(retry)?Math.max(0,retry):header?30000:0,500*2**attempt)"],
  ['capacity=2,spacing=650}', 'capacity=2,spacing=650,display=false}'],
  ['const remaining=Math.max(lane.until,lane.breaker[category]||0)-now()',`// Spacing after a successful grouped call governs subsequent calls.
       // The final header may proceed. Server backoff still applies to all reads.

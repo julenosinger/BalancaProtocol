@@ -18,3 +18,21 @@ test('a valid partial response and a paused retry preserve the veto and remainin
  t.book.asks.push({})
  a.equal(classify(t,[short,pause],now).error,'INCOMPLETE_CANDLES')
 })
+test('empty Testnet book avoids candles without inferring that a transport pause was a quote',async()=>{
+ const {ifLiquid,gateBook}=require('./readers-denial.cjs')
+ const {contents}=gateBook(require.resolve('../../v5/state23.cjs'))
+ a.ok(contents.includes('async function ifLiquid'))
+ let count=0
+ const read=async()=>{count++;return 'complete'}
+ const t={started:10,book:{time:10,bids:[{}],asks:[]},orders:{at:10},context:{received:10},external:{time:10},account:{time:10}}
+ const event={source:'HYPER_INFO_TEST',methods:['l2Book'],http:200,reason:'OK'}
+ a.equal(await ifLiquid(t,read),null)
+ a.deepEqual(classify(t,[event],10),{error:'EMPTY_ASK',retryMs:0})
+ a.equal(classify(t,[{...event,http:503,reason:'TRANSPORT'}],10).error,'SOURCE')
+ a.equal(classify(t,[event],15010).error,'STALE')
+ a.equal(count,0)
+ t.book.asks.push({})
+ a.equal(await ifLiquid(t,read),'complete')
+ a.equal(count,1)
+ a.equal(classify(t,[event],10).error,'UNVERIFIED')
+})

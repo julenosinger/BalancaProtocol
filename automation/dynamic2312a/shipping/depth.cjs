@@ -25,7 +25,14 @@ function retain(prior,next,now){
  return {...next,tape:{...u,book:t.book}}
 }
 function cadence(raw,now,failures){
- if(failures)return Math.min(60000,1200*2**Math.min(6,failures-1))+Math.floor(Math.random()*250)
+ if(failures){
+  // A poll suppressed by a Retry-After is not another provider failure.
+  // Schedule the first usable attempt instead of hitting the local gate
+  // at 1.2s and then waiting for the entire next exponential interval.
+  const cooling=require('./market234.cjs').cooldown(raw?.network)
+  const pause=Math.min(60000,1200*2**Math.min(6,failures-1))+Math.floor(Math.random()*250)
+  return Math.min(2147483647,Math.max(pause,cooling?cooling+25:0))
+ }
  if(!raw?.planHash)return 8000
  const t=raw.tape
  const oldest=Math.min(t?.started??0,t?.context?.received??0,t?.book?.time??0)

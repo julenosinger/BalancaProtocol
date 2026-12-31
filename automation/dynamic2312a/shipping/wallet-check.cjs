@@ -9,14 +9,16 @@ const lanes={...registry,groupWallet:true}
 const watch=globalThis.fetch
 async function go(key,prepare=false){
  const c=registry.get(key),owner=plans()[key].roles.treasury
- const batch=[],seen=new Set()
+ const costs=[],batch=[],seen=new Set()
  globalThis.fetch=async(url,o)=>{
   a.ok(url===c.rpcURL||key==='mainnet'&&url==='https://elysium-rpc.publicnode.com')
   const rows=[].concat(JSON.parse(o.body))
   a.ok(rows.length<=5&&rows.every(q=>['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call','eth_getBalance'].includes(q.method)))
   batch.push(rows.length)
   for(const row of rows)seen.add(row.method)
-  return watch(url,o)
+  const start=performance.now()
+  try{return await watch(url,o)}
+  finally{costs.push((url===c.rpcURL?'K':'P')+Math.ceil(performance.now()-start))}
  }
  const start=performance.now()
  let begin=start
@@ -30,9 +32,9 @@ async function go(key,prepare=false){
   a.ok(data.chain===c.chain&&data.owner.toLowerCase()===owner.toLowerCase()&&data.block.chain===c.chain&&
     [data.native,data.base.balance,data.quote.balance,data.base.allowance,data.quote.allowance].every(x=>typeof x==='bigint'&&x>=0n))
   a.equal(seen.size,5)
-  console.log('BALANCES_2312A',key,prepare?'PREPARED':'COLD','TOTAL_MS='+Math.ceil(performance.now()-start),'MS='+Math.ceil(performance.now()-begin),'POST_SIZES='+batch.join(','),'ANCHORED=1')
+  console.log('BALANCES_2312A',key,prepare?'PREPARED':'COLD','TOTAL_MS='+Math.ceil(performance.now()-start),'MS='+Math.ceil(performance.now()-begin),'POST_SIZES='+batch.join(','),'PROVIDER_MS='+costs.join(','),'ANCHORED=1')
  }catch{
-  console.log('BALANCES_2312A',key,prepare?'PREPARED':'COLD','TOTAL_MS='+Math.ceil(performance.now()-start),'MS='+Math.ceil(performance.now()-begin),'POST_SIZES='+batch.join(','),'ANCHORED=0')
+  console.log('BALANCES_2312A',key,prepare?'PREPARED':'COLD','TOTAL_MS='+Math.ceil(performance.now()-start),'MS='+Math.ceil(performance.now()-begin),'POST_SIZES='+batch.join(','),'PROVIDER_MS='+costs.join(','),'ANCHORED=0')
   process.exitCode=1
  }finally{globalThis.fetch=watch}
 }

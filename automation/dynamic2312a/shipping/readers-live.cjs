@@ -198,6 +198,8 @@ async function run(lab,out){
    const signal=AbortSignal.any([job.signal,AbortSignal.timeout(7500)])
    signal.throwIfAborted()
    sent++
+   job.logical+=Array.isArray(q)?q.length:1
+   if(q.type==='candleSnapshot')job.candles++
    const r=await fetch(providers[source],{signal,credentials:'omit',method:'POST',redirect:'manual',
     headers:{'content-type':'application/json'},body})
    if(r.status!==200||r.headers.has('retry-after')){
@@ -236,7 +238,7 @@ async function run(lab,out){
     if((id>=7||id===5)&&left<12500)await sleep(left+150)
     if(tries)await sleep(900)
     const start=Date.now(),base=sent
-    active={p,signal:AbortSignal.timeout(17800),issue:null,wait:0,evidence:evidence(p)}
+    active={p,logical:0,candles:0,signal:AbortSignal.timeout(17800),issue:null,wait:0,evidence:evidence(p)}
     tries++
     let status='CHECK',pass=false
     try{
@@ -253,7 +255,7 @@ async function run(lab,out){
     for(let i=0;i<25&&open.size;i++)await sleep(80)
     if(!active.issue&&!active.queue&&pass&&!open.size&&!invalid)accepted++
     console.log('READERS_2312A ID='+id+' STATUS='+status+' TRANSPORT='+(active.issue||'OK')+' CONTROLLER='+(active.queue||'OK')+' '+active.evidence.counts()+
-     ' MS='+(Date.now()-start)+' SENT='+(sent-base)+' WAIT_MS='+active.wait+' CERTIFIED=0')
+     ' MS='+(Date.now()-start)+' SENT='+(sent-base)+' WAIT_MS='+active.wait+' LOGICAL='+active.logical+' CANDLES='+active.candles+' CERTIFIED=0')
    }
   }
   a.ok(accepted===13&&!pending.size&&!open.size&&ack===sent&&seen.size===ack&&!invalid)

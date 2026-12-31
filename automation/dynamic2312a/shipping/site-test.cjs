@@ -74,6 +74,49 @@ async function suite(){
   a(!(await query(worker,env)).ok)
   a.equal(n,count,error)
  }
+ // Browser cadence observes the exact network's monotonic blackout. A
+ // stale preload's negative signal wins even after its data cache expired.
+ const M=require('../../../vault/market234.cjs'),D=require('../../../vault/depth237a.cjs')
+ const descriptor=Object.getOwnPropertyDescriptor(global,'location')
+ const saved=Object.getOwnPropertyDescriptor(global,'prommxMarket2311a')
+ const perf=Object.getOwnPropertyDescriptor(global,'performance')
+ try{
+  let ng=0,ms=30000
+  Object.defineProperty(global,'performance',{configurable:true,value:{now:()=>ms}})
+  Object.defineProperty(global,'location',{configurable:true,value:{origin:url}})
+  const uri='/api/v5/live?network=mainnet',cfg={key:'mainnet',chain:99901}
+  const blocked=Response.json({}, {status:503,headers:{'Retry-After':'2'}})
+  Object.defineProperty(blocked,'url',{value:url+uri})
+  const preload=new Map([[uri,{task:Promise.resolve(blocked),at:0,ctrl:new AbortController()}]])
+  Object.defineProperty(global,'prommxMarket2311a',{configurable:true,value:preload})
+  global.fetch=async(u,o)=>{
+   ng++;a.equal(u,uri);a.equal(o.credentials,'omit')
+   return Response.json({chain:99901,network:'mainnet',writes:0,maySign:false,planHash:release.planHash})
+  }
+  const signal=new AbortController().signal
+  a.equal(await M.tape(cfg,signal),null)
+  const wait=D.cadence({network:'mainnet'},Date.now(),1)
+  a.ok(wait>=2025&&wait<=2275)
+  a.equal(M.cooldown('testnet'),0);a.equal(M.cooldown('mainnet','pool'),0)
+  a.equal(await M.tape(cfg,signal),null)
+  a.equal(ng,0)
+  ms+=wait
+  a.equal((await M.tape(cfg,signal)).planHash,release.planHash)
+  a.equal(ng,1)
+  const net={chain:99801,key:'testnet'},base='/api/v5/live?network=testnet'
+  const planHash=require('../../v5/releases234.cjs').record(99801).planHash
+  const valid=Response.json({chain:99801,network:'testnet',writes:0,maySign:false,planHash})
+  Object.defineProperty(valid,'url',{value:url+base})
+  const scoped=new Map([[base,{task:Promise.resolve(valid),at:ms,ctrl:new AbortController()}]])
+  Object.defineProperty(global,'prommxMarket2311a',{configurable:true,value:scoped})
+  a.equal((await M.tape(net,signal)).planHash,planHash)
+  a.equal(scoped.size,0)
+  a.equal(ng,1)
+ }finally{
+  global.fetch=before
+  for(const [k,v] of [['location',descriptor],['prommxMarket2311a',saved],['performance',perf]])
+   if(v)Object.defineProperty(global,k,v);else delete global[k]
+ }
  // Concurrent, one-sided observations should neither become 503s nor
  // cause a newly arriving reader to reuse the previous empty book.
  const display=await load('overlap')

@@ -9,6 +9,7 @@ const Depth=require('./depth237a.cjs')
 function mount({$,state,display,price}){
  const out=$('deskReceive'),cost=$('deskCosts'),button=$('deskReview'),status=$('liveQuoteStatus')
  const config=route.available(99901)
+ let refusal=''
  let depthTimer,seq=0,key='',timer,expiry,pending=false,retained=false,deadline=0,phase='',retry=0
  const pt=()=>document.documentElement.lang==='pt-BR'
  const say=(a,b)=>pt()?b:a
@@ -47,7 +48,7 @@ function mount({$,state,display,price}){
   clearDepth()
   seq++;clearTimeout(timer);clearTimeout(expiry)
   const keep=preserve&&operational&&retained&&active()&&same()===key
-  pending=false;deadline=retry=0
+  pending=false;deadline=retry=0;refusal=''
   route.detach(drop)
   if(keep)return mark('Updating',say('Checking wallet','Conferindo carteira'))
   retained=false;key=''
@@ -60,7 +61,7 @@ function mount({$,state,display,price}){
   clearTimeout(timer)
   if(!visible())return
   const id=seq
-  timer=setTimeout(()=>{if(id===seq&&same()===key)render()},Math.max(100,ms))
+  timer=setTimeout(()=>{if(id===seq&&same()===key)render()},Math.min(2147483647,Math.max(100,ms)))
  }
  function invalidateAt(time){
   clearTimeout(expiry)
@@ -104,6 +105,7 @@ function mount({$,state,display,price}){
   route.pricing(config,true).then(v=>{
    if(id!==seq||key!==same())return
    pending=false
+   refusal=''
    retry=Math.min(v.until-500,Date.now()+850)
    render()
   },error=>{
@@ -111,11 +113,17 @@ function mount({$,state,display,price}){
    clearDepth()
    pending=false
    retry=Date.now()+Math.max(1000,route.nextRead())
-   mark(retained&&deadline<=Date.now()?'Stale':'Unavailable',error?.message==='QUOTE_LIMIT'?say('Market limit','Limite do mercado'):
+   // Retain only a public classification while the provider is cooling.
+   // Repainting a fresher book must not erase the fee refusal.
+   refusal=error?.message==='QUOTE_LIMIT'?say('Market limit','Limite do mercado'):
     error?.message==='QUOTE_NO_LIQUIDITY'?say('No two-sided book','Livro sem os dois lados'):
     error?.message==='QUOTE_CANDLES'?say('Missing intervals','Intervalos ausentes'):
     error?.message==='QUOTE_INCONSISTENT'?say('Sources disagree','Fontes divergentes'):
-    say('Retrying automatically','Nova tentativa automática'))
+    error?.message==='QUOTE_COVERAGE'?say('Gas coverage unavailable','Gas sem cobertura'):
+    error?.message==='QUOTE_THROTTLED'?say('Read limit','Limite de leituras'):
+    error?.message==='QUOTE_TIMEOUT'?say('Read timeout','Tempo de leitura esgotado'):
+    say('Retrying automatically','Nova tentativa automática')
+   mark(retained&&deadline<=Date.now()?'Stale':'Unavailable',refusal)
    plan(retry-Date.now()+20)
   })
  }
@@ -137,11 +145,13 @@ function mount({$,state,display,price}){
    return true
   }
   if($('accountMenu')?.classList.contains('wrong')){
+   clearDepth()
    clearTimeout(timer)
    mark('Unavailable',say('Switch wallet to Elysium 99901','Selecione Elysium 99901 na carteira'))
    return true
   }
   if(!visible()){
+   clearDepth()
    clearTimeout(timer)
    mark(retained&&now>=deadline?'Stale':'Updating')
    return true
@@ -156,7 +166,9 @@ function mount({$,state,display,price}){
   }
   const prices=route.schedule(config)
   if(!prices){
-   mark(retained?'Stale':pending||!retry?'Loading':'Unavailable',say('Checking fees','Conferindo taxas'))
+   const wait=Math.max(retry-now,route.nextRead())
+   const cause=!pending&&wait>0&&refusal
+   mark(retained?'Stale':cause?'Unavailable':'Loading',cause||say('Checking fees','Conferindo taxas'))
    refresh()
    return true
   }

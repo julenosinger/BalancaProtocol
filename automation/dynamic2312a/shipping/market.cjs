@@ -48,38 +48,53 @@ function projection(c,body,now=Date.now()){
   target:num(row.target),cap:num(row.cap),fee:num(row.fee),minimum:num(row.minimum)}
 }
 const blackout=new Map()
+function cooldown(network,path='live'){
+ if(!['mainnet','testnet'].includes(network)||!['live','pool'].includes(path))return 0
+ const until=blackout.get('/api/v5/'+path+'?network='+network)
+ return until?Math.max(0,Math.ceil(until-performance.now())):0
+}
 function backoff(uri,r){
  const raw=r.headers.get('retry-after')
  const ms=raw&&(/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-Date.now())
- const hint=Number.isSafeInteger(ms)?Math.max(0,ms):raw?30000:0
+ const hint=Number.isSafeInteger(ms)?Math.max(0,ms):raw!==null?30000:0
  blackout.set(uri,Math.max(blackout.get(uri)||0,performance.now()+Math.max(hint,r.status===429?2500:900)+Math.random()*250))
 }
 async function read(c,path,signal){
+ signal.throwIfAborted()
  const uri='/api/v5/'+path+'?network='+c.key
  check(!(blackout.get(uri)>performance.now()),'V5 read delayed.')
- const early=['https://prommx-2311a-preview.julenosinger.workers.dev','https://prommx-2312a-preview.julenosinger.workers.dev'].includes(globalThis.location?.origin)&&
-  c.chain===99901&&globalThis.prommxMarket2311a
+ const origin=globalThis.location?.origin
+ const current=origin==='https://prommx-2312a-preview.julenosinger.workers.dev'
+ const selected=c.key==='mainnet'&&c.chain===99901&&(current||origin==='https://prommx-2311a-preview.julenosinger.workers.dev')||
+   c.key==='testnet'&&c.chain===99801&&current
+ const early=selected&&globalThis.prommxMarket2311a
  const entry=early&&early.get(uri)
  let r
  if(entry){
   early.delete(uri)
   if(!early.size)delete globalThis.prommxMarket2311a
-  if(performance.now()-entry.at<10000){
-   const cancel=()=>entry.ctrl.abort()
-   if(signal.aborted)cancel()
-   signal.addEventListener('abort',cancel,{once:true})
-   try{r=await entry.task}finally{signal.removeEventListener('abort',cancel)}
+  // An older preload can still carry a binding rate signal. Inspect its
+  // status before discarding stale data. Never overlap its bounded GET.
+  const cancel=()=>entry.ctrl.abort()
+  signal.addEventListener('abort',cancel,{once:true})
+  try{r=await entry.task}finally{signal.removeEventListener('abort',cancel)}
+  signal.throwIfAborted()
+  check(r&&r.url===location.origin+uri,'V5 read delayed.')
+  if(r.ok&&!r.headers.has('retry-after')&&performance.now()-entry.at>=10000){
+   try{await r.body?.cancel()}catch{}
    signal.throwIfAborted()
-   check(r&&r.url===location.origin+uri,'V5 read delayed.')
-  }else entry.ctrl.abort()
+   r=null
+  }
  }
  if(!r)r=await fetch(uri,{signal:AbortSignal.any([signal,AbortSignal.timeout(16500)]),
   credentials:'omit',cache:'no-store',redirect:'error'})
  if(!r.ok||r.headers.has('retry-after')){
   backoff(uri,r)
+  try{await r.body?.cancel()}catch{}
   throw Error('V5 read delayed.')
  }
  const body=await r.json()
+ signal.throwIfAborted()
  scope(c,body)
  return body
 }
@@ -97,4 +112,4 @@ async function tape(c,signal){
  // A negative result is not permission to bypass ReadBudget on another URL.
  try{return await read(c,'live',signal)}catch{return null}
 }
-module.exports={read,projection,scope,tape,pricesOnly}
+module.exports={read,projection,scope,tape,pricesOnly,cooldown}
