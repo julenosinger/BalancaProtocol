@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        mode: [native, continuation, mainnet, testnet]
+        mode: [testnet, mainnet, native, continuation]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,6 +33,10 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
           export NODE_PATH="$lab/node_modules"
           case "${{ matrix.mode }}" in
-            native) node automation/lab/integrated-native.cjs "$lab" ;;
+            native)
+              node --test --test-reporter=tap automation/lab/integrated.test.cjs
+              node automation/lab/integrated-native.cjs "$lab"
+              node automation/lab/roots8.cjs
+              ;;
             *) node automation/lab/integrated-reads.cjs "${{ matrix.mode }}" "$lab" ;;
           esac

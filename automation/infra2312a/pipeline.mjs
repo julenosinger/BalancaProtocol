@@ -1,6 +1,6 @@
 // One instance per invocation, network and proof role. No shared price cache.
 // Transport and capacity are service dependencies. No unmetered continuation.
-import {guarded} from './guarded.mjs'
+import {guarded,recovery} from './guarded.mjs'
 const minute=60000
 const fields=['o','h','l','c','v','n']
 const fixed=s=>{
@@ -30,6 +30,7 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
  const span=crypto.randomUUID()
  const write=data=>{try{emit({span,network,role,...data})}catch{}}
  let gap=null,poison=null
+ const restore=recovery()
  // The ordinary two-attempt candle reader owns retries. Widen only its
  // second request following an incomplete, otherwise valid Testnet page.
  // Both requests are charged before dispatch. No cross-market fallback.
@@ -50,7 +51,11 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
    init={...init,headers,body:JSON.stringify(body)}
   }
   const r=await send(url,init)
-  if(!r.ok||r.redirected||r.headers.has('retry-after'))return r
+  if(!r.ok||r.redirected)return r
+  if(r.headers.has('retry-after')){
+   await r.body?.cancel()
+   return new Response(null,{status:503,headers:{'Retry-After':r.headers.get('retry-after')}})
+  }
   verify()
   try{
    const data=await r.arrayBuffer()
@@ -59,7 +64,15 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
    verify()
    gap=rows.length<6&&!wide?end:null
    write({event:'page',width:wide?15:6,observed:rows.length})
-   return Response.json(rows)
+   const req={coin:'HYPE',interval:'1m',startTime:end-360000,endTime:end-1}
+   try{
+    const {out,recovered}=restore(network,req,rows)
+    if(recovered)write({event:'recovered',observed:out.length})
+    return Response.json(out)
+   }catch(e){
+    if(e.message==='INCOMPLETE_CANDLES')return Response.json(rows)
+    throw e
+   }
   }catch(e){
    poison=end
    const reason=['CANDLE_ROLLOVER','CONFLICTING_CANDLES'].includes(e.message)?e.message:'BAD_CANDLES'
@@ -70,6 +83,7 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
  let historySignal
  const gate={async fetch(url,opt){
   const x=JSON.parse(opt.body)
+  if(proof&&x.source.startsWith('HYPER_INFO'))x.lane=role
   if(x.op==='start'){
    if(x.units===520)x.rank=3
    else if(x.source.startsWith('HYPER_EVM'))x.units=x.weight
@@ -90,15 +104,26 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
    write({event:'lease',id:x.id,op:x.op,source:x.source,rank:x.rank,units:x.units??x.weight,cause})
    if(x.op==='release'&&result.closed!==true)throw Error('LEASE_UNCONFIRMED')
   }
+  if(!response.ok&&x.op==='release')throw Error('LEASE_UNCONFIRMED')
   return response
  }}
- const read=guarded(()=>gate,proof?'proof':role,wire,e=>{
+ function scoped(){
+  let lost=false
+  const read=guarded(()=>gate,proof?'proof':role,wire,e=>{
   const {request,source,methods,weight,ms,reason,http,wait,attempt}=e
+  if(reason==='LEASE_EXPIRY')lost=true
   write({event:'read',id:request,source,methods,weight,ms,reason,http,wait,attempt})
  },true,network)
+  return async(url,init)=>{
+   const response=await read(url,init)
+   if(lost){await response.body?.cancel();throw Error('LEASE_UNCONFIRMED')}
+   return response
+  }
+ }
  return {
   async read(url,init){
    if(typeof init?.body!=='string')throw Error('READ_SCOPE')
+   const read=scoped()
    if(historyDeadline===undefined)return read(url,init)
    if(role!=='public'||!init.signal||historySignal||!['userFillsByTime','userFunding','userNonFundingLedgerUpdates'].includes(JSON.parse(init.body)?.type))throw Error('READ_SCOPE')
    historySignal=init.signal

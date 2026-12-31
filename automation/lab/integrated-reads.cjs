@@ -54,6 +54,13 @@ function projection(){
 function proof(){
  const edit=load('r0-public.cjs','d70f233927cd8d71ccb40b330ef662256caaadb73b194411c030b383c9e703e8')
  edit('r=await request(href,',"r=await meter(k||'coordinator',href,")
+ edit("catch(e){failures.set(host,signal.aborted?",`catch(e){
+      if(e.message==='INCOMPLETE_CANDLES'&&host==='INFO'&&body.type==='candleSnapshot'){
+       log('INCOMPLETE_PAGE',network,k)
+       throw e
+      }
+      if(e.localBudget){log('BUDGET_STOP',network,k,host);throw e}
+      failures.set(host,signal.aborted?`)
  edit(" wait(offset).then("," return wait(offset).then(")
  return edit()
 }
@@ -70,13 +77,13 @@ async function main(){
  function lane(k){
   if(!lanes.has(k)){
    const leases=new Map(),reasons=new Map()
-   const counts={r0:0,requests:0,denied:0,closed:0,invalid:0}
+   const counts={r1:0,r0:0,requests:0,denied:0,closed:0,invalid:0}
    const emit=x=>{
     if(x.event==='lease'){
      if(x.op==='start'){
       if(x.cause==='GRANTED'){
-       if(leases.has(x.id)||x.rank!==0)counts.invalid++
-       else{leases.set(x.id,x.source);counts.r0++}
+       if(leases.has(x.id)||x.rank!==(k==='coordinator'?1:0))counts.invalid++
+       else{leases.set(x.id,x.source);counts[x.rank===1?'r1':'r0']++}
       }else{counts.denied++;log('DENIED',network,k,x.source,x.cause)}
      }else if(x.op==='release'){
       if(x.cause==='CLOSED'&&leases.get(x.id)===x.source){leases.delete(x.id);counts.closed++}
@@ -87,7 +94,43 @@ async function main(){
      reasons.set(x.reason,(reasons.get(x.reason)||0)+1)
     }else if(x.event==='page')log('MINUTES',network,k,x.width,x.observed)
    }
-   const reader=pipeline({capacity,network:is02?'mainnet':network,role:k,emit,send})
+   // This oracle sees each original Testnet page below the projection.
+   // Its independently selected six rows must equal those handed to the role.
+   let previous=null,expected=null
+   const independent=async(u,opt)=>{
+    const r=await send(u,opt)
+    if(network!=='testnet'||!r.ok||r.headers.has('retry-after'))return r
+    const b=JSON.parse(opt.body)
+    if(b.type!=='candleSnapshot')return r
+    try{
+     const {retain,minutes,decimal}=require('./role-oracle.cjs')
+     const end=b.req.endTime+1
+     const request={...b,req:{...b.req,startTime:end-360000}}
+     const rows=await r.clone().json()
+     const current=retain(previous,request,rows)
+     const union=new Map()
+     if(previous?.b.req.endTime===request.req.endTime)for(const row of previous.r)union.set(row.t,row)
+     for(const row of current.r){
+      a.ok(Number.isSafeInteger(row.n)&&row.n>0&&decimal(row.v)>0n)
+      union.set(row.t,row)
+     }
+     previous=current
+     expected=Array.from(union.values()).sort((x,y)=>x.t-y.t)
+     if(expected.length===6)minutes(expected,end,Date.now())
+     log('WIRE_PAGE',k,(end-b.req.startTime)/60000,current.r.length,union.size)
+    }catch{counts.invalid++;throw Error('REFERENCE_PAGE')}
+    return r
+   }
+   const reader=pipeline({capacity,network:is02?'mainnet':network,role:k,emit,send:independent})
+   const raw=reader.read
+   reader.read=async(u,opt)=>{
+    const r=await raw(u,opt)
+    if(network==='testnet'&&r.ok&&JSON.parse(opt.body).type==='candleSnapshot'){
+     try{a.equal(expected.length,6);a.deepEqual(await r.clone().json(),expected)}
+     catch{counts.invalid++;throw Error('REFERENCE_DIVERGENCE')}
+    }
+    return r
+   }
    lanes.set(k,{reader,counts,reasons,leases})
   }
   return lanes.get(k).reader
@@ -96,13 +139,13 @@ async function main(){
  try{
   const src=is02?projection():proof()
   await new Function('require','module','meter',src)(require,module,meter)
-  const keys=is02?['executor']:require('../v5/quorum23.cjs').roles
+  const keys=is02?['executor']:[...require('../v5/quorum23.cjs').roles,'coordinator']
   for(const k of new Set([...keys,...lanes.keys()])){
    const x=lanes.get(k)
    if(!x){log('MISSING_LANE',network,k);process.exitCode=1;continue}
    const c=x.counts
-   log('ADMISSION',network,k,'R0='+c.r0,'CLOSED='+c.closed,'DENIED='+c.denied,'INVALID='+c.invalid,...Array.from(x.reasons,([k,v])=>k+'='+v))
-   if(!c.r0||c.invalid||c.denied||c.r0!==c.closed||c.requests!==c.r0||x.leases.size)process.exitCode=1
+   log('ADMISSION',network,k,'R0='+c.r0,'R1='+c.r1,'CLOSED='+c.closed,'DENIED='+c.denied,'INVALID='+c.invalid,...Array.from(x.reasons,([k,v])=>k+'='+v))
+   if(!(c.r0+c.r1)||c.invalid||c.denied||c.r0+c.r1!==c.closed||c.requests!==c.r0+c.r1||x.leases.size)process.exitCode=1
   }
  }finally{globalThis.fetch=send;await close()}
 }

@@ -5,7 +5,15 @@ function protect(decide,compat){
  const info=s=>s==='HYPER_INFO'||s==='HYPER_INFO_TEST'
  const id=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/.test(s)
  const safe=n=>Number.isSafeInteger(n)&&n>=0
- return function admission(s,x,now,limits={}){
+ function admission(s,x,now,limits){
+  if(compat&&['HYPER_EVM','HYPER_EVM_TEST'].includes(x.source)&&x.op==='start'){
+   if(!safe(x.weight)||x.units!==x.weight||!x.units||!safe(limits.unitsPerMinute)||
+      limits.unitsPerMinute>100)return {why:'CONFIG',wait:1000}
+   const live=(s.charges||[]).filter(r=>r.time>now-60000)
+   const used=rank=>live.reduce((n,c)=>n+((c.rank??3)===rank?c.units:0),0)
+   const total=Math.max(used(0),x.rank>0?40:0)+Math.max(used(1),x.rank>1?20:0)+used(2)+used(3)
+   if(x.rank>0&&total+x.units>limits.unitsPerMinute)return {why:'RESERVED',wait:Math.max(1,(live[0]?.time??now)+60000-now)}
+  }
   const fail=(why,wait=1000)=>({why,wait})
   if(!info(x.source))return decide(s,x,now,limits)
   if(!id(x.id))return fail('SCOPE')
@@ -65,6 +73,29 @@ function protect(decide,compat){
    drop()
   }
   return result
+ }
+ return function owned(s,x,now,limits={}){
+  // Internal timeout cancellation has no origin on the older controller.
+  if(!x.source&&x.op==='cancel')return decide(s,x,now,limits)
+  if(!info(x.source)&&!['HYPER_EVM','HYPER_EVM_TEST'].includes(x.source))return decide(s,x,now,limits)
+  const active=()=>[...s.busy,...s.q].filter(t=>t.end>now)
+  const owner=active().find(t=>t.id===x.id)
+  const lane=x.lane??'other'
+  if(!['witness','reconciler','reporter','verifier','other'].includes(lane))return {why:'SCOPE',wait:1000}
+  if(owner&&(owner.meterOrigin!==x.source||owner.meterLane!==lane))return {why:'SCOPE',wait:1000}
+  // Persist partial-candle state per origin. A shared rate limit still
+  // applies across networks, but missing minutes are network-specific.
+  const local=s.windows??={}
+  const row=local[x.source+'@'+lane]??={gaps:s.initialGaps??s.gaps??0,until:s.initialPause??s.candleUntil??0}
+  s.initialGaps??=s.gaps??0
+  s.initialPause??=s.candleUntil??0
+  s.gaps=row.gaps
+  s.candleUntil=row.until
+  const out=admission(s,x,now,limits)
+  row.gaps=s.gaps??0
+  row.until=s.candleUntil??0
+  for(const t of active())if(t.id===x.id){t.meterOrigin=x.source;t.meterLane=lane}
+  return out
  }
 }
 module.exports={protect}
