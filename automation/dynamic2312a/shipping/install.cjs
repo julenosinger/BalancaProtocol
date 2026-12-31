@@ -17,7 +17,7 @@ for(const [begin,end] of [['function sanitize(','// Deliberately'],["if(u.pathna
  a.equal(slice(source),slice(app))
 }
 fs.writeFileSync(entry,app)
-const modules={'renew2311a':'desk','market234':'market','rpc2311c':'rpc','modal2312a':'modal',
+const modules={'wallet-head':'wallet-head','renew2311a':'desk','market234':'market','rpc2311c':'rpc','modal2312a':'modal',
  'liquidity2312a':'liquidity','review2312a':'review','depth237a':'depth'}
 for(const [to,from] of Object.entries(modules))
  fs.copyFileSync(__dirname+'/'+from+'.cjs','vault/'+to+'.cjs')
@@ -89,6 +89,14 @@ require('../../../vault/node_modules/esbuild').buildSync({entryPoints:[__dirname
 // No balance, native amount, nonce or allowance is cached across accounts.
 fs.copyFileSync(__dirname+'/balances.mjs','vault/fast-balances.mjs')
 replace('vault/swap-wallet.cjs',[
+ ["b=await registry.block(c,raw)","b=await require('./wallet-head.cjs').take(registry,c,raw,provider,signal)"],
+ [" connect.onclick=()=>$('lpConnect').click()",` const prepareHeader=()=>{
+  const x=scope()
+  if(x&&!x.owner&&!document.hidden&&!x.busy)require('./wallet-head.cjs').warm(ChainRegistry,x.c)
+ }
+ connect.addEventListener('pointerenter',prepareHeader)
+ connect.addEventListener('focus',prepareHeader)
+ connect.onclick=()=>{prepareHeader();$('lpConnect').click()}`],
  ["require('../worker/aggregate.mjs').aggregate(raw,b,entries)","require('./fast-balances.mjs').aggregate(raw,b,entries)"],
  ["if(signal.aborted||source===sources.at(-1)||/Wrong |Invalid token|Invalid native|Unknown network/",
   "if(signal.aborted||source===sources.at(-1)||/Wrong |Invalid token|Invalid native|Unknown network|checkpoint changed|Invalid grouped|Invalid RPC|stale block/"]

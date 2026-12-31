@@ -17,6 +17,15 @@ function gap(x,now,pt=false){
  if(x.sourceGap||bids[0].price>=asks[0].price||x.chain===99801&&
   (typeof x.mark!=='bigint'||typeof x.oracle!=='bigint'||x.mark<=0n||x.oracle<=0n||
    (x.mark>x.oracle?x.mark-x.oracle:x.oracle-x.mark)*100n>x.oracle))return t('Sources disagree','Fontes divergentes')
+ // The independent clocked window can only add a veto. A healthy
+ // sample is not a signature, a quote or an exemption from live checks.
+ if(x.chain===99801&&x.riskWindow!=null){
+  const w=x.riskWindow
+  if(!information(x,now)||![w.basisVeto,w.incompleteBook].every(n=>Number.isInteger(n)&&n>=0&&n<=6))
+   return t('Risk observation expired','Observação de risco vencida')
+  if(w.basisVeto)return t('Recent index divergence','Divergência recente do índice')
+  if(w.incompleteBook)return t('Recent one-sided book','Livro unilateral recente')
+ }
  return ''
 }
 function information(x,now,pt=false){

@@ -135,9 +135,9 @@ async function run(lab,out){
     const x=await req.json()
     check(/^HYPER_(?:INFO|EVM)(?:_TEST)?$/.test(x.source)&&/^[a-f0-9-]{36}$/.test(x.id),'METER_SCOPE')
     if(x.op==='start'){
-     check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<18&&x.weight===1&&!x.candle&&
-      (x.source.startsWith('HYPER_INFO')?[2,20,120]:[1]).includes(x.units)&&
-      x.rank===(x.units===120?3:2),'METER_START')
+     check(!closing&&!stop.signal.aborted&&!seen.has(x.id)&&seen.size<16&&x.weight===1&&!x.candle&&
+      (x.source.startsWith('HYPER_INFO')?[2,20]:[1]).includes(x.units)&&
+      x.rank===2,'METER_START')
      seen.add(x.id)
     }else check(x.op==='release'&&active.get(x.id)?.source===x.source||
      x.op==='cancel'&&seen.has(x.id)&&!active.has(x.id),'METER_CLOSE')
@@ -214,12 +214,24 @@ async function run(lab,out){
     const data=await res.json()
     row.ms=elapsed(start)
     check(res.status===200,'SITE_HTTP_'+res.status)
+    const decodeAt=performance.now()
     row.result=verdict(row,data)
+    row.result.bothChecksMs=Math.ceil(performance.now()-decodeAt)
+    // A hit must use exactly the same observation, with no extra RPC.
+    // Skip expired reads and flag non-reusable data separately.
+    if(row.ms<2300&&Date.now()-data.tape.started<2700){
+     const next=performance.now(),count=sent
+     const again=await client.fetch(app+'/api/v5/live?network='+key)
+     const cached=await again.json()
+     check(again.status===200&&sent===count&&JSON.stringify(data)===JSON.stringify(cached),'CACHE_MISS')
+     verdict(row,cached)
+     row.result.reusedBookMs=Math.ceil(performance.now()-next)
+    }else row.result.reusedBookMs=null
    }catch(e){row.error=reason(e);fail.push(row.error)}
    finally{row.ms??=elapsed(start)}
   }
-  // A real live read may finish before its optional R3 fill page. Drain its
-  // debit before closing either worker. Never retry a provider call.
+  // Without dedicated archive credentials a live read must not trigger R3.
+  // Drain all leases before closing either worker. Never retry a provider call.
   await wait(350)
   for(let i=0;i<190&&active.size;i++)await wait(50)
   closing=true
@@ -231,7 +243,7 @@ async function run(lab,out){
   }
   const totals={sent,granted,acked,unclosed:active.size,violations,visualSuppressed,failures:[...new Set(fail)],financialWrites:0}
   log(totals)
-  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent<=18&&
+  check(!fail.length&&!violations&&!active.size&&granted===acked&&acked===sent&&sent===16&&
    Object.values(rows).every(x=>x.result),'PUBLIC_READ_INCOMPLETE')
  }finally{
   closing=true;stop.abort()

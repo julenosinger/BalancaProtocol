@@ -1,7 +1,7 @@
 'use strict'
 const a=require('node:assert/strict'),{pathToFileURL}=require('node:url')
 const L=require('../../../vault/liquidity2312a.cjs')
-const {request}=require('../../../vault/rpc2311c.cjs')
+const {request,classify}=require('../../../vault/rpc2311c.cjs')
 const release=require('../../live239/release.json')
 const url='https://prommx-2312a-preview.julenosinger.workers.dev'
 const file=pathToFileURL(process.argv[2]+'/index.mjs')
@@ -14,6 +14,26 @@ async function suite(){
  a.equal(L.gap(view,now+15000),'Depth expired')
  a.equal(L.gap({...view,errors:{book:'TIMEOUT'}},now),'Market source unavailable')
  a.equal(L.gap({...view,market:{paused:true}},now),'Market paused')
+ a.equal(classify(409,{message:'header not found'}),'CONFLICT')
+ a.equal(classify(409,{message:'missing trie node'}),'CONFLICT')
+ const intents=[]
+ const offer={until:Date.now()+10000,policy:'2312A'}
+ let cached
+ a.equal(await require('../../../vault/review2312a.cjs').obtain({
+  policy:'2312A',cached:()=>cached,valid:()=>true,stage:()=>{},cooldown:()=>0,sleep:async()=>{},
+  read:async force=>{intents.push(force);if(intents.length===1)throw Error('QUOTE_BUSY');return cached=offer}
+ },true,1000),offer)
+ a.deepEqual(intents,[true,true])
+ const recovered={...view,mark:2n,oracle:2n,book:{...view.book,asks:[{price:3n}]},
+  riskWindow:{end:Math.floor(now/60000)*60000,actual:0,missing:6,stressBps:'15',basisVeto:2,incompleteBook:2,executable:false}}
+ a.equal(L.gap(recovered,now),'Recent index divergence')
+ recovered.riskWindow.basisVeto=0
+ a.equal(L.gap(recovered,now),'Recent one-sided book')
+ recovered.riskWindow.incompleteBook=0
+ a.equal(L.gap(recovered,now),'')
+ a.ok(L.information(recovered,now).endsWith('0/6'))
+ recovered.riskWindow.end-=60000
+ a.equal(L.gap(recovered,now),'Risk observation expired')
  const before=global.fetch
  let calls=0
  try{
@@ -34,6 +54,9 @@ async function suite(){
   await a.rejects(request(rpc,q(4,1)),/UNAVAILABLE/)
   await a.rejects(request(rpc,q(5,1)),/THROTTLED/)
   a.equal(calls,2)
+  const backup=release.rpc[1]
+  global.fetch=async(_,o)=>Response.json({jsonrpc:'2.0',id:JSON.parse(o.body).id,result:'0x1'},{headers:{'Retry-After':'2'}})
+  await a.rejects(request(backup,q(6,1)),/THROTTLED/)
  }finally{global.fetch=before}
  for(const [status,error,count] of [[409,'STATE_CHANGED',2],[503,'RPC_UNAVAILABLE',2],[409,'NO_LIQUIDITY',1],
   [429,'RPC_THROTTLED',1],[409,'PRICE_DIVERGENCE',1],[409,'GAS_REVIEW',1],[503,'BUSY',1]]){
@@ -51,6 +74,29 @@ async function suite(){
   a(!(await query(worker,env)).ok)
   a.equal(n,count,error)
  }
+ // Concurrent, one-sided observations should neither become 503s nor
+ // cause a newly arriving reader to reuse the previous empty book.
+ const display=await load('overlap')
+ const account='0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF'
+ let reads=0
+ const env={PUBLIC_READ:{fetch:async()=>{
+  reads++
+  await new Promise(done=>setTimeout(done,35))
+  const time=Date.now()
+  return Response.json({chain:99901,network:'mainnet',writes:0,maySign:false,
+    planHash:'0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc91d68',
+    marketCondition:{depth:'EMPTY_ASK',executable:false},tape:{
+     key:'mainnet',chain:99901,coin:'HYPE',index:159,started:time,completed:time,errors:{},
+     orders:{at:time,user:account},account:{user:account,time},external:{account,time,index:159,chain:999,
+      hash:'0x'+'1'.repeat(64),mark:'1',oracle:'1'},context:{received:time,index:159,szDecimals:2,issues:[],mark:'1',oracle:'1'},
+     book:{time,bids:[{price:'1',size:'2'}],asks:[]}}},{headers:{'cache-control':'public, max-age=2'}})
+ }}}
+ const get=()=>query(display,env,'/api/v5/live?network=mainnet')
+ const together=await Promise.all([get(),get()])
+ a.deepEqual(together.map(x=>x.status),[200,200])
+ a.equal(reads,1)
+ a.equal((await get()).status,200)
+ a.equal(reads,2)
  const worker=await load('public')
  const path='/api/v5/funding?network=testnet'
  const x=await query(worker,{PUBLIC_READ:{fetch:async()=>Response.json({error:'BUSY'},{status:429,headers:{

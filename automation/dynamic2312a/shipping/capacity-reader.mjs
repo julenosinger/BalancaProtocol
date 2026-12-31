@@ -74,7 +74,7 @@ function channel(env,p,stop){
  }
  const info=(type,signal)=>pipe.read(profiles[p.network].network.infoURL,
   {method:'POST',body:JSON.stringify({type,user:p.roles.account}),signal})
- const history=async(type,endTime,deadline,signal)=>{
+ const history=async(type,endTime,deadline,signal,isolatedOnly=false)=>{
   const args={type,startTime:endTime-86400000,endTime,deadline,signal:AbortSignal.any([signal,stop])}
   const network=p.network,user=p.roles.account,archive=archiveRoute(env,network,deadline)
   // Fills can live in the dedicated quota when proven independent. Otherwise
@@ -83,6 +83,7 @@ function channel(env,p,stop){
     await archive.authorizeIsolation({network,deadline,signal:args.signal})){
    return historyReader({network,user,shared:archive.archive,emit})(args)
   }
+  if(isolatedOnly)throw Error('HISTORY_NO_HEADROOM')
   return historyReader({network,user,shared,...archive,emit})(args)
  }
  return {pipe,info,call,history,stats}
@@ -188,10 +189,10 @@ export class PublicWindows{
   if(!fresh(t.account.time,now)||!fresh(t.orders.at,now))throw Error('STALE_READING')
   const f=this.cache.get(key+'/fills')
   if(f&&fresh(f.page.end,now,13000))t.fills=f.page
-  else if(!this.pending.has(key+'/fills')){
+  else if(env.ARCHIVE_EGRESS&&env.ARCHIVE_CAPACITY&&env.ARCHIVE_TRUST&&!this.pending.has(key+'/fills')){
    // Do not wait for an archive lookup before presenting an anonymous book.
    // Funding and the following market read can use only a completed real page.
-   this.ctx.waitUntil(this.fillPage(c,p,stamp,AbortSignal.timeout(8500)).catch(()=>{}))
+   this.ctx.waitUntil(this.fillPage(c,p,stamp,AbortSignal.timeout(8500),true).catch(()=>{}))
   }
   const expires=Math.min(stamp+4000,Math.min(t.started,t.book.time,t.context.received,t.external.time,
     t.account.time,t.orders.at,t.fills?.end??stamp)+13000)
@@ -204,12 +205,12 @@ export class PublicWindows{
   this.ctx.waitUntil(task.then(()=>{}))
   return Promise.race([task,wait(100).then(()=>null)])
  }
- async fillPage(c,p,end,signal){
+ async fillPage(c,p,end,signal,isolatedOnly=false){
   const key=p.network+'/fills'
   const cached=this.cache.get(key)
   if(cached&&fresh(cached.page.end,end,13000))return cached
   const value=await this.one(key,end+8500,async()=>{
-   const r=await c.history('userFillsByTime',end,end+8500,signal)
+   const r=await c.history('userFillsByTime',end,end+8500,signal,isolatedOnly)
    const raw=await r.json()
    const page={user:p.roles.account,...fills(raw,end-86400000,end)}
    return {tradeEvents:events(null,raw,p.roles.account,page.start,page.end),page}

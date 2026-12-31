@@ -271,9 +271,9 @@ const marketPlan='0x472abae314b800027442739ce62481a0da3e3148474ee82f7b399da3cfc9
 // A failed fills/orders read need not turn a valid public book into a
 // transport error for overlapping readers. Never strip errors, reconstruct
 // missing fields, reuse a response on a later GET, or treat it as a proof.
-function ancillaryOnly(t,valid){
+function ancillaryOnly(t,valid,incomplete=false){
  const failures=Object.entries(t.errors)
- if(!failures.length||!failures.every(([name,reason])=>
+ if((incomplete?failures.length!==0:!failures.length)||!failures.every(([name,reason])=>
     (name==='fills'||name==='orders')&&t[name]===undefined&&
     ['TIMEOUT','RPC_THROTTLED','RPC_UNAVAILABLE','INFO_FAILED'].includes(reason)))return false
  const owner='0x9dfF4dD62158C4ff7783bee5c0819bAb117a37aF'
@@ -287,7 +287,7 @@ function ancillaryOnly(t,valid){
    positive(r?.price)&&positive(r?.size)&&(!i||(BigInt(r.price)-BigInt(levels[i-1].price))*d>0n))
  return positive(t.external.mark)&&positive(t.external.oracle)&&positive(t.context.mark)&&positive(t.context.oracle)&&
   side(t.book.bids,-1n)&&side(t.book.asks,1n)&&
-  BigInt(t.book.bids[0].price)<BigInt(t.book.asks[0].price)
+  (incomplete||BigInt(t.book.bids[0].price)<BigInt(t.book.asks[0].price))
 }
 function sampleDeadline(path,data,response,clock,overlap=false){
  const cc=response.headers.get('Cache-Control')||''
@@ -313,8 +313,15 @@ function sampleDeadline(path,data,response,clock,overlap=false){
  const t=data.tape
  if(!t||t.key!=='mainnet'||t.chain!==99901||t.coin!=='HYPE'||t.index!==159||
    !valid(t.started)||!valid(t.completed)||!valid(t.context?.received)||!valid(t.book?.time)||
-   !t.book.bids?.length||!t.book.asks?.length||!t.errors||Array.isArray(t.errors)||typeof t.errors!=='object'||
-   Object.keys(t.errors).length&&(!overlap||!ancillaryOnly(t,valid)))return 0
+   !Array.isArray(t.book.bids)||!Array.isArray(t.book.asks)||!t.errors||Array.isArray(t.errors)||typeof t.errors!=='object'||
+   Object.keys(t.errors).length&&(!overlap||!t.book.asks.length||!t.book.bids.length||!ancillaryOnly(t,valid)))return 0
+ if(!t.book.bids.length||!t.book.asks.length){
+  // A measured empty side is evidence for waiting displays only. Never
+  // issue or retain a quote or cache a negative book for the next poll.
+  const kind=t.book.asks.length?'EMPTY_BID':t.book.bids.length?'EMPTY_ASK':'EMPTY_BOOK'
+  if(!overlap||data.marketCondition?.depth!==kind||data.marketCondition.executable!==false||
+     !valid(t.orders?.at)||!ancillaryOnly(t,valid,true))return 0
+ }
  return Math.min(deadline,Math.min(t.started,t.context.received,t.book.time)+9000)
 }
 function noSample(status=503,ms=1000){

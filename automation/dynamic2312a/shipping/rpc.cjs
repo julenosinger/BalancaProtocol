@@ -12,12 +12,12 @@ const methods=new Set(['eth_chainId','eth_getCode','eth_getBlockByNumber','eth_g
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 function fault(reason,url){return Object.assign(Error('RPC_'+reason),{source:labels.get(url)})}
 function classify(http,e){
+ if(http===409)return 'CONFLICT'
  const message=String(e?.message||'')
  if(e?.code===3||/revert|invalid opcode|out of gas/i.test(message)||/^0x[a-f0-9]+$/i.test(e?.data))return 'REVERT'
  if(http===429||[-32005,-32017,429].includes(e?.code)||/rate limit|too many requests/i.test(message))return 'THROTTLED'
  if(/archive requests require|historical state .*not available|missing trie node|state is not available/i.test(message))return 'ARCHIVE'
  if(/header not found|block not found|unknown block|block .*not available/i.test(message))return 'LAG'
- if(http===409)return 'CONFLICT'
  if([408,502,503,504].includes(http))return 'UNAVAILABLE'
  return 'RESPONSE'
 }
@@ -33,6 +33,7 @@ async function raw(url,q){
 }
 function validate(url,q,r,row){
  if(!r.ok)throw Object.assign(fault(classify(r.status,row?.error),url),{retry:r.headers?.get('retry-after')})
+ if(r.headers?.has('retry-after'))throw Object.assign(fault('THROTTLED',url),{retry:r.headers.get('retry-after')})
  if(!row||row.jsonrpc!=='2.0'||row.id!==q.id||Array.isArray(row)||('result' in row)===('error' in row))throw fault('RESPONSE',url)
  if('error' in row)throw Object.assign(fault(classify(r.status,row.error),url),{retry:r.headers?.get('retry-after')})
  if(q.method==='eth_chainId'&&row.result!==E.toQuantity(release.chain))throw fault('CHAIN',url)
@@ -104,7 +105,7 @@ async function sendGroup(url,list){
    return null
   }
   try{
-   if(!r.ok||r.headers.has('retry-after'))throw Object.assign(fault(classify(r.status,data?.error),url),{retry:r.headers.get('retry-after')})
+   if(!r.ok||r.headers.has('retry-after'))throw Object.assign(fault(r.ok?'THROTTLED':classify(r.status,data?.error),url),{retry:r.headers.get('retry-after')})
    if(!Array.isArray(data)||data.length!==list.length||new Set(data.map(x=>x?.id)).size!==list.length)throw fault('RESPONSE',url)
    const replies=batch.map(q=>data.find(x=>x?.id===q.id))
    for(const reply of replies)if(reply?.error&&classify(200,reply.error)==='THROTTLED')throw fault('THROTTLED',url)
@@ -143,7 +144,7 @@ async function perform(url,q){
   try{return await schedule(url,async()=>{
    try{return await raw(url,q)}
    catch(e){
-    if(e.message==='RPC_THROTTLED'||e.message==='RPC_CONFLICT'||e.retry)cool(url,e)
+    if(e.message==='RPC_THROTTLED'||e.message==='RPC_CONFLICT'||(i===1&&e.message==='RPC_UNAVAILABLE')||e.retry)cool(url,e)
     throw e
    }
   },q.method==='eth_getLogs')}catch(e){

@@ -115,7 +115,17 @@ async function sample(lab,out,riskFile){
    if(risk||j===5){
     const y=await call(true)
     if(j<5)a.ok(y.status==='WARMING'&&ack===windows*36)
-    else if(risk){a.equal(y.status,'MEASURED');stress=y.stress}
+    else if(risk){
+     a.equal(y.status,'MEASURED')
+     stress=y.stress
+     const report=await (await worker.fetch('https://checks.invalid/summary')).json()
+     a.ok(report.scope==='UNSIGNED'&&report.executable===false&&report.maySign===false&&report.end===end&&
+       report.actual===stress.actual&&report.missing===stress.missing&&report.stressBps===stress.floor&&
+       report.basisVeto===stress.basisVeto&&report.incompleteBook===stress.incompleteBook)
+     // Independent service projection. Only the summary is read here.
+     a.ok(require('./liquidity.cjs').information({chain:99801,riskWindow:report},Date.now()).endsWith(stress.actual+'/6'))
+     a.equal(sent,216)
+    }
     else stress=require('../sparse-risk.cjs').measure(series,y.pages,Date.now())
    }
   }

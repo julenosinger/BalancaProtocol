@@ -52,10 +52,12 @@ function scan(module,name){
 }
 async function build(out,records=seed()){
  const items=layout(),raw=archive(records)
+ const testnet=require('./readers-denial.cjs').compiler()
  check(typeof out==='string'&&out.length&&!fs.existsSync(out),'OUTPUT')
  const files=new Map([['archive02.json',raw]])
  for(const item of items){
-  const base=item.id===2?await compile02(records):await compile(item.id-1)
+  const base=item.id===2?await compile02(records):item.id>=7&&item.chain===99801?
+   await testnet(item.network,item.role):await compile(item.id-1)
   const code=item.id>=7&&item.chain===99801?await indexLane(item,base):base
   scan(code,item.entrypoint)
   check(code.includes('RPC_CAPACITY'),'CAPACITY')

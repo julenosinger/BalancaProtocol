@@ -52,7 +52,7 @@ function backoff(uri,r){
  const raw=r.headers.get('retry-after')
  const ms=raw&&(/^\d+$/.test(raw)?Number(raw)*1000:Date.parse(raw)-Date.now())
  const hint=Number.isSafeInteger(ms)?Math.max(0,ms):raw?30000:0
- blackout.set(uri,performance.now()+Math.max(hint,r.status===429?2500:900)+Math.random()*250)
+ blackout.set(uri,Math.max(blackout.get(uri)||0,performance.now()+Math.max(hint,r.status===429?2500:900)+Math.random()*250))
 }
 async function read(c,path,signal){
  const uri='/api/v5/'+path+'?network='+c.key

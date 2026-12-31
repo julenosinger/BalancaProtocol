@@ -163,7 +163,12 @@ async function run(lab,out){
    a.equal(res.status,200)
    const y=await res.json()
    if(x.op==='start'){
-    if(!y.admit){pending.delete(handoff);active.issue=label(y.why);active.wait=Math.max(active.wait,y.wait||0)}
+    if(!y.admit){
+     pending.delete(handoff)
+     active.queue=label(y.why)
+     if(y.why!=='CANDLE_PAUSE')active.issue=active.queue
+     active.wait=Math.max(active.wait,y.wait||0)
+    }
     else open.set(x.id,{...x,reader:p.id,handoff})
    }else{
     a.ok(y.closed&&open.get(x.id).sent&&open.delete(x.id))
@@ -246,8 +251,8 @@ async function run(lab,out){
      }
     }catch(e){status=label(e.message)}
     for(let i=0;i<25&&open.size;i++)await sleep(80)
-    if(!active.issue&&pass&&!open.size&&!invalid)accepted++
-    console.log('READERS_2312A ID='+id+' STATUS='+status+' TRANSPORT='+(active.issue||'OK')+' '+active.evidence.counts()+
+    if(!active.issue&&!active.queue&&pass&&!open.size&&!invalid)accepted++
+    console.log('READERS_2312A ID='+id+' STATUS='+status+' TRANSPORT='+(active.issue||'OK')+' CONTROLLER='+(active.queue||'OK')+' '+active.evidence.counts()+
      ' MS='+(Date.now()-start)+' SENT='+(sent-base)+' WAIT_MS='+active.wait+' CERTIFIED=0')
    }
   }

@@ -34,7 +34,7 @@ async function obtain(io,force,lead){
  current()
  let frame=force?null:io.cached()
  for(let n=0;n<2;n++){
-  if(!frame)frame=await P.fees(io)
+  if(!frame)frame=await P.fees({...io,read:()=>io.read(true)})
   current()
   check(io.cached()===frame&&frame.policy===io.policy,'QUOTE_STALE')
   const remaining=frame.until-clock()

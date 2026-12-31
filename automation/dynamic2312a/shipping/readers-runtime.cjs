@@ -23,9 +23,11 @@ function configure(sdk,items,get,meter,send,router,risk){
   workers.push({...worker('risk',risk,{READER_SET:bindings2.SET},deny),
    durableObjects:{RISK_WINDOWS:{className:'RiskWindows',useSQLite:true}}})
   bindings2.RISK={name:'risk',entrypoint:'Risk2312A'}
+  bindings2.SUMMARY={name:'risk',entrypoint:'RiskSummary2312A'}
  }
  workers.push(worker('invoke',`export default {async fetch(req,env){
   try{
+   if(req.url==='https://checks.invalid/summary')return Response.json(await env.SUMMARY.current())
    if(req.url==='https://checks.invalid/risk')return Response.json(await env.RISK.observe())
    if(req.url==='https://checks.invalid/index')return Response.json(await env.SET.index())
    if(req.url==='https://checks.invalid/pages')return Response.json(await env.SET.pages())
