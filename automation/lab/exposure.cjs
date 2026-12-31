@@ -35,12 +35,12 @@ function source(url){
      headers:{'content-type':'application/json'},body:JSON.stringify({id:stat.reads,jsonrpc:'2.0',method,params})})
    stat.result='HTTP_'+r.status;insist(r.ok)
    const q=await r.json()
-   stat.result=q.error?'RPC_ERROR':'EMPTY'
+   stat.result=q.error?'RPC_'+(Number.isSafeInteger(q.error.code)?q.error.code:'ERROR'):'EMPTY'
    insist(q.jsonrpc==='2.0'&&q.id===stat.reads&&!q.error&&q.result!==null&&q.result!==undefined)
    stat.result='OK'
    return q.result
  }
- const block=n=>send('eth_getBlockByNumber',[n==='finalized'?n:tag(n),false])
+ const block=n=>send('eth_getBlockByNumber',[n==='latest'?n:tag(n),false])
  async function read(n,k,args=[]){
    const to=['maxResidual','position','lastObservation'].includes(k)?c.mandate:pool
    const data=A.encodeFunctionData(k,args)
@@ -75,9 +75,9 @@ async function run(){
    insist(c.chain===99901&&p.amm===pool&&p.mandate===c.mandate&&p.tokens[0]===base)
    const heads=await Promise.all(sources.map(async x=>{
      insist(BigInt(await x.send('eth_chainId',[]))===99901n)
-     return +(await x.block('finalized')).number
+     return +(await x.block('latest')).number
    }))
-   const top=Math.min(...heads),a=sources[1]
+   const top=Math.min(...heads)-2,a=sources[1]
    stage='PINNED_STATE'
    const s=await pair(x=>x.inspect(top))
    console.log('V5_STATE','CHAIN=99901','BLOCK='+top,'RESERVES_ABOVE_LIMIT='+(s.x>cap),
@@ -91,10 +91,11 @@ async function run(){
    console.log('CROSSING','HEIGHT='+h,'ARCHIVE=1')
    stage='CAPITAL'
    const b=await a.block(h)
-   const logs=await a.send('eth_getLogs',[{address:pool,fromBlock:tag(h),toBlock:tag(h),
-      topics:[A.getEvent('Capital').topicHash,E.zeroPadValue(base,32)]}])
-   insist(logs.length===1&&logs[0].blockHash===b.hash&&!logs[0].removed,'AMBIGUOUS')
-   const hash=logs[0].transactionHash
+   const full=await a.send('eth_getBlockByNumber',[tag(h),true])
+   const deposits=full.transactions.filter(tx=>tx.to&&E.getAddress(tx.to)===pool&&
+      tx.input===A.encodeFunctionData('deposit',[base,after-before]))
+   insist(deposits.length===1&&full.hash===b.hash,'AMBIGUOUS')
+   const hash=deposits[0].hash
    stage='RECEIPT'
    await pair(async x=>{
       const header=await x.block(h),tx=await x.send('eth_getTransactionByHash',[hash]),r=await x.send('eth_getTransactionReceipt',[hash])

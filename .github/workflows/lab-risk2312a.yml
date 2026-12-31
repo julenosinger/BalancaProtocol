@@ -1,0 +1,346 @@
+name: PROMMX 2312A risk differential with full historical regression
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/lab-risk2312a.yml']
+permissions:
+  contents: read
+jobs:
+  totals:
+    name: Original suites alongside read-only recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Test dependencies and public Testnet replay
+        run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund > "$RUNNER_TEMP/npm.log" 2>&1
+          npm install --prefix "$RUNNER_TEMP/tools" miniflare@4.20260730.0 playwright@1.57.0 typescript@5.9.3 eslint@9.39.1 @types/node@24.10.1 --no-audit --no-fund > "$RUNNER_TEMP/tools.log" 2>&1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          NODE_PATH="$RUNNER_TEMP/tools/node_modules" node -e 'const w=require("workerd"); console.log("WORKERD",w.compatibilityDate)'
+          export BALANCA_MANIFEST="$RUNNER_TEMP/replay.json" RPC_CAPTURE="$RUNNER_TEMP/history.json"
+          node automation/v5/derive.cjs > "$RUNNER_TEMP/deps.log" 2>&1
+          node automation/test/v4-history233b.cjs > "$RUNNER_TEMP/public-testnet.log" 2>&1
+          echo "BALANCA_MANIFEST=$BALANCA_MANIFEST" >> "$GITHUB_ENV"
+          echo "RPC_CAPTURE=$RPC_CAPTURE" >> "$GITHUB_ENV"
+      - name: Solidity tests, fuzz and invariant totals
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          for dir in automation/v5 automation/participation235; do
+            (cd "$dir" && forge test --use 0.8.30 -vv) >> "$RUNNER_TEMP/foundry.log" 2>&1
+          done
+          python3 - <<'PY'
+          import re,os,pathlib
+          data=(pathlib.Path(os.environ["RUNNER_TEMP"])/'foundry.log').read_text()
+          def total(p):
+              return sum(int(x) for x in re.findall(p,data))
+          passed=total(r'Ran \d+ test suites? in .*?: (\d+) tests? passed')
+          fuzz=total(r'testFuzz[^\n]*?\(runs: (\d+),')
+          calls=total(r'invariant\w*\(\) \(runs: \d+, calls: (\d+)')
+          print('TOTALS',passed,fuzz,calls)
+          assert passed>=179 and fuzz>=3072 and calls>=6144
+          PY
+      - name: Full Node suite, report only counts
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          rc=0
+          git ls-files -z '*.test.cjs' '*.test.js' '*.test.mjs' | xargs -0 node --test --test-reporter=tap --test-concurrency=2 > "$RUNNER_TEMP/tests.tap" 2>&1 || rc=$?
+          grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' "$RUNNER_TEMP/tests.tap"
+          if [ "$rc" != 0 ]; then
+            python3 - <<'PY'
+          import re,pathlib,os,collections
+          raw=(pathlib.Path(os.environ['RUNNER_TEMP'])/'tests.tap').read_text()
+          codes=re.findall(r"^ +code: '(ERR_[A-Z_]+|MODULE_NOT_FOUND|ENOENT|ETIMEDOUT)'",raw,re.M)
+          print('Failure classes',dict(collections.Counter(codes)))
+          PY
+          fi
+          test "$rc" -eq 0
+          awk '/^# pass [0-9]+$/{if($3>=1650)ok=1} END{exit !ok}' "$RUNNER_TEMP/tests.tap"
+          for key in fail skipped cancelled; do
+            grep -qx "# $key 0" "$RUNNER_TEMP/tests.tap"
+          done
+      - name: Static analysis, candidate build and isolated browser tests
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          node automation/live2312a/lint.cjs "$RUNNER_TEMP/tools" | tee "$RUNNER_TEMP/static.log"
+          mkdir "$RUNNER_TEMP/rebuild"
+          bash automation/live2312a/build2312a.sh "$RUNNER_TEMP/rebuild" check > "$RUNNER_TEMP/ui.log" 2>&1
+          grep -E '^ℹ (tests|pass|fail|skipped) [0-9]+$' "$RUNNER_TEMP/ui.log"
+          # Keep the historical boundary. Only the audited path-separator fix is allowed.
+          port=9eb0532e3a03c08512cb1b425defd4f8cf9256d5
+          parent=518b38e8b50e94fdae5def9c718ad88bb192d075
+          git merge-base --is-ancestor "$port" HEAD
+          test "$(git rev-parse "$port^")" = "$parent"
+          git diff --quiet e87594bfc2e5accd12053f8b120622cb77c20cfc "$parent" -- automation/v5 automation/participation235 automation/live2311 automation/live2312 vault/rpc2311c.cjs automation/live2312a/reliability.cjs automation/live2312a/stage.cjs
+          git diff --raw --no-abbrev --no-renames "$parent" "$port" > "$RUNNER_TEMP/port.diff"
+          printf ':100644 100644 e61630ba2e9971576fa089308abf3f02315e43bb 010173d471d06b463560be9e5b6da0db64876728 M\tautomation/live2311/ceremony.cjs\n' | cmp - "$RUNNER_TEMP/port.diff"
+          git diff --quiet "$port" HEAD -- automation/v5 automation/participation235 automation/live2311 automation/live2312 vault/rpc2311c.cjs automation/live2312a/reliability.cjs automation/live2312a/stage.cjs
+          echo "b1fdd01e2042b9a649cf82e27d2315054c33a9c8fbac868ed3d4a54dfe76ad03  automation/live2312a/policy.cjs" | sha256sum -c -
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/first.mjs"
+          node automation/live2312a/stage.cjs --build "$RUNNER_TEMP/second.mjs"
+          cmp "$RUNNER_TEMP/first.mjs" "$RUNNER_TEMP/second.mjs"
+          echo "f1223bfea882098ff7e69aa9cbf01654991b3ff0eb768252455d67a3a4502891  $RUNNER_TEMP/first.mjs" | sha256sum -c -
+      - name: Count the existing infrastructure subset separately
+        if: (success() || failure())
+        run: |
+          set -euo pipefail
+          rc=0
+          node --test --test-reporter=tap --test-concurrency=2 automation/infra2312a/*.test.cjs automation/infra2312a/*.test.mjs > "$RUNNER_TEMP/subset.tap" 2>&1 || rc=$?
+          grep -E '^# (tests|pass|fail|skipped|cancelled) [0-9]+$' "$RUNNER_TEMP/subset.tap"
+          test "$rc" = 0
+          grep -qx '# fail 0' "$RUNNER_TEMP/subset.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/subset.tap"
+          grep -qx '# cancelled 0' "$RUNNER_TEMP/subset.tap"
+          awk '/^# pass [0-9]+$/{if($3>=55)ok=1} END{exit !ok}' "$RUNNER_TEMP/subset.tap"
+      - name: Ten historical local browser checks with stage-only failure output
+        if: (success() || failure())
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          unset PREVIEW LIVE_READ LAB_IGNORE_TLS CAPTURE
+          python3 -m venv "$RUNNER_TEMP/browser-venv"
+          py="$RUNNER_TEMP/browser-venv/bin/python"
+          "$py" -m pip install --quiet 'playwright==1.57.0'
+          "$py" - <<'PY'
+          import os, pathlib, re, sys, subprocess, time
+          scripts = sorted(pathlib.Path('.').glob('*.browser.py'))
+          assert len(scripts) == 10
+          passed = 0
+          for f in scripts:
+              assert re.fullmatch(r'[a-z]+\.browser\.py',f.name)
+              start = time.monotonic()
+              try:
+                  result = subprocess.run([sys.executable,str(f)], stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                                          text=True,timeout=150,errors='replace')
+                  lines = re.findall(re.escape(f.name)+r'", line (\d+)',result.stdout)
+                  kinds = re.findall(r'TimeoutError|AssertionError|KeyError|TypeError|ValueError|FileNotFoundError',result.stdout)
+                  ok = result.returncode == 0
+                  diag = 'OK' if ok else (kinds[-1] if kinds else 'FAIL')
+                  print('BROWSER_LOCAL',f.name,diag,lines[-1:] if not ok else [],round(time.monotonic()-start,1),flush=True)
+                  passed += int(ok)
+              except subprocess.TimeoutExpired:
+                  print('BROWSER_LOCAL',f.name,'PROCESS_TIMEOUT',flush=True)
+          assert passed == len(scripts)
+          PY
+
+  dynamic_local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - run: |
+          set -euo pipefail
+          npm ci --prefix vault --no-audit --no-fund
+          mkdir "$RUNNER_TEMP/evidence"
+      - name: Isolated contracts
+        working-directory: automation/dynamic2312a
+        run: |
+          set -euo pipefail
+          forge build --use 0.8.30 --skip test --sizes
+          forge test --use 0.8.30 -vv | tee "$RUNNER_TEMP/evidence/foundry.txt"
+      - name: Client and isolated EVM integration
+        working-directory: automation/dynamic2312a
+        run: |
+          set -euo pipefail
+          node --test client.test.cjs | tee "$RUNNER_TEMP/evidence/client.txt"
+          node local.cjs "$RUNNER_TEMP/evidence"
+      - name: Local browser against the disposable preview build
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 miniflare@4.20260730.0 --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          mkdir "$RUNNER_TEMP/ui"
+          bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/ui"
+          cd automation/dynamic2312a
+          node browser.cjs "$RUNNER_TEMP/ui/candidate.mjs" "$RUNNER_TEMP/evidence" | tee "$RUNNER_TEMP/evidence/browser.txt"
+          test "$(grep -c '^LOCAL_BROWSER' "$RUNNER_TEMP/evidence/browser.txt")" -eq 48
+      - name: Native platform only with synthetic profiles and a cold restart
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          node automation/dynamic2312a/runtime.cjs | tee "$RUNNER_TEMP/evidence/runtime.txt"
+
+  historical:
+    permissions:
+      contents: read
+      actions: read
+    env:
+      CHROME: /usr/bin/google-chrome
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 308f26bfb14a618a2860ec9b5ab1070dbea36b11
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare the original suite at the release commit
+        id: prepare
+        run: |
+          test "$(git rev-parse HEAD)" = "308f26bfb14a618a2860ec9b5ab1070dbea36b11"
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17996460972
+          run-id: 52159857377
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/before
+      - name: Compare all 60 historical screenshots byte by byte
+        run: |
+          export PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901
+          PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node automation/test/ux231.cjs "$RUNNER_TEMP/checks239"
+          python3 - <<'PY'
+          import os, pathlib
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          a = {f.name:f.read_bytes() for f in (root/'before').rglob('*.png')}
+          b = {f.name:f.read_bytes() for f in (root/'checks239').rglob('*.png')}
+          diff = [f for f in a if a[f]!=b.get(f)]
+          print('VISUAL2310',len(a),len(b),'changed',diff)
+          assert len(a)==len(b)==60 and not diff
+          PY
+      - name: Run all nine original browser cases serially, including English and Portuguese
+        if: always() && steps.prepare.outcome == 'success' && !cancelled()
+        env:
+          PROMMX_PREVIEW: '1'
+        run: |
+          set -euo pipefail
+          public_check() {
+            local name="$1"
+            shift
+            if timeout 200 node "automation/test/$name.browser.cjs" "$@" > "$RUNNER_TEMP/$name.log" 2>&1; then
+              echo "PASS_239 $name"
+            else
+              echo "FAIL_239 $name"
+              grep -Eo 'RPC_THROTTLED|UNAVAILABLE|Unavailable|AssertionError|TimeoutError|THROTTLED|ECONNRESET|RPC_TIMEOUT|HTTP [45][0-9][0-9]|QUOTE_BUSY|RECEIPT_UNAVAILABLE|STALE' "$RUNNER_TEMP/$name.log" | sort | uniq -c || true
+              failed=1
+            fi
+          }
+          failed=0
+          # Allow the separate live fee window to finish before using public preview services.
+          sleep 105
+          public_check preview239
+          sleep 12
+          public_check margin-registered239 "$RUNNER_TEMP/registered"
+          public_check margin237 "$RUNNER_TEMP/margin"
+          public_check swap-cards
+          public_check balance238
+          sleep 12
+          public_check fee-proof --published
+          public_check ui-b
+          LANG_UI=pt public_check ui-b
+          sleep 25
+          public_check markets238
+          exit "$failed"
+
+  portable-ceremony:
+    runs-on: windows-latest
+    timeout-minutes: 16
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Verify the same offline compiler inputs on Windows
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:automation/live2311/ceremony.cjs)" = 010173d471d06b463560be9e5b6da0db64876728
+          npm ci --prefix vault --no-audit --no-fund
+          node automation/v5/derive.cjs
+          (cd automation/v5 && forge build --use 0.8.30)
+          node --test automation/live2311/ceremony.test.cjs
+      - name: Guard tests without service credentials or Worker files
+        run: node --test automation/dynamic2312a/audit/audit.test.cjs
+
+  runtime-lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: workerd-linux-64.gz
+          - os: windows-latest
+            asset: workerd-windows-64.gz
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check official binary, four dates and SQLite across processes without private inputs
+        shell: bash
+        env:
+          ASSET: ${{ matrix.asset }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/runtime-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/$ASSET" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/$ASSET"
+          NODE_PATH="$lab/node_modules" node automation/dynamic2312a/audit/lab-smoke.cjs "$lab"
+
+  exposure-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.11.0
+      - name: Compare adaptive skew and the signed coverage boundary in isolation
+        working-directory: automation/dynamic2312a
+        run: |
+          set -euo pipefail
+          npm ci --prefix ../../vault --ignore-scripts --no-audit --no-fund
+          test ! -e test/SignedExposure.t.sol
+          cp ../lab/SignedExposure.t.sol test/
+          forge test --use 0.8.30 --match-path test/SignedExposure.t.sol --match-contract '^SignedExposureTest$' --match-test '^testExposure' -vv | tee "$RUNNER_TEMP/bounds.log"
+          test "$(grep -c '^\[PASS\] testExposure' "$RUNNER_TEMP/bounds.log")" = 2

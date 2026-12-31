@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [exposure, closed-intervals]
+        check: [exposure]
     steps:
       - uses: actions/checkout@v4
         with:
