@@ -16,6 +16,28 @@ const execute=new E.Interface([{type:'function',name:'execute',stateMutability:'
 const withdraw=new E.Interface(['function withdraw(uint256)'])
 const check=(ok,k)=>{if(!ok)throw Error(k)}
 const same=(a,b)=>E.getAddress(a)===E.getAddress(b)
+function orderTerms(v,o,p,m,t){
+ check(v.buy===o.buy&&o.maxIn<=v.maxIn-v.executorFee&&o.minOut>=v.minOut&&o.deadline<=v.expires&&
+   v.size>0n&&v.maxIn>v.executorFee&&v.minOut>0n&&(v.buy?v.minOut===v.size:v.maxIn-v.executorFee===v.size),'ORDER')
+ check(v.validAfter<=t&&t<v.expires&&v.expires<=v.validAfter+600n&&o.deadline>=t&&
+   p.info.observedAt>=v.validAfter&&[p.info.observedAt,p.read.observedAt,m.feed.time].every(x=>x<=t&&t<=x+15n),'FRESHNESS')
+}
+function burn(logs,amount){
+ const sender=E.zeroPadValue(cfg.executor,32).toLowerCase()
+ const withdrawal=E.id('Withdrawal(address,uint256)'),transfer=E.id('Transfer(address,address,uint256)')
+ let count=0
+ const seen=new Set()
+ for(const l of logs){
+   if(!same(l.address,cfg.tokens[0]))continue
+   const [type,who,to]=l.topics
+   if(type!==withdrawal&&type!==transfer)continue
+   check(!seen.has(type)&&who.toLowerCase()===sender&&
+      (type===withdrawal?l.topics.length===2:l.topics.length===3&&to===E.ZeroHash)&&
+      E.isHexString(l.data,32)&&BigInt(l.data)===amount&&amount>0n,'UNWRAP_EVENT')
+   count++;seen.add(type)
+ }
+ check(count>=1,'UNWRAP_EVENT')
+}
 function auditRow(row,tx,r,b,seen){
  const hash=row.hash
  check(hash===tx.hash&&r.transactionHash===hash&&row.blockHash===tx.blockHash&&b.hash===row.blockHash&&
@@ -29,11 +51,13 @@ function auditRow(row,tx,r,b,seen){
  if(row.kind==='unwrap'){
    check(same(tx.to,cfg.tokens[0])&&tx.input===withdraw.encodeFunctionData('withdraw',[BigInt(row.amount)])&&
      BigInt(row.net)===BigInt(row.amount)-BigInt(row.cost),'UNWRAP')
+   burn(r.logs,BigInt(row.amount))
    return [row.kind,row.nonce,row.cost,row.net]
  }
  check(row.kind==='settle'&&same(tx.to,cfg.router),'MARKET')
- const [raw,,order,,,proofs]=execute.decodeFunctionData('execute',tx.input)
+ const [raw,,order,pair,prices,proofs]=execute.decodeFunctionData('execute',tx.input)
  const intent=Object.fromEntries(Object.entries(raw.toObject()).map(([k,v])=>[k,typeof v==='bigint'?String(v):v]))
+ orderTerms(raw,order,pair,prices,BigInt(b.timestamp))
  const id=encode(cfg,intent).digest
  check(order.trader===intent.trader&&order.nonce===raw.marketNonce&&order.size===raw.size&&intent.buy===row.buy&&
    proofs.length===4&&new Set(proofs).size===4,'ORDER')
@@ -72,4 +96,4 @@ function price(input,extra=null){
  return {scope:'READ_ONLY_02',chain:99901,blockNumber:block.number,feeSell:String(rows[0].fee),feeBuy:String(rows[1].fee),
    gasSell:String(rows[0].expected),gasBuy:String(rows[1].expected),writes:0,maySign:false,executable:false,certified:0,deploymentAllowed:false}
 }
-module.exports={price,reference,auditRow}
+module.exports={price,reference,auditRow,orderTerms,burn}

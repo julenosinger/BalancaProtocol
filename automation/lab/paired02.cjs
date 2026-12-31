@@ -1,6 +1,7 @@
 'use strict'
 // One explicit, read-only, paired run. Requests are serialized per endpoint.
-// This file never fetches user data outside the pinned history and finalized continuation of the same executor.
+// Discovery fetches public blocks containing our executor. Never export, persist
+// or use unrelated transactions. No user-supplied addresses or search targets.
 // Outputs are stage/role counts only. No hashes of live balances or prices.
 const E=require('../../vault/node_modules/ethers')
 const {setTimeout:sleep}=require('node:timers/promises')
@@ -50,11 +51,12 @@ function client(url){
   getCode:(a,n)=>send('eth_getCode',[a,qty(n)]),
   getStorage:(a,k,n)=>send('eth_getStorageAt',[a,k,qty(n)]),
   call:({to,data,blockTag})=>send('eth_call',[{to,data},qty(blockTag)])}
+ const seen=new Set()
  async function evidence(){
    check(BigInt(await send('eth_chainId',[]))===99901n)
    const final=await block('finalized')
    check(final.number>=records.at(-1).block,'FINALITY')
-   const seen=new Set(),authenticated=[]
+   const authenticated=[]
    for(const row of records){
     record.stage='RECEIPT'
     const receipt=await send('eth_getTransactionReceipt',[row.hash])
@@ -82,19 +84,22 @@ function client(url){
    return {balance,pending}
  }
  const nonce=async h=>Number(BigInt(await send('eth_getTransactionCount',[c.executor,typeof h==='number'?qty(h):h])))
- return {send,block,nonce,record,rpc,evidence,state,drain:()=>tail.catch(()=>{})}
+ return {send,block,nonce,seen,record,rpc,evidence,state,drain:()=>tail.catch(()=>{})}
 }
 async function run(){
  const src=origins.map(client),rpcs=src.map(x=>x.rpc)
  let stage='HISTORY',ok=false
  try{
    let extended=null
-   if(process.argv[2]==='continuation'){
-    extended=await require('./continuity02.cjs').continuation(src,records.length)
-   }else{
    const pair=await Promise.allSettled(src.map(x=>x.evidence()))
    check(pair.every(x=>x.status==='fulfilled')&&pair[0].value===pair[1].value,'ARCHIVE')
    console.log('EVENTS_02 FINALIZED=12 SETTLED=10 UNWRAP=2 SOURCES=2')
+   if(process.argv[2]==='continuation'){
+    stage='CONTINUATION'
+    extended=await require('./continuity02.cjs').continuation(src,records.length)
+    const total=records.concat(extended).filter(r=>r.kind==='settle').length
+    check(src.every(x=>x.seen.size===3*total),'ID_COUNT')
+    console.log('UNIQUE_02',total,'SETTLEMENTS_PER_SOURCE')
    }
    const mark=k=>{stage=k;for(const s of src)s.record.stage=k}
    mark('HEAD')
@@ -117,7 +122,7 @@ async function run(){
    mark('READ_ONLY_MATCH');ok=true
  }catch(e){
    const safe=['NONCE','UNRECONCILED','STATE_CHANGED','STALE_BLOCK','GAS_PRICE','PROJECTION','RELEASE','PRIOR_DEFICIT',
-    'ARCHIVE','NO_NATIVE_COVERAGE','BATCH_DEFICIT','FEE_CAP','ANCHOR','INVALID','ARCHIVE_BASE','REVIEW_RANGE','UNCLASSIFIED','NON_MONOTONIC','CONTINUITY']
+    'ARCHIVE','NO_NATIVE_COVERAGE','BATCH_DEFICIT','FEE_CAP','ANCHOR','INVALID','UNWRAP_EVENT','FRESHNESS','DUPLICATE','ORDER','ID_COUNT','ARCHIVE_BASE','REVIEW_RANGE','UNCLASSIFIED','NON_MONOTONIC','CONTINUITY']
    console.log('STOP',stage,safe.includes(e?.message)?e.message:'UNVERIFIED')
  }finally{
    await Promise.all(src.map(s=>s.drain()))

@@ -64,7 +64,8 @@ async function continuation(clients,count){
  console.log('HISTORY_DELTA',last-count)
  ack(last>=count&&last-count<=6,'REVIEW_RANGE')
  let lo=number
- const rows=[],seen=[new Set(),new Set()]
+ const rows=[]
+ ack(clients[0].seen!==clients[1].seen&&clients.every(x=>x.seen.size===30),'ID_COUNT')
  // dRPC is used for historical state discovery. No state fallback to latest.
  const archive=clients[1]
  ack(await archive.nonce(top)===last,'NONCE')
@@ -72,13 +73,13 @@ async function continuation(clients,count){
  for(let n=count;n<last;n++){
    const height=await locate(lo,top,n,archive.nonce)
    ack(await archive.nonce(height-1)===n&&await archive.nonce(height)===n+1,'NONCE')
-   const item=await pair(async(x,i)=>{
+   const item=await pair(async x=>{
      const block=await x.send('eth_getBlockByNumber',[tag(height),true])
      ack(Number(block.number)===height&&E.isHexString(block.hash,32))
      const hits=block.transactions.filter(t=>t.from&&E.getAddress(t.from)===cfg.executor)
      ack(hits.length===1&&Number(hits[0].nonce)===n,'NONCE')
      const tx=hits[0],r=await x.send('eth_getTransactionReceipt',[tx.hash])
-     return inspect(tx,r,{...block,transactions:block.transactions.map(t=>t.hash)},seen[i])
+     return inspect(tx,r,{...block,transactions:block.transactions.map(t=>t.hash)},x.seen)
    })
    rows.push(item.row);lo=height
    console.log('APPEND_CHECK',rows.length,item.row.kind,'SOURCES=2')

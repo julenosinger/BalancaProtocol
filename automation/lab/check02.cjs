@@ -32,3 +32,30 @@ test('unchanged segment and tampered suffix',()=>{
  a.throws(()=>price(fixture(),[{kind:'unknown',confirmed:true}]),/HISTORY/)
  a.throws(()=>price(fixture(),[{kind:'unwrap',block:1,confirmed:true}]),/HISTORY/)
 })
+
+test('mirror intent terms and all three inclusion ages',()=>{
+ const {orderTerms}=require('./read02.cjs')
+ const v={buy:false,maxIn:6n,minOut:8n,executorFee:1n,size:5n,validAfter:100n,expires:140n}
+ const o={buy:false,maxIn:5n,minOut:8n,deadline:130n}
+ const p={info:{observedAt:105n},read:{observedAt:109n}}
+ const m={feed:{time:110n}}
+ orderTerms(v,o,p,m,120n)
+ for(const d of [{buy:true},{maxIn:6n},{minOut:7n},{deadline:141n}])
+   a.throws(()=>orderTerms(v,{...o,...d},p,m,120n),/ORDER/)
+ for(const t of [99n,121n,140n])a.throws(()=>orderTerms(v,o,p,m,t),/FRESHNESS/)
+ a.throws(()=>orderTerms(v,o,{...p,read:{observedAt:104n}},m,120n),/FRESHNESS/)
+ a.throws(()=>orderTerms(v,o,p,{feed:{time:121n}},120n),/FRESHNESS/)
+})
+test('recognize withdrawal or burn only with matching token, sender, amount and zero recipient',()=>{
+ const E=require('../../vault/node_modules/ethers'),c=require('../live239/release.json'),{burn}=require('./read02.cjs')
+ const sender=E.zeroPadValue(c.executor,32)
+ for(const topics of [[E.id('Transfer(address,address,uint256)'),sender,E.ZeroHash],[E.id('Withdrawal(address,uint256)'),sender]]){
+   const l={address:c.tokens[0],topics,data:E.toBeHex(123,32)}
+   burn([l],123n)
+   a.throws(()=>burn([l,l],123n))
+   a.throws(()=>burn([l],122n))
+   a.throws(()=>burn([{...l,address:c.tokens[1]}],123n))
+   a.throws(()=>burn([{...l,topics:[topics[0],E.ZeroHash,sender]}],123n))
+ }
+ a.throws(()=>burn([],123n))
+})
