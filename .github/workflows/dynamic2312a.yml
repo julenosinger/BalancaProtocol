@@ -237,7 +237,9 @@ jobs:
           NODE
           cat > "$RUNNER_TEMP/loc.cjs" <<'JS'
           const {chromium}=require('playwright')
-          const launch=chromium.launch.bind(chromium),fetch0=global.fetch
+          const launch=chromium.launch.bind(chromium)
+          const root=process.cwd()+'/automation/'
+          const fetch0=require(root+'dynamic2312a/fee-pacing.cjs').pace(global.fetch,require(root+'v5/manifest23.json').rpc)
           const net=(kind,status)=>console.error('FEE_NET',kind,status)
           global.fetch=async(...args)=>{
            let method='OTHER'
@@ -458,9 +460,10 @@ jobs:
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
           export NODE_PATH="$lab/node_modules"
           timeout 465 node automation/dynamic2312a/public-lanes.cjs testnet "$lab" index > "$lab/index" 2>&1 || rc=$?
-          grep -E '^(INDEX_[A-Z_]+|INDEX_RISK N=6 ROLES=4 BPS=[0-9]+ BASIS_VETO=[0-6] MISSING_SIDE=[0-6] CANDLES=0 CERTIFIED=0 EXECUTABLE=0|BAND_CHECK [1-6] [a-z]+ MARK_ORACLE_BPS=[0-9]+ BOOK_BPS=([0-9]+|EMPTY) AGE_MS=-?[0-9]+|POINT [1-6] [a-z]+ [A-Z_]+ R0=[0-9]+ ACK=[0-9]+ BAD=[0-9]+ DENY=[0-9]+|RUNTIME_STOP)$' "$lab/index"
+          grep -E '^(INDEX_[A-Z_]+|SPARSE_[A-Z_]+|SPARSE_RISK [A-Z0-9_= ]+|INDEX_RISK N=6 ROLES=4 BPS=[0-9]+ BASIS_VETO=[0-6] MISSING_SIDE=[0-6] CANDLES=0 CERTIFIED=0 EXECUTABLE=0|BAND_CHECK [1-6] [a-z]+ MARK_ORACLE_BPS=[0-9]+ BOOK_BPS=([0-9]+|EMPTY) AGE_MS=-?[0-9]+|POINT [1-6] [a-z]+ [A-Z_]+ R0=[0-9]+ ACK=[0-9]+ BAD=[0-9]+ DENY=[0-9]+|RUNTIME_STOP)$' "$lab/index"
           test "${rc:-0}" -eq 0
           grep -q '^INDEX_RISK N=6 ROLES=4 ' "$lab/index"
+          grep -Eq '^SPARSE_RISK ACTUAL=[0-6] MISSING=[0-6] MASK=[0-9]+ RMS_BPS=[0-9]+ PEAK_BPS=[0-9]+ WITHIN_BPS=[0-9]+ TRADE_BPS=([0-9]+|NA) STRESS_BPS=[0-9]+ PATHS=64 ACK=196 CREDIT=0 EXECUTABLE=0$' "$lab/index"
           test "$(grep -c '^POINT ' "$lab/index")" = 24
   history-capacity:
     if: contains(github.event.head_commit.message, '[checks]')
@@ -541,7 +544,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund miniflare@4.20260730.0
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
       - name: Capacity, accounting, index bounds and independent reference tests
-        run: node --test automation/dynamic2312a/{history,segregation,index-risk,private,private-vector,fee-archive,recovery,paired-entry}.test.cjs
+        run: node --test automation/dynamic2312a/{history,segregation,index-risk,private,private-vector,fee-archive,recovery,paired-entry,fee-pacing}.test.cjs
       - name: Fourteen public readers under denial before transport
         if: ${{ !cancelled() }}
         run: |

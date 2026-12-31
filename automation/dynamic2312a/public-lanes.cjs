@@ -110,6 +110,27 @@ async function run(){
      return reject()
     }
    }
+   if(indexOnly)row.closePage=async end=>{
+    const {pipeline}=await import('../infra2312a/pipeline.mjs')
+    const host='https://api.hyperliquid-testnet.xyz/info'
+    const scope={fetch:(u,o)=>meter(new Request(u,o))}
+    const reader=pipeline({network,role,capacity:scope,send:(u,o)=>outboundService(new Request(u,o))})
+    const body=JSON.stringify({type:'candleSnapshot',req:{coin:'HYPE',interval:'1m',startTime:end-360000,endTime:end-1}})
+    let partial=false
+    try{
+     const r=await reader.read(host,{method:'POST',body,signal:cutoff})
+     a.equal(r.status,200)
+     await r.body?.cancel()
+    }catch(e){
+     if(e.message!=='INCOMPLETE_CANDLES')throw e
+     partial=true
+    }
+    a.ok(!cutoff.aborted&&row.raw.length===9&&row.open===49&&row.ack===row.open&&row.sent===row.ack&&
+     !row.pending.size&&!row.bad&&!row.denied&&!row.http)
+    const [b,raw,received]=row.raw.at(-1)
+    a.ok(b.type==='candleSnapshot'&&JSON.stringify(b)===body&&partial===(row.minutes.size<6))
+    return {role,end,raw,received}
+   }
    const opts={compatibilityDate:'2026-12-26',compatibilityFlags:['nodejs_als']}
    workers.push({...opts,name,modules:[{type:'ESModule',path:name+'.mjs',contents:await compile(network,role)}],
     serviceBindings:{RPC_CAPACITY:meter},outboundService})
@@ -202,6 +223,19 @@ async function run(){
    }
    await wait(Math.max(0,first+5*m+100-Date.now()))
    if(indexOnly){
+    const end=first+5*m
+    a.ok(Date.now()<end+10000)
+    cutoff=AbortSignal.timeout(end+14500-Date.now())
+    const pages=[]
+    for(const r of rows){
+     if(pages.length)await wait(375)
+     pages.push(await r.closePage(end))
+    }
+    const v=require('./sparse-risk.cjs').measure(series,pages,Date.now())
+    a.ok(!v.executable&&!v.certified&&!v.candleCredit&&spent[info]===260)
+    log('SPARSE_RISK','ACTUAL='+v.actual,'MISSING='+v.missing,'MASK='+v.mask,'RMS_BPS='+v.rmsUpper,
+     'PEAK_BPS='+v.peak,'WITHIN_BPS='+v.within,'TRADE_BPS='+(v.tradeJump??'NA'),'STRESS_BPS='+v.floor,
+     'PATHS=64 ACK=196 CREDIT=0 EXECUTABLE=0')
     const s=require('./index-risk.cjs').summarize(series,Date.now())
     log('INDEX_RISK','N=6 ROLES=4 BPS='+s.upperBps,'BASIS_VETO='+s.basis,'MISSING_SIDE='+s.empty,'CANDLES=0 CERTIFIED=0 EXECUTABLE=0')
     return
@@ -253,4 +287,4 @@ async function run(){
   }
  }finally{try{if(mf)await mf.dispose()}finally{await close()}}
 }
-if(require.main===module)run().catch(e=>{if(/^INDEX_[A-Z_]+$/.test(e.message))log(e.message);log('RUNTIME_STOP');process.exitCode=1})
+if(require.main===module)run().catch(e=>{if(/^(?:INDEX|SPARSE)_[A-Z_]+$/.test(e.message))log(e.message);log('RUNTIME_STOP');process.exitCode=1})
