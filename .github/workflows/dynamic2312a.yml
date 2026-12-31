@@ -948,6 +948,99 @@ jobs:
         run: |
           if [[ -d "$RUNNER_TEMP/risk" ]]; then sleep 61; fi
           timeout 330 node "$S/readers-live.cjs" "$LAB" "$RUNNER_TEMP/seed"
+  release-window:
+    if: contains(github.event.head_commit.message, '[release-window]')
+    permissions:
+      actions: read
+      contents: read
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Install pinned workerd for the release
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1 playwright@1.57.0
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+          echo "LAB=$lab" >> "$GITHUB_ENV"
+          echo "S=automation/dynamic2312a/shipping" >> "$GITHUB_ENV"
+      - name: Retrieve original 3e588a3 package from this repository
+        uses: actions/download-artifact@v4
+        with:
+          run-id: '52980798849'
+          github-token: ${{ github.token }}
+          name: PROMMX-2.3.12A-REVIEW-3e588a3ce1fd86ec48222b1b3e80d2b189356775
+          path: ${{ runner.temp }}/original
+      - name: Verify compressed distribution and every embedded object
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/original"
+          echo "d094f37c560aec9cdafcbf25d600b1bf233e5771c78c0693f2bd66c604196e9a  PROMMX-2312A.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/reference"
+          tar -xzf PROMMX-2312A.tar.gz --no-same-owner -C "$RUNNER_TEMP/reference"
+          cd "$RUNNER_TEMP/reference"
+          echo "363ef0f5ff603582876308b7fab292f5c2c86e885513244ba7ef2ec92963790d  SHA256SUMS" | sha256sum -c -
+          sha256sum -c --quiet SHA256SUMS
+          node -e "require('node:assert/strict').equal(require('./release.json').commit,'3e588a3ce1fd86ec48222b1b3e80d2b189356775')"
+      - name: Retrieve candidate 9c392ab package from this repository
+        uses: actions/download-artifact@v4
+        with:
+          run-id: '52987179253'
+          github-token: ${{ github.token }}
+          name: PROMMX-2.3.12A-REVIEW-9c392ab6bc2f8e20893970a7e5964ecfa6a3968a
+          path: ${{ runner.temp }}/candidate
+      - name: Check fixed candidate, reader inputs and unchanged code
+        id: checked
+        run: |
+          set -euo pipefail
+          git diff --exit-code 9c392ab6bc2f8e20893970a7e5964ecfa6a3968a HEAD -- . ':!.github/workflows/dynamic2312a.yml'
+          cd "$RUNNER_TEMP/candidate"
+          echo "b85c385e2ef90e5172c27454acc00c4b4f5a17b3e52213b98f7f5ce50fbe0b13  PROMMX-2312A.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/final"
+          tar -xzf PROMMX-2312A.tar.gz --no-same-owner -C "$RUNNER_TEMP/final"
+          cd "$RUNNER_TEMP/final"
+          echo "31eeaf16110a18de2581f075a9bce06a402693513ef7b82ac05de88e69c21681  SHA256SUMS" | sha256sum -c -
+          sha256sum -c --quiet SHA256SUMS
+          node -e "require('node:assert/strict').equal(require('./release.json').commit,'9c392ab6bc2f8e20893970a7e5964ecfa6a3968a')"
+      - name: Compare isolated releases in alternating order and measure the existing Preview
+        run: |
+          set -euo pipefail
+          timeout 1440 node "$S/capacity-live.cjs" "$LAB" "$RUNNER_TEMP/final" "$RUNNER_TEMP/paired-window.ndjson" integrated "$RUNNER_TEMP/reference"
+      - name: Independent public fee, anchored frame and both protected amounts
+        if: ${{ !cancelled() && steps.checked.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          sleep 2
+          timeout 240 node "$S/readers-refresh.cjs" "$LAB" "$RUNNER_TEMP/current" "$RUNNER_TEMP/paired.json" window
+          diff -qr "$RUNNER_TEMP/current" "$RUNNER_TEMP/final/readers"
+          node -e 'const files=process.argv.slice(1)
+          require("node:assert/strict").equal(files.length,3)
+          for(const file of files){const p=require(file),r=p.result
+          require("node:assert/strict").ok(p.stage==="OK" && !p.problems.length && p.open===0 && p.sent===p.ack && r.executable===false && r.writes===0 && r.offers===0 && r.sides.length===2 && r.sides[0].buy===false && r.sides[1].buy===true)}' "$RUNNER_TEMP"/paired*.json
+      - name: Retain timeouts, errors and vetoes for this attempt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-release-window-9c392ab-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/paired-window.ndjson
+            ${{ runner.temp }}/paired*.json
+          if-no-files-found: error
+
   public-window:
     if: contains(github.event.head_commit.message, '[public-window]')
     permissions:
