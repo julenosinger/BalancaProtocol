@@ -1,0 +1,36 @@
+name: PROMMX 2312A dual demand and cause propagation
+on:
+  push:
+    branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
+    paths: ['.github/workflows/lab-integrate-admission2312a.yml']
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Exercise guarded reader, admission, attribution and original traces
+        run: |
+          set -euo pipefail
+          sha256sum -c automation/lab/C5-PUBLIC.sha256
+          sha256sum -c automation/lab/C5-WINDOW.sha256
+          node --test --test-reporter=tap automation/lab/{integrated,causal,pressure,trace,http02}.test.cjs
+      - name: Workerd and SQLite with concurrent wave and cold restart
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          node automation/lab/integrated-native.cjs "$lab"
+          node automation/lab/dual-native.cjs "$lab"

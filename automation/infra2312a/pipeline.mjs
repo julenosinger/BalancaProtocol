@@ -36,6 +36,14 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
  // Both requests are charged before dispatch. No cross-market fallback.
  const wire=async(url,init)=>{
   const body=typeof init.body==='string'?JSON.parse(init.body):null
+  if(body?.type==='userFillsByTime'){
+   const r=await send(url,init)
+   if(r.ok){
+    const data=await r.clone().json()
+    if(!Array.isArray(data)||data.length>2000)throw Error('HISTORY_BOUNDS')
+   }
+   return r
+  }
   if(body?.type!=='candleSnapshot')return send(url,init)
   const end=body.req.endTime+1
   const verify=()=>{
@@ -81,16 +89,21 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
   }
  }
  let historySignal
- const gate={async fetch(url,opt){
+ const gate=type=>({async fetch(url,opt){
   const x=JSON.parse(opt.body)
   if(proof&&x.source.startsWith('HYPER_INFO'))x.lane=role
   if(x.op==='start'){
-   if(x.units===520)x.rank=3
+   if(x.units===520){
+    x.rank=3
+    // userFillsByTime alone documents a hard maximum of 2000 results.
+    // Keep the conservative charge on the other two history methods.
+    if(type==='userFillsByTime')x.units=120
+   }
    else if(x.source.startsWith('HYPER_EVM'))x.units=x.weight
    if(role==='review'&&x.rank===0)x.rank=1
   }
   const invoke=y=>capacity.fetch(url,{...opt,signal:AbortSignal.timeout(2400),body:JSON.stringify(y)})
-  const response=x.op==='start'&&x.units===520&&historyDeadline!==undefined?
+  const response=x.op==='start'&&[120,520].includes(x.units)&&historyDeadline!==undefined?
    Response.json(await deferred(x,async y=>{
     const r=await invoke(y)
     if(!r.ok)throw Error('CAPACITY_DOWN')
@@ -99,17 +112,17 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
   if(response.ok){
    const result=await response.clone().json()
    const cause=['OPEN','PROBING','BUSY','QUEUE_FULL','CANDLE_PAUSE','WEIGHT','CONFIG','RESERVED',
-     'CLOCK','SCOPE','EXPIRED','DUPLICATE'].includes(result.why)?result.why:
+     'NO_HEADROOM','CLOCK','SCOPE','EXPIRED','DUPLICATE'].includes(result.why)?result.why:
      result.admit===true?'GRANTED':result.closed===true?'CLOSED':'UNCONFIRMED'
    write({event:'lease',id:x.id,op:x.op,source:x.source,rank:x.rank,units:x.units??x.weight,cause})
    if(x.op==='release'&&result.closed!==true)throw Error('LEASE_UNCONFIRMED')
   }
   if(!response.ok&&x.op==='release')throw Error('LEASE_UNCONFIRMED')
   return response
- }}
- function scoped(){
+ }})
+ function scoped(type){
   let lost=false
-  const read=guarded(()=>gate,proof?'proof':role,wire,e=>{
+  const read=guarded(()=>gate(type),proof?'proof':role,wire,e=>{
   const {request,source,methods,weight,ms,reason,http,wait,attempt}=e
   if(reason==='LEASE_EXPIRY')lost=true
   write({event:'read',id:request,source,methods,weight,ms,reason,http,wait,attempt})
@@ -123,7 +136,8 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
  return {
   async read(url,init){
    if(typeof init?.body!=='string')throw Error('READ_SCOPE')
-   const read=scoped()
+   const type=JSON.parse(init.body)?.type
+   const read=scoped(type)
    if(historyDeadline===undefined)return read(url,init)
    if(role!=='public'||!init.signal||historySignal||!['userFillsByTime','userFunding','userNonFundingLedgerUpdates'].includes(JSON.parse(init.body)?.type))throw Error('READ_SCOPE')
    historySignal=init.signal
@@ -142,7 +156,7 @@ export function pipeline({network,role,capacity,send,emit=()=>{},historyDeadline
 // after a grant, ambiguous response, timeout, cancellation or transport error.
 export async function deferred(start,call,deadline,signal,clock=Date.now,pause=ms=>new Promise(r=>setTimeout(r,ms))){
  const began=clock()
- if(start.op!=='start'||start.units!==520||start.weight!==1||start.candle||
+ if(start.op!=='start'||![120,520].includes(start.units)||start.weight!==1||start.candle||
     !['HYPER_INFO','HYPER_INFO_TEST'].includes(start.source)||!Number.isSafeInteger(deadline)||
     deadline-began>125000||!signal)throw Error('SCOPE')
  const x={...start,rank:3,deadline}

@@ -5,12 +5,12 @@ const {configure}=require('../dynamic2312a/audit/compat.cjs')
 const {integrate}=require('../infra2312a/build-budget.cjs')
 const {randomUUID}=require('node:crypto')
 const dir=__dirname
-async function start(root,tmp){
+async function start(root,tmp,critical=688){
  configure(root,tmp,true)
  const {Miniflare,Response}=require('miniflare')
  const code=integrate(fs.readFileSync(path.join(dir,'../infra2312a/capacity.mjs'),'utf8'))
  const limits={}
- for(const id of ['HYPER_INFO','HYPER_INFO_TEST'])limits[id]={starts:10,slots:2,unitsPerMinute:1200}
+ for(const id of ['HYPER_INFO','HYPER_INFO_TEST'])limits[id]={critical,starts:10,slots:2,unitsPerMinute:1200}
  for(const id of ['HYPER_EVM','HYPER_EVM_TEST'])limits[id]={starts:8,slots:2,unitsPerMinute:100}
  for(const id of ['PUBLICNODE','DRPC','KINETIQ','KINETIQ_TEST'])limits[id]={starts:8,slots:2}
  const mf=new Miniflare({host:'127.0.0.1',port:0,logRequests:false,unsafeLocalExplorer:false,
@@ -20,7 +20,7 @@ async function start(root,tmp){
  try{return {capacity:await mf.getWorker('meter'),close:()=>mf.dispose()}}catch(e){await mf.dispose();throw e}
 }
 async function exercise(root,tmp,phase){
- const {capacity,close}=await start(root,tmp)
+ const {capacity,close}=await start(root,tmp,472)
  const call=async x=>{
   const r=await capacity.fetch('https://capacity.invalid/read',{method:'POST',body:JSON.stringify(x)})
   a.equal(r.status,200)

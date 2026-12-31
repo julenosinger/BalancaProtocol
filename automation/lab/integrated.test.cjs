@@ -9,7 +9,7 @@ const load=()=>new Function(integrate(code).split('export default')[0].replaceAl
 const state=()=>({q:[],busy:[],starts:[],until:0,errors:0})
 const task=(units,rank=0,test=false)=>({op:'start',weight:1,id:randomUUID(),units,candle:units===21,rank,
  source:'HYPER_INFO'+(test?'_TEST':'')})
-const limits={unitsPerMinute:1200,starts:10,slots:2}
+const limits={critical:472,unitsPerMinute:1200,starts:10,slots:2}
 test('admission requires an exact source pin',()=>a.throws(()=>integrate(code+' '),/PIN/))
 test('one meter, distinct lease owners and independent candle breakers',()=>{
  const d=load(),s=state()
@@ -128,4 +128,30 @@ test('02 rejects changed ledger, signed requests and busy callers, no provider r
  release()
  a.equal((await work).status,409)
  a.equal(n,2)
+})
+
+test('dual rollover 688 plus 130: only documented history can fit',()=>{
+ const d=load(),s=state(),both={...limits,critical:688}
+ let now=1000
+ function use(x){
+  now+=150
+  a.equal(d(s,x,now,both).admit,true)
+  a.equal(d(s,{...x,op:'release'},now,both).closed,true)
+ }
+ const big=task(520,3)
+ a.equal(d(s,{...big,deadline:120000},now,both).why,'NO_HEADROOM')
+ a.equal(s.deferred.length,0)
+ use(task(120,3))
+ for(let i=0;i<8;i++)for(const u of [20,2,2,20,21,21])use(task(u,0,i%2))
+ for(const u of [20,20,20,20,20,20,2,2,2,2,2])use(task(u,1))
+ a.equal(s.charges.reduce((n,r)=>n+r.units,0),938)
+})
+test('a documented page of fills is distinct from less certain ledger history',async()=>{
+ const {pipeline}=await mod
+ for(const type of ['userFillsByTime','userNonFundingLedgerUpdates','userFunding']){
+  const h=harness(pipeline,{role:'public',send:async()=>Response.json([])})
+  a.equal((await h.run({type})).status,200)
+  a.equal(h.sent[0].rank,3)
+  a.equal(h.sent[0].units,type==='userFillsByTime'?120:520)
+ }
 })

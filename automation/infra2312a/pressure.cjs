@@ -23,14 +23,18 @@ function protect(decide,compat){
   const drop=()=>{s.deferred=pending.filter(t=>t.key!==x.id||t.origin!==x.source)}
   if(x.op==='cancel')drop()
   if(x.op!=='start')return decide(s,x,now,limits)
-  const heavy=x.units===520,rank=heavy?3:x.rank
+  const heavy=x.units===520||x.units===120,rank=heavy?3:x.rank
   if(![0,1,2,3].includes(x.rank)||!safe(x.units)||!x.units||x.units>520||
      x.weight!==1||heavy&&x.candle)return fail('SCOPE')
   const ceiling=limits.unitsPerMinute
-  const critical=Math.max(472,limits.critical??0),review=Math.max(130,limits.review??0)
+  const critical=Math.max(472,limits.critical??688),review=Math.max(130,limits.review??0)
   if(![ceiling,critical,review].every(safe)||ceiling>1200||critical+review>ceiling)return fail('CONFIG')
   if(!safe(now)||now<(s.checkedAt??0))return fail('CLOCK')
   s.checkedAt=now
+  // Never park an intrinsically oversized history at the head of the FIFO.
+  // Both chains can need 4*(65+21) at the same rollover. A smaller
+  // reservation requires a separately measured and enforced traffic envelope.
+  if(heavy&&critical+review+x.units>ceiling){drop();return fail('NO_HEADROOM',60000)}
   const live=(s.charges||[]).filter(r=>r.time>now-60000)
   // Missing rank in a pre-upgrade debit can never be counted as protection.
   const weights=[0,0,0,0]
@@ -39,7 +43,7 @@ function protect(decide,compat){
    weights[[0,1,2,3].includes(r.rank)?r.rank:3]+=r.units
   }
   const waiting=pending.find(t=>t.key===x.id)
-  if(waiting&&(!heavy||waiting.origin!==x.source))return fail('SCOPE')
+  if(waiting&&(!heavy||waiting.origin!==x.source||waiting.units!==x.units))return fail('SCOPE')
   if(x.deadline!==undefined&&(!safe(x.deadline)||x.deadline<=now)){drop();return fail('EXPIRED')}
   if(s.until>now)return fail('OPEN',s.until-now)
   if(s.busy.some(t=>t.id===x.id&&t.end>now))return fail('DUPLICATE')
@@ -47,7 +51,7 @@ function protect(decide,compat){
    s.q=s.q.filter(t=>t.id!==x.id)
    if(heavy&&x.deadline!==undefined&&!waiting){
     if(pending.length>=16)return fail('QUEUE_FULL')
-    pending.push({key:x.id,origin:x.source,end:Math.min(x.deadline,now+125000)})
+    pending.push({key:x.id,origin:x.source,units:x.units,end:Math.min(x.deadline,now+125000)})
    }
    return fail('RESERVED',Math.max(1,Math.ceil(ms)))
   }
@@ -55,7 +59,7 @@ function protect(decide,compat){
   // Protect the first resumable history against repeated small background work.
   if(rank>=2&&pending.length&&pending[0]!==waiting){
    if(heavy)return defer(Math.min(1000,pending[0].end-now))
-   if(Math.max(weights[0],critical)+Math.max(weights[1],review)+weights[2]+weights[3]+520+x.units>ceiling)
+   if(Math.max(weights[0],critical)+Math.max(weights[1],review)+weights[2]+weights[3]+(pending[0].units??520)+x.units>ceiling)
     return defer(Math.min(1000,pending[0].end-now))
   }
   const exceeds=()=>x.units+(rank>0?Math.max(weights[0],critical):weights[0])+
