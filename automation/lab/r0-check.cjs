@@ -143,3 +143,19 @@ test('recheck every role after rollover without changing the time of the origina
    a.deepEqual(rows,samples())
  }
 })
+
+test('an observation that expires during collection must renew even if the initial window was complete',async()=>{
+ const {refresh}=require('./r0-public.cjs')
+ const end=1800000000000,at=end-2000
+ const samples=Object.fromEntries(roles.map(k=>[k,{t:{started:at,context:{received:at},book:{time:at},account:{time:at},
+   orders:{at},external:{time:at},key:'testnet'},c:{end:end-60000,count:6,key:'testnet'}}]))
+ const original=structuredClone(samples)
+ let calls=0
+ await a.rejects(refresh(samples,async k=>{
+   calls++
+   if(k==='witness')throw Error('INCOMPLETE_CANDLES')
+   return {end,key:'testnet',count:6}
+ },()=>true,()=>end+30),/INCOMPLETE_CANDLES/)
+ a.equal(calls,4)
+ a.deepEqual(samples,original)
+})

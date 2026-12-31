@@ -6,7 +6,7 @@ const {AbiCoder,keccak256,id}=require('../../vault/node_modules/ethers')
 const assert=(x,k='REFERENCE_INPUT')=>{if(!x)throw Error(k)}
 const scale=10n**18n
 function decimal(x){
- assert(typeof x==='string'&&/^-?\d{1,24}(?:\.\d{1,18})?$/.test(x))
+ assert(typeof x==='string'&&/^-?\d{1,24}(?:\.\d{1,18})?$/.test(x),'REFERENCE_DECIMAL')
  const [units,fraction='']=x.replace(/^-/,'').split('.')
  return BigInt(units+fraction.padEnd(18,'0'))*(x.startsWith('-')?-1n:1n)
 }
@@ -63,6 +63,7 @@ function make(network,account){
      if(['clearinghouseState','openOrders'].includes(b.type))assert(b.user===account)
      if(b.type==='candleSnapshot'){
        const next=retain(info.get(b.type),b,r)
+       next.received=Date.now()
        info.set(b.type,next)
        return
      }
@@ -83,18 +84,18 @@ function make(network,account){
    const get=k=>info.get(k).r
    const [a,v]=get('metaAndAssetCtxs'),z=v[index]
    assert(a.universe.length===v.length&&a.universe[index].name==='HYPE'&&!a.universe[index].isDelisted&&
-     a.universe.filter(x=>x.name==='HYPE').length===1&&a.universe[index].szDecimals===2)
+     a.universe.filter(x=>x.name==='HYPE').length===1&&a.universe[index].szDecimals===2,'REFERENCE_UNIVERSE')
    const state=get('clearinghouseState'),book=get('l2Book'),orders=get('openOrders')
    const names=state.assetPositions.map(o=>o.position.coin)
-   assert(new Set(names).size===names.length&&state.time===t.account.time&&t.account.user===account&&t.orders.user===account)
+   assert(new Set(names).size===names.length&&state.time===t.account.time&&t.account.user===account&&t.orders.user===account,'REFERENCE_IDENTITY')
    const position=decimal(state.assetPositions.find(o=>o.position.coin==='HYPE')?.position.szi??'0')
    const summary=state.marginSummary,free=decimal(summary.accountValue)-decimal(summary.totalMarginUsed)
    assert(Array.isArray(orders)&&orders.length===0&&t.orders.all===0,'REFERENCE_ORDERS')
    assert(decimal(summary.totalMarginUsed)>=0n&&position===BigInt(t.account.position)&&
      (free>0n?free/1000000000000n:0n)===BigInt(t.account.free),'REFERENCE_MARGIN')
-   assert(book.coin==='HYPE'&&book.time===t.book.time&&book.levels.length===2)
+   assert(book.coin==='HYPE'&&book.time===t.book.time&&book.levels.length===2,'REFERENCE_LEVELS')
    for(const [i,side] of [t.book.bids,t.book.asks].entries()){
-     assert(side.length>0&&side.length===book.levels[i].length)
+     assert(side.length>0&&side.length===book.levels[i].length,'REFERENCE_DEPTH')
      const prices=book.levels[i].map(r=>decimal(r.px))
      for(const [j,x] of side.entries()){
        assert(prices[j]===BigInt(x.price)&&prices[j]>0n&&decimal(book.levels[i][j].sz)===BigInt(x.size)&&BigInt(x.size)>0n&&
@@ -103,7 +104,12 @@ function make(network,account){
    }
    assert(BigInt(t.book.bids[0].price)<BigInt(t.book.asks[0].price),'REFERENCE_BOOK')
    const end=info.get('candleSnapshot').b.req.endTime+1
-   assert(c.key===network&&c.end===end&&c.count===6&&minutes(get('candleSnapshot'),end,now)===String(c.rmsBps),'REFERENCE_VOL')
+   // First validate at receipt of the individual candle response. It can
+   // expire while the siblings finish. The caller must renew and re-anchor
+   // the whole affected set before either direction is evaluated.
+   const received=info.get('candleSnapshot').received
+   assert(received<=now&&c.key===network&&c.end===end&&c.count===6&&
+      minutes(get('candleSnapshot'),end,received)===String(c.rmsBps),'REFERENCE_VOL')
    const call=hyper.get('eth_call'),code=hyper.get('eth_getCode'),block=hyper.get('eth_getBlockByNumber'),h=t.external
    const addr='0xca11bde05977b3631167028862be2a173976ca11'
    assert(call.b[0].to.toLowerCase()===addr&&code.b[0].toLowerCase()===addr&&

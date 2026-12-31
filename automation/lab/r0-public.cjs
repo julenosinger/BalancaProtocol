@@ -224,6 +224,7 @@ async function collect(network){
      await anchor()
    }
    phase='assembly'
+   if(!Q.roles.every(k=>samples[k].c.end===Math.floor(Date.now()/60000)*60000))throw Error('STALE_CANDLES')
    const riskFlags=risk(s,samples)
    log('POSITION_CHECK',network,...Object.entries(riskFlags).map(([k,b])=>k+'='+b))
    for(const buy of [true,false]){
@@ -232,6 +233,13 @@ async function collect(network){
      const v={purpose:'SWAP_ATOMIC',trader,buy,size:'500000000000000',minOut:'1',maxIn:String((1n<<128n)-1n),
        revision:String(s.revision),sequence:String(BigInt(s.sequence)+1n),nonce:String(s.nonce),end:Date.now()+30000}
      try{
+       // Verify source age and interval a final time at use, including when
+       // no renewal was needed. The raw observations never cross roles.
+       const now=Date.now()
+       for(const k of Q.roles){
+         if(samples[k].c.end!==Math.floor(now/60000)*60000)throw Error('STALE_CANDLES')
+         if(!Object.values(refs[k].check(samples[k],now)).every(Boolean))throw Error('INVALID_PROOF')
+       }
        const d=O.derive(p,v,s,samples,block,Date.now())
        const digests=Q.roles.map(k=>d.typed[k].digest)
        check(!breach&&d.maySign===false&&d.writes===0&&new Set(digests).size===4&&digests.every(x=>/^0x[0-9a-f]{64}$/.test(x)))
