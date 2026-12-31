@@ -45,6 +45,31 @@ jobs:
           node automation/test/v4-history233b.cjs > "$RUNNER_TEMP/public-testnet.log" 2>&1
           echo "BALANCA_MANIFEST=$BALANCA_MANIFEST" >> "$GITHUB_ENV"
           echo "RPC_CAPTURE=$RPC_CAPTURE" >> "$GITHUB_ENV"
+      - name: Solidity tests, fuzz and invariant totals
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          for dir in automation/v5 automation/participation235; do
+            (cd "$dir" && forge test --use 0.8.30 -vv) >> "$RUNNER_TEMP/foundry.log" 2>&1
+          done
+          python3 - <<'PY'
+          import re,os,pathlib
+          data=(pathlib.Path(os.environ["RUNNER_TEMP"])/'foundry.log').read_text()
+          def total(p):
+              return sum(int(x) for x in re.findall(p,data))
+          passed=total(r'Ran \d+ test suites? in .*?: (\d+) tests? passed')
+          fuzz=total(r'testFuzz[^\n]*?\(runs: (\d+),')
+          calls=total(r'invariant\w*\(\) \(runs: \d+, calls: (\d+)')
+          print('TOTALS',passed,fuzz,calls)
+          assert passed>=179 and fuzz>=3072 and calls>=6144
+          PY
+      - name: Verify required build outputs before loading test files
+        run: |
+          set -euo pipefail
+          for d in automation/v5 automation/participation235; do
+            test -d "$d/out"
+            test "$(find "$d/out" -name '*.json' | wc -l)" -gt 0
+          done
       - name: Full Node suite, report only counts
         if: success() || failure()
         run: |
@@ -58,6 +83,11 @@ jobs:
           raw=(pathlib.Path(os.environ['RUNNER_TEMP'])/'tests.tap').read_text()
           codes=re.findall(r"^ +code: '(ERR_[A-Z_]+|MODULE_NOT_FOUND|ENOENT|ETIMEDOUT)'",raw,re.M)
           print('Failure classes',dict(collections.Counter(codes)))
+          paths = re.findall(r"(?m)^ +location: '([^']+?)'",raw)
+          for p in sorted(set(paths)):
+              f = pathlib.PurePosixPath(p).name.split(':')[0]
+              if re.fullmatch(r'[A-Za-z0-9_.-]+\.test\.[cm]?js',f):
+                  print('FAILED_FILE',f)
           PY
           fi
           test "$rc" -eq 0
