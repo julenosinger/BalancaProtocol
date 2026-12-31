@@ -122,3 +122,24 @@ test('closed interval read precedes queued long deadline work with at most two a
  await Promise.all([0,1,2,3,4].map(call))
  a.equal(peak,2);a.deepEqual(order,[0,1,4,2,3])
 })
+
+test('recheck every role after rollover without changing the time of the original observations',async()=>{
+ const {refresh}=require('./r0-public.cjs')
+ const end=1800000000000,now=end+301
+ const fresh={time:now-5000}
+ const samples=()=>Object.fromEntries(roles.map(k=>[k,{t:{started:fresh.time,key:'mainnet',context:{received:fresh.time},
+    book:fresh,account:fresh,orders:{at:fresh.time},external:fresh},c:{end:end-60000,key:'mainnet',count:6}}]))
+ const read=async()=>({end,key:'mainnet',count:6}),clock=()=>now
+ const v=samples(),seen=[]
+ a.equal(await refresh(v,read,k=>{seen.push(k);return true},clock),4)
+ a.deepEqual(seen,roles)
+ a.equal(new Set(roles.map(k=>v[k].c)).size,4)
+ a.equal(await refresh(v,()=>a.fail(),()=>false,clock),0)
+ for(const k of roles){
+   const rows=samples()
+   await a.rejects(refresh(rows,j=>j===k?null:read(),()=>true,clock),/STALE_CANDLES/)
+   await a.rejects(refresh(rows,read,j=>j!==k,clock),/INVALID_PROOF/)
+   await a.rejects(refresh(rows,read,()=>true,()=>now+10000),/STALE_SOURCE/)
+   a.deepEqual(rows,samples())
+ }
+})

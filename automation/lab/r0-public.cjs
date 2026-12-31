@@ -81,6 +81,29 @@ async function bounded(r,limit,signal){
  const raw=Buffer.concat(parts)
  return {data:JSON.parse(raw),response:new Response(raw,{status:r.status,headers:r.headers})}
 }
+// Only before creating a challenge. No renewal of consent, signed content
+// or age of the other observations. Never mix rows from different windows.
+async function refresh(samples,read,verify,clock=Date.now){
+ const boundary=()=>Math.floor(clock()/60000)*60000
+ const end=boundary(),roles=Q.roles
+ const due=roles.filter(k=>samples[k].c.end!==end)
+ if(!due.length)return 0
+ if(!due.every(k=>samples[k].c.end===end-60000))throw Error('STALE_CANDLES')
+ const all=await Promise.allSettled(due.map(k=>read(k)))
+ const failed=all.find(x=>x.status==='rejected')
+ if(failed)throw failed.reason
+ const updates=Object.fromEntries(due.map((k,i)=>[k,all[i].value]))
+ for(const k of roles){
+   const t=samples[k].t,c=Object.hasOwn(updates,k)?updates[k]:samples[k].c
+   if(!c||c.count!==6||c.end!==end||c.key!==t.key||boundary()!==end)throw Error('STALE_CANDLES')
+   if(![t.started,t.context.received,t.book.time,t.account.time,t.orders.at,t.external.time].every(
+      n=>Number.isSafeInteger(n)&&n<=clock()&&clock()-n<15000))throw Error('STALE_SOURCE')
+   if(verify(k,{t,c})!==true)throw Error('INVALID_PROOF')
+ }
+ if(boundary()!==end)throw Error('CANDLE_ROLLOVER')
+ for(const k of due)samples[k]={...samples[k],c:updates[k]}
+ return due.length
+}
 async function collect(network){
  const p=plans[network],trader=p.roles.treasury,cp=require('../v5/releases234.cjs').pinned(p.chain,p).finalized
  const spec=profiles[network]
@@ -155,7 +178,8 @@ async function collect(network){
    delays.set(host,pending.catch(()=>{}).then(()=>wait(130)))
    return pending
  }
- const samples={},services=Object.fromEntries(Q.roles.map(k=>[k,{observe:()=>role.run({k,ref:make(network,p.roles.account)},async()=>{
+ const refs={},samples={},services=Object.fromEntries(Q.roles.map(k=>[k,{observe:()=>role.run({k,ref:make(network,p.roles.account)},async()=>{
+   refs[k]=role.getStore().ref
    const {t,c}=await S.collect(p,true,k)
    const missing=['external','orders','account','book','context'].filter(n=>!t[n])
    if(!c||c.count!==6)missing.push('CANDLES')
@@ -181,10 +205,24 @@ async function collect(network){
    check(!breach&&s.verified)
    if(!Q.roles.every(k=>counters[k].complete&&counters[k].info>=5&&counters[k].hyper>=4))throw Error('EVIDENCE_UNAVAILABLE')
    phase='anchor'
-   const signal=AbortSignal.timeout(7200)
    const g={finalized_hash:cp.hash,finalized_number:'0x'+cp.height.toString(16)}
-   check(await P.anchors({...C.clients(signal,undefined,p.network),live235:true,direct:M.direct(p,true,signal)},p,block,samples,g))
+   const anchor=async()=>{
+     const signal=AbortSignal.timeout(7200)
+     check(await P.anchors({...C.clients(signal,undefined,p.network),live235:true,direct:M.direct(p,true,signal)},p,block,samples,g))
+   }
+   await anchor()
    if(referenceError)throw Error('INVALID_PROOF')
+   const due=Q.roles.filter(k=>samples[k].c.end!==Math.floor(Date.now()/60000)*60000)
+   if(due.length){
+     phase='evidence'
+     log('ROLLOVER_BEFORE_ASSEMBLY',network,due.length)
+     const n=await refresh(samples,k=>role.run({k,ref:refs[k]},()=>require('../live.cjs').candles(network,fetch)),
+       (k,row)=>Object.values(refs[k].check(row,Date.now())).every(Boolean))
+     if(breach||referenceError)throw Error('INVALID_PROOF')
+     log('NEW_WINDOWS',network,n)
+     phase='anchor'
+     await anchor()
+   }
    phase='assembly'
    const riskFlags=risk(s,samples)
    log('POSITION_CHECK',network,...Object.entries(riskFlags).map(([k,b])=>k+'='+b))
@@ -209,9 +247,11 @@ async function collect(network){
    if(both!==2||breach||failures.size||referenceError)process.exitCode=1
  }
 }
-module.exports={risk,rolling,infoQueue,bounded}
+module.exports={risk,rolling,infoQueue,bounded,refresh}
 if(require.main===module){
  const network=process.argv[2]
  check(['mainnet','testnet'].includes(network))
- collect(network).catch(()=>{log('STOP_SETUP');process.exitCode=1})
+ // An explicit challenge across a real minute boundary. No adjusted clock.
+ const offset=network==='mainnet'&&process.argv[3]==='boundary'?(56500-Date.now()%60000+60000)%60000:0
+ wait(offset).then(()=>collect(network)).catch(()=>{log('STOP_SETUP');process.exitCode=1})
 }
