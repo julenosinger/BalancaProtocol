@@ -326,6 +326,18 @@ jobs:
                 const group=u.hostname==='prommx-239-preview.julenosinger.workers.dev'?
                   (u.pathname.includes('live')?'live':u.pathname.startsWith('/api/')?'api':'app'):
                   u.hostname.endsWith('hyperliquid-testnet.xyz')?'test':u.hostname.endsWith('hyperliquid.xyz')?'hyper':'external'
+                const known=['live','quote','proof','prices','market','history','activity','candles','quorum','fees','orders','fee-receipt','risk','state','status','snapshot','orderbook','book','depth','balance']
+                const key=u.pathname.split('/').at(-1)
+                if(['live','api'].includes(group)||r.status()>=400){
+                  const route=known.includes(key)?key:'other'
+                  const fields=['x-quote-class','x-quote-source'].map(k=>r.headers()[k]||'')
+                  const codes=['NO_MARKET','BAD_CANDLES','REDUCTION_ONLY','MARKET_LIMIT','V5_BOOK_LIMIT','INSUFFICIENT_DEPTH','RPC_UNAVAILABLE','RPC_THROTTLED','SOURCE_UNAVAILABLE','QUOTE_BUSY','BUSY','TIMEOUT','STALE','UNVERIFIED','BAD_RPC','UNAVAILABLE','BACKOFF','RPC','SERVICE_UNAVAILABLE','CANDLES_UNAVAILABLE','QUOTE_STALE','PRICE_DIVERGENCE','STALE_BLOCK','INCOMPLETE_CANDLES','GAS_REVIEW','UNVERIFIED_ACCOUNT','STATE_CHANGED']
+                  const label=v=>typeof v==='string'&&codes.includes(v.toUpperCase())?v.toUpperCase():'OTHER'
+                  const print=v=>console.error('ROUTE239',n,group,route,r.status(),label(fields[0]),label(v),r.headers()['retry-after']?'HINT':'NONE')
+                  if(['live','api'].includes(group)&&r.headers()['content-type']?.includes('application/json'))
+                    r.json().then(x=>print(x?.error||x?.code||x?.reason),()=>print('')).catch(()=>{})
+                  else print('')
+                }
                 const k=group+'_'+r.status()
                 counts[k]=(counts[k]||0)+1
               })
@@ -347,6 +359,41 @@ jobs:
           JS
           rc=0
           timeout 220 node --require "$RUNNER_TEMP/milestones.cjs" automation/test/preview239.browser.cjs > "$RUNNER_TEMP/ui.log" 2>&1 || rc=$?
+          grep -E '^ROUTE239 [12] (app|api|live|test|hyper|external) [a-z-]+ [0-9]{3} [A-Z0-9_]+ [A-Z0-9_]+ (HINT|NONE) [12] [0-9]+ (goto|waitForSelector|waitForFunction|fill|click|close) (OK|ERROR|TIMEOUT) [0-9]+ \{[a-z0-9_":,]*\}$' "$RUNNER_TEMP/ui.log"
+          grep -E '^PUBLIC_PASS (mainnet|testnet) 6 tabs, no wallet write, no POST$' "$RUNNER_TEMP/ui.log" || true
+          test "$rc" -eq 0
+          test "$(grep -c '^PUBLIC_PASS ' "$RUNNER_TEMP/ui.log")" = 2
+  observations:
+    if: contains(github.event.head_commit.message, '[read8]')
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: [mainnet, testnet]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Read-only integration with SQLite and pinned workerd
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          timeout 100 node automation/dynamic2312a/public-lanes.cjs "${{ matrix.mode }}" "$lab" > "$lab/check" 2>&1 || rc=$?
+          grep -E '^(COHORT (mainnet|testnet) ORDERED=[01] CONSISTENT=[01] UNSIGNED_ONLY|NATIVE_OBSERVE (mainnet|testnet) (reconciler|witness|reporter|verifier) [A-Z0-9_]+ R0=[0-9]+ SENT=[0-9]+ ACK=[0-9]+ DENY=[0-9]+ INVALID=[0-9]+ INFO=[0-9]+ HYPER=[0-9]+ MINUTES=[0-9]+|OBSERVATIONS (mainnet|testnet) MATCH=[0-4]/4 INFO_UNITS=[0-9]+ HYPER_UNITS=[0-9]+ PRIVATE=0 CERTIFIED=0|RUNTIME_STOP)$' "$lab/check"
+          test "${rc:-0}" -eq 0
+ "$RUNNER_TEMP/ui.log" || true
           grep -E '^STEP239 [12] [0-9]+ (goto|waitForSelector|waitForFunction|fill|click|close) (OK|ERROR|TIMEOUT) [0-9]+ \{[a-z0-9_":,]*\}$' "$RUNNER_TEMP/ui.log"
           grep -E '^PUBLIC_PASS (mainnet|testnet) 6 tabs, no wallet write, no POST$' "$RUNNER_TEMP/ui.log" || true
           test "$rc" -eq 0
