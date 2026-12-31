@@ -28,8 +28,14 @@ function sample(){
 }
 const attempt=p=>review(validate(p,m,t),t)
 test('all original audit assertions also pass with the candidate modules',()=>{
- const r=spawnSync(process.execPath,['--test','--test-reporter=tap','audit.test.cjs'],{cwd:dir,encoding:'utf8',timeout:30000})
+ // A child inheriting NODE_TEST_CONTEXT may exit 0 without running --test.
+ // Start from a small explicit environment and require every TAP counter.
+ const env={}
+ for(const k of ['PATH','SystemRoot','WINDIR','COMSPEC','USERPROFILE','HOME','TEMP','TMP','TMPDIR','SystemDrive','PATHEXT'])
+   if(process.env[k])env[k]=process.env[k]
+ const r=spawnSync(process.execPath,['--test','--test-reporter=tap','audit.test.cjs'],{env,cwd:dir,encoding:'utf8',timeout:30000})
  a.equal(r.status,0,r.stdout.slice(-1300))
+ a.match(r.stdout,/# tests 36\b/);a.match(r.stdout,/# fail 0\b/);a.match(r.stdout,/# cancelled 0\b/)
  a.match(r.stdout,/# pass 36\b/);a.match(r.stdout,/# skipped 0\b/)
  console.log('ORIGINAL_GUARDS 36')
 })

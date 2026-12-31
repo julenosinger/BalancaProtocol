@@ -71,7 +71,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24.14.0
-      - run: node --test --test-reporter=tap automation/lab/review-check.cjs
+      - name: Public build and original guard suite in an independent process
+        run: node --test --test-reporter=tap automation/lab/review-check.cjs
       - name: Native lease handoff and restart, public controller only
         if: success() || failure()
         shell: bash
