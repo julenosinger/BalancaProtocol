@@ -85,3 +85,40 @@ test('one observation never borrows a response from another role',()=>{
  a.throws(()=>a2.check({},0),/REFERENCE_COUNT/)
  a.throws(()=>a2.capture('HYPER',{id:1,method:'eth_call'},{id:2,result:'0x',jsonrpc:'2.0'}),/REFERENCE_BATCH/)
 })
+
+test('closed windows are compared for conflict but never stitched',()=>{
+ const {retain}=require('./role-oracle.cjs')
+ const end=1800000000000
+ const b=n=>({req:{coin:'HYPE',interval:'1m',startTime:n-360000,endTime:n-1}})
+ const rows=n=>Array.from({length:6},(_,i)=>{const t=n-(6-i)*60000;return {s:'HYPE',i:'1m',t,T:t+59999,o:'2',h:'3',c:'2',l:'1'}})
+ const first=retain(null,b(end),rows(end).slice(0,4))
+ const again=retain(first,b(end),rows(end))
+ a.equal(again.r.length,6)
+ const n=end+60000
+ const partial=retain(first,b(n),rows(n).slice(3))
+ a.throws(()=>minutes(partial.r,n,n),/REFERENCE_COUNT/)
+ a.throws(()=>retain(again,b(n),rows(n)),/REFERENCE_RETRIES/)
+ const bad=rows(n);bad[0].c='3'
+ a.throws(()=>retain(first,b(n),bad),/REFERENCE_CONFLICT/)
+})
+test('rolling logical call counts per origin, bounded payload and cancellation',async()=>{
+ const {rolling,bounded}=require('./r0-public.cjs')
+ let now=0
+ const start=rolling(()=>now,async ms=>{now+=ms}),ac=new AbortController()
+ for(const n of [3,5])await start('HYPER',n,ac.signal)
+ await start('KINETIQ',4,ac.signal)
+ a.equal(now,0)
+ await start('HYPER',1,ac.signal)
+ a.equal(now,1000)
+ await a.rejects(start('HYPER',9,ac.signal))
+ await a.rejects(bounded(new Response('[]'),1,ac.signal))
+ ac.abort();await a.rejects(start('HYPER',1,ac.signal))
+})
+test('closed interval read precedes queued long deadline work with at most two active',async()=>{
+ const {infoQueue}=require('./r0-public.cjs')
+ const q=infoQueue(async()=>{}),s=new AbortController().signal
+ let busy=0,peak=0,order=[]
+ const call=i=>q(async()=>{busy++;peak=Math.max(peak,busy);order.push(i);await Promise.resolve();busy--},s,i===4)
+ await Promise.all([0,1,2,3,4].map(call))
+ a.equal(peak,2);a.deepEqual(order,[0,1,4,2,3])
+})

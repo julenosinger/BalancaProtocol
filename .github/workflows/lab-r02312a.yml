@@ -3,6 +3,9 @@ on:
   push:
     branches: ['feature/prommx-2.3.12a-shared-infrastructure-reliability']
     paths: ['automation/lab/role-oracle.cjs','automation/lab/r0-check.cjs','automation/lab/r0-public.cjs','.github/workflows/lab-r02312a.yml']
+concurrency:
+  group: prommx-lab-unsigned-observations
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -23,5 +26,6 @@ jobs:
         run: |
           status=0
           node automation/lab/r0-public.cjs mainnet || status=1
+          sleep 61
           node automation/lab/r0-public.cjs testnet || status=1
           exit "$status"

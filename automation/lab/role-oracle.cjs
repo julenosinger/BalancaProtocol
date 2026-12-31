@@ -2,7 +2,7 @@
 // Independent public input oracle. No import of the production parsers,
 // private handlers, executors, signing material, or a live connection.
 // Inputs are retained in memory for one role and one observation only.
-const {AbiCoder,keccak256}=require('../../vault/node_modules/ethers')
+const {AbiCoder,keccak256,id}=require('../../vault/node_modules/ethers')
 const assert=(x,k='REFERENCE_INPUT')=>{if(!x)throw Error(k)}
 const scale=10n**18n
 function decimal(x){
@@ -32,6 +32,28 @@ function minutes(rows,end,now){
  while(hi-lo>1n){const m=(hi+lo)>>1n;if(fits(m))lo=m;else hi=m}
  return String(lo)
 }
+function retain(previous,b,r){
+ const window=b.req
+ assert(window.coin==='HYPE'&&window.interval==='1m'&&Number.isSafeInteger(window.endTime)&&
+   (window.endTime+1)%60000===0&&window.startTime===window.endTime+1-360000,'REFERENCE_WINDOW')
+ assert(Array.isArray(r)&&r.length<=64,'REFERENCE_COUNT')
+ const rows=r.filter(x=>x.t>=window.startTime&&x.t<=window.endTime)
+ const seen=new Set()
+ for(const x of rows){
+   assert(!seen.has(x.t)&&x.t%60000===0&&x.T===x.t+59999&&x.s==='HYPE'&&x.i==='1m','REFERENCE_WINDOW')
+   seen.add(x.t)
+ }
+ if(previous){
+   const delta=window.endTime-previous.b.req.endTime
+   assert(previous.attempt===1&&(delta===0||delta===60000),'REFERENCE_RETRIES')
+   for(const row of rows){
+     const prior=previous.r.find(x=>x.t===row.t)
+     if(prior)assert(['c','o','h','l','v','n'].every(k=>row[k]===prior[k]),'REFERENCE_CONFLICT')
+   }
+ }
+ // An old window cannot supply a missing minute in a new response.
+ return {b,r:rows,attempt:previous?2:1}
+}
 function make(network,account){
  assert(['mainnet','testnet'].includes(network))
  const isMain=network==='mainnet',index=isMain?159:135,chain=isMain?999:998
@@ -39,10 +61,16 @@ function make(network,account){
  function capture(host,b,r){
    if(host==='INFO'){
      if(['clearinghouseState','openOrders'].includes(b.type))assert(b.user===account)
+     if(b.type==='candleSnapshot'){
+       const next=retain(info.get(b.type),b,r)
+       info.set(b.type,next)
+       return
+     }
      assert(!info.has(b.type),'DUPLICATE_INPUT')
      info.set(b.type,{b,r})
    }else if(host==='HYPER'){
      const result=[].concat(r)
+     assert(result.length===[].concat(b).length,'REFERENCE_BATCH')
      for(const req of [].concat(b)){
        const rows=result.filter(x=>x.id===req.id)
        assert(rows.length===1&&rows[0].jsonrpc==='2.0'&&!rows[0].error&&!hyper.has(req.method),'REFERENCE_BATCH')
@@ -81,20 +109,35 @@ function make(network,account){
    assert(call.b[0].to.toLowerCase()===addr&&code.b[0].toLowerCase()===addr&&
      keccak256(code.r)==='0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e770891','REFERENCE_CODE')
    const abi=AbiCoder.defaultAbiCoder()
-   const [calls]=abi.decode(['tuple(address,bytes)[]'],'0x'+call.b[0].data.slice(10))
-   const [n,raw]=abi.decode(['uint256','bytes[]'],call.r)
+   function decode(types,value){
+     const fields=abi.decode(types,value)
+     assert(abi.encode(types,fields)===value.toLowerCase(),'REFERENCE_ABI')
+     return fields
+   }
+   const data=call.b[0].data
+   assert(call.b[1]==='latest'&&data.slice(0,10)===id('aggregate((address,bytes)[])').slice(0,10),'REFERENCE_CALL')
+   const [calls]=decode(['tuple(address,bytes)[]'],'0x'+data.slice(10))
+   const [n,raw]=decode(['uint256','bytes[]'],call.r)
    assert(raw.length===8&&calls.length===8&&calls.slice(0,3).every(q=>q[0].toLowerCase()===addr))
+   for(const [j,name] of ['getCurrentBlockTimestamp','getChainId','getLastBlockHash'].entries()){
+     assert(calls[j][1]===id(name+'()').slice(0,10),'REFERENCE_SELECTOR')
+     assert(/^0x[a-f0-9]{64}$/i.test(raw[j]),'REFERENCE_HEADER')
+   }
+   assert(BigInt(raw[0])*1000n<=BigInt(now),'REFERENCE_TIME')
+   const [meta]=decode(['tuple(string,uint32,uint8,uint8,bool)'],raw[3])
+   assert(meta[0]==='HYPE'&&meta[2]===2n,'REFERENCE_ASSET')
    for(const [j,to] of [0x80a,0x800,0x80f,0x806,0x807].entries())assert(BigInt(calls[j+3][0])===BigInt(to))
-   for(const j of [3,6,7])assert(BigInt(calls[j][1])===BigInt(index))
-   const [owner,asset]=abi.decode(['address','uint16'],calls[4][1])
-   const [dex,marginOwner]=abi.decode(['uint32','address'],calls[5][1])
+   for(const j of [3,6,7])assert(decode(['uint32'],calls[j][1])[0]===BigInt(index))
+   const [owner,asset]=decode(['address','uint16'],calls[4][1])
+   const [dex,marginOwner]=decode(['uint32','address'],calls[5][1])
    assert(asset===BigInt(index)&&owner===account&&marginOwner===account&&dex===0n&&h.account===account,'REFERENCE_ACCOUNT')
    assert(+hyper.get('eth_chainId').r===chain&&+raw[1]===chain&&h.chain===chain&&h.index===index&&t.index===index&&
      t.key===network&&t.chain===chain*100+1&&h.hash===block.r.hash&&h.hash===raw[2]&&
      block.b[0]===h.height&&code.b[1]===h.height&&block.r.number===h.height&&n===1n+BigInt(h.height)&&
      h.time===Number(block.r.timestamp)*1000&&BigInt(block.r.timestamp)<=BigInt(raw[0]),'REFERENCE_ANCHOR')
-   const lot=BigInt.asIntN(64,BigInt(raw[4].slice(0,66)))
-   const eq=BigInt.asIntN(64,BigInt(raw[5].slice(0,66))),used=BigInt('0x'+raw[5].slice(66,130))
+   const [lot]=decode(['int64','uint64','int64','uint32','bool'],raw[4])
+   const [eq,used]=decode(['int64','uint64','uint64','int64'],raw[5])
+   for(const j of [6,7])decode(['uint64'],raw[j])
    assert(lot*10n**16n===BigInt(h.position)&&(eq>used?eq-used:0n)===BigInt(h.free),'REFERENCE_HEDGE')
    for(const t0 of [h.time,book.time,state.time,t.started])assert(Number.isSafeInteger(t0)&&t0<=now&&now-t0<15000,'REFERENCE_TIME')
    const m=decimal(z.markPx),o=decimal(z.oraclePx),lm=BigInt(raw[6])*10n**14n,lo=BigInt(raw[7])*10n**14n
@@ -107,4 +150,4 @@ function make(network,account){
  }
  return {capture,check}
 }
-module.exports={make,minutes,decimal}
+module.exports={make,minutes,decimal,retain}

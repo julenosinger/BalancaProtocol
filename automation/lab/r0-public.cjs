@@ -27,6 +27,60 @@ function risk(s,samples){
  const reduction=delta=>abs(now+delta)<abs(now)&&now*(now+delta)>=0n
  return {deficit,positionLimit,residualLimit,reduceBuy:reduction(-500000000000000n),reduceSell:reduction(500000000000000n)}
 }
+// Global within this public process only. One serial workflow, two Info
+// permits, and rolling accounting for every method inside an RPC envelope.
+function rolling(clock=Date.now,pause=wait){
+ const ledgers=new Map()
+ return async (host,n,signal)=>{
+   const cap=host==='INFO'?10:8
+   check(Number.isSafeInteger(n)&&n>0&&n<=cap)
+   if(!ledgers.has(host))ledgers.set(host,[])
+   const times=ledgers.get(host)
+   for(;;){
+     signal.throwIfAborted()
+     const now=clock()
+     while(times.length&&times[0]<=now-1000)times.shift()
+     if(times.length+n<=cap){
+       for(let i=0;i<n;i++)times.push(now)
+       return
+     }
+     await pause(Math.max(1,1000+times[times.length+n-cap-1]-now),undefined,{signal})
+   }
+ }
+}
+function infoQueue(pause=wait){
+ const list=[]
+ let active=0
+ function next(){
+   while(active<2&&list.length){
+     const item=list.shift()
+     if(item.signal.aborted){item.no(Error('ABORTED'));continue}
+     active++
+     Promise.resolve().then(item.job).then(item.yes,item.no).finally(async()=>{
+       await pause(240)
+       active--;next()
+     })
+   }
+ }
+ return (job,signal,candle)=>new Promise((yes,no)=>{
+   check(list.length<24)
+   list.push({job,signal,yes,no,candle})
+   list.sort((a,b)=>Number(b.candle)-Number(a.candle))
+   next()
+ })
+}
+async function bounded(r,limit,signal){
+ const parts=[]
+ let length=0
+ for await(const bytes of r.body){
+   signal.throwIfAborted()
+   length+=bytes.length
+   check(length<=limit)
+   parts.push(bytes)
+ }
+ const raw=Buffer.concat(parts)
+ return {data:JSON.parse(raw),response:new Response(raw,{status:r.status,headers:r.headers})}
+}
 async function collect(network){
  const p=plans[network],trader=p.roles.treasury,cp=require('../v5/releases234.cjs').pinned(p.chain,p).finalized
  const spec=profiles[network]
@@ -38,7 +92,8 @@ async function collect(network){
  const deadline=AbortSignal.timeout(25000),closed=new Set(),calls=new Map(),delays=new Map(),failures=new Map()
  const counters=Object.fromEntries(Q.roles.map(k=>[k,{info:0,hyper:0,complete:false}]))
  const limits={INFO:390,HYPER:46,PUBLICNODE:115,DRPC:10,KINETIQ:115}
- let breach=false,slot=0,referenceError=false
+ const start=rolling(),info=infoQueue()
+ let breach=false,referenceError=false
  console.warn=msg=>{
    try{
      const e=JSON.parse(msg)
@@ -55,12 +110,17 @@ async function collect(network){
       guard(who&&cost.has(body.type))
       if(['clearinghouseState','openOrders'].includes(body.type))guard(body.user===p.roles.account)
       if(body.type==='l2Book')guard(body.coin==='HYPE')
-      if(body.type==='candleSnapshot')guard(body.req.coin==='HYPE'&&body.req.interval==='1m')
-   }else guard(batch.length&&batch.every(x=>methods.has(x.method)&&
+      if(body.type==='candleSnapshot')guard(body.req.coin==='HYPE'&&body.req.interval==='1m'&&
+          Number.isSafeInteger(body.req.endTime)&&(body.req.endTime+1)%60000===0&&body.req.startTime===body.req.endTime+1-360000)
+   }else guard(batch.length&&new Set(batch.map(x=>x.id)).size===batch.length&&batch.every(x=>x.jsonrpc==='2.0'&&
+       (typeof x.id==='string'||Number.isSafeInteger(x.id))&&methods.has(x.method)&&
        (x.method!=='eth_getBlockByNumber'||x.params[1]===false)))
    const weight=host==='INFO'?cost.get(body.type):batch.length
    const signal=AbortSignal.any([deadline,...(opts.signal?[opts.signal]:[])])
    const job=async()=>{
+     signal.throwIfAborted()
+     check(!closed.has(host))
+     await start(host,batch.length,signal)
      signal.throwIfAborted()
      check(!closed.has(host))
      const used=(calls.get(host)||0)+weight
@@ -69,14 +129,16 @@ async function collect(network){
      if(who&&host==='INFO')who.info++
      if(who&&host==='HYPER')who.hyper+=weight
      try{
-       const r=await request(href,{method:'POST',body:opts.body,headers:{'content-type':'application/json'},redirect:'error',credentials:'omit',signal})
+       let data,r=await request(href,{method:'POST',body:opts.body,headers:{'content-type':'application/json'},redirect:'error',credentials:'omit',signal})
        if(r.ok&&who&&['INFO','HYPER'].includes(host)){
-         try{ref.capture(host,body,await r.clone().json())}
+         const copy=await bounded(r,host==='INFO'?2097152:524288,signal)
+         data=copy.data;r=copy.response
+         try{ref.capture(host,body,data)}
          catch{referenceError=true;log('REFERENCE_CAPTURE_ERROR',network,k,host)}
        }
        if(r.ok&&host==='INFO'&&body.type==='candleSnapshot'){
          try{
-           const rows=await r.clone().json(),times=new Set()
+           const rows=data,times=new Set()
            for(const row of rows)if(Number.isSafeInteger(row.t)&&row.t>=body.req.startTime&&row.t<=body.req.endTime&&row.t%60000===0)times.add(row.t)
            log('CLOSED_MINUTES',network,k,times.size,Math.floor(Date.now()/60000)*60000===body.req.endTime+1?'SAME':'ROLLOVER')
          }catch{log('CLOSED_MINUTES',network,k,'INVALID')}
@@ -88,11 +150,9 @@ async function collect(network){
        return r
      }catch(e){failures.set(host,signal.aborted?'ABORTED':'TRANSPORT');throw e}
    }
-   // Two Info slots. Each has a 240 ms guard after the response.
-   // Reserve no extra tokens. A failed or cancelled call cannot open a third slot.
-   const lane=host==='INFO'?host+(slot++%2):host
-   const pending=(delays.get(lane)||Promise.resolve()).then(job)
-   delays.set(lane,pending.catch(()=>{}).then(()=>wait(host==='INFO'?240:130)))
+   if(host==='INFO')return info(job,signal,body.type==='candleSnapshot')
+   const pending=(delays.get(host)||Promise.resolve()).then(job)
+   delays.set(host,pending.catch(()=>{}).then(()=>wait(130)))
    return pending
  }
  const samples={},services=Object.fromEntries(Q.roles.map(k=>[k,{observe:()=>role.run({k,ref:make(network,p.roles.account)},async()=>{
@@ -149,7 +209,7 @@ async function collect(network){
    if(both!==2||breach||failures.size||referenceError)process.exitCode=1
  }
 }
-module.exports={risk}
+module.exports={risk,rolling,infoQueue,bounded}
 if(require.main===module){
  const network=process.argv[2]
  check(['mainnet','testnet'].includes(network))
