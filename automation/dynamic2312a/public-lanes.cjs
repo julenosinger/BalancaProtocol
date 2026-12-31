@@ -13,7 +13,8 @@ const cost=new Map(Object.entries({metaAndAssetCtxs:20,l2Book:2,candleSnapshot:2
 const reads=new Set(['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call'])
 const log=(...xs)=>process.stdout.write(xs.join(' ')+'\n')
 async function run(){
- const band=process.argv[4]==='points'
+ const indexOnly=process.argv[4]==='index'
+ const band=indexOnly||process.argv[4]==='points'
  const network=process.argv[2],test=network==='testnet'
  a.ok(test||network==='mainnet');if(band)a.ok(test)
  const plan=plans()[network],account=plan.roles.account
@@ -101,7 +102,7 @@ async function run(){
        row.minutes.add(z.t)
       }
      }
-     if(band){row.raw.push([b,data]);row.ref.capture(source===info?'INFO':'HYPER',b,data)}
+     if(band){row.raw.push([b,data,Date.now()]);row.ref.capture(source===info?'INFO':'HYPER',b,data)}
      else ref.capture(source===info?'INFO':'HYPER',b,data)
      return new Response(await response.arrayBuffer(),{status:r.status,headers})
     }catch(e){
@@ -184,10 +185,27 @@ async function run(){
      }catch{}
      log('POINT',j+1,r.role,code,'R0='+r.open,'ACK='+r.ack,'BAD='+r.bad,'DENY='+r.denied)
     }
+    if(indexOnly){
+     // Cross-check the original packets even when the trading guard
+     // refuses. No fallback into observe(), verify() or a trading path.
+     a.ok(!cutoff.aborted&&rows.every(r=>!r.pending.size&&r.open===r.ack&&r.open===r.sent&&
+       r.open===8*(j+1)&&!r.bad&&!r.http&&!r.denied&&r.raw.length===8))
+     const samples=rows.map(r=>require('./index-risk.cjs').observe(r.raw,r.role,account,end,Date.now()))
+     for(const [i,v] of samples.entries()){
+      if(v.basis||v.empty)a.equal(all[i].status,'rejected')
+     }
+     series.push(samples)
+     continue
+    }
     a.ok(all.every(v=>v.status==='fulfilled')&&!cutoff.aborted)
     series.push(cohort(all.map(v=>v.value),end))
    }
    await wait(Math.max(0,first+5*m+100-Date.now()))
+   if(indexOnly){
+    const s=require('./index-risk.cjs').summarize(series,Date.now())
+    log('INDEX_RISK','N=6 ROLES=4 BPS='+s.upperBps,'BASIS_VETO='+s.basis,'MISSING_SIDE='+s.empty,'CANDLES=0 CERTIFIED=0 EXECUTABLE=0')
+    return
+   }
    const x=risk(series)
    log('BANDS',x.method,'N=6 ROLES=4 BPS='+x.upperObservedBps,'CANDLES=0 CERTIFIED=0 EXECUTABLE=0')
    return
@@ -235,4 +253,4 @@ async function run(){
   }
  }finally{try{if(mf)await mf.dispose()}finally{await close()}}
 }
-if(require.main===module)run().catch(()=>{log('RUNTIME_STOP');process.exitCode=1})
+if(require.main===module)run().catch(e=>{if(/^INDEX_[A-Z_]+$/.test(e.message))log(e.message);log('RUNTIME_STOP');process.exitCode=1})

@@ -428,3 +428,127 @@ jobs:
           test "${rc:-0}" -eq 0
           test "$(grep -c '^POINT [1-6] [a-z]* MATCH ' "$lab/points")" = 24
           grep -q '^BANDS TESTNET_OBSERVED_BANDS N=6 ROLES=4 BPS=[0-9]* CANDLES=0 CERTIFIED=0 EXECUTABLE=0$' "$lab/points"
+  observed-index:
+    if: contains(github.event.head_commit.message, '[checks]')
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: [testnet]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Read-only integration with SQLite and pinned workerd
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          timeout 465 node automation/dynamic2312a/public-lanes.cjs testnet "$lab" index > "$lab/index" 2>&1 || rc=$?
+          grep -E '^(INDEX_[A-Z_]+|INDEX_RISK N=6 ROLES=4 BPS=[0-9]+ BASIS_VETO=[0-6] MISSING_SIDE=[0-6] CANDLES=0 CERTIFIED=0 EXECUTABLE=0|BAND_CHECK [1-6] [a-z]+ MARK_ORACLE_BPS=[0-9]+ BOOK_BPS=([0-9]+|EMPTY) AGE_MS=-?[0-9]+|POINT [1-6] [a-z]+ [A-Z_]+ R0=[0-9]+ ACK=[0-9]+ BAD=[0-9]+ DENY=[0-9]+|RUNTIME_STOP)$' "$lab/index"
+          test "${rc:-0}" -eq 0
+          grep -q '^INDEX_RISK N=6 ROLES=4 ' "$lab/index"
+          test "$(grep -c '^POINT ' "$lab/index")" = 24
+  history-capacity:
+    if: contains(github.event.head_commit.message, '[checks]')
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: [isolated]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Read-only integration with SQLite and pinned workerd
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          timeout 170 node automation/dynamic2312a/history-native.cjs "$lab" > "$lab/history" 2>&1 || rc=$?
+          grep -E '^(HISTORY (mainnet userFunding|testnet userNonFundingLedgerUpdates) UNITS=520 ACK=1 SENT=1 HTTP=200|HISTORY_SHARED UNITS=120 ACK=1 SENT=1 HTTP=200|HISTORY_SQLITE CRITICAL=688 REVIEW=130 DEFERRED=1 RECOVERED=1 PUBLIC_ONLY=1 CERTIFIED=0|HISTORY_STOP [A-Z0-9_]+)$' "$lab/history"
+          test "${rc:-0}" -eq 0
+          test "$(grep -c 'ACK=1 SENT=1 HTTP=200$' "$lab/history")" = 3
+          grep -q '^HISTORY_SQLITE ' "$lab/history"
+  linked-state:
+    needs: evidence
+    if: contains(github.event.head_commit.message, '[checks]')
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: [mainnet, testnet]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Read-only integration with SQLite and pinned workerd
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          timeout 95 node automation/dynamic2312a/private-matrix.cjs "${{ matrix.mode }}" "$lab" > "$lab/state" 2>&1 || rc=$?
+          grep -E '^(STATE2312A (mainnet|testnet) [A-Z0-9_]+ START=[0-9]+ SENT=[0-9]+ ACK=[0-9]+ DENY=[0-9]+ INVALID=[0-9]+ ORIGINS=[0-9]+ PRIVATE=0 CERTIFIED=0|MATRIX_STOP [A-Z0-9_]+)$' "$lab/state"
+          test "${rc:-0}" -eq 0
+          grep -Eq '^STATE2312A [a-z]+ MATCH(_PAUSED)? ' "$lab/state"
+  isolated-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - run: |
+          npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund miniflare@4.20260730.0
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+      - name: Capacity, accounting, index bounds and independent reference tests
+        run: node --test automation/dynamic2312a/{history,segregation,index-risk,private}.test.cjs
+      - name: Fourteen public readers under denial before transport
+        if: ${{ !cancelled() }}
+        run: node automation/dynamic2312a/private-matrix.cjs
+      - name: Isolate fee sources and compare tariff calculations
+        if: ${{ !cancelled() }}
+        run: |
+          node automation/dynamic2312a/fee-diagnose.cjs
+          node -p "require('./automation/lab/fee-history.cjs').replay()"
+          node automation/lab/fee-input.cjs
+      - name: Inspect seven protected roots and 2312A
+        if: ${{ !cancelled() }}
+        run: node automation/lab/roots8.cjs
