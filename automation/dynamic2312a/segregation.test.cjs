@@ -105,3 +105,51 @@ test('pinned read is bounded to one block with an explicit pending nonce check a
  await a.rejects(snapshot(rpc,c,s),/FORK/)
  await a.rejects(audit({config:{...c,executor:L.executor}}),/ECONOMIC_SCOPE/)
 })
+
+test('USDC proceeds must be converted separately even when combined balances can be reconciled',()=>{
+ const {d,row,run}=fixture()
+ const fee=money.unwrap+30000000n
+ function add(kind,detail){
+  const nonce=d.nonce++
+  d.pendingNonce=d.nonce
+  d.receipts.push({chain:d.chain,market:d.market,pool:d.pool,executor:d.executor,nonce,policyHash,
+   kind,block:37,blockHash:E.id('height-37'),hash:E.id('receipt-'+nonce),confirmed:true,reconciled:true,
+   cost:30000000n,gas:30000n,...detail})
+  d.native-=30000000n
+ }
+ add('settle',{buy:false,fee,limit:34500n})
+ for(let i=0;i<4;i++)add('settle',{buy:true,fee:money.batch/4n,limit:34500n})
+ add('approve',{amount:money.batch})
+ add('batch',{buy:true,fee:0n,spent:money.batch,received:money.floor})
+ add('unwrap',{converted:money.floor})
+ row.native=d.native+=money.floor
+ row.nonce.fill(d.nonce)
+ row.amounts[0][1]=d.whype=fee
+ d.slots[0]={buy:false,count:1,cost:30000000n,fees:fee}
+ d.slots[1].count=4
+ a.equal(run().scope,'SIGNED_SNAPSHOT_ONLY')
+ d.receipts.at(-1).converted++
+ row.native++;d.native++
+ row.amounts[0][1]--;d.whype--
+ a.throws(()=>run(),/MIXED_CONVERSION/)
+})
+
+test('local gas evidence distinguishes a cold maximum and an intentionally reverted order',()=>{
+ const {check}=require('./segregated-cost.cjs')
+ // Shape-only fixture. Never presented as a receipt.
+ const rows=['local creation','approval','approval','join','sell','buy','reverted','exit','exit']
+  .map((kind,i)=>({kind,block:i+1,gas:'30000'}))
+ for(const i of [4,5]){
+  const buy=i===5,need=buy?1n:money.unwrap+34500000n
+  rows[i].cost={buy,units:rows[i].gas,actualCost:'30000000',projected:'30000000',ceiling:'34500000',
+   localOnly:true,submissionEnabled:false,conversionReserve:String(buy?0n:money.unwrap),fullCoverage:String(need),
+   reviewedFee:String(need+(buy?0n:1n)),status:buy?'ECONOMIC_AUTHORIZATION_REQUIRED':'GAS_REVIEW'}
+ }
+ rows[6].cost='60000000'
+ const verify=()=>check({chain:99901,localOnly:true,rows})
+ const report=verify()
+ a.equal(report.liveCredit,0);a.equal(report.revert.fee,0n)
+ a.equal(report.sell.difference,1n);a.equal(report.buy.difference,0n)
+ rows[5].cost.fullCoverage='2';a.throws(verify)
+ rows[5].cost.fullCoverage='1';rows[4].cost.actualCost='36000000';a.throws(verify)
+})

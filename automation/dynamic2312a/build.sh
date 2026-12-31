@@ -11,6 +11,7 @@ anchor=' node automation/live2312a/networks.cjs\n'
 assert b.count(anchor)==1
 extra="""
  test ! -d .git
+ node automation/dynamic2312a/recovery.cjs
  node - <<'JS'
  const fs=require('node:fs')
  const html=fs.readFileSync('index.html','utf8')

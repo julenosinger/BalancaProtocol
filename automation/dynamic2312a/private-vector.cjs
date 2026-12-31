@@ -1,0 +1,126 @@
+'use strict'
+// Two distinct input commitments. A digest in exec-spec (or supplied by the
+// subject) is not a trusted reference. This module has no CLI or approval
+// setter, no network, no tape producer and no write path to the private VM.
+const {createHash}=require('node:crypto')
+const {isDeepStrictEqual:same}=require('node:util')
+const hash=b=>createHash('sha256').update(b).digest('hex')
+const check=(ok,c)=>{if(!ok)throw Error(c)}
+function fields(i){
+ check(Number.isInteger(i)&&i>=0&&i<14,'COUNT')
+ if(i===1)return ['blockNumber','feeSell','feeBuy','gasSell','gasBuy']
+ if(i===2||i===5)return ['block','blockHash','revision','sequence','operatorAddress']
+ if(i===0||i===3)return ['tape.context.mark','tape.context.oracle','tape.book.bids.0.price',
+  'tape.book.asks.0.price','tape.external.mark','tape.external.oracle','tape.external.hash']
+ if(i===4)return ['market.prices.mark','market.prices.oracle','market.prices.externalMark',
+  'market.prices.externalOracle','market.prices.hash']
+ return ['block.number','block.hash','prices.mark','prices.oracle','prices.externalMark','prices.externalOracle',
+  'prices.hash','info.position','info.margin','l1Read.position','l1Read.margin']
+}
+function match(cases,review,manifest){
+ const digest=v=>hash(JSON.stringify(v))
+ const integer=n=>Number.isSafeInteger(n)&&n>=0
+ const pin=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s)&&!/^0+$/.test(s)
+ const bytes32=s=>typeof s==='string'&&/^0x[a-f0-9]{64}$/i.test(s)&&BigInt(s)>0n
+ const positive=n=>typeof n==='string'&&/^[1-9][0-9]{0,77}$/.test(n)
+ const scaled=v=>{
+  check(typeof v==='string'&&/^\d{1,24}(?:[.]\d{1,18})?$/.test(v),'DECIMAL')
+  const [n,f='']=v.split('.')
+  return BigInt(n+f.padEnd(18,'0')).toString()
+ }
+ const samples=new Set(),events=new Set(),tapes=new Set()
+ check(Array.isArray(cases)&&cases.length===14&&review?.manifest===manifest&&
+   review.mode==='independent-read-only'&&review.cases?.length===14,'COUNT')
+ for(const [i,c] of cases.entries()){
+  const ref=review.cases[i],{expect,tape,...input}=c
+  check(ref.id===i+1&&ref.input===digest(input)&&ref.chain===c.chain&&
+    pin(ref.capture)&&!samples.has(ref.capture),'CASE')
+  samples.add(ref.capture)
+  check(integer(ref.started)&&ref.started>0&&integer(ref.completed)&&ref.completed>=ref.started&&
+    ref.completed-ref.started<c.deadlineMs,'CLOCK')
+  const keys=fields(i)
+  check(same(keys,expect.fields)&&Array.isArray(ref.output)&&ref.output.length===keys.length&&
+    ref.output.every((x,j)=>Array.isArray(x)&&x.length===2&&x[0]===keys[j]&&
+       (typeof x[1]==='string'&&x[1].length>0&&x[1].length<4096||integer(x[1])))&&
+    digest(ref.output)===expect.digest,'PROJECTION')
+  check(Array.isArray(tape)&&tape.length>0&&tape.length===ref.responses?.length&&
+    !tapes.has(digest(tape)),'TAPE')
+  tapes.add(digest(tape))
+  const last=new Map()
+  for(const [j,r] of tape.entries()){
+   const event=ref.responses[j],prior=last.get(r.requestHash)
+   check(pin(event.capture)&&!events.has(event.capture)&&event.digest===digest(r)&&
+    r.ordinal===(prior?prior.ordinal+1:0)&&r.source.endsWith('_TEST')===(c.chain===99801),'RESPONSE')
+   events.add(event.capture)
+   check(integer(event.sent)&&integer(event.received)&&event.sent>=ref.started&&event.received>=event.sent&&
+     event.received<=ref.completed&&(!prior||event.sent>=prior.received),'CLOCK')
+   last.set(r.requestHash,{...r,received:event.received})
+  }
+  const valid=[...last.values()]
+  check(valid.every(x=>x.status===200&&x.retryAfter===null),'INCOMPLETE')
+  const from=source=>valid.some(q=>q.source===source)
+  const target=Object.fromEntries(ref.output)
+  if(i===1){
+   check(from('PUBLICNODE')&&from('DRPC')&&integer(target.blockNumber)&&target.blockNumber>32750801&&
+     keys.slice(1).every(k=>positive(target[k])),'FEE')
+   continue
+  }
+  if(i===2||i===5){
+   check((i===2?from('PUBLICNODE')&&(from('DRPC')||from('KINETIQ')):from('KINETIQ_TEST'))&&
+    /^0x[1-9a-f][a-f0-9]*$/.test(target.block)&&bytes32(target.blockHash)&&
+    positive(target.revision)&&positive(target.sequence)&&/^0x[0-9a-f]{40}$/i.test(target.operatorAddress),'STATE')
+   continue
+  }
+  const main=c.chain===99901,idx=main?159:135,suffix=main?'':'_TEST'
+  const info='HYPER_INFO'+suffix
+  const response=body=>{
+    const q=last.get(digest([info,body]))
+    check(q?.source===info&&ref.completed-q.received<15000,'INFO')
+    return q.body
+  }
+  check(from('HYPER_EVM'+suffix),'ANCHOR')
+  const [meta,ctx]=response({type:'metaAndAssetCtxs'})
+  check(meta.universe.length===ctx.length&&meta.universe.filter(x=>x.name==='HYPE').length===1&&
+    meta.universe[idx].name==='HYPE'&&!meta.universe[idx].isDelisted&&meta.universe[idx].szDecimals===2,'ASSET')
+  const mark=scaled(ctx[idx].markPx),oracle=scaled(ctx[idx].oraclePx)
+  const first=i===0||i===3
+  const prefix=first?'tape.context.':i===4?'market.prices.':'prices.'
+  const b=first?'tape.external.':prefix
+  const a=target[b+(first?'mark':'externalMark')],o=target[b+(first?'oracle':'externalOracle')]
+  const near=(x,y)=>BigInt(x)*100n>=BigInt(y)*99n&&BigInt(x)*100n<=BigInt(y)*101n
+  check([mark,oracle,a,o].every(positive)&&target[prefix+'mark']===mark&&target[prefix+'oracle']===oracle&&
+    bytes32(target[b+'hash'])&&near(mark,a)&&near(oracle,o)&&near(mark,oracle)&&near(a,o),'PRICES')
+  if(first){
+   const book=response({type:'l2Book',coin:'HYPE'})
+   const [bid,ask]=book.levels.map(side=>scaled(side[0].px))
+   check(book.coin==='HYPE'&&integer(book.time)&&book.time<=ref.completed&&ref.completed-book.time<15000&&
+    positive(bid)&&BigInt(ask)>BigInt(bid)&&bid===target['tape.book.bids.0.price']&&ask===target['tape.book.asks.0.price'],'BOOK')
+  }
+  if(i>=6)check(tape.every(q=>q.rank===0)&&bytes32(target['block.hash'])&&/^0x[1-9a-f][a-f0-9]*$/.test(target['block.number'])&&
+   /^-?(?:0|[1-9][0-9]*)$/.test(target['info.position'])&&/^(?:0|[1-9][0-9]*)$/.test(target['info.margin'])&&
+   target['info.position']===target['l1Read.position']&&target['info.margin']===target['l1Read.margin']&&
+   (main?(from('KINETIQ')||from('PUBLICNODE')||from('DRPC')):from('KINETIQ_TEST')),'ROLE')
+ }
+ return {formatMatches:14,certified:0,deploymentAllowed:false}
+}
+// Extend the pinned candidate only in memory. Both pins remain empty pending
+// separately reviewed inputs. Original plan.validate, physical meter and all
+// teardown, pressure and isolation checks are still mandatory.
+function source(){
+ const fs=require('node:fs')
+ check(hash(fs.readFileSync(require.resolve('../lab/trace-review.cjs')))==='d746ba2f28e4288eab7758497ab3e087895d05eca4a6c629f222941cca567019','BUILD_DRIFT')
+ const files=require('../lab/trace-review.cjs').source()
+ const hook='  review(cases,t)\n'
+ check(files.exercise.split(hook).length===2&&files.exercise.includes('const reviewedPin=null'),'BUILD_DRIFT')
+ const injected=[
+ '  const referencePin=null',
+ '  check(typeof referencePin==="string"&&/^[a-f0-9]{64}$/.test(referencePin)&&referencePin!==pin,"REFERENCE_PIN")',
+ '  const independent=json(read(root,"reference-2312a.json",referencePin))',
+ '  check(independent.spec===pin,"REFERENCE_SPEC")',
+ '  require("./vector.cjs").match(cases,independent,require("./seal.cjs").PIN)'
+ ].join('\n')+'\n'
+ const vector=["'use strict'","const {sha:hash,check}=require('./seal.cjs')",
+   "const {isDeepStrictEqual:same}=require('node:util')",fields.toString(),match.toString(),"module.exports={match}"].join('\n')
+ return {...files,exercise:files.exercise.replace(hook,()=>hook+injected),vector}
+}
+module.exports={fields,match,source}

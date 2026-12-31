@@ -104,7 +104,7 @@ async function negative02(meter){
   const url=require('./audit/meter.cjs').providers[origin]
   return pipe.read(url,{method:'POST',signal,body:JSON.stringify({jsonrpc:'2.0',method,params,id:++attempts})})
  }
- const read=require('../live2312a/read-entry.cjs').bind02(records,sha(JSON.stringify(records)),callback)
+ const read=require('../live2312a/read-entry.cjs').bind02(records,'0x'+sha(JSON.stringify(records)),callback)
  const r=await read(new Request('https://private.invalid/intent/fees',{credentials:'omit'}))
  check(r.status===409&&attempts===2&&leaks===0&&(await r.json()).error==='UNVERIFIED','EXECUTOR')
 }

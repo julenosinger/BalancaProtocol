@@ -171,7 +171,7 @@ async function state(network,dir){
   log('STATE2312A',network,status,'START='+started,'SENT='+sent,'ACK='+ack,'DENY='+denied,'INVALID='+bad,'ORIGINS='+wire.size,'PRIVATE=0 CERTIFIED=0')
  }
 }
-module.exports={scoped}
+module.exports={scoped,add,options}
 if(require.main===module)(process.argv.length===2?deny():state(...process.argv.slice(2))).catch(e=>{
  log('MATRIX_STOP',code(e));process.exitCode=1
 })

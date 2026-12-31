@@ -162,6 +162,7 @@ jobs:
           set -euo pipefail
           node --test client.test.cjs | tee "$RUNNER_TEMP/evidence/client.txt"
           node local.cjs "$RUNNER_TEMP/evidence"
+          node segregated-cost.cjs "$RUNNER_TEMP/evidence"
       - name: Local browser against the disposable preview build
         run: |
           set -euo pipefail
@@ -169,6 +170,7 @@ jobs:
           export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
           mkdir "$RUNNER_TEMP/ui"
           bash automation/dynamic2312a/build.sh "$RUNNER_TEMP/ui"
+          node automation/dynamic2312a/verify-ui.cjs "$RUNNER_TEMP/ui/candidate.mjs"
           cd automation/dynamic2312a
           node browser.cjs "$RUNNER_TEMP/ui/candidate.mjs" "$RUNNER_TEMP/evidence" | tee "$RUNNER_TEMP/evidence/browser.txt"
       - name: Native platform only with synthetic profiles and a cold restart
@@ -539,16 +541,131 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund miniflare@4.20260730.0
           echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
       - name: Capacity, accounting, index bounds and independent reference tests
-        run: node --test automation/dynamic2312a/{history,segregation,index-risk,private}.test.cjs
+        run: node --test automation/dynamic2312a/{history,segregation,index-risk,private,private-vector,fee-archive,recovery}.test.cjs
       - name: Fourteen public readers under denial before transport
         if: ${{ !cancelled() }}
-        run: node automation/dynamic2312a/private-matrix.cjs
+        run: |
+          node automation/dynamic2312a/private-matrix.cjs > "$RUNNER_TEMP/matrix.log" 2>&1 || rc=$?
+          grep -E '^MATRIX_(CASE|STOP|DENIAL) [A-Z0-9= _]+$' "$RUNNER_TEMP/matrix.log"
+          test "${rc:-0}" -eq 0
+          grep -q '^MATRIX_DENIAL PATHS=14 EGRESS=0 PRIVATE=0 CERTIFIED=0$' "$RUNNER_TEMP/matrix.log"
       - name: Isolate fee sources and compare tariff calculations
         if: ${{ !cancelled() }}
         run: |
-          node automation/dynamic2312a/fee-diagnose.cjs
           node -p "require('./automation/lab/fee-history.cjs').replay()"
           node automation/lab/fee-input.cjs
       - name: Inspect seven protected roots and 2312A
         if: ${{ !cancelled() }}
         run: node automation/lab/roots8.cjs
+      - name: Reconcile the eight historical Testnet debits without relying on the explorer
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[debits]') }}
+        run: timeout 180 node automation/dynamic2312a/fee-archive.cjs
+      - name: Measure both sides of the published 2312A order book without issuing offers
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[depth]') }}
+        run: node automation/dynamic2312a/published-depth.cjs
+  independent-observers:
+    if: contains(github.event.head_commit.message, '[observers]')
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        mode: [reader, automation, oracle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - id: deps
+        run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Read-only integration with SQLite and pinned workerd
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          lab="$RUNNER_TEMP/public-lab"
+          mkdir -p "$lab/runtime"
+          npm install --prefix "$lab" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0 workerd@1.20260730.1
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 100 --output "$lab/runtime/workerd-linux-64.gz" "https://github.com/cloudflare/workerd/releases/download/v1.20261227.1/workerd-linux-64.gz"
+          export NODE_PATH="$lab/node_modules"
+          timeout 95 node automation/dynamic2312a/private-observer.cjs "${{ matrix.mode }}" "$lab" > "$lab/observer" 2>&1 || rc=$?
+          grep -E '^OBS2312A ((reader|automation|oracle) [A-Z0-9_]+ START=[0-9]+ SENT=[0-9]+ ACK=[0-9]+ DENY=[0-9]+ INVALID=[0-9]+ INFO=[0-9]+ HYPER=[0-9]+ PRIVATE=0 CERTIFIED=0|STOP)$' "$lab/observer"
+          test "${rc:-0}" -eq 0
+          grep -Eq '^OBS2312A [a-z]+ MATCH ' "$lab/observer"
+
+  historical:
+    if: contains(github.event.head_commit.message, '[legacy]')
+    permissions:
+      contents: read
+      actions: read
+    env:
+      CHROME: /usr/bin/google-chrome
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 308f26bfb14a618a2860ec9b5ab1070dbea36b11
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare the original suite at the release commit
+        id: prepare
+        run: |
+          test "$(git rev-parse HEAD)" = "308f26bfb14a618a2860ec9b5ab1070dbea36b11"
+          npm ci --prefix vault --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/tools" playwright@1.57.0 --no-audit --no-fund
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          node automation/v5/derive.cjs
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 17996460972
+          run-id: 52159857377
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/before
+      - name: Compare all 60 historical screenshots byte by byte
+        run: |
+          export PROMMX_PARALLEL2311B=99901 PROMMX_PARALLEL2311A=99901
+          PROMMX_PARALLEL2311=99901 PROMMX_LIVE239=99901 node vault/bundle-settlement239.cjs
+          PROMMX_SETTLEMENT_BUILD=239 node automation/test/ux231.cjs "$RUNNER_TEMP/checks239"
+          python3 - <<'PY'
+          import os, pathlib
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          a = {f.name:f.read_bytes() for f in (root/'before').rglob('*.png')}
+          b = {f.name:f.read_bytes() for f in (root/'checks239').rglob('*.png')}
+          diff = [f for f in a if a[f]!=b.get(f)]
+          print('VISUAL2310',len(a),len(b),'changed',diff)
+          assert len(a)==len(b)==60 and not diff
+          PY
+      - name: Six additional legacy browser cases, including English and Portuguese
+        if: always() && steps.prepare.outcome == 'success' && !cancelled()
+        env:
+          PROMMX_PREVIEW: '1'
+        run: |
+          set -euo pipefail
+          public_check() {
+            local name="$1"
+            shift
+            if timeout 200 node "automation/test/$name.browser.cjs" "$@" > "$RUNNER_TEMP/$name.log" 2>&1; then
+              echo "PASS_239 $name"
+            else
+              echo "FAIL_239 $name"
+              grep -Eo 'RPC_THROTTLED|UNAVAILABLE|Unavailable|AssertionError|TimeoutError|THROTTLED|ECONNRESET|RPC_TIMEOUT|HTTP [45][0-9][0-9]|QUOTE_BUSY|RECEIPT_UNAVAILABLE|STALE' "$RUNNER_TEMP/$name.log" | sort | uniq -c || true
+              failed=1
+            fi
+          }
+          failed=0
+          # Allow the separate live fee window to finish before using public preview services.
+          sleep 105
+          public_check margin-registered239 "$RUNNER_TEMP/registered"
+          public_check margin237 "$RUNNER_TEMP/margin"
+          public_check swap-cards
+          public_check balance238
+          sleep 12
+          public_check ui-b
+          LANG_UI=pt public_check ui-b
+          exit "$failed"
+
