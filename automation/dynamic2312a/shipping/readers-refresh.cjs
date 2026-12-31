@@ -91,7 +91,13 @@ async function refresh(lab,out,pairedOutput,series){
   const {data:json,response}=await bounded(r,5242880,signal)
   if([].concat(json).some(x=>x?.error)){stopped=true;why='RPC';return response}
   const replies=rpc(q,json)
-  if(critical)data[source].push(...replies)
+  if(critical){
+   data[source].push(...replies)
+   // Do not start the book until BOTH independent fee streams have
+   // reached the third rolling window. Never refetch a stale observation.
+   if(pairedOutput&&!early&&sources.every(k=>data[k].length>=15))
+    early=require('./review-pair.cjs').prepare()
+  }
   return response
  }
  try{
@@ -138,7 +144,7 @@ async function refresh(lab,out,pairedOutput,series){
     for(const k of sources){data[k].length=0;debits[k].length=0}
    }
    stage='WORKER'
-   early=pairedOutput?require('./review-pair.cjs').prepare():null
+   early=null
    invoked=Date.now()
    const run=await mf.getWorker('invoke'),started=Date.now(),r=await run.fetch('https://checks.invalid/2')
    a.equal(r.status,200)
@@ -158,6 +164,7 @@ async function refresh(lab,out,pairedOutput,series){
    a.deepEqual(observed,{blockNumber,feeSell,feeBuy,gasSell,gasBuy})
    console.log('READERS_2312A INDEPENDENT_02=5 CODE=2 LEDGER='+rows.length+' CERTIFIED=0')
    if(pairedOutput){
+    a.ok(early&&early.start>=started)
     stage='INDICATIVE'
     const report=await require('./review-pair.cjs').review(data,value.value,capacity,started,debits,early)
     Object.assign(report,{attempt,started,blockNumber,feeSell:String(feeSell),feeBuy:String(feeBuy)})
@@ -167,10 +174,17 @@ async function refresh(lab,out,pairedOutput,series){
      sides:report.result.sides?.map(x=>x.error?x:{buy:x.buy,status:'INDICATIVE'})}))
     early.cancel()
     if(series){
-     a.ok(!blocks.has(blockNumber)&&report.open===0&&report.sent===report.ack&&
-      !report.problems.length&&['VETO','OK'].includes(report.stage)&&
-      !report.result.executable&&report.result.offers===0&&report.result.writes===0&&report.result.sides.length===2)
+     a.ok(!blocks.has(blockNumber)&&report.open===0&&
+      report.result.executable===false&&report.result.offers===0&&report.result.writes===0)
      blocks.add(blockNumber)
+     if(report.sent!==report.ack||report.problems.length||!['VETO','OK'].includes(report.stage)||
+        report.result.sides?.length!==2){
+      // An unusable frame stops sampling. Its negative record is mandatory.
+      // The separate bilateral gate rejects it or any missing round. The
+      // immutable fee ledger already corroborated above can still be sealed.
+      console.error('PAIRED_STOP ATTEMPT='+attempt+' PLANNED='+rounds+' STAGE='+report.stage)
+      break
+     }
     }
    }
   }

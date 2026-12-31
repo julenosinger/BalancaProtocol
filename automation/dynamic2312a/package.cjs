@@ -70,7 +70,7 @@ function inventory(prefix=''){
  }
  return names
 }
-const files=inventory().sort()
+const sealedFiles=inventory().sort()
 for(const name of ['signed-coverage.json','signed-002/signed-coverage.json'])
- if(!files.includes(name))throw Error('MISSING_CYCLE')
-write('SHA256SUMS',files.map(n=>hash(fs.readFileSync(path.join(dir,n)))+'  '+n+'\n').join(''))
+ if(!sealedFiles.includes(name))throw Error('MISSING_CYCLE')
+write('SHA256SUMS',sealedFiles.map(n=>hash(fs.readFileSync(path.join(dir,n)))+'  '+n+'\n').join(''))

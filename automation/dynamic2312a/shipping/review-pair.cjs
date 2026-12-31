@@ -252,7 +252,18 @@ async function review(data,fees,capacity,start,debits,early){
   stop.abort()
   await Promise.allSettled([...pending,...pair.map(x=>x.settle())])
  }
- if(early){Object.assign(times,early.times);times.overlapMs=Math.max(0,Math.min(begin-early.start,Math.max(times.liveMs||0,times.quorumMs||0)))}
+ if(early){
+  Object.assign(times,early.times)
+  times.prefetchAfterMs=early.start-start
+  times.overlapMs=Math.max(0,Math.min(begin-early.start,Math.max(times.liveMs||0,times.quorumMs||0)))
+  if(early.context.live){
+   const t=early.context.live.tape,end=Date.now()
+   const age=ms=>Number.isSafeInteger(ms)?end-ms:null
+   times.sourceAgeMs={tape:age(t?.started),book:age(t?.book?.time),
+    context:age(t?.context?.received),external:age(t?.external?.time)}
+   times.sourceErrors=['book','context','external'].filter(key=>t?.errors?.[key])
+  }
+ }
  times.totalMs=Date.now()-start
  return {stage,result,times,sent,logical,ack,open:grants.size,problems}
 }

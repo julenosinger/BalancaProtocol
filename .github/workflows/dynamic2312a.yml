@@ -850,7 +850,7 @@ jobs:
           node -e 'const a=require("node:assert/strict"),files=process.argv.slice(1)
           a.equal(files.length,${{ contains(github.event.head_commit.message, '[series]') && 3 || 1 }})
           for(const file of files){const p=require(file),r=p.result
-          a.ok(p.stage==="OK" && p.open===0 && p.sent===p.ack && r.executable===false && r.writes===0 && r.offers===0 && r.sides.length===2 && r.sides[0].buy===false && r.sides[1].buy===true)}' "$RUNNER_TEMP"/paired*.json
+          a.ok(p.stage==="OK" && !p.problems.length && p.open===0 && p.sent===p.ack && r.executable===false && r.writes===0 && r.offers===0 && r.sides.length===2 && r.sides[0].buy===false && r.sides[1].buy===true)}' "$RUNNER_TEMP"/paired*.json
       - name: Public book in the release Worker with real ReadBudget
         if: ${{ !cancelled() && steps.assemble.outcome == 'success' && contains(github.event.head_commit.message, '[book]') }}
         run: |
