@@ -37,6 +37,15 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
   if(name!=='vault/forge-reader.js')a.doesNotMatch(out,/testnet|99801/i,name)
   patches.set(path,out)
  }
+ if(state==='live'){
+  // Removed static paths are served locally by the Preview guard. Never
+  // request a legacy upstream or an actual test-network RPC.
+  for(const p of ['/trading.js','/v5/testnet','/v5/manifest.json','/vault/sample.json']){
+   const r=await fetch(root+p,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)})
+   a.equal(r.status,404,p);await r.body?.cancel()
+  }
+  console.log('MAINNET_ROUTES legacy_static=4 status=404')
+ }
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
  try{
   for(const width of [1440,390]){
@@ -87,6 +96,22 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
     console.log('MAINNET_SCOPE',width,JSON.stringify(scope))
     a.deepEqual(scope,{keys:['mainnet'],options:['mainnet'],hash:'#mainnet/overview',saved:'mainnet',legacy:false,chain:99901})
     a.deepEqual(unexpected,[])
+    await page.evaluate(()=>{
+     const amount=document.getElementById('deskAmount'),output=document.getElementById('deskReceive'),label=document.getElementById('liveQuoteStatus')
+     window.paintSamples=[]
+     amount.addEventListener('input',()=>{
+      const t=performance.now(),sample={display:null,review:null}
+      paintSamples.push(sample)
+      function check(){
+       if(paintSamples.at(-1)!==sample)return
+       const ms=Math.ceil(performance.now()-t)
+       if(sample.display===null&&/\d/.test(output.textContent)&&output.dataset.frameOnly!=='true')sample.display=ms
+       if(label.dataset.quote==='Ready'&&!document.getElementById('deskReview').disabled)sample.review=ms
+       if(ms<30000&&sample.review===null)requestAnimationFrame(check)
+      }
+      requestAnimationFrame(check)
+     },true)
+    })
     await page.fill('#deskAmount','0.002')
     await page.waitForTimeout(8300)
     const inspect=()=>page.evaluate(()=>{
@@ -147,6 +172,15 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
      else a.equal(sample.blocked,true)
     }
     // Exercise a refusal using a test double without keys or transport.
+    if(width===1440){
+     for(let i=1;i<=6;i++){
+      await page.waitForTimeout(5200)
+      const sample=await inspect()
+      console.log('MAINNET_RENEWAL',i,JSON.stringify(sample))
+      if(sample.phase!=='Ready')a.equal(sample.blocked,true)
+     }
+    }
+    console.log('MAINNET_VISIBLE_MS',width,JSON.stringify(await page.evaluate(()=>paintSamples)))
     if(width===390){
      await page.evaluate(()=>{
       const methods=[]
