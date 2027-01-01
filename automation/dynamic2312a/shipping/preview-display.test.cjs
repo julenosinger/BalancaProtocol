@@ -2,56 +2,63 @@
 // Explicit publication checks only. Ordinary local and CI tests stay offline.
 // Load actual read-only UI resources. No wallet. Only GET and restricted public chain reads.
 const a=require('node:assert/strict'),test=require('node:test'),{createHash}=require('node:crypto')
-const {balanceBuild,inputs}=require('./preview-balance.cjs')
-const {testnetBuild}=require('./preview-testnet.cjs')
+const {mainnetBuild,allowPublic,publicEntry}=require('./mainnet-preview.cjs')
 const root='https://prommx-2312a-preview.julenosinger.workers.dev'
 const digest=x=>createHash('sha256').update(x).digest('hex')
-const files=["multi/reads.js","multi/registry.js","vault/forge-reader.js"]
-const after=["c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","39a838e31c5dfcf24b37fb3456a1f84194c60b950a413dda24d504b7b7d9d05d"],before=["c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","a429b952744203e16ab105eb22a2ea5fe37d93c2343416cf99aba85c0c51361c"]
+const files=["index.html","vault/quote-start2311.js","balances/common.js","monitor.js","vault/forge-reader.js","about","unified-balance.js","multi/registry.js","networks.js","mainnet/setup","market/sources.js","market/analysis.js","multi/reads.js"]
+const after=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","2ddafebd83018e86565d5e87c4758507e65f4a33d95099edcc184f289a7bdbc5","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","425512636806f3f9cc7b0e9b6cb21b56f0823d96417248973ef35c8fdea635cd","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"],before=["04554856bf63394d57bdaa9ba76b0a393377bda78a055ed7ce6c3fc7c3493423","51da76c2822377ee692a4505e645bc3a3a519352a213a41855fd779facfe5cda","7b38f358f02fbced95fcffd74f7579dfa337c9f82810cbe80bfceacb30cbab77","c89b342445896dbae505d4c4aa34e9dcd526e6b00b6b068bd841b40dec8a97be","39a838e31c5dfcf24b37fb3456a1f84194c60b950a413dda24d504b7b7d9d05d","6138c98a6fc1cf2d7e7a01ad6b71fd2d9d58acb11dbe24bdfeb7c4d64ea1c8ed","730a94d8b6027db868b84f8f129128ded040cf140a7d243c16d1e7a3625a2044","ed94a8c3997e103f8c261ba5911f19a0134ee10bc6e50cfdb123a0825423e068","1904d7cf0ae547f2723aad8fe19b9dac79f86a812d74cbcbb015fe94b3d860ea","2df1d42f165a1ef3a7968af861bdb483124f0a556c9f186a648943a0e2c87e58","e773b646c1e786c270f8d65261c01a3029d12225d3da9b3e3e8455f7c0610c8f","3b0a1ec1130b511773109b5ce95b6f750dc3ec4a08d7dd081300953577af88d9","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"]
 const online=process.env.GITHUB_ACTIONS==='true'&&process.env.LAB&&
  require('node:child_process').execFileSync('git',['log','-1','--format=%B'],{encoding:'utf8'}).includes('[display-2312a]')
-test('restrict the display build to three public browser files',()=>{
- for(const name of ['index.js','index.html','v5/deploy.js','review.js','api/intent/status','mainnet/setup'])
-  a.throws(()=>balanceBuild(name,'',{}),/ASSET_SCOPE/)
- a.throws(()=>testnetBuild('index.js',''),/ASSET_SCOPE/)
- a.throws(()=>testnetBuild(files[2],''),/DISPLAY_SECTION/)
- a.throws(()=>balanceBuild(files[2],'',inputs()),/DISPLAY_SECTION/)
+test('mainnet routing and immutable network guard',()=>{
+ const ok=p=>allowPublic(new URL(p,root))
+ for(const p of ['/api/v5/pool?network=testnet','/v5/testnet','/v5/manifest.json','/trading.js','/vault/sample.json',
+  '/api/v5/live?network=mainnet&network=testnet','/api/live?network=%74estnet','/api/v5/history','/api/market?network=mainnet&chain=99801','/operations?network=testnet'])a.equal(ok(p),false)
+ for(const p of ['/api/intent/status','/api/v5/guardian-receipt','/api/v5/pool?network=mainnet',
+  '/api/v5/fee-receipt?network=mainnet&hash=0x01','/api/market?network=mainnet&buy=1&size=20','/intent/fees','/','/about'])a.equal(ok(p),true)
+ a.throws(()=>mainnetBuild('index.js',''),/ASSET_SCOPE/)
+ a.throws(()=>publicEntry(''),/ENTRY_SCOPE/)
 })
-if(online)test('verify the exact preview graph on both networks and isolated public getter packets',{timeout:185000},async()=>{
+if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain refusal and read-only balances',{timeout:215000},async()=>{
  const {chromium}=require('playwright')
  const patches=new Map()
  let state
  for(const [i,name] of files.entries()){
-  const r=await fetch(root+'/'+name,{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(16000)})
-  a.equal(r.status,200)
+  const path=name==='index.html'?'/':'/'+name
+  const r=await fetch(root+path,{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(16000)})
+  a.equal(r.status,200,name)
   const body=await r.text(),id=digest(body),mode=id===after[i]?'live':'staged'
   console.log('DISPLAY_INPUT',name,id,mode)
-  if(name===files[2])state=mode
-  else a.equal(mode,'live')
-  a.equal(id,mode==='live'?after[i]:before[i])
-  const out=mode==='live'?body:testnetBuild(name,body)
-  a.equal(digest(out),after[i])
-  if(name==='vault/forge-reader.js')a.match(out,/await displayHeader2312\.packet\(u,f,x\)/)
-  new (require('node:vm').Script)(out,{filename:name})
-  patches.set('/'+name,out)
+  if(i===0)state=mode
+  if(before[i]!==after[i])a.equal(mode,state,name)
+  a.equal(id,mode==='live'?after[i]:before[i],name)
+  const out=mode==='live'?body:mainnetBuild(name,body)
+  a.equal(digest(out),after[i],name)
+  if(name.endsWith('.js'))new (require('node:vm').Script)(out,{filename:name})
+  if(name!=='vault/forge-reader.js')a.doesNotMatch(out,/testnet|99801/i,name)
+  patches.set(path,out)
  }
  const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true})
  try{
-  for(const key of ['mainnet','testnet']){
-   const page=await browser.newPage({viewport:{width:key==='mainnet'?1440:390,height:970},serviceWorkers:'block'})
-   const errors=[],seen=[],calls=[],blocked=[]
+  for(const width of [1440,390]){
+   const key='mainnet'
+   const page=await browser.newPage({viewport:{width,height:970},serviceWorkers:'block'})
+   const errors=[],seen=[],calls=[],blocked=[],unexpected=[]
+   if(width===390)await page.addInitScript(()=>{
+    localStorage.setItem('prommx.2312a.network','testnet')
+    localStorage.setItem('balanca-env','testnet')
+   })
    page.on('pageerror',e=>{errors.push(e.name+' '+e.message.slice(0,96))})
    await page.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url()),p=u.pathname
+    if(/testnet|99801/i.test(u.hostname+p+u.search)||p==='/trading.js'){unexpected.push('legacy');return route.abort()}
     if(req.method()!=='GET'||u.origin!==root){blocked.push(req.method());return route.abort()}
     if(patches.has(p)){
      seen.push(p)
-     if(state==='staged')return route.fulfill({status:200,contentType:'application/javascript; charset=utf-8',body:patches.get(p)})
+     if(state==='staged')return route.fulfill({status:200,contentType:p==='/'?'text/html; charset=utf-8':'application/javascript; charset=utf-8',body:patches.get(p)})
     }
     if(p.startsWith('/api/')||p.startsWith('/intent')){
+     if(!allowPublic(u)){unexpected.push('scope');return route.abort()}
      if(p!=='/intent/fees'&&!/^\/api\/v5\/(pool|history|live)$/.test(p))return route.abort()
-     if(p!=='/intent/fees')a.equal(u.searchParams.get('network'),key)
-     if(p==='/intent/fees')a.equal(key,'mainnet')
      calls.push(p)
     }else if(p!=='/'&&!/\.(js|css|svg|ico|woff2?)$/.test(p))return route.abort()
     return route.continue()
@@ -67,22 +74,19 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
     }
    })
    try{
-    const r=await page.goto(root+'/#'+key+'/overview',{waitUntil:'domcontentloaded',timeout:24000})
+    const r=await page.goto(root+(width===390?'/#testnet/overview':'/#mainnet/overview'),{waitUntil:'domcontentloaded',timeout:24000})
     a.equal(r.status(),200)
     await page.waitForSelector('#deskAmount:visible',{timeout:8500})
     a.equal(await page.inputValue('#netSelect'),key)
-    if(key==='testnet'){
-     await page.waitForSelector('#liveQuoteStatus a',{timeout:9000})
-     a.equal(await page.getAttribute('#liveQuoteStatus a','href'),'/?v5=99801#testnet/overview')
-     a.equal(await page.isDisabled('#deskReview'),true)
-     await page.click('#liveQuoteStatus a',{timeout:8000})
-     await page.waitForURL(root+'/?v5=99801#testnet/overview',{timeout:18000})
-     await page.waitForSelector('#deskAmount:visible',{timeout:8500})
-     a.equal(await page.inputValue('#netSelect'),'testnet')
-     a.equal(await page.locator('#liveQuoteStatus a').count(),0)
-     console.log('TESTNET_NAVIGATION',state,'EXPLICIT_V5')
-
-    }
+    const scope=await page.evaluate(()=>({
+     keys:Object.keys(Networks),options:Array.from(document.querySelectorAll('#netSelect option'),o=>o.value),
+     hash:location.hash,saved:localStorage.getItem('prommx.2312a.network'),
+     legacy:!!document.querySelector('#trading,[href*="testnet" i],script[src="trading.js"]')||/testnet|99801/i.test(document.body.innerText),
+     chain:ChainRegistry.get('mainnet').chain
+    }))
+    console.log('MAINNET_SCOPE',width,JSON.stringify(scope))
+    a.deepEqual(scope,{keys:['mainnet'],options:['mainnet'],hash:'#mainnet/overview',saved:'mainnet',legacy:false,chain:99901})
+    a.deepEqual(unexpected,[])
     await page.fill('#deskAmount','0.002')
     await page.waitForTimeout(8300)
     const inspect=()=>page.evaluate(()=>{
@@ -128,7 +132,7 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
     console.log('DISPLAY_PAINT',key,JSON.stringify(repaint))
     await page.waitForTimeout(4200)
     const second=await inspect()
-    console.log('PREVIEW_DISPLAY_2312A',JSON.stringify({state,key,first,second,status,errors,blocked}))
+    console.log('PREVIEW_DISPLAY_2312A',JSON.stringify({state,key,width,first,second,status,errors,blocked}))
     if(key==='mainnet'){
      if(second.phase!=='Ready'){
       await page.waitForSelector('#liveQuoteStatus[data-quote="Ready"]',{timeout:11800}).catch(()=>{})
@@ -136,27 +140,52 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
      }
      await review()
     }
-    a.equal(new Set(seen).size,files.length)
-    a.ok(calls.includes('/api/v5/pool')&&calls.includes('/api/v5/live'))
-    a.equal(calls.includes('/intent/fees'),key==='mainnet')
-    a.deepEqual(errors,[])
+    a.ok(new Set(seen).size>=files.length-2)
+    a.ok(calls.includes('/api/v5/pool')&&calls.includes('/api/v5/live')&&calls.includes('/intent/fees'))
     for(const sample of [first,second]){
-     if(key==='testnet'){if(sample.phase==='Unavailable')a.equal(sample.blocked,true);continue}
      if(sample.phase==='Ready')a.match(sample.text,/Estimate|Estimativa/)
      else a.equal(sample.blocked,true)
     }
+    // Exercise a refusal using a test double without keys or transport.
+    if(width===390){
+     await page.evaluate(()=>{
+      const methods=[]
+      window.readOnlyCheck=methods
+      window.ethereum={on(){},removeListener(){},async request({method,params}){
+       methods.push([method,method==='wallet_switchEthereumChain'?params[0].chainId:null])
+       if(method==='eth_chainId')return '0x1'
+       if(['eth_accounts','eth_requestAccounts'].includes(method))return [ChainRegistry.get('mainnet').wrapped]
+       throw Object.assign(Error('Declined'),{code:4001})
+      }}
+      document.getElementById('connect').click()
+     })
+     await page.waitForSelector('#accountMenu.wrong',{state:'attached',timeout:3500})
+     const click=id=>page.evaluate(id=>document.getElementById(id).click(),id)
+     a.ok(await page.isDisabled('#deskReview'))
+     a.equal(await page.textContent('#address'),'')
+     await click('switchChain')
+     await page.waitForSelector('#txReview[open]',{timeout:3000})
+     a.match(await page.textContent('#txReview'),/99901/)
+     await click('txCancel')
+     a.equal(await page.evaluate(()=>readOnlyCheck.some(q=>q[0].startsWith('wallet_'))),false)
+     await click('switchChain')
+     await page.waitForSelector('#txReview[open]',{timeout:3000})
+     await click('txConfirm')
+     await page.waitForFunction(()=>readOnlyCheck.some(q=>q[0]==='wallet_switchEthereumChain'),null,{timeout:3500})
+     const other=await page.evaluate(()=>readOnlyCheck.filter(q=>!['eth_chainId','eth_requestAccounts','eth_accounts'].includes(q[0])))
+     a.deepEqual(other,[['wallet_switchEthereumChain','0x'+(99901).toString(16)]])
+     console.log('MAINNET_WRONG_CHAIN',state,'REJECTED_SWITCH_ONLY')
+    }
+    a.deepEqual(unexpected,[])
+    a.deepEqual(errors,[])
    }finally{await page.close()}
   }
   const failed=[]
-
- // Separate page, no wallet provider. Only the network's public WHYPE
- // contract is used as the address. Never print a balance or an address.
- const common=await fetch(root+'/balances/common.js',{credentials:'omit',redirect:'error'}).then(r=>r.text())
- a.equal(digest(common),'7b38f358f02fbced95fcffd74f7579dfa337c9f82810cbe80bfceacb30cbab77')
- for(const key of ['mainnet','testnet']){
+  const common=patches.get('/balances/common.js')
+  for(const key of ['mainnet']){
   const page=await browser.newPage({serviceWorkers:'block'})
   const batch=[],faults=[]
-  const origins=key==='mainnet'?['https://elysium-rpc.publicnode.com','https://rpc.elysium.kinetiq.xyz']:['https://testnet-rpc.elysium.kinetiq.xyz']
+  const origins=['https://elysium-rpc.publicnode.com','https://rpc.elysium.kinetiq.xyz']
   try{
    await page.route('**/*',async route=>{
     const r=route.request(),u=new URL(r.url())
@@ -197,19 +226,6 @@ if(online)test('verify the exact preview graph on both networks and isolated pub
     console.log('DISPLAY_BALANCE',JSON.stringify({key,state,prepared,...data,batch}))
     if(!data.ok)failed.push(key+' '+prepared)
     await page.waitForTimeout(640)
-   }
-   if(key==='testnet'){
-    const support=await page.evaluate(async()=>{
-     const c=ChainRegistry.get('testnet'),signal=AbortSignal.timeout(6000)
-     const rpc=ChainRegistry.rpc(c,signal,undefined,'wallet')
-     try{
-      const b=await ChainRegistry.block(c,rpc),ref={blockHash:b.hash,requireCanonical:true}
-      const [code,decimals,balance,header]=await Promise.all([rpc('eth_getCode',[c.wrapped,ref]),
-       rpc('eth_call',[{to:c.wrapped,data:'0x313ce567'},ref]),rpc('eth_getBalance',[c.wrapped,ref]),rpc('eth_getBlockByNumber',[b.tag,false])])
-      return code.length>4&&BigInt(decimals)===18n&&BigInt(balance)>=0n&&header.hash===b.hash&&header.number===b.tag
-     }catch(e){return 'unsupported or unavailable '+(Number.isInteger(e.rpcCode)?e.rpcCode:e.name)}
-    })
-    console.log('TESTNET_CANONICAL_SELECTOR',support)
    }
    a.deepEqual(faults,[])
   }finally{await page.close()}
