@@ -82,6 +82,8 @@ test('shared capture and inconsistent metadata rejected even with a recalculated
  const stolen=structuredClone(review)
  stolen.cases[8].responses[0].capture=ref.responses[0].capture
  a.throws(()=>match(cases,stolen,PIN),/RESPONSE/)
+ stolen.cases[8].responses[0].capture=ref.capture
+ a.throws(()=>match(cases,stolen,PIN),/RESPONSE/)
  const q=cases[6].tape.at(-1)
  q.body[1][159].oraclePx='29'
  ref.responses.at(-1).digest=digest(q)
@@ -94,6 +96,26 @@ test('strict physical meter follows two independent pin checks in the unarmed re
  a.ok(c.exercise.indexOf('require("./vector.cjs").match')<c.exercise.indexOf('const {sdk,latest}=platform(root)'))
  a.ok(c.exercise.includes('trace.finish(stats)')&&c.exercise.includes('check(!diagnostic&&approved(pin)'))
  new (require('node:vm').Script)(c.vector)
+ new (require('node:vm').Script)(c.exercise)
+ a.ok(c.exercise.includes('stamp(e,q,body,captured(i,e))'))
+ a.ok(c.exercise.includes('Date.now()-histories[0].at<45000'))
+})
+test('a recorded clock is one-use, case and event bound, and never changes lease time',()=>{
+ const {cases,review}=example()
+ const {captureTimes}=require('./private-vector.cjs')
+ const lookup=captureTimes(cases,review)
+ const event={...cases[0].tape.shift(),at:8000000}
+ a.throws(()=>lookup(0,{...event,ordinal:3}),/CAPTURE/)
+ const record=lookup(0,event)
+ a.equal(record.received,review.cases[0].responses[0].received)
+ a.throws(()=>lookup(0,event),/CAPTURE/)
+ const src=source().exercise
+ const stamp=new Function('return ('+src.slice(src.indexOf('function stamp('),src.indexOf('\n}',src.indexOf('function stamp('))+2)+')')()
+ const e={source:'HYPER_INFO',at:8000000},b={type:'clearinghouseState',user:'0x'+'1'.repeat(40)}
+ for(const [time,accepted] of [[record.received,true],[record.received+1,false],[record.completed-15000,false],[e.at,false]]){
+  stamp(e,{status:200,body:{time,assetPositions:[],marginSummary:{accountValue:'1',totalMarginUsed:'0'}}},b,record)
+  a.equal(e.validCalls.length,Number(accepted));a.equal(e.at,8000000)
+ }
 })
 
 test('a fresh digest alone cannot replace a lost ask, RPC anchor, chain id, head or request identity',()=>{

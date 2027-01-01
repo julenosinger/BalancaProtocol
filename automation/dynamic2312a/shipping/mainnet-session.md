@@ -17,9 +17,50 @@ O espaço de desenvolvimento e o laboratório de reprodução têm finalidades d
 
 1. O responsável pela instalação prepara uma imagem limpa x64 com Node 24, CLI e dependências travadas do checkout, workerd e Miniflare revisados. Resolver dependências antes de colocar o material restrito no laboratório. Usar o diretório lab/prepared com originais íntegros e as 14 composições. Os hashes de expected-modules.json e topology.json constam de offline/requirements.json. Um ambiente com credenciais ou módulos de produção ativos não serve.
 2. O analista A congela a série primária por rede, papel, altura, origem, hora de coleta e prazo. Preserva ordem dos pedidos, resultados negativos, tentativas e respostas. O analista B usa código de referência separado e as capturas atestadas independentemente do mesmo instante. Cada registro de referência inclui id, chain, input, capture, responses e output. As respostas têm capture e digest. Cada output é a lista ordenada de pares de campo e valor canônico. O papel 02 exige, por origem, cadeia 99901, cabeça escolhida, confirmação após código e reâncora após gas, inclusive o mesmo bloco pai. Um resultado ausente ou conflitante não pode ser completado por estimativa.
-3. Ambos entregam arrays JSON UTF-8 compactos separados, em ordem de id. Em processo privado revisado, usar assemble(requirementsBytes,graphBytes,primaryBytes,independentBytes,expected) de offline/independent-inputs.cjs. Os três hashes de expected vêm do registro independente do build público conferido. specification e reference são os bytes candidatos dos dois arquivos. receipt contém os hashes para confronto. Não usar o resultado para aprovar a própria origem.
+3. Ambos entregam arrays JSON UTF-8 compactos separados, em ordem de id. Usar o procedimento a seguir para preparar os dois arquivos antes da VM. O controlador de geração não escolhe as respostas e não aprova as origens.
 4. O revisor confere as duas trilhas e o código do verificador privado, registra a revisão administrativa por canal independente e libera a montagem privada. Manter inalterado o kit público. O kit privado integral gerado novamente deve ter o mesmo código revisado, as duas vinculações de aprovação no exercício e em requirements, e manifesto offline/mainnet-inputs.json regenerado com o hash dos requisitos privados. Em seguida, recalcular a árvore e a raiz de distribuição em dois builds limpos. Conferir por canal independente. Não editar o arquivo selado, renomear originais ou substituir a checagem de aprovação.
 5. Desconectar todas as interfaces externas no sistema convidado limpo. O teste exige apenas loopback, não basta negar saídas no firewall. Montar checkout e kit somente leitura e usar o LAB local descartável com área gravável para estado de ensaio. Descartar a cópia ao final conforme a política local. Divulgar apenas o resumo permitido. Uma divergência exige revisão técnica, sem reexecução automática.
+
+## Produção dos arquivos sem executar módulos
+
+Usar o ambiente de desenvolvimento autorizado já existente. Não é preciso duplicar a VM se houver um ambiente x64 separado sob controle do custodiante. Se a VM de validação for o único recurso disponível, preferir uma imagem limpa independente com as dependências fixadas, sem exportar discos, contas ou segredos de produção. Não registrar runner público dentro desse ambiente. Não existe requisito de contratação. Manter os originais e a VM de validação intactos.
+
+O responsável pelo build prepara apenas fontes públicas com histórico Git no commit conferido, em Linux x64. Fixar o Node 24 do job, os pacotes do lock de vault, Miniflare 4.20260730.0, workerd 1.20260730.1 e o binário adicional de dezembro conferido em audit/compat.cjs. Usar ferramentas e dependências já resolvidas como no job shipping, antes de introduzir material privado. Na raiz do checkout, para reproduzir o kit público congelado de 12 registros em duas pastas novas fora da árvore, com BUILD absoluto e vazio, executar:
+
+```sh
+set -eu
+umask 077
+test "$(git rev-parse HEAD)" = "$COMMIT"
+test -z "$(git status --porcelain --untracked-files=no)"
+S=automation/dynamic2312a/shipping
+node "$S/readers.cjs" "$BUILD/seed"
+LEDGER="$BUILD/seed/archive02.json"
+PIN=424003e2d08dcb0cacf9458fe7b3075316b50e3a6e61e3f98b92bf74ff2f43c4
+test "$(sha256sum "$LEDGER" | cut -d' ' -f1)" = "$PIN"
+bash "$S/release.sh" "$BUILD/kit" "$LEDGER" "$PIN"
+bash "$S/release.sh" "$BUILD/second" "$LEDGER" "$PIN"
+cmp "$BUILD/kit.tar.gz" "$BUILD/second.tar.gz"
+sha256sum "$BUILD/kit/SHA256SUMS" "$BUILD/kit.tar.gz"
+```
+
+Confrontar com o registro independente do mesmo commit, mesmo arquivo 02 e mesmas dependências. O ZIP de instalação isolada contém evidências, não é o diretório KIT. O vetor 02 deve corresponder ao mesmo histórico e nonce. Uma continuação de 15 recibos tem identidade própria, bbd5ba7a1bf6628f0eaec6e160f2e2697b1b6ae0f9b7887c53826fb33b20ed1c. Se o instante escolhido exigir outra sequência, parar até que os recibos sejam reconciliados e revisados independentemente. Não truncar o vetor nem reaproveitar uma captura antiga como oferta atual.
+
+O mantenedor confere o código gerado por private-vector.cjs. Na reprodução histórica os eventos são selecionados uma única vez por caso, origem, hash do pedido e ordinal. A hora do estado deve ser anterior ou igual à recepção e ter menos de 15 s ao encerrar a captura. O relógio de pressão e a validade em operação continuam reais. Revisar separadamente o comportamento dos módulos privados. Não ajustar o relógio do sistema.
+
+No desenvolvimento privado, preparar uma pasta de trabalho vazia, distinta de CHECKOUT e KIT. Colocar somente expected-modules.json, topology.json e as duas entradas abaixo. Os arquivos de entrada são arrays compactos UTF-8, sem BOM ou quebra final. Manter os 14 casos originais para compatibilidade. Não consultar outras redes para preencher lacunas.
+
+- primary.json é produzido pelo analista A. Cada item tem input, tape e output. input contém service, chain, role, entry, method, plain, argument, deadlineMs na ordem original. tape contém os registros integrais source, requestHash, ordinal, rank, status, retryAfter e body. output são os pares ordenados de campo e valor calculados pelo analista, sem usar a saída do consumidor.
+- independent.json é produzido pelo analista B sem receber o arquivo de A ou as saídas do sistema sob avaliação. Cada item tem id, input, capture, started, completed, output e responses. Cada resposta inclui record, capture, sent e received. record contém o registro integral independente, com os mesmos critérios de canonicalização que tape. Em RPC com sucesso incluir requests na ordem de pares método e parâmetros. No histórico pesado de sucesso do caso 05 incluir também history e units igual a 520. Horas são inteiros em ms. Cada capture é o SHA-256 de um registro de procedência independente e único. Os dois responsáveis devem usar as mesmas âncoras e pedidos predefinidos. Cada um entrega os hashes dos próprios arquivos por canal autenticado ao revisor.
+
+Após conferir os dois hashes de origem, isolar a rede externa. Usar caminhos absolutos, sem links ou arquivos compartilhados por hard link. Limpar NODE_PATH e NODE_OPTIONS no processo de validação. Na pasta de trabalho privada, executar uma vez:
+
+```sh
+set -eu
+umask 077
+node "$CHECKOUT/automation/dynamic2312a/shipping/draft-mainnet.cjs" "$KIT" "$SUMS_SHA256" "$COMMIT" "$A_SHA256" "$B_SHA256"
+```
+
+A ferramenta confere o kit público, os 20 arquivos, o arquivo 02 e os 122 campos por cálculo independente antes de gravar draft-2312a/exec-spec.json, reference-2312a.json e receipt.json em uma pasta nova. O recibo é gravado por último. Em STOP ou ausência do recibo não usar nenhum resultado. Entregar os hashes ao revisor local, sem enviar insumos privados ao GitHub. DRAFT_ONLY não vale como aprovação. A revisão das origens e a montagem privada descritas acima permanecem necessárias para habilitar a sessão.
 
 ## Uma sessão depois da aprovação técnica
 
@@ -32,7 +73,7 @@ cd "$LAB"
 PROMMX_COMPAT_LAB=december node "$CHECKOUT/automation/dynamic2312a/shipping/mainnet-session.cjs" "$KIT" "$SUMS_SHA256" "$COMMIT"
 ```
 
-A participação do proprietário se limita a designar os responsáveis independentes, garantir o espaço privado aprovado e, se for o único custodiante, lançar o comando depois de receber os dois builds idênticos e as atestações. Registrar a revisão de todas as dependências e do controlador por fora do kit. A conferência automática de 18 arquivos do checkout complementa a verificação externa da árvore completa. O manifesto de 66 campos é recalculado antes e depois do ensaio. Um erro do processo filho só devolve etapa e motivo de uma lista fechada. Qualquer recusa encerra a sessão e mantém a distribuição bloqueada. O controlador verifica também os bytes dos oito leitores e dos três serviços no grafo antes e depois da projeção e após a reprodução.
+A participação do proprietário se limita a designar os responsáveis independentes, garantir o espaço privado aprovado e, se for o único custodiante, lançar o comando depois de receber os dois builds idênticos e as atestações. Registrar a revisão de todas as dependências e do controlador por fora do kit. A conferência automática de 20 arquivos do checkout complementa a verificação externa da árvore completa. O manifesto de 66 campos é recalculado antes e depois do ensaio. Um erro do processo filho só devolve etapa e motivo de uma lista fechada. Qualquer recusa encerra a sessão e mantém a distribuição bloqueada. O controlador verifica também os bytes dos oito leitores e dos três serviços no grafo antes e depois da projeção e após a reprodução.
 
 O controlador recusa kit sem revisão, executa a projeção independente antes dos módulos e chama o verificador selado uma vez. Exigir reinício SQLite, pressão, fechamento das concessões e os oito resultados Mainnet 01 leitor, 02 executor, 03 automação, 05 oráculo, 07 reporter, 09 witness, 11 reconciler e 13 verifier. Os demais perfis servem à compatibilidade. Guardar apenas o resultado agregado e as impressões no registro privado. STOP exige preservação da falha e suspensão da liberação. MAINNET_OFFLINE_MATCH_ONLY exige ainda revisão independente da execução, igualdade financeira e evidência operacional. Não instala, certifica, assina ou libera tráfego.
 

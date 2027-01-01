@@ -34,7 +34,7 @@ function match(cases,review,manifest){
  for(const [i,c] of cases.entries()){
   const ref=review.cases[i],{expect,tape,...input}=c
   check(ref.id===i+1&&ref.input===digest(input)&&ref.chain===c.chain&&
-    pin(ref.capture)&&!samples.has(ref.capture),'CASE')
+    pin(ref.capture)&&!events.has(ref.capture)&&!samples.has(ref.capture),'CASE')
   samples.add(ref.capture)
   check(integer(ref.started)&&ref.started>0&&integer(ref.completed)&&ref.completed>=ref.started&&
     ref.completed-ref.started<c.deadlineMs,'CLOCK')
@@ -49,7 +49,7 @@ function match(cases,review,manifest){
   const last=new Map()
   for(const [j,r] of tape.entries()){
    const event=ref.responses[j],prior=last.get(r.requestHash)
-   check(pin(event.capture)&&!events.has(event.capture)&&event.digest===digest(r)&&
+   check(pin(event.capture)&&!samples.has(event.capture)&&!events.has(event.capture)&&event.digest===digest(r)&&
     r.ordinal===(prior?prior.ordinal+1:0)&&r.source.endsWith('_TEST')===(c.chain===99801),'RESPONSE')
    events.add(event.capture)
    check(integer(event.sent)&&integer(event.received)&&event.sent>=ref.started&&event.received>=event.sent&&
@@ -190,6 +190,29 @@ function match(cases,review,manifest){
  }
  return {formatMatches:14,certified:0,deploymentAllowed:false}
 }
+// Historical observations are valid only in the recorded capture window.
+// Use this lookup after match() and before consume() removes tape entries.
+// The independent archive commits the clocks, digest, origin and ordinal.
+// Do not alter the pressure meter's e.at or expose a clock to a Worker.
+function captureTimes(cases,review){
+ const key=q=>JSON.stringify([q.source,q.requestHash,q.ordinal])
+ const entries=cases.map(({tape},i)=>{
+  const r=review.cases[i],byKey=new Map()
+  for(const [j,row] of tape.entries()){
+   const event=r.responses[j],k=key(row)
+   check(!byKey.has(k)&&event.digest===hash(JSON.stringify(row))&&
+    Number.isSafeInteger(event.sent)&&Number.isSafeInteger(event.received)&&
+    event.sent>=r.started&&event.sent<=event.received&&event.received<=r.completed,'CLOCK')
+   byKey.set(k,{received:event.received,completed:r.completed})
+  }
+  return byKey
+ })
+ return (i,e)=>{
+  const row=entries[i]?.get(key(e))
+  check(row&&entries[i].delete(key(e)),'CAPTURE')
+  return row
+ }
+}
 // Extend the pinned candidate only in memory. Both pins remain empty pending
 // separately reviewed inputs. Original plan.validate, physical meter and all
 // teardown, pressure and isolation checks are still mandatory.
@@ -204,10 +227,18 @@ function source(){
  '  check(typeof referencePin==="string"&&/^[a-f0-9]{64}$/.test(referencePin)&&referencePin!==pin,"REFERENCE_PIN")',
  '  const independent=json(read(root,"reference-2312a.json",referencePin))',
  '  check(independent.spec===pin,"REFERENCE_SPEC")',
- '  require("./vector.cjs").match(cases,independent,require("./seal.cjs").PIN)'
+ '  require("./vector.cjs").match(cases,independent,require("./seal.cjs").PIN)',
+ '  const captured=require("./vector.cjs").captureTimes(cases,independent)'
  ].join('\n')+'\n'
  const vector=["'use strict'","const {sha:hash,check}=require('./seal.cjs')",
-   "const {isDeepStrictEqual:same}=require('node:util')",fields.toString(),match.toString(),"module.exports={match}"].join('\n')
- return {...files,exercise:files.exercise.replace(hook,()=>hook+injected),vector}
+   "const {isDeepStrictEqual:same}=require('node:util')",fields.toString(),match.toString(),captureTimes.toString(),"module.exports={match,captureTimes}"].join('\n')
+ let exercise=files.exercise.replace(hook,()=>hook+injected)
+ const amend=(a,b)=>{check(exercise.split(a).length===2,'BUILD_DRIFT');exercise=exercise.replace(a,()=>b)}
+ amend('        stamp(e,q,body)','        stamp(e,q,body,captured(i,e))')
+ amend('function stamp(e,q,b){','function stamp(e,q,b,record){')
+ amend('v.time<=e.at&&e.at-v.time<15000',
+  'Number.isSafeInteger(record?.received)&&Number.isSafeInteger(record.completed)&&'+
+  'v.time<=record.received&&record.received<=record.completed&&record.completed-v.time<15000')
+ return {...files,exercise,vector}
 }
-module.exports={fields,match,source}
+module.exports={fields,match,source,captureTimes}

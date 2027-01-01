@@ -59,6 +59,7 @@ const required=[
  'automation/v5/runtime234.cjs','automation/v5/releases234.cjs','automation/controlled/post-config.cjs',
  'automation/v5/tokens23.cjs','automation/live239/release.json',
  'automation/dynamic2312a/shipping/mainnet-session.cjs','automation/dynamic2312a/shipping/independent-inputs.cjs',
+ 'automation/dynamic2312a/shipping/draft-mainnet.cjs','automation/dynamic2312a/audit/budget.cjs',
  'automation/dynamic2312a/shipping/private-handoff.cjs',
  'automation/dynamic2312a/shipping/readers-vector.cjs',
  'automation/dynamic2312a/audit/plan.cjs','automation/dynamic2312a/audit/seal.cjs',

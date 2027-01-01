@@ -245,14 +245,21 @@ function reviewPlan(){
 function preflight(root,readers,specPin,refPin){
  check(path.isAbsolute(root)&&path.isAbsolute(readers),'PATH')
  check(isPin(specPin)&&isPin(refPin)&&refPin!==specPin,'INPUT_PINS')
+ return project(root,read(readers,'archive02.json'),read(root,'exec-spec.json',specPin),
+  read(root,'reference-2312a.json',refPin))
+}
+// Same projection for draft bytes and the later sealed session. No files
+// are staged as an approved plan to check financial consistency.
+function project(root,archiveBytes,spec,reference){
+ const specPin=sha(spec)
  const plan=reviewPlan()
  const m=manifest(read(root,'expected-modules.json'))
  const t=plan.topology(read(root,'topology.json'))
- const cases=plan.validate(json(read(root,'exec-spec.json',specPin)),m,t)
- const ref=json(read(root,'reference-2312a.json',refPin))
+ const cases=plan.validate(json(spec),m,t)
+ const ref=json(reference)
  check(ref.spec===specPin,'SPEC')
  match(cases,ref,PIN)
- const rows=archive(read(readers,'archive02.json'))
+ const rows=archive(archiveBytes)
  const plans=require('../../v5/runtime234.cjs').plans()
  const {pinned}=require('../../v5/releases234.cjs')
  let count=0
@@ -266,7 +273,7 @@ function preflight(root,readers,specPin,refPin){
  }
  return {cases:14,fields:count,approved:false,privateHandlersExecuted:0,certified:0,deploymentAllowed:false}
 }
-module.exports={preflight,prices,archive,fees,hyper,reviewPlan,feeAnchors}
+module.exports={preflight,project,prices,archive,fees,hyper,reviewPlan,feeAnchors}
 if(require.main===module){
  try{
   check(process.argv.length===6,'ARGS')

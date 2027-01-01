@@ -74,4 +74,35 @@ function assemble(requirements,graph,primary,independent,expected){
  return {specification,reference,receipt:{...receipt,specSha256,referenceSha256,
   primarySha256:hash(primary),independentSha256:hash(independent),status:'DRAFT_ONLY'}}
 }
-module.exports={bind,assemble}
+// Each analyst hashes only their own bytes. The second analyst has to
+// supply each complete event independently. Neither transcript fills gaps
+// in the other. No consumer execution, capture acquisition or override.
+function authors(primary,independent){
+ const a=parse(primary),b=parse(independent)
+ check(Array.isArray(a)&&Array.isArray(b)&&a.length===14&&b.length===14,'AUTHORS')
+ function keys(x,names){
+  check(x&&typeof x==='object'&&Object.keys(x).sort().join(' ')===names,'AUTHOR_FIELDS')
+ }
+ const left=a.map(row=>{
+  keys(row,'input output tape')
+  const {input,output,tape}=row
+  check(Array.isArray(output)&&output.every(p=>Array.isArray(p)&&p.length===2),'PRIMARY')
+  return {...input,tape,expect:{fields:output.map(x=>x[0]),digest:hash(bytes(output))}}
+ })
+ const right=b.map((row,i)=>{
+  keys(row,'capture completed id input output responses started')
+  const {id,input,capture,started,completed,output,responses}=row
+  check(id===i+1&&Array.isArray(responses)&&responses.length>0&&responses.length<=128,'SECONDARY')
+  return {id,chain:input.chain,input:hash(bytes(input)),capture,started,completed,output,
+   responses:responses.map(e=>{
+    const {record,...meta}=e
+    const rpc=!record.source.startsWith('HYPER_INFO')
+    const heavy=id===5&&!rpc&&record.rank===3&&record.status===200
+    keys(meta,rpc&&record.status===200?'capture received requests sent':heavy?
+     'capture history received sent units':'capture received sent')
+    return {...meta,digest:hash(bytes(record))}
+   })}
+ })
+ return {primary:bytes(left),independent:bytes(right)}
+}
+module.exports={bind,assemble,authors}
