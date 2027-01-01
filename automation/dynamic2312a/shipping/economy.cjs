@@ -42,7 +42,7 @@ function scope(config,sources){
   sources[0].rpc!==sources[1].rpc&&sources[0].origin.toLowerCase()!==sources[1].origin.toLowerCase(),'ECONOMIC_SCOPE')
  return identity(config)
 }
-function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info,history,clock=Date.now}){
+function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info,history,lpArchives,clock=Date.now}){
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  const key=scope(cfg,routes)
  const clients=routes.map(({rpc})=>route(cfg,rpc,abi))
@@ -99,6 +99,17 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
   label:'Read only · PMX-LP',info:info|| (async()=>null),history:history|| (async()=>''),
   estimate:async ticket=>{const text=details.get(ticket);ok(text,'UNVERIFIED');return text}})
  return Object.freeze({chain:cfg.chain,label:ui.label,readOnly:true,submissionEnabled:false,
+  // Opt-in historical path. Never delay a quote, balance or redemption.
+  async lpStatement(){
+   await checkSession()
+   ok(Array.isArray(lpArchives)&&lpArchives.length===2&&lpArchives[0].read!==lpArchives[1].read&&
+    lpArchives.every((x,i)=>x.origin===routes[i].origin),'LP_HISTORY')
+   const s=await account()
+   const logs=await pair(lpArchives,async x=>x.read({chain:99901,pool:cfg.pool,block:s.block,height:s.at.blockTag}))
+   const v=require('./lp-ledger.cjs').ledger(cfg,abi,s,logs)
+   await checkSession()
+   return Object.freeze(v)
+  },
   async state(){
    await checkSession()
    const v=await ui.state()
