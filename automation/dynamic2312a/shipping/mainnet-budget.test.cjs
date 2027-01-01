@@ -75,6 +75,34 @@ test('late responses cannot release a newer wait and recovered reads do not repl
  await a.rejects(limit(7,()=>a.fail()),/MAINNET_SCOPE/)
 })
 
+test('admit only a complete Mainnet Info tape and preserve both shared guarantees',async()=>{
+ const {infoRoom,checkedMarket}=require('./mainnet-budget.cjs')
+ const limits=require('./capacity-build.cjs').shared.HYPER_INFO
+ const now=60001,debit=(units,rank,time)=>({units,rank,time})
+ // Mainnet alone needs 4*(65+21) on a rollover. The other wave
+ // cannot be lent to this read. Keep both reserved review snapshots.
+ const charges=[debit(344,0,10),debit(65,1,20),debit(120,3,1000),debit(98,2,2000)]
+ const s={charges}
+ a.deepEqual(infoRoom(s,now,limits),{ready:true,wait:0})
+ charges.push(debit(2,2,3000))
+ const old=JSON.stringify(s)
+ a.deepEqual(infoRoom(s,now,limits),{ready:false,wait:999})
+ a.deepEqual(infoRoom(s,61000,limits),{ready:true,wait:0})
+ a.equal(JSON.stringify(s),old)
+ a.equal(infoRoom({},now,{...limits,critical:344}).ready,false)
+ a.equal(infoRoom({until:now+6001},now,limits).wait,6001)
+ a.equal(infoRoom({deferred:[{end:now+2000}]},now,limits).ready,false)
+ let fired=0
+ const show=()=>{fired++;return 'read'}
+ for(const f of [()=>infoRoom(s,now,limits),()=>{throw Error('STORAGE')},()=>({ready:true,wait:1})]){
+  const r=await checkedMarket(f,show)
+  a.ok(r.error==='BUSY'&&!r.executable&&r.retryMs>0)
+ }
+ a.equal(fired,0)
+ a.equal(await checkedMarket(()=>infoRoom(s,61000,limits),show),'read')
+ a.equal(fired,1)
+})
+
 if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('eight sealed Mainnet workers behind the real SQLite ReadBudget without network egress',{timeout:100000},async()=>{
  const fs=require('node:fs'),path=require('node:path')
  const lab=process.env.LAB,tmp=fs.mkdtempSync(path.join(lab,'scope-mainnet-'))
@@ -83,7 +111,8 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('eight sealed Mainn
  const {workers,router}=await require('./mainnet-budget.cjs').sandbox(path.join(tmp,'readers'))
  const ids=matrix().map(r=>r.id)
  const bound=workers.find(w=>w.name==='readset').serviceBindings
- a.deepEqual(Object.keys(bound),matrix().map(r=>r.binding))
+ a.deepEqual(Object.keys(bound),[...matrix().map(r=>r.binding),'ROOM_01'])
+ a.deepEqual(bound.ROOM_01,{name:'common',entrypoint:'Window01'})
  for(const v of matrix()){
   const w=workers.find(w=>w.name===bound[v.binding].name)
   a.deepEqual(w.serviceBindings,{RPC_CAPACITY:{name:'profiles',entrypoint:'Meter'+v.binding.slice(-2)}})
@@ -92,17 +121,31 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('eight sealed Mainn
  // packets, data, account identifiers or remote delegates enter this test.
  const probe=`export default {async fetch(req,env){
   const id=Number(new URL(req.url).pathname.slice(1))
+  if(id===0)return Response.json(await env.ROOM.current())
+  if(id===120){
+   const send=async ticket=>(await env.METER.fetch('https://capacity.invalid/read',{method:'POST',body:JSON.stringify(ticket)})).json()
+   const id=crypto.randomUUID(),source='HYPER_INFO'
+   const start=await send({op:'start',id,source,rank:3,weight:1,units:120,candle:false})
+   if(!start.admit)return Response.json({closed:false})
+   return Response.json(await send({op:'release',id,source}))
+  }
   const r=await (id===2?env.SET.reviewCost():env.SET.read(id))
-  return Response.json({closed:!!r.error&&r.writes===0&&!r.maySign&&!r.executable&&r.certified===0})
+  return Response.json({closed:(id!==1||r.error==='BUSY'&&r.retryMs>0)&&!!r.error&&r.writes===0&&!r.maySign&&!r.executable&&r.certified===0})
  }}`
  workers.push({name:'check',compatibilityDate:'2026-12-26',modules:[{type:'ESModule',path:'check.mjs',contents:probe}],
-  serviceBindings:{SET:{name:'readset',entrypoint:'ReaderSet2312A'}},outboundService:()=>new sdk.Response(null,{status:403})})
+  serviceBindings:{ROOM:bound.ROOM_01,METER:{name:'profiles',entrypoint:'Meter01'},SET:{name:'readset',entrypoint:'ReaderSet2312A'}},outboundService:()=>new sdk.Response(null,{status:403})})
  const mf=new sdk.Miniflare({workers,host:'127.0.0.1',port:0,logRequests:false,unsafeLocalExplorer:false,
   log:new sdk.Log(sdk.LogLevel.NONE),durableObjectsPersist:path.join(tmp,'db')})
  try{
   a.equal((await mf.dispatchFetch('https://local.invalid/')).status,403)
   const client=await mf.getWorker('check'),app=await mf.getWorker('readset')
   a.equal((await app.fetch('https://local.invalid/')).status,404)
+  const load=async value=>(await client.fetch('https://local.invalid/'+value)).json()
+  a.deepEqual(await load(0),{ready:true,wait:0})
+  for(let i=0;i<2;i++)a.equal((await load(120)).closed,true)
+  const busy=await load(0)
+  a.ok(!busy.ready&&busy.wait>0&&busy.wait<=60000)
+  console.log('READ_WINDOW_01 remaining=142 required=164 reserved=818 calls_avoided=5')
   for(const id of ids){
    const r=await client.fetch('https://local.invalid/'+id)
    a.equal(r.status,200,'binding '+id)

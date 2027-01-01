@@ -51,10 +51,73 @@ function recovery(clock=Date.now){
  }
 }
 const local=recovery()
+// Admission advisory for reader 01 only. Its verified tape requires the
+// complete Info set (20+2+2+20) AND one unsplittable fills query (120).
+// Never return a permit. Concurrent callers and critical work can still
+// consume capacity. Every real request must acquire and release its own lease.
+function infoRoom(state,now,limits){
+ const refuse=(wait=1000)=>({ready:false,wait})
+ if(!Number.isSafeInteger(now)||!limits||limits.critical!==688||limits.review!==130||
+    !Number.isSafeInteger(limits.unitsPerMinute)||limits.unitsPerMinute>1200||
+    limits.unitsPerMinute<818||!Array.isArray(state.charges??[])||now<(state.checkedAt||0))return refuse()
+ if(state.until>now)return refuse(state.until-now)
+ if((state.busy||[]).some(x=>x.probe&&x.end>now))return refuse(500)
+ if((state.deferred||[]).some(x=>x.end>now))return refuse(1000)
+ const totals=[0,0,0,0],debits=[]
+ for(const x of state.charges||[]){
+  if(!Number.isSafeInteger(x.time)||x.time>now||!Number.isSafeInteger(x.units)||x.units<=0||
+     ![0,1,2,3].includes(x.rank??3))return refuse()
+  if(x.time<=now-60000)continue
+  totals[x.rank??3]+=x.units
+  debits.push(x)
+ }
+ const needed=20+2+2+20+120
+ const fits=()=>Math.max(limits.critical,totals[0])+Math.max(limits.review,totals[1])+totals[2]+totals[3]+needed<=limits.unitsPerMinute
+ if(fits())return {ready:true,wait:0}
+ for(const x of debits.sort((a,b)=>a.time-b.time)){
+  totals[x.rank??3]-=x.units
+  if(fits())return refuse(x.time+60000-now)
+ }
+ return refuse(60000)
+}
+function scopedMeter(source){
+ const anchor='  const end=Date.now()+(limits?.unitsPerMinute?2000:1000)'
+ check(source.split(anchor).length===2)
+ // The additional entrypoint can read one aggregate yes/no decision. It
+ // cannot spend, refund, query another lane or supply its own parameters.
+ return [
+  "import {WorkerEntrypoint} from 'cloudflare:workers'",
+  infoRoom.toString(),
+  source.replace(anchor,()=>[
+   "  if(x.op==='room01'&&x.source==='HYPER_INFO'){",
+   "   const s=await this.ctx.storage.get('quota')",
+   "   return Response.json(infoRoom(s??{},Date.now(),limits))",
+   "  }",anchor
+  ].join('\n')),
+  'export class Window01 extends WorkerEntrypoint{',
+  ' fetch(){return new Response(null,{status:404})}',
+  ' async current(...args){',
+  "  if(args.length)throw Error('SCOPE')",
+  "  const ns=this.env.READ_BUDGET, obj=ns.get(ns.idFromName('HYPER_INFO'))",
+  "  const res=await obj.fetch('https://budget.invalid/',{method:'POST',body:JSON.stringify({source:'HYPER_INFO',op:'room01'})})",
+  "  if(!res.ok)throw Error('BUSY')",
+  "  return res.json()",
+  ' }',
+  '}'
+ ].join('\n')
+}
+async function checkedMarket(checkRoom,inspect){
+ let window
+ try{window=await checkRoom()}catch{}
+ if(window?.ready===true&&window.wait===0)return inspect()
+ const retryMs=Number.isSafeInteger(window?.wait)&&window.wait>0?window.wait:1000
+ return {scope:'UNSIGNED',writes:0,maySign:false,executable:false,certified:0,
+  deploymentAllowed:false,error:'BUSY',retryMs}
+}
 // One instance per invocation, never shared across Workers requests.
 // The underlying ReaderSet still validates independent witnesses, timestamps,
 // code and roles. No cached result can survive the read that produced it.
-function session(set,limit=recovery()){
+function session(set,limit=recovery(),checkRoom){
  const active=new Map()
  function once(key,read){
   if(active.has(key))return active.get(key).then(structuredCloneResult)
@@ -67,7 +130,10 @@ function session(set,limit=recovery()){
   check(ids.includes(i))
   // Proof reads are never shared. Each attestation keeps its own lifecycle.
   if(i>=7)return set.read(i)
-  return once(i,()=>limit(i,()=>i===2?set.reviewCost():set.read(i)))
+  return once(i,()=>limit(i,()=>{
+   if(i===1&&checkRoom)return checkedMarket(checkRoom,()=>set.read(i))
+   return i===2?set.reviewCost():set.read(i)
+  }))
  }
  return Object.freeze({read,reviewCost:()=>read(2),market:()=>read(1),state:()=>read(3),
   cohort:()=>set.cohort('mainnet')})
@@ -118,9 +184,9 @@ async function sandbox(dir){
   "import {WorkerEntrypoint} from 'cloudflare:workers'",
   "import {readerSet} from './readers-route.cjs'",
   'const ids=Object.freeze('+JSON.stringify(ids)+'),check='+check.toString(),
-  recovery.toString(),session.toString(),
+  recovery.toString(),checkedMarket.toString(),session.toString(),
   'const gate=recovery(),SetClass=readerSet(class{constructor(env){this.env=env}},'+JSON.stringify(items)+')',
-  'const api=env=>session(new SetClass(env),gate)',
+  'const api=env=>session(new SetClass(env),gate,()=>env.ROOM_01.current())',
   'const only=(k,extra)=>check(k==="mainnet"&&!extra.length)',
   'export class ReaderSet2312A extends WorkerEntrypoint{',
   ' fetch(){return new Response(null,{status:404})}',
@@ -150,7 +216,7 @@ async function sandbox(dir){
  }
  worker('closed','export default {fetch(){return new Response(null,{status:403})}}')
  // Preserve every shared ceiling. Only scoped profiles can reach the meter.
- worker('common',controllers()['capacity.mjs'],{bindings:{READ_LIMITS:shared},
+ worker('common',scopedMeter(controllers()['capacity.mjs']),{bindings:{READ_LIMITS:shared},
   durableObjects:{READ_BUDGET:{className:'ReadBudget',useSQLite:true}}})
  worker('profiles',profiles,{serviceBindings:{COMMON:'common'}})
  for(const {id,binding,role,chain,proof} of rows){
@@ -163,7 +229,7 @@ async function sandbox(dir){
   worker(name,code,{serviceBindings:{RPC_CAPACITY:{name:'profiles',entrypoint:scope.entrypoint(id)}}})
   routes[binding]={name,entrypoint}
  }
- worker('readset',app,{serviceBindings:routes})
+ worker('readset',app,{serviceBindings:{...routes,ROOM_01:{name:'common',entrypoint:'Window01'}}})
  return {workers,router:sha(app),certified:0,deploymentAllowed:false}
 }
-module.exports={matrix,session,permit,attach,recovery,sandbox}
+module.exports={matrix,session,permit,attach,recovery,sandbox,infoRoom,checkedMarket}

@@ -24,6 +24,28 @@ function publicPause(response,early,now){
 }
 // Amount validity grants access only to this informational dialog. The
 // original canReview and the verified financial review remain mandatory.
+// A temporary book error must not interrupt the fee owner. No code in
+// this branch can authorize a swap or turn an indication into an offer.
+function unavailableDepth(x,raw,buy,now,gap){
+ const waiting=x?.chain===99901&&x.market?.paused!==true&&
+  (x.errors?.book||x.errors?.context||x.errors?.external||!x.freshInfo||
+   [x.stamp,x.started,x.book?.time].some(t=>Number.isSafeInteger(t)&&now-t>=15000))
+ const slot=route.schedule(config),room=slot?slot.until-now-1499:0
+ plan(waiting&&room>0?Math.min(room,2400):2400)
+ if(!waiting||phase||!visible()||!canInspect())return
+ if(!retained&&!buy&&!x.sourceGap&&x.market?.address===config.amm&&slot){
+  try{
+   const indicative=S4().duringDepth(x,buy,raw,slot,now)?.estimate
+   if(indicative){out.dataset.frameOnly='true';put(out,display(indicative.value,6,6))}
+  }catch{}
+ }
+ if(out.dataset.frameOnly==='true')mark('Unavailable',say('Estimate only','Somente estimativa')+' · '+gap)
+ const pause=Math.max(retry-now,route.nextRead())
+ if(room<=0&&!pending){
+  if(pause>0)plan(Math.min(2400,pause+20))
+  else refresh()
+ }
+}
 function canInspect(){
  if(!operational||!active()||phase||$('accountMenu')?.classList.contains('wrong'))return false
  const raw=input(),digits=state().buy?6:18
@@ -168,7 +190,7 @@ function build(name,body){
  edit('let i=["QUOTE_BUSY","QUOTE_THROTTLED"].includes(r.message)?2200:900;ss=performance.now()+Math.max(r.retryMs||0,Math.min(3e4,i*2**Math.min(5,cd++)))+Math.random()*250',
   'let i=feeDelay(r,refusalCount2312,performance.now(),Math.random());cd=1;refusalCount2312=i.attempts;ss=Math.max(ss,i.stop)')
  edit(" function mark(name,detail=''){",[
-  " let verifiedSlot=null,terms=''",canInspect.toString(),openInspection.toString(),
+  " let verifiedSlot=null,terms=''",canInspect.toString(),openInspection.toString(),unavailableDepth.toString(),
   " function mark(name,detail=''){"
  ].join('\n'))
  edit("button.dataset.quoteGuard=name!=='Ready'||!!phase?'1':'0'","button.dataset.quoteGuard=canInspect()?'0':'1'")
@@ -176,6 +198,8 @@ function build(name,body){
  edit("  button.disabled=button.dataset.walletBusy==='1'\n }","  button.disabled=button.dataset.quoteGuard==='1'||button.dataset.walletBusy==='1'\n }")
  edit("  put(status,[phase&&label(phase),label(name),detail].filter(Boolean).join(' · '))",
   "  const reference=retained&&name!=='Ready'&&name!=='Stale'&&name!=='Updating'&&say('Estimate only','Somente estimativa')\n  put(status,[phase&&label(phase),label(name),reference,detail].filter(Boolean).join(' · '))")
+ edit("   plan(2400)\n   return true\n  }\n  const prices=route.schedule(config)",
+  "   unavailableDepth(x,raw,buy,now,gap)\n   return true\n  }\n  const prices=route.schedule(config)")
  edit("  let net,eligible=false,reason=''","  verifiedSlot=null;terms=''\n  let net,eligible=false,reason=''")
  edit("    if(net.size>m.cap||m.paused)throw Error('LIMIT')\n    eligible=true",[
   "    if(net.size>m.cap||m.paused)throw Error('LIMIT')",
@@ -190,4 +214,4 @@ function build(name,body){
  edit('.focus({preventScroll:!0})}};function S(D,T){c="",r=null,o=D', '.focus({preventScroll:!0})}});function S(D,T){c="",r=null,o=D')
  return result
 }
-module.exports={build,feeDelay,publicPause}
+module.exports={build,feeDelay,publicPause,unavailableDepth}

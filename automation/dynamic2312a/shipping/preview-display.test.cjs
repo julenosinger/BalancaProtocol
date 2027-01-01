@@ -7,7 +7,7 @@ const {build,feeDelay,publicPause}=require('./mainnet-review.cjs')
 const root='https://prommx-2312a-preview.julenosinger.workers.dev'
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const files=["index.html","vault/quote-start2311.js","balances/common.js","monitor.js","vault/forge-reader.js","about","unified-balance.js","multi/registry.js","networks.js","mainnet/setup","market/sources.js","market/analysis.js","multi/reads.js"]
-const after=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","860fde5fccfb669dde8e664b578398eebd9e1f2774d99b2a7b94da69a44fbb13","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","9ea187c6053de8c7436a502edefec4a6b0e1b2b95364df9165cf029068386956","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"],before=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","2ddafebd83018e86565d5e87c4758507e65f4a33d95099edcc184f289a7bdbc5","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","425512636806f3f9cc7b0e9b6cb21b56f0823d96417248973ef35c8fdea635cd","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"]
+const after=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","860fde5fccfb669dde8e664b578398eebd9e1f2774d99b2a7b94da69a44fbb13","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","5fab921891afd13df6fd6b3d67f8b2871208216dfed4a4fa03a71b4f86243a40","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"],before=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","2ddafebd83018e86565d5e87c4758507e65f4a33d95099edcc184f289a7bdbc5","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","425512636806f3f9cc7b0e9b6cb21b56f0823d96417248973ef35c8fdea635cd","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"]
 const online=process.env.GITHUB_ACTIONS==='true'&&process.env.LAB&&
  require('node:child_process').execFileSync('git',['log','-1','--format=%B'],{encoding:'utf8'}).includes('[display-2312a]')
 test('mainnet routing and immutable network guard',()=>{
@@ -32,6 +32,27 @@ test('upstream wait, preload age and no duplicate penalty on an edge-only refusa
  a.equal(feeDelay(issue(429,'unknown',0,3),4,9000,0).stop,39000)
  a.equal(issue(429,'backoff',0,'Fri, 01 Jan 2027 00:00:00 GMT',2000).elapsed,0)
  a.throws(()=>build('index.html',''),/REVIEW_ASSET/)
+})
+test('a failed market source keeps a single anonymous fee owner after cooldown without releasing a quote',()=>{
+ const source=require('./mainnet-review.cjs').unavailableDepth.toString()
+ // Same pure scheduler as the published bundle, with no wallet, prices, or external transport.
+ let wait=4100,renew=0
+ const delays=[]
+ const missing=require('node:vm').runInNewContext('('+source+')',{
+  route:{schedule:()=>null,nextRead:()=>wait},config:{},phase:'',retained:false,
+  visible:()=>true,canInspect:()=>true,out:{dataset:{}},pending:false,retry:0,
+  plan:ms=>delays.push(ms),refresh:()=>renew++
+ })
+ const market={chain:99901,errors:{book:'UNAVAILABLE'}}
+ missing(market,'0.15',true,50,'')
+ a.equal(renew,0)
+ a.ok(delays.at(-1)>0&&delays.at(-1)<=2400)
+ wait=0
+ missing(market,'0.15',true,5000,'')
+ a.equal(renew,1)
+ missing({...market,market:{paused:true}},'0.15',true,5100,'')
+ missing({...market,chain:99801},'0.15',true,5100,'')
+ a.equal(renew,1)
 })
 if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain refusal and read-only balances',{timeout:215000},async()=>{
  const {chromium}=require('playwright')
