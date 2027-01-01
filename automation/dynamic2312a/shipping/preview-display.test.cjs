@@ -4,7 +4,7 @@
 const a=require('node:assert/strict'),test=require('node:test'),{createHash}=require('node:crypto')
 const {mainnetBuild,allowPublic,publicEntry}=require('./mainnet-preview.cjs')
 const {build}=require('./mainnet-start.cjs')
-const {feeDelay,publicPause}=require('./mainnet-review.cjs')
+const {feeDelay,publicPause,build:reviewBuild}=require('./mainnet-review.cjs')
 const root='https://prommx-2312a-preview.julenosinger.workers.dev'
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const files=["index.html","vault/quote-start2311.js","balances/common.js","monitor.js","vault/forge-reader.js","about","unified-balance.js","multi/registry.js","networks.js","mainnet/setup","market/sources.js","market/analysis.js","multi/reads.js"]
@@ -32,7 +32,8 @@ test('upstream wait, preload age and no duplicate penalty on an edge-only refusa
  a.equal(feeDelay({...local,retryMs:60000},4,9000,0).stop,69000)
  a.equal(feeDelay(issue(429,'unknown',0,3),4,9000,0).stop,39000)
  a.equal(issue(429,'backoff',0,'Fri, 01 Jan 2027 00:00:00 GMT',2000).elapsed,0)
- a.throws(()=>build('index.html',''),/REVIEW_ASSET/)
+ a.throws(()=>reviewBuild('index.html',''),/REVIEW_ASSET/)
+ a.throws(()=>build('index.html',''),/READER_ONLY/)
 })
 test('a failed market source keeps a single anonymous fee owner after cooldown without releasing a quote',()=>{
  const source=require('./mainnet-review.cjs').unavailableDepth.toString()
@@ -250,6 +251,10 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
     await closeReview()
     console.log('MAINNET_VISIBLE_MS',width,JSON.stringify(await page.evaluate(()=>paintSamples)))
     if(width===1440){
+     // Record denial as a sample too. Give the existing background owner
+     // one opportunity to recover before probing reuse at other sizes.
+     console.log('GRID_INITIAL',JSON.stringify(await inspect()))
+     await page.waitForSelector('#liveQuoteStatus[data-quote="Ready"]',{timeout:11000}).catch(()=>{})
      // Reuse the current projection. No wallet, signing or requests for proofs.
      for(const [side,inputs] of [['buy',['0.02','0.15','0.35','0.6']],['sell',['0.0001','0.001','0.005','0.0051','0.006']]]){
       if(side==='sell')await page.click('#deskDownArrow',{timeout:3000})
