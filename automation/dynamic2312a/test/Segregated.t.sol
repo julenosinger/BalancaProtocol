@@ -28,11 +28,15 @@ contract SegregatedTest is Fixture {
         excluded.push(address(80));
         sibling=new SignedMainnetPropAMM(roles,excluded,policy,2000,1,15);
         m=sibling;
+        require(m.paused());
+        m.halt(false);
         fund(address(this));
         seed(4e16);
         excluded.push(roles[3]);
         roles[3]=address(88);
         m=new SignedMainnetPropAMM(roles,excluded,policy,2000,1,15);
+        require(m.paused());
+        m.halt(false);
         fund(address(this));
         fund(trader);
         require(m.market()!=sibling.market() && sibling.hedge()!=m.hedge());

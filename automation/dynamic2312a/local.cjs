@@ -99,6 +99,26 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
    guardian.push({kind,gas:String(receipt.gasUsed),block:receipt.blockNumber})
   }
   if(signed){
+   const bytecode=E.getBytes(await p.getCode(pool))
+   const template=deployable.deployedBytecode
+   a.equal(bytecode.length,E.dataLength(template.object))
+   const used=new Set()
+   for(const refs of Object.values(template.immutableReferences)){
+    let value
+    for(const {start,length} of refs){
+     a.ok(Number.isSafeInteger(start)&&start>=0&&length===32&&start+length<=bytecode.length)
+     const current=E.hexlify(bytecode.slice(start,start+length))
+     value??=current
+     a.equal(current,value)
+     for(let i=start;i<start+length;i++){
+      a.ok(!used.has(i))
+      used.add(i)
+      bytecode[i]=0
+     }
+    }
+   }
+   a.ok(used.size>0)
+   a.equal(E.hexlify(bytecode),template.object)
    a.equal(await m.revision(),0n)
    await toggle('open',false)
   }
