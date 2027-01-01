@@ -34,6 +34,34 @@ function fixture(){
  }
  return {orders,fills}
 }
+test('a verified existing lot can back a smaller closed inventory cycle without per-swap hedge fills',()=>{
+ const {closedInventory}=require('./inventory-cycle.cjs')
+ const {orders,fills}=fixture()
+ const c={market:word(111),hedge:'test',mandate:word(120),hedgeStepWHYPE:String(10n*S),hedgeMinimumUSDC:'10000000'}
+ const open={market:c.market,hedge:c.hedge,mandate:c.mandate,at:500000,fillId:word(988),anchor:word(989),
+  baseWHYPE:String(40n*S),priceUSDC:'260000000',openFeeUSDC:'1',closeReserveUSDC:'1',carryAndSlippageUSDC:'0'}
+ for(const [i,j] of fills.entries()){
+  const f=orders[i].plan.f
+  f.infoPosition=f.readPosition=-40n*S
+  j.positionInfo=j.positionL1=String(-40n*S)
+  j.fills=[]
+  j.beforeUSDC=String(200000000-i);j.afterUSDC=String(199999999-i)
+ }
+ const run=()=>closedInventory(orders,fills,open,c)
+ const x=run()
+ a.equal(x.lpFeesUSDC,134n)
+ a.equal(x.conservativeNetUSDC,76n)
+ a.equal(x.peakResidualUSDC,67335n)
+ a.equal(x.executable,false)
+ a.throws(()=>matched(orders,fills),/FILL_COUNT/)
+ for(const [obj,k,v] of [[open,'priceUSDC','67000000'],[open,'at',1000001],
+  [fills[1],'positionL1','0'],[fills[0],'minimumFree','600000'],
+  [fills[0],'pending',true],[fills[1],'realizedUSDC','1'],[fills[0],'fills',[{}]]]){
+  const old=obj[k];obj[k]=v;a.throws(run);obj[k]=old
+ }
+ open.openFeeUSDC='200'
+ a.equal(run().covered,false)
+})
 test('actual paired inventory accounting excludes the LP fee and all latent hedge credit',()=>{
  const {orders,fills}=fixture()
  const out=matched(orders,fills)

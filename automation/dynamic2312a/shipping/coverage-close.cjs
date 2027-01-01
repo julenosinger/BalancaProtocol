@@ -141,7 +141,10 @@ async function audit(c,routes,rows,statement,inventory,executor,raw,capital){
  // against each independently reconciled order, never the customer input.
  const step=integer(c.hedgeStepWHYPE),minimum=integer(c.hedgeMinimumUSDC)
  ok(step>0n&&10n**18n%step===0n&&minimum>0n,'LOT_POLICY')
- for(const leg of statement.fills){
+ if(inventory.method==='PREFUNDED_CLOSED_INVENTORY'){
+  ok(statement.fills.every(x=>x.fills.length===0)&&record.allocations.every(x=>
+    integer(x.externalUSDC)>=inventory.deskCostPerSideUSDC),'INVENTORY_COST')
+ }else for(const leg of statement.fills){
   let notional=0n
   for(const fill of leg.fills){
    const size=BigInt(fill.qty)

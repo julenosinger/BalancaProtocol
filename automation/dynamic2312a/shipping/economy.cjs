@@ -159,13 +159,23 @@ async function finalized({config,abi,sources,ticket,plan,record,hash}){
 // Private read-only historical interface. The host supplies the reviewed
 // pins separately from the two archive payloads. All mutable inputs must
 // be snapshotted before the first asynchronous provider call.
-async function reconcileCycle({config,abi,sources,orders,archives,coverageArchives}){
+async function reconcileCycle(input){return period(input,false)}
+async function reconcileInventoryCycle(input){return period(input,true)}
+async function period({config,abi,sources,orders,archives,coverageArchives,inventoryArchives},prefunded){
  const settlement=coverageArchives===undefined?null:structuredClone(coverageArchives)
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  scope(cfg,routes)
  dedicated(cfg)
  const statement=evidence(cfg.cyclePins,archives)
  journal(statement,cfg)
+ let opening
+ if(prefunded){
+  ok(Array.isArray(cfg.inventoryPins)&&cfg.inventoryPins.every(x=>!cfg.cyclePins.includes(x)&&
+    !cfg.coveragePins?.includes(x)),'INVENTORY_PINS')
+  opening=evidence(cfg.inventoryPins,inventoryArchives)
+  ok(opening.chain===99901&&opening.closingAnchor===statement.closingAnchor&&
+    opening.hedgeChain===999&&opening.asset===159,'INVENTORY_SCOPE')
+ }
  ok(Array.isArray(orders)&&orders.length===statement.fills.length,'CYCLE_SIZE')
  const items=orders.map(({ticket,plan,record,hash},i)=>{
   ok(ticket?.kind==='swap'&&ticket.message.executor===cfg.executor&&ticket.message.owner===cfg.owner&&
@@ -185,14 +195,21 @@ async function reconcileCycle({config,abi,sources,orders,archives,coverageArchiv
  const rows=await pair(routes,({rpc})=>receipts(rpc,cfg,api,statement,verified))
  const times=rows.filter(x=>x.kind==='settle')
  const trades=verified.map((v,i)=>({...v,at:times[i].at}))
- const inventory=matched(trades,statement.fills)
+ const inventory=prefunded?require('./inventory-cycle.cjs').closedInventory(trades,statement.fills,opening,cfg):
+  matched(trades,statement.fills)
  const executor=converted(rows,trades,inventory.legs,cfg.openingNative,cfg.firstNonce)
  const close=require('./coverage-close.cjs')
  const capital=close.resources(rows,trades,statement.fills)
+ if(prefunded){
+  capital.prefundedExposureUSDC=inventory.peakRequiredUSDC
+  capital.stressedHedgeCashUSDC+=inventory.peakResidualUSDC
+  if(capital.stressedHedgeCashUSDC<inventory.peakRequiredUSDC)
+   capital.stressedHedgeCashUSDC=inventory.peakRequiredUSDC
+ }
  const compensation=settlement===null?null:await close.audit(cfg,routes,rows,statement,inventory,executor,settlement,capital)
- return Object.freeze({scope:'HISTORICAL_MATCHED_CYCLES',inventory,executor,capital,compensation,
+ return Object.freeze({scope:prefunded?'HISTORICAL_CLOSED_INVENTORY':'HISTORICAL_MATCHED_CYCLES',inventory,executor,capital,compensation,
   inventoryAndGasCovered:inventory.covered&&executor.covered,
   cycleCostsCovered:inventory.covered&&executor.covered&&compensation!==null,anchor:statement.closingAnchor,
   submissionEnabled:false,certified:false,executable:false,offers:0,liveCredit:0})
 }
-module.exports={economy,finalized,reconcileCycle}
+module.exports={economy,finalized,reconcileCycle,reconcileInventoryCycle}

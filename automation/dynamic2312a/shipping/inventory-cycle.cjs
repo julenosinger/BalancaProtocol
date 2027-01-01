@@ -1,0 +1,75 @@
+'use strict'
+// Historical proof for an unchanged, already acquired short and a separately
+// cash-backed long residual. Never synthesize a fill to match a customer size.
+// No oracle valuation of outstanding inventory counts as realized revenue.
+const {project}=require('./economy-ledger.cjs')
+const {assess}=require('./economy-margin.cjs')
+const {requirement}=require('../segregation.cjs')
+const {isDeepStrictEqual:same}=require('node:util')
+const check=(v,k)=>{if(!v)throw Error(k)}
+const word=x=>typeof x==='string'&&/^0x[a-f0-9]{64}$/.test(x)&&BigInt(x)>0n
+const amount=(s,signed=false)=>{
+ check(typeof s==='string'&&/^(0|-?[1-9][0-9]{0,76})$/.test(s)&&(signed||s[0]!=='-'),'AMOUNT')
+ return BigInt(s)
+}
+const max=(a,b)=>a>b?a:b
+const up=(n,d)=>(n+d-1n)/d,W=10n**18n
+function closedInventory(trades,observations,opening,c){
+ check(trades.length>=2&&trades.length===observations.length,'EMPTY')
+ const first=trades[0].ticket.s
+ const size=amount(opening.baseWHYPE),px=amount(opening.priceUSDC)
+ const step=amount(c.hedgeStepWHYPE),minimum=amount(c.hedgeMinimumUSDC)
+ check(size>0n&&step>0n&&W%step===0n&&minimum>0n&&size%step===0n&&size*px>=minimum*W&&
+  word(opening.fillId)&&opening.hedge===c.hedge&&opening.market===c.market&&opening.mandate===c.mandate&&
+  Number.isSafeInteger(opening.at)&&opening.at>0&&BigInt(opening.at)<trades[0].plan.f.observed*1000n,'PREHEDGE')
+ const setup=amount(opening.openFeeUSDC),close=amount(opening.closeReserveUSDC)
+ const extra=amount(opening.carryAndSlippageUSDC)
+ check(setup>0n&&close>0n&&word(opening.anchor)&&opening.anchor!==opening.fillId,'OPEN_COST')
+ const deskCostPerSideUSDC=up(setup+close+extra,2n)
+ const legs=[],ids=new Set([opening.fillId,opening.anchor])
+ let last,peak=0n,locked=0n,expenses=0n,retained=0n,funding=0n
+ for(const [i,{ticket:t,plan:p,at,hash}] of trades.entries()){
+  const j=observations[i],f=p.f,buy=t.message.buy
+  check(same(Object.keys(j).sort(),('hash digest fills positionInfo positionL1 freeInfo freeL1 minimumFree depth pending orders '+
+   'beforeUSDC afterUSDC realizedUSDC fundingUSDC operatingUSDC operatingWei at anchor').split(' ').sort()),'FIELDS')
+  check(t.kind==='swap'&&hash===j.hash&&t.digest===j.digest&&j.pending===false&&j.orders===0&&
+   Array.isArray(j.fills)&&!j.fills.length&&j.realizedUSDC==='0','SETTLEMENT')
+  for(const id of [j.hash,j.anchor,j.digest]){
+   check(word(id)&&!ids.has(id),'REUSE')
+   ids.add(id)
+  }
+  check(Number.isSafeInteger(at)&&Number.isSafeInteger(j.at)&&at>0&&j.at>=at&&
+   BigInt(at)>=f.observed*1000n&&BigInt(at)<=t.deadline*1000n&&BigInt(j.at)<=f.validUntil*1000n,'CLOCK')
+  const before=amount(j.beforeUSDC),after=amount(j.afterUSDC),carry=amount(j.fundingUSDC,true)
+  check(before+carry===after&&f.infoPosition===-size&&f.readPosition===-size&&
+   amount(j.positionInfo,true)===-size&&amount(j.positionL1,true)===-size,'POSITION')
+  if(last){
+   check(at>last.at&&before===last.cash&&['x','y','fee','rev','capital','supply','nonce'].every(k=>t.s[k]===last.s[k]),'GAP')
+  }
+  const m=project(t,p),e=assess(t,p),r=requirement(f,t)
+  const high=max(t.s.x,m.after.x)
+  check(t.s.x>=size&&m.after.x>=size&&r.peak<=r.capacity&&amount(j.depth)>=high&&r.depth>=high,'UNCOVERED')
+  // Full notional deposited independently in addition to the margin floor.
+  // No borrowing against a later customer order or withdrawal restriction.
+  const adverse=max(f.ask,up(f.oracle*10050n,10000n))
+  const residual=up((high-size)*adverse,W)
+  const margin=up(high*adverse*(BigInt(f.marginBps)+BigInt(f.costBps)+BigInt(f.volatilityBps)),W*10000n)
+  const need=max(margin,r.needed)+residual,free=amount(j.minimumFree)
+  check([before,after,r.margin,amount(j.freeInfo),amount(j.freeL1)].every(n=>n>=free)&&free>=need,'BACKING')
+  peak=max(peak,residual)
+  locked=max(locked,need)
+  const ops=amount(j.operatingUSDC),wei=amount(j.operatingWei),expense=ops+max(0n,-carry)
+  check((ops>0n||wei>0n)&&expense<=e.provisionUSDC&&e.hedgedCushionExFeeUSDC>=0n,'COST')
+  expenses+=expense;retained+=m.poolFee;funding+=carry
+  legs.push({buy,dx:m.dx,feesUSDC:0n,operatingUSDC:ops,operatingWei:wei,realizedUSDC:0n,
+   fundingUSDC:carry,slippageUSDC:0n,actualExternalFills:0,requiredUSDC:need})
+  last={s:m.after,cash:after,at:j.at}
+ }
+ check(last.s.x===first.x&&last.cash===amount(observations[0].beforeUSDC)+funding&&
+  legs.some(x=>x.buy)&&legs.some(x=>!x.buy),'OPEN_INVENTORY')
+ const cash=last.s.y-first.y,net=cash-retained-expenses-2n*deskCostPerSideUSDC
+ return {method:'PREFUNDED_CLOSED_INVENTORY',legs,deskCostPerSideUSDC,peakResidualUSDC:peak,peakRequiredUSDC:locked,
+  poolChangeUSDC:cash,lpFeesUSDC:retained,conservativeNetUSDC:net,covered:net>0n,
+  hedgeCashChangeUSDC:funding,realizedHedgeUSDC:0n,liveCredit:0,executable:false}
+}
+module.exports={closedInventory}
