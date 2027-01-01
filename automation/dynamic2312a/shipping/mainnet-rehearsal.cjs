@@ -63,4 +63,33 @@ function summarize(samples,fees){
   unmeasured:{externalFees:null},
   actualCost:false,liveGasEstimate:false,deploymentAllowed:false}
 }
-module.exports={summarize}
+// Largest observed units per economic action, rather than a blend of
+// unrelated account balances. No active price or approved cap inferred.
+function budget(projection){
+ a.deepEqual(projection.cases.map(x=>x.fixture),['0.001','0.002'])
+ a.equal(projection.deploymentAllowed,false)
+ const price=projection.priceWei
+ if(price!==null)a.match(price,/^[1-9][0-9]{0,26}$/)
+ const row=units=>({units:String(units),scenarioWei:price===null?null:String(units*BigInt(price))})
+ const measure=pick=>row(projection.cases.reduce((top,{gas})=>{
+  const x=pick(gas)
+  a.match(x.units,/^[1-9][0-9]{0,9}$/)
+  a.deepEqual(x,row(BigInt(x.units)))
+  return top>BigInt(x.units)?top:BigInt(x.units)
+ },0n))
+ const sum=(...steps)=>row(steps.reduce((s,x)=>s+BigInt(x.units),0n))
+ const creator=measure(x=>x.create),open=measure(x=>x.guardian.open)
+ const approvals=measure(x=>x.seedApprovals),deposit=measure(x=>x.deposit)
+ const activation=measure(x=>x.guardian.activate)
+ const setup=sum(creator,open,approvals,deposit)
+ const sell=measure(x=>x.sell),buy=measure(x=>x.buy),revert=measure(x=>x.reverted)
+ return {chain:99901,block:projection.block,priceWei:price,scope:'ISOLATED_ACTION_MAXIMA',
+  creator,guardian:{open,activation,pause:measure(x=>x.guardian.pause),
+   resume:measure(x=>x.guardian.resume),contain:measure(x=>x.guardian.contain)},
+  lp:{approvals,deposit,setup:sum(approvals,deposit),exits:measure(x=>x.exits)},
+  executor:{sell,buy,revert,oneOfEach:sum(sell,buy,revert)},traderApprovals:measure(x=>x.byPayer.traderApprovals),
+  throughDeposit:setup,throughActivation:sum(setup,activation),
+  missing:['real constructor and gas limits','external hedge, inventory, proofs, conversion and operations'],
+  authorized:false,liveGasEstimate:false,deploymentAllowed:false}
+}
+module.exports={summarize,budget}

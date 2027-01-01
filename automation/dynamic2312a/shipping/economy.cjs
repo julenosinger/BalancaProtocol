@@ -43,10 +43,10 @@ function scope(config,sources){
   sources[0].rpc!==sources[1].rpc&&sources[0].origin.toLowerCase()!==sources[1].origin.toLowerCase(),'ECONOMIC_SCOPE')
  return identity(config)
 }
-function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,store,info,history,lpArchives,openingArchives,clock=Date.now}){
+function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,store,info,history,lpArchives,openingArchives,protectionArchives,clock=Date.now}){
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  const key=scope(cfg,routes)
- const deskOpening=structuredClone(openingArchives)
+ const deskOpening=structuredClone(openingArchives),protection=structuredClone(protectionArchives)
  const clients=routes.map(({rpc})=>route(cfg,rpc,abi))
  const checkSession=async()=>{
   ok(await session()===key,'Session changed')
@@ -103,6 +103,10 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
   ])
   const state=structuredClone(ledger),now=clock()
   const r=reconcile(cfg,review,p.f,state,rows,start,now)
+  if(p.kind==='join'){
+   const v=require('./inventory-cycle.cjs').protectedJoin(cfg,p.f,t,protection)
+   buffer=' · Total operator cash required '+E.formatUnits(v.needed,6)+' USDC including separate backing '+E.formatUnits(v.backing,6)+' USDC'
+  }
   const fee=p.kind==='swap'?checkFee(cfg,state,t,p,header,now):null
   const until=Math.min(Number(p.f.validUntil)*1000,Number(t.deadline)*1000,
    Number(s.now)*1000+15000,fee?Math.min(header.at,state.at)+15000:Infinity)

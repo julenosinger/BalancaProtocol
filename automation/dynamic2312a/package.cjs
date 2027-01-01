@@ -82,6 +82,9 @@ const loadEvidence=f=>JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))
 const samples=[loadEvidence('local-signed-99901.json'),loadEvidence('signed-002/local-signed-99901.json')]
 const gasProjection=require('./shipping/mainnet-rehearsal.cjs').summarize(samples,loadEvidence('mainnet-read.json').fees)
 write('local-gas.json',gasProjection)
+const budget=require('./shipping/mainnet-rehearsal.cjs').budget(gasProjection)
+write('launch-budget.json',budget)
+console.log('LAUNCH_BUDGET_2312A '+JSON.stringify(budget))
 console.log('PUBLIC_GAS_2312A '+JSON.stringify(gasProjection))
 // Public local constructor. The mock run does not populate release
 // parameters or confer any authority to instantiate a market.

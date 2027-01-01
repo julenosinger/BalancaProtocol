@@ -96,16 +96,29 @@ async function finalizedPayment(rpc,c,last,proof){
 // Fit the hedge order, never the customer's amount, to the venue lot.
 // The residual stays on the operator's separately collateralized book.
 // This is capital sizing only; no fill, credit or route is inferred.
+// Exact inversion of Inventory.quote at a specified size and VWAP.
+// A negative rounding budget cannot be fixed with additional capital.
+function bookScale(n,p,buy,risk){
+ const W=10n**18n,D=10000n
+ const value=n*p,nominal=buy?up(value,W):value/W
+ if(!nominal)return null
+ const bound=buy?value*10050n/(W*D):up(value*9950n,W*D)
+ const slack=(buy?bound-nominal:nominal-bound)-up(nominal,1000n)
+ if(slack<=0n)return null
+ const rounded=slack*D/nominal,headroom=(rounded<39n?rounded:39n)-risk
+ if(headroom<=0n)return null
+ return up(100n*n,headroom)
+}
 function inventoryPlan(input){
  const {stepWHYPE,minNotionalUSDC,bidUSDC,askUSDC,inventoryWHYPE,depthWHYPE,
   volatilityBps,costBps,marginBps,takerPpm,fundingPpm,slippagePpm,
   conversionUSDC,operationsUSDC,returnUSDC,seedCashUSDC}=input
  const W=10n**18n
- ok([stepWHYPE,minNotionalUSDC,bidUSDC,askUSDC,inventoryWHYPE,depthWHYPE,marginBps,
-  returnUSDC,seedCashUSDC].every(v=>typeof v==='bigint'&&v>0n)&&
-  [volatilityBps,costBps,takerPpm,fundingPpm,slippagePpm,conversionUSDC,operationsUSDC]
+ ok([stepWHYPE,minNotionalUSDC,bidUSDC,askUSDC,depthWHYPE,marginBps,
+  returnUSDC].every(v=>typeof v==='bigint'&&v>0n)&&
+  [volatilityBps,costBps,takerPpm,fundingPpm,slippagePpm,conversionUSDC,operationsUSDC,inventoryWHYPE,seedCashUSDC]
    .every(v=>typeof v==='bigint'&&v>=0n)&&W%stepWHYPE===0n&&bidUSDC<=askUSDC&&
-   marginBps<=10000n&&costBps+volatilityBps<39n&&takerPpm<1000000n,'PARAMETERS')
+   marginBps<=10000n&&costBps>0n&&costBps+volatilityBps<39n&&takerPpm<1000000n,'PARAMETERS')
  const lot=up(minNotionalUSDC*W,bidUSDC*stepWHYPE)*stepWHYPE
  const {oracleUSDC,buyRunWHYPE,sellRunWHYPE}=input
  ok([oracleUSDC,buyRunWHYPE,sellRunWHYPE].every(v=>typeof v==='bigint'&&v>0n)&&
@@ -114,11 +127,26 @@ function inventoryPlan(input){
  // Plan against a full unilateral run, in either direction. The operator
  // hedges a whole lot. Only liquid spot above that lot supports buys.
  const units=max(lot,up(inventoryWHYPE,stepWHYPE)*stepWHYPE)
- const scale=39n-costBps-volatilityBps
- const minBase=max(units+buyRunWHYPE,up(100n*buyRunWHYPE,scale))
- const minCash=max(up(up(100n*sellRunWHYPE,scale)*bidUSDC,W),up(sellRunWHYPE*bidUSDC,W)+1n)
- const base=max(minBase,up(minCash*W,oracleUSDC))
- const cash=up(base*oracleUSDC,W)
+ const risk=costBps+volatilityBps
+ const sale=bookScale(sellRunWHYPE,bidUSDC,false,risk)
+ const purchase=bookScale(buyRunWHYPE,askUSDC,true,risk)
+ // An impossible side has no finite required scale. Preserve the seed
+ // envelope for the other side but never report bilateral sufficiency.
+ const minBase=max(units+buyRunWHYPE,purchase??0n)
+ const minCash=max(up((sale??0n)*bidUSDC,W),up(sellRunWHYPE*bidUSDC,W)+1n)
+ let base=max(minBase,up(minCash*W,oracleUSDC))
+ let cash=up(base*oracleUSDC,W)
+ // Round-up of seed USDC can produce adverse buy skew. At equal
+ // notional or above, a new seed never produces adverse sell skew.
+ const tilt=()=>up((cash*W-base*oracleUSDC)*10000n/(cash*W+base*oracleUSDC)*20n,10000n)
+ if(tilt()>0n&&purchase){
+  const protectedScale=bookScale(buyRunWHYPE,askUSDC,true,risk+tilt())
+  if(protectedScale!==null)base=max(base,protectedScale)
+  else base=max(base,up(10000n*W,oracleUSDC))
+  cash=up(base*oracleUSDC,W)
+ }
+ const buy=bookScale(buyRunWHYPE,askUSDC,true,risk+tilt())
+ const both=buy!==null&&sale!==null&&base>=buy&&cash*W/bidUSDC>=sale
  const peak=base+sellRunWHYPE
  const price=up(oracleUSDC*10050n,10000n)
  const principal=up(price*units,W)
@@ -127,16 +155,25 @@ function inventoryPlan(input){
  const fees=2n*up(principal*takerPpm,1000000n)
  const funding=up(principal*fundingPpm,1000000n)
  const execution=2n*up(principal*slippagePpm,1000000n)+up((askUSDC-bidUSDC)*units,W)
- const expenses=fees+funding+execution+conversionUSDC+operationsUSDC
+ const perSide=up(fees+funding+execution,2n)
+ const expenses=2n*perSide+conversionUSDC+operationsUSDC
+ // The first deposit cannot assume a short already exists. Reserve the
+ // unhedged notional separately until a filled hedge is independently seen.
+ const entryMargin=up(base*price*(marginBps+risk),W*10000n)
+ const entryBacking=up(base*price,W)
+ const entry=entryMargin+entryBacking,live=margin+residual
  // Seed rounding, realized costs and side-specific book/impact still
  // require an actual signed review. This is a capital envelope only.
  return {minimumHedgeWHYPE:lot,coveredLotWHYPE:units,extraInventoryWHYPE:base-inventoryWHYPE,
   lpBaseWHYPE:base,lpCashUSDC:cash,seedShortfallUSDC:max(0n,cash-seedCashUSDC),
   buyRunWHYPE,sellRunWHYPE,peakSpotWHYPE:peak,residualBackingUSDC:residual,
   hedgeMarginUSDC:margin,openingAndClosingFeesUSDC:fees,adverseFundingUSDC:funding,
-  executionStressUSDC:execution,operatorCashUSDC:margin+residual+expenses,
+  executionStressUSDC:execution,deskSetupPerSideUSDC:perSide,operatingBudgetUSDC:expenses,
+  entryMarginUSDC:entryMargin,entryBackingUSDC:entryBacking,entryProtectedUSDC:entry,
+  runningProtectedUSDC:live,operatorCashUSDC:max(entry,live)+expenses,
+  buyMinimumScaleWHYPE:buy,sellMinimumScaleWHYPE:sale,roundedBandFits:both,
   minimumDeskReturnUSDC:2n*returnUSDC,breakEvenWithReturnUSDC:expenses+2n*returnUSDC,
-  depthSufficient:max(peak,up(100n*max(buyRunWHYPE,sellRunWHYPE),scale))<=depthWHYPE,
+  depthSufficient:both&&max(peak,max(buy,sale))<=depthWHYPE,
   seedRepresentable:cash*W*10000n<=base*oracleUSDC*10050n&&peak<2n**128n&&cash<2n**128n,
   executorContinuityWei:reserve,executable:false,previouslyCovered:false}
 }

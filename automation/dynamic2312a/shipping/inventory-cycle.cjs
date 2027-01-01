@@ -41,6 +41,28 @@ function bridge(c,f,before,after){
   hedgeMarginUSDC:margin,residualCashUSDC:residual,requiredUSDC:need,
   orderCreated:false,creditedHedgeWHYPE:0n}
 }
+// No pre-existing short is possible for the first deposit. The operator
+// provides a reviewed indemnity and live free cash, in addition to margin.
+// Subsequent deposits also protect the increase. Exits never enter here.
+function protectedJoin(c,f,t,archives){
+ const {evidence}=require('./economy-settlement.cjs')
+ const pins=c.protectionPins
+ check(t.kind==='join'&&Array.isArray(pins)&&pins.every(x=>![...(c.inventoryPins||[]),
+  ...(c.openingPins||[]),...(c.cyclePins||[]),...(c.coveragePins||[])].includes(x)),'PROTECTION_PINS')
+ const v=evidence(pins,archives),r=requirement(f,t)
+ check(same(Object.keys(v).sort(),('chain market pool mandate hedge protection at until committedUSDC finalized').split(' ').sort())&&
+  v.chain===99901&&v.pool===c.pool&&v.market===c.market&&v.mandate===c.mandate&&v.hedge===c.hedge&&
+  word(c.protectionCommitment)&&v.protection===c.protectionCommitment&&v.finalized===true&&
+  Number.isSafeInteger(v.at)&&v.at>0&&BigInt(v.at)<=BigInt(f.observed)*1000n&&
+  Number.isSafeInteger(v.until)&&BigInt(v.until)>=BigInt(f.validUntil)*1000n,'PROTECTION_SCOPE')
+ const after=t.s.x+t.a,short=-f.infoPosition
+ check(short>=0n&&short<=t.s.x&&r.depth>=after,'JOIN_INVENTORY')
+ const high=up(f.oracle*10050n,10000n)
+ const margin=up(after*high*(BigInt(f.marginBps)+BigInt(f.volatilityBps)+BigInt(f.costBps)),W*10000n)
+ const backing=up((after-short)*high,W),needed=margin+backing
+ check(r.margin>=needed&&amount(v.committedUSDC)>=backing,'ENTRY_BACKING')
+ return {needed,backing,margin,remaining:r.margin-needed}
+}
 // The existence of the short is not enough. The pre-trade opening
 // record is pinned independently of the later closing-period statement.
 function acquired(c,archives){
@@ -129,4 +151,4 @@ function closedInventory(trades,observations,opening,c){
   poolChangeUSDC:cash,lpFeesUSDC:retained,conservativeNetUSDC:net,covered:net>0n,
   hedgeCashChangeUSDC:funding,realizedHedgeUSDC:0n,liveCredit:0,executable:false}
 }
-module.exports={closedInventory,bridge,reviewedBridge,sameOpening,validateBridge}
+module.exports={protectedJoin,closedInventory,bridge,reviewedBridge,sameOpening,validateBridge}

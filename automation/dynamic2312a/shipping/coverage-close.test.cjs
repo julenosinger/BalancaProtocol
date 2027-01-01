@@ -47,6 +47,20 @@ test('operating reserve must cover gas before unwrap while hedge stress and LP c
  a.equal(x.lpWHYPE,100n)
 })
 
+test('a displayed lot scenario separates the initial exposure from the actual post-fill residual',()=>{
+ const {bootstrap,envelope}=require('./economy-stress.cjs')
+ const W=10n**18n,price=67n*W,n=W/500n
+ const tape={external:{oracle:price},book:{bids:[{price,size:101n*W/100n}],asks:[{price,size:2n*W}]}}
+ const sides=[false,true].map(buy=>({dynamic:envelope(tape,buy,n)}))
+ const b=bootstrap(tape,n,sides)
+ a.equal(b.coveredLotTargetWHYPE,15n*W/100n)
+ a.equal(b.lpBaseWHYPE,152n*W/1000n)
+ a.equal(b.openingUnhedgedBackingUSDC,10234920n)
+ a.equal(b.runningResidualBackingUSDC,269340n)
+ a.equal(b.openingAndClosingTakerUSDC,9092n)
+ a.equal(b.operatorTotalUSDC,null);a.equal(b.approved,false)
+ a.equal(bootstrap(tape,n,[sides[0],{error:'NO_BOOK'}]).scope,'NO_BILATERAL_BOOK')
+})
 test('hedge lot rounding does not change user size, assume liquidity or credit new inventory',()=>{
  const {inventoryPlan}=require('./coverage-close.cjs')
  const args={stepWHYPE:10n**16n,minNotionalUSDC:10000000n,bidUSDC:67000000n,askUSDC:67000000n,
@@ -62,12 +76,46 @@ test('hedge lot rounding does not change user size, assume liquidity or credit n
  a.equal(x.residualBackingUSDC,134670n)
  a.equal(x.depthSufficient,false)
  a.equal(x.executable,false)
- a.equal(x.operatorCashUSDC,x.hedgeMarginUSDC+x.residualBackingUSDC+x.breakEvenWithReturnUSDC-2n*args.returnUSDC)
+ a.equal(x.runningProtectedUSDC,x.hedgeMarginUSDC+x.residualBackingUSDC)
+ a.equal(x.entryProtectedUSDC,x.entryMarginUSDC+x.entryBackingUSDC)
+ a.ok(x.entryProtectedUSDC>x.runningProtectedUSDC)
+ a.equal(x.operatorCashUSDC,x.entryProtectedUSDC+x.breakEvenWithReturnUSDC-2n*args.returnUSDC)
+ a.equal(x.operatingBudgetUSDC,2n*x.deskSetupPerSideUSDC+args.conversionUSDC+args.operationsUSDC)
+ const empty=inventoryPlan({...args,inventoryWHYPE:0n,seedCashUSDC:0n})
+ a.equal(empty.seedShortfallUSDC,empty.lpCashUSDC);a.equal(empty.extraInventoryWHYPE,empty.lpBaseWHYPE)
+ const dust=inventoryPlan({...args,buyRunWHYPE:10n**12n,depthWHYPE:100n*10n**18n})
+ a.equal(dust.buyMinimumScaleWHYPE,null)
+ a.equal(dust.roundedBandFits,false);a.equal(dust.depthSufficient,false)
  a.equal(x.minimumDeskReturnUSDC,2n*args.returnUSDC)
  a.throws(()=>inventoryPlan({...args,takerPpm:undefined}),/PARAMETERS/)
  a.equal(inventoryPlan({...args,inventoryWHYPE:10n**18n+1n}).coveredLotWHYPE,101n*10n**16n)
 })
 
+test('operator protection is committed independently before a join, including a zero-short first deposit',()=>{
+ const {protectedJoin}=require('./inventory-cycle.cjs')
+ const c={pool:'new',market:word(1),mandate:word(2),hedge:'segregated',protectionCommitment:word(3)}
+ const W=10n**18n
+ const f={sourceChain:999,asset:159,observed:10n,validUntil:14n,infoPosition:0n,readPosition:0n,
+  bidDepth:W,askDepth:W,hedgeDepth:W,oracle:67000000n,openOrders:0n,marginBps:2000n,costBps:1n,
+  volatilityBps:2n,freeInfo:100000000n,freeRead:100000000n,pricedSize:0n}
+ const t={kind:'join',s:{supply:0n,x:0n,y:0n},a:W,b:67000000n}
+ const v={chain:99901,pool:c.pool,market:c.market,mandate:c.mandate,hedge:c.hedge,protection:c.protectionCommitment,
+  at:9000,until:14000,committedUSDC:'67335000',finalized:true}
+ function run(change={}){
+  const raw=['alpha','beta'].map((origin,i)=>JSON.stringify({origin,sourceRoot:word(i+5),statement:{...v,...change}}))
+  c.protectionPins=raw.map(s=>require('node:crypto').createHash('sha256').update(s).digest('hex'))
+  return protectedJoin(c,f,t,raw)
+ }
+ const x=run()
+ a.equal(x.backing,67335000n)
+ a.equal(x.needed,x.margin+x.backing)
+ for(const patch of [{at:10001},{until:13999},{pool:'v5'},{finalized:false},{protection:word(8)},{committedUSDC:'67334999'}])a.throws(()=>run(patch))
+ f.freeRead=x.needed-1n;a.throws(()=>run(),/ENTRY_BACKING/)
+ f.freeRead=x.needed
+ f.infoPosition=f.readPosition=-W/2n;a.throws(()=>run(),/JOIN/)
+ t.s={x:W/2n,y:33500000n,supply:W/2n};t.a=W/2n;t.b=33500000n
+ a.equal(run().backing,33667500n)
+})
 test('pre-existing short with fully collateralized sub-lot residual and explicit replenishment',()=>{
  const {bridge}=require('./inventory-cycle.cjs')
  const W=10n**18n

@@ -88,6 +88,33 @@ function envelope(tape,buy,size){
   minimumScaleWHYPE:room>0n?up(size*100n,room):null,
   capacityProven:false,segregatedMarginProven:false,liveCredit:0}
 }
+// Conditional reference only. Estimate the cash tied up by one venue lot
+// and enough additional spot for one buy before a verified replenishment.
+// Displayed levels establish a decimal grid for this scenario, never the
+// account's allowed precision. No funding income or LP proceeds credited.
+function bootstrap(tape,n,sides){
+ if(!sides.every(s=>s.dynamic?.scope==='BOOK_ONLY')||sides.length!==2)
+  return {scope:'NO_BILATERAL_BOOK',approved:false}
+ let step=W
+ for(const row of [...tape.book.bids,...tape.book.asks])
+  while(BigInt(row.size)%step!==0n)step/=10n
+ const oracle=BigInt(tape.external.oracle)/S
+ const low=up(oracle*9950n,D),high=up(oracle*10050n,D)
+ const minimum=10000000n,rate=450n
+ const lot=up(minimum*W,low*step)*step
+ const seed=lot+n,peak=seed+n
+ const depth=min(...sides.map(s=>s.dynamic.bilateralDepthWHYPE))
+ const hedgeCeiling=up(lot*high,W)
+ const opening=up(seed*high,W),residual=up((peak-lot)*high,W)
+ return {scope:'ONE_BUY_ONE_SELL_SCENARIO_ONLY',oracleUSDC:oracle,lowUSDC:low,highUSDC:high,
+  displayedStepWHYPE:step,assumedMinimumUSDC:minimum,assumedTakerPpm:rate,
+  coveredLotTargetWHYPE:lot,lpBaseWHYPE:seed,lpCashUSDC:up(seed*oracle,W),
+  openingUnhedgedBackingUSDC:opening,peakWHYPE:peak,runningResidualBackingUSDC:residual,
+  displayedDepthCoversPeak:depth>=peak,openingAndClosingTakerUSDC:2n*up(hedgeCeiling*rate,1000000n),
+  maximumPairExpenseExLPUSDC:sides.reduce((x,s)=>x+s.dynamic.maximumAllInExpenseExLPUSDC,0n),
+  accountPrecisionVerified:false,realMarginUSDC:null,operatorTotalUSDC:null,
+  hedgeFilled:false,approved:false,executable:false}
+}
 function explain(observation,fees,size,now){
  const {frame,tape,live,block}=observation
  validate(frame,now)
@@ -122,7 +149,7 @@ function explain(observation,fees,size,now){
   }catch(e){return {buy,error:reason(e)}}
  })
  return plain({scope:'ATTRIBUTION_ONLY',block:frame.height,hash:frame.hash,sizeWHYPE:size,
-  executorInBookLimit:false,sides,maySign:false,executable:false,writes:0,offers:0,certified:0,deploymentAllowed:false})
+  executorInBookLimit:false,sides,bootstrap:bootstrap(tape,size,sides),maySign:false,executable:false,writes:0,offers:0,certified:0,deploymentAllowed:false})
 }
 function reason(e){return /^[A-Z][A-Z_0-9]{1,48}$/.test(e?.message)?e.message:'UNAVAILABLE'}
-module.exports={explain,edge,split,envelope}
+module.exports={explain,edge,split,envelope,bootstrap}

@@ -47,7 +47,7 @@ function compare(E,legacy,build,creation,p,observations,now,template){
  a.equal(E.dataLength(creation),build.creationBytes)
  allowed(build.templateBytes,1,24576)
  a.deepEqual(p.roles.slice(0,2),pair);a.equal(p.roles.length,8)
- allowed(p.minimumMarginBps,1,10000);allowed(p.minimumCostBps,1,39);allowed(p.maxAge,1,15)
+ allowed(p.minimumMarginBps,1,10000);allowed(p.minimumCostBps,1,38);allowed(p.maxAge,1,15)
  const protectedSet=[legacy.amm,legacy.mandate,legacy.router,legacy.executor,legacy.implementation,legacy.proofs].map(E.getAddress)
  a.ok(p.excluded.length>0&&p.excluded.every(address)&&new Set(p.excluded).size===p.excluded.length)
  const identities=[p.deployer,p.executor,...p.roles,p.coverageBeneficiary,p.operationsAccount].map(address)
@@ -68,10 +68,14 @@ function compare(E,legacy,build,creation,p,observations,now,template){
  const [first,second]=observations
  a.ok(observations.every(x=>typeof x.origin==='string'&&/^[a-z0-9-]{2,64}$/.test(x.origin))&&first.origin!==second.origin)
  a.notEqual(hash(first.provenance).toLowerCase(),hash(second.provenance).toLowerCase())
- a.deepEqual(first.result,second.result)
- const r=first.result
+ const times=observations.map(({result})=>result.observedAt)
+ for(const t of times)allowed(t,Math.max(1,now-p.maxAge*1000+1),now)
+ // Provider completion times are independent. Require the exact same
+ // canonical state, constructor result, nonce, budget and runtime.
+ const [{observedAt:t1,...r},{observedAt:t2,...other}]=observations.map(v=>v.result)
+ a.deepEqual(r,other)
  a.equal(r.chain,99901);hash(r.anchor);allowed(r.height,1,Number.MAX_SAFE_INTEGER)
- allowed(r.observedAt,now-p.maxAge*1000,now)
+ a.ok(t1<=now&&t2<=now)
  a.equal(r.legacyAccount,p.excluded[0])
  a.equal(r.legacyAmmHash,legacy.expected.amm);a.equal(r.legacyMandateHash,legacy.expected.mandate)
  a.deepEqual(r.tokenCodeHashes,legacy.tokensHash)
@@ -83,11 +87,14 @@ function compare(E,legacy,build,creation,p,observations,now,template){
  a.equal(r.settlementExecutor,p.executor);a.equal(r.runtimeBytes,build.templateBytes)
  const codeHash=verifyRuntime(E,build,template,r)
  a.deepEqual([r.supply,r.reserveWHYPE,r.reserveUSDC,r.valueWei],['0','0','0','0'])
- a.ok([r.gasUsed,p.gasLimit,p.maxFeeWei,r.balanceWei].every(n=>typeof n==='string'&&/^[1-9][0-9]{0,76}$/.test(n)))
+ a.ok([r.gasUsed,p.gasLimit,p.maxFeeWei,r.balanceWei,r.requiredFeeWei].every(n=>typeof n==='string'&&/^[1-9][0-9]{0,76}$/.test(n)))
  const maxCostWei=BigInt(p.gasLimit)*BigInt(p.maxFeeWei)
+ a.ok(BigInt(r.requiredFeeWei)<=BigInt(p.maxFeeWei))
  a.ok(BigInt(r.gasUsed)<=BigInt(p.gasLimit)&&maxCostWei<=BigInt(r.balanceWei))
  return {scope:'FORK_COMPARISON_ONLY',chain:99901,anchor:r.anchor,market,pool,lpToken:pool,
   initSha256,initBytes:length,codeHash,runtimeSha256:r.runtimeSha256,maxCostWei:String(maxCostWei),
+  height:r.height,observedAt:times,expiresAt:Math.min(...times)+p.maxAge*1000,
+  simulationGas:r.gasUsed,requiredFeeWei:r.requiredFeeWei,gasLimit:p.gasLimit,maxFeeWei:p.maxFeeWei,
   independentReviewRequired:true,approved:false,deploymentAllowed:false,transactions:[]}
 }
 module.exports={compare}
