@@ -131,4 +131,34 @@ contract SignedTest is Fixture {
         m.exit(m.totalSupply(),1,1,m.capitalRevision(),DEAD);
         require(m.x()==0&&m.y()==0&&m.totalSupply()==0);
     }
+
+    // A pending exit must not pay against a different capital state.
+    // Refresh only the LP preview, with no new market data while halted.
+    function pausedExitAfterTrade(bool buy) internal {
+        capital(4e16);
+        uint256 part=2e16;
+        require(m.transfer(lp,part));
+        uint256 old=m.capitalRevision();
+        (uint256 x0,uint256 y0)=m.previewExit(part);
+        swap(buy,1e15);
+        m.halt(true);
+        uint256 rev=m.capitalRevision();
+        (uint256 x1,uint256 y1)=m.previewExit(part);
+        require(rev==old+1);
+        require(buy ? x1<x0 && y1>y0 : x1>x0 && y1<y0);
+        bytes32 beforeState=keccak256(abi.encode(m.accountState(lp)));
+        vm.expectRevert("changed"); vm.prank(lp); m.exit(part,1,1,old,DEAD);
+        vm.expectRevert("minimum"); vm.prank(lp); m.exit(part,x0,y0,rev,DEAD);
+        require(keccak256(abi.encode(m.accountState(lp)))==beforeState);
+        uint256 w=a.balanceOf(lp); uint256 u=b.balanceOf(lp);
+        vm.prank(lp); m.exit(part,x1,y1,rev,DEAD);
+        require(a.balanceOf(lp)==w+x1 && b.balanceOf(lp)==u+y1);
+        require(m.balanceOf(lp)==0 && m.totalSupply()==part && m.capitalRevision()==rev+1);
+        require(m.x()==a.balanceOf(address(m)) && m.y()==b.balanceOf(address(m)));
+        m.exit(part,m.x(),m.y(),rev+1,DEAD);
+        require(m.totalSupply()==0 && m.x()==0 && m.y()==0);
+        require(a.balanceOf(address(m))==0 && b.balanceOf(address(m))==0);
+    }
+    function testSignedSalePreservesExitAfterHalt() public { pausedExitAfterTrade(false); }
+    function testSignedBuyPreservesExitAfterHalt() public { pausedExitAfterTrade(true); }
 }
