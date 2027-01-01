@@ -32,12 +32,28 @@ function summarize(samples,fees){
  }
  const cases=samples.map((local,i)=>{
   a.ok(local.localOnly===true&&local.chain===99901)
-  return {fixture:i===0?'0.001':'0.002',gas:estimate(local.rows,priceWei)}
+  const gas=estimate(local.rows,priceWei)
+  const control=local.guardian
+  a.deepEqual(control.map(x=>x.kind),['open','pause','resume','contain'])
+  const r=local.rows
+  const all=[r[0],control[0],...r.slice(1,7),control[1],...r.slice(7),...control.slice(2)]
+  a.ok(all.every((x,j)=>Number.isSafeInteger(x.block)&&(!j||x.block>all[j-1].block)))
+  const projection=u=>({units:String(u),scenarioWei:priceWei===null?null:String(u*priceWei)})
+  let extra=0n
+  gas.guardian=Object.fromEntries(control.map(x=>{
+   a.match(x.gas,/^[1-9][0-9]{0,8}$/)
+   extra+=BigInt(x.gas)
+   return [x.kind,projection(BigInt(x.gas))]
+  }))
+  gas.byPayer.guardian=projection(extra)
+  gas.recorded=projection(BigInt(gas.recorded.units)+extra)
+  gas.setup=projection(BigInt(gas.setup.units)+BigInt(control[0].gas))
+  return {fixture:i===0?'0.001':'0.002',gas}
  })
  return {cases,block:priceWei===null?null:fees.block,priceWei:priceWei===null?null:String(priceWei),
   basedOn:'LOCAL_GAS_UNITS_AND_HISTORICAL_MAX_FEE_SAMPLE',
   excluded:['two extra trader approvals','fees outside this chain','operating costs'],
-  unmeasured:{guardianPause:null,guardianResume:null,customerApprovals:null,externalFees:null},
+  unmeasured:{customerApprovals:null,externalFees:null},
   actualCost:false,liveGasEstimate:false,deploymentAllowed:false}
 }
 module.exports={summarize}

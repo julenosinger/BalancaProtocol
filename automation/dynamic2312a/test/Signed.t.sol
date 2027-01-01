@@ -17,6 +17,8 @@ contract SignedTest is Fixture {
         vm.etch(address(b),address(new LocalAsset(6)).code);
         vm.etch(0xC80648b76312C2F0D8867811e0a4488F6CA001F6,address(new Reference()).code);
         m=new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15);
+        require(m.paused()&&m.revision()==0);
+        m.halt(false);
         fund(trader);fund(address(this));fund(lp);
     }
     function observation(bytes32 act) internal view returns(Inventory.Frame memory f){
@@ -71,12 +73,30 @@ contract SignedTest is Fixture {
         Inventory.Frame memory f=observation(m.JOIN());
         bytes[4] memory sig=attest(f);
         DynamicMarket other=new SignedMainnetPropAMM(roles,excluded,keccak256("another"),2000,1,15);
+        require(other.paused()&&other.revision()==0);
+        other.halt(false);
         vm.expectRevert("proof");other.firmJoin(4e16,2680000,f,sig);
         f.book=bytes32(uint256(91));
         vm.expectRevert("proof");m.firmJoin(4e16,2680000,f,sig);
         sig=attest(f);sig[1]=sig[0];
         vm.expectRevert("proof");m.firmJoin(4e16,2680000,f,sig);
         require(m.totalSupply()==0);
+    }
+    function testClosedBootAndRecovery() public {
+        m=new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15);
+        Inventory.Frame memory f=observation(m.JOIN());
+        bytes[4] memory sig=attest(f);
+        vm.expectRevert("changed");m.join(4e16,2680000,1,DEAD,f,sig);
+        (DynamicMarket.Order memory o,)=order(false,1e15);
+        Inventory.Frame memory g=observation(m.action(o));g.pricedSize=o.size;
+        bytes[4] memory proof=attest(g);
+        vm.expectRevert("changed");m.firm(o,g,proof);
+        vm.expectRevert("guardian");vm.prank(trader);m.halt(false);
+        m.halt(false);
+        vm.expectRevert("changed");m.firmJoin(4e16,2680000,f,sig);
+        vm.expectRevert("changed");m.firm(o,g,proof);
+        require(m.revision()==1&&m.capitalRevision()==0&&m.nonces(trader)==0);
+        require(m.totalSupply()==0&&m.lastSource()==0&&!m.consumed(g.book));
     }
     function testSignedRiskFailures() public {
         Inventory.Frame memory f=observation(m.JOIN());f.marginBps=1999;

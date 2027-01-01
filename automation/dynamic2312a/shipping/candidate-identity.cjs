@@ -54,12 +54,13 @@ function inspect(E,artifact,logs){
   a.ok(code.slice(start,start+length).every(n=>n===0))
   end=start+length
  }
+ a.equal(uint('PAUSED_AT_CREATION'),1)
  const observed=hash('RUNTIME')
  a.notEqual(observed,hex(code))
  return {scope:'FOUNDRY_FIXTURE_ONLY',chain:99901,creationSha256:sha(creation),argsBytes:E.dataLength(args),
   initBytes:E.dataLength(raw),initSha256:sha(raw),runtimeBytes:code.length,runtimeTemplateSha256:hex(code),
   immutableRanges:refs.length,observedLocalRuntimeSha256:observed,marketMatches:true,
-  creationStartsPaused:false,guardianContainmentChecked:true,inventoryMoved:false,
+  creationStartsPaused:true,guardianContainmentChecked:true,inventoryMoved:false,
   realConstructorBound:false,liveRuntimeVerified:false,deploymentAllowed:false}
 }
 module.exports={inspect}

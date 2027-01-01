@@ -24,6 +24,10 @@ contract SignedMainnetPropAMM is DynamicMarket {
         minimumMarginBps=marginBps;
         minimumCostBps=costBps;
         maxAge=lifetime;
+        // No admission window before the guardian's first explicit release.
+        // halt(false) advances revision, invalidating all pre-release frames.
+        paused=true;
+        emit Halt(true,revision);
     }
 
     function digest(uint8 role,bytes32 frame,bytes32 previous) public view override returns(bytes32) {

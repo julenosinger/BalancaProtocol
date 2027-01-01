@@ -40,7 +40,7 @@ manifest.signedAlternative={name:'SignedMainnetPropAMM',chain:99901,authorized:f
  creationBytes:E.dataLength(creation),templateSHA256:hash(E.getBytes(template)),templateBytes:E.dataLength(template),
  immutableReferences:alt.deployedBytecode.immutableReferences,
  pending:['Dedicated hedge, four independent proofs, risk policy and cold-start fee review','Audit, authorization, installation and real receipts']}
-manifest.signedAlternative.activation={enabled:false,proofs:4,queueIntegrated:false,readBudgetIntegrated:false,
+manifest.signedAlternative.activation={startsPaused:true,requiresGuardianRelease:true,enabled:false,proofs:4,queueIntegrated:false,readBudgetIntegrated:false,
  verifiedHedge:false,initialCompensationApproved:false,releaseAudit:null,requires:'signedAdmission plus authoritative private review and settlement checks'}
 manifest.network='Elysium Mainnet 99901. No active route. No deployment approval.'
 manifest.native={name:'MainnetPropAMM',requires:['EL1Read LIVE','EL1Write and hedge verified separately'],fallback:false}

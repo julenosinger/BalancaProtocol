@@ -86,6 +86,22 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
    return r
   }
   await record('local creation',m.deploymentTransaction())
+  const guardian=[]
+  async function toggle(kind,paused){
+   const rev=await m.revision(),capital=await m.capitalRevision()
+   a.equal(await m.paused(),!paused)
+   const receipt=await (await m.halt(paused)).wait()
+   a.equal(receipt.status,1)
+   a.equal(receipt.from,roles[2])
+   a.equal(await m.paused(),paused)
+   a.equal(await m.revision(),rev+1n)
+   a.equal(await m.capitalRevision(),capital)
+   guardian.push({kind,gas:String(receipt.gasUsed),block:receipt.blockNumber})
+  }
+  if(signed){
+   a.equal(await m.revision(),0n)
+   await toggle('open',false)
+  }
   for(const asset of [x,y]) await (await asset.mint(user.address,10n**23n)).wait()
   let sequence=0
   const packets=new WeakMap()
@@ -277,12 +293,18 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
    console.log('LOCAL_REVERT_FINAL',String(failed.gasUsed),String(failed.fee))
   }
   if(exercise) await exercise({client,plan,execute,config,m,buildFrame})
+  if(startup)await toggle('pause',true)
   for(const part of [2n,1n]){
    const exit=await plan('exit',false,(await client.snapshot()).shares/part)
    await execute(exit,await client.review(exit))
   }
   const end=await client.snapshot()
   a.equal(end.supply+end.x+end.y,0n)
+  if(startup){
+   a.equal(end.paused,true)
+   await toggle('resume',false)
+   await toggle('contain',true)
+  }
   await p.send('anvil_mine',['0x80','0x1'])
   for(const {ticket,binding,hash} of confirmedCalls){
    const checked=await client.inspect(ticket,binding,hash,'local')
@@ -296,7 +318,7 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
   await a.rejects(client.inspect(firstCall.ticket,firstCall.binding,other.hash,'local'))
   if(startup)await require('./shipping/anvil-audit.cjs').verify(p,config,segregated,dir)
   console.log('LOCAL_FINALIZED',chain,confirmedCalls.length)
-  fs.writeFileSync(dir+'/local-'+(signed?'signed-':native?'fixture-':'')+chain+(exercise?'-browser':'')+'.json',JSON.stringify({localOnly:true,chain,rows},null,2))
+  fs.writeFileSync(dir+'/local-'+(signed?'signed-':native?'fixture-':'')+chain+(exercise?'-browser':'')+'.json',JSON.stringify({localOnly:true,chain,rows,guardian},null,2))
   console.log(signed?'LOCAL_SIGNED':native?'LOCAL_MOCK_NATIVE':'LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))
  }finally{p.destroy();proc.kill()}
 }
