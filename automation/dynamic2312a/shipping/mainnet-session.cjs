@@ -53,6 +53,37 @@ function summarize(req,g,out,pinSums,commit){
  return {code:'MAINNET_OFFLINE_MATCH_ONLY',commit,releaseSumsSha256:pinSums,results,
   fields:66,r0:4,legacyCertified:0,certified:0,live:false,deploymentAllowed:false}
 }
+// Verify only a fixed local dependency list. The archive cannot supply paths
+// to the filesystem outside the attested kit. No module is loaded here.
+const required=[
+ 'automation/dynamic2312a/shipping/private-handoff.cjs',
+ 'automation/dynamic2312a/shipping/readers-vector.cjs',
+ 'automation/dynamic2312a/audit/plan.cjs','automation/dynamic2312a/audit/seal.cjs',
+ 'automation/dynamic2312a/private-vector.cjs','automation/dynamic2312a/private-reference.cjs',
+ 'automation/lab/role-oracle.cjs','automation/lab/archive-oracle.cjs',
+ 'automation/lab/continuity02.cjs','automation/live2312a/policy.cjs','vault/package-lock.json'
+]
+function disjoint(dirs){
+ check(new Set(dirs).size===3&&dirs.length===3&&dirs.every(x=>path.isAbsolute(x)&&
+  !dirs.some(y=>y!==x&&!path.isAbsolute(path.relative(x,y))&&
+   path.relative(x,y).split(path.sep)[0]!=='..')),'LAYOUT')
+}
+function verifySources(g,rel,local,read){
+ check(rel.pins['automation/live2312a/policy.cjs']===g.policy&&g.publicRoutes.length===0&&
+  rel.automaticDeployment===false&&rel.operationalApproval===false&&rel.mainnetGraph.operational===false,'RELEASE')
+ for(const k of required)check(pin(rel.pins[k])&&sha(local(k))===rel.pins[k],'CHECKOUT')
+ const files=new Map(['common','profiles','readset'].map(x=>[x,'mainnet/'+x+'.mjs']))
+ for(const id of ids){
+  const n=String(id).padStart(2,'0')
+  files.set('reader'+n,'readers/'+n+'.mjs')
+ }
+ for(const node of g.topology){
+  const file=files.get(node.name)
+  check(file&&node.file===file&&pin(node.sha256)&&sha(read(file))===node.sha256,'GRAPH_BYTES')
+  files.delete(node.name)
+ }
+ check(files.size===0,'GRAPH_BYTES')
+}
 function main(){
  const [root,pinSums,commit]=process.argv.slice(2)
  check(process.argv.length===5&&pin(pinSums)&&/^[0-9a-f]{40}$/.test(commit)&&
@@ -60,7 +91,17 @@ function main(){
   !process.env.NODE_OPTIONS&&process.env.PROMMX_COMPAT_LAB==='december'&&
   !Object.values(os.networkInterfaces()).flat().some(n=>n&&!n.internal),'ISOLATION')
  check(path.isAbsolute(root)&&fs.realpathSync.native(root)===root,'LAYOUT')
- const sums=fs.readFileSync(path.join(root,'SHA256SUMS'))
+ const checkout=path.resolve(__dirname,'../../..'),lab=process.cwd()
+ disjoint([checkout,lab,root])
+ for(const dir of [checkout,lab,root])check(fs.realpathSync.native(dir)===dir&&fs.lstatSync(dir).isDirectory(),'LAYOUT')
+ const local=k=>{
+  const f=path.join(checkout,k),s=fs.lstatSync(f)
+  check(fs.realpathSync.native(f)===f&&s.isFile()&&s.nlink===1&&s.size<33554432,'CHECKOUT')
+  return fs.readFileSync(f)
+ }
+ const list=path.join(root,'SHA256SUMS'),meta=fs.lstatSync(list)
+ check(meta.isFile()&&meta.nlink===1&&meta.size<33554432,'SUMS')
+ const sums=fs.readFileSync(list)
  check(sha(sums)===pinSums,'SUMS')
  const read=k=>{
   const p=path.join(root,k),s=fs.lstatSync(p)
@@ -74,23 +115,30 @@ function main(){
  const rel=JSON.parse(read('release.json'))
  bound(req,graph)
  check(rel.commit===commit&&rel.mainnetGraph.sha256===sha(read('mainnet/graph.json')),'RELEASE')
- read('offline/private-handoff.cjs')
+ const verifyInputs=()=>{
+  check(sha(fs.readFileSync(list))===pinSums,'SUMS')
+  for(const k of ['offline/requirements.json','release.json','mainnet/graph.json','offline/private-handoff.cjs'])read(k)
+  verifySources(graph,rel,local,read)
+ }
+ verifyInputs()
  const verify=require('./private-handoff.cjs').inspect(root,pinSums)
  check(verify.reviewedInputsBound===true&&verify.commit===commit,'BUILD')
  const v=require('./readers-vector.cjs').preflight(process.cwd(),path.join(root,'readers'),
   req.reviewedSpecSha256,req.independentlyReviewedReferenceSha256)
  check(v.cases===14&&v.fields===122&&v.privateHandlersExecuted===0&&v.approved===false,'PROJECTION')
+ verifyInputs()
  const result=spawnSync(process.execPath,[path.join(root,'offline/private-handoff.cjs'),pinSums],
   {stdio:['ignore','pipe','pipe'],timeout:690000,maxBuffer:32768,windowsHide:true})
  check(!result.error&&result.status===0&&result.stderr.length===0,'REPLAY')
+ verifyInputs()
  return summarize(req,graph,JSON.parse(result.stdout),pinSums,commit)
 }
-module.exports={bound,summarize}
+module.exports={bound,summarize,disjoint,verifySources}
 if(require.main===module){
  process.umask(0o077)
  try{console.log(JSON.stringify(main()))}
  catch(e){
-  const code=['ISOLATION','SUMS','REVIEW_REQUIRED','BUILD','PROJECTION','REPLAY','CLOSURE','PROFILE','WINDOW'].includes(e?.message)?e.message:'STOP'
+  const code=['ISOLATION','LAYOUT','CHECKOUT','GRAPH_BYTES','SUMS','REVIEW_REQUIRED','BUILD','PROJECTION','REPLAY','CLOSURE','PROFILE','WINDOW'].includes(e?.message)?e.message:'STOP'
   console.log(JSON.stringify({code,certified:0,deploymentAllowed:false}))
   process.exitCode=1
  }

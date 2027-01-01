@@ -35,3 +35,24 @@ test('consolidated output binds each Mainnet closure to the actual reader and me
  profiles[1].closed=0;a.throws(run,/PROFILE/);profiles[1].closed=1
  routes.READER_13.name='reader11';a.throws(run,/PROFILE/)
 })
+
+test('session verifies pinned projection bytes and every Mainnet graph node before replay',()=>{
+ const {disjoint,verifySources}=require('./mainnet-session.cjs')
+ const path=require('node:path'),dir=k=>path.resolve('local-session-test',k)
+ disjoint(['kit','checkout','lab'].map(dir))
+ a.throws(()=>disjoint(['kit','checkout','kit/lab'].map(dir)),/LAYOUT/)
+ a.throws(()=>disjoint(['kit','checkout','checkout'].map(dir)),/LAYOUT/)
+ const names=['common','profiles','readset',...'01 02 03 05 07 09 11 13'.split(' ').map(n=>'reader'+n)]
+ const topology=names.map(name=>{
+  const file=name.startsWith('reader')?'readers/'+name.slice(-2)+'.mjs':'mainnet/'+name+'.mjs'
+  return {file,name,sha256:sha(file)}
+ })
+ const policy=sha('automation/live2312a/policy.cjs')
+ const rel={pins:new Proxy({},{get:(_,k)=>sha(k)}),automaticDeployment:false,operationalApproval:false,
+  mainnetGraph:{operational:false}}
+ const run=(local=x=>x,read=x=>x)=>verifySources({policy,publicRoutes:[],topology},rel,local,read)
+ run()
+ a.throws(()=>run(x=>x+' '),/CHECKOUT/)
+ a.throws(()=>run(undefined,x=>x==='mainnet/common.mjs'?'changed':x),/GRAPH_BYTES/)
+ topology.pop();a.throws(()=>run(),/GRAPH_BYTES/)
+})
