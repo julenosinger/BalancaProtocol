@@ -70,6 +70,13 @@ function inventory(prefix=''){
  }
  return names
 }
+// Only the local test records and the public price sample. Include the
+// projection under the same checksum as all other build artifacts.
+const loadEvidence=f=>JSON.parse(fs.readFileSync(path.join(dir,f),'utf8'))
+const samples=[loadEvidence('local-signed-99901.json'),loadEvidence('signed-002/local-signed-99901.json')]
+const gasProjection=require('./shipping/mainnet-rehearsal.cjs').summarize(samples,loadEvidence('mainnet-read.json').fees)
+write('local-gas.json',gasProjection)
+console.log('PUBLIC_GAS_2312A '+JSON.stringify(gasProjection))
 const sealedFiles=inventory().sort()
 for(const name of ['signed-coverage.json','signed-002/signed-coverage.json'])
  if(!sealedFiles.includes(name))throw Error('MISSING_CYCLE')
