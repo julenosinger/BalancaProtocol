@@ -77,6 +77,14 @@ const samples=[loadEvidence('local-signed-99901.json'),loadEvidence('signed-002/
 const gasProjection=require('./shipping/mainnet-rehearsal.cjs').summarize(samples,loadEvidence('mainnet-read.json').fees)
 write('local-gas.json',gasProjection)
 console.log('PUBLIC_GAS_2312A '+JSON.stringify(gasProjection))
+// Public local constructor. The mock run does not populate release
+// parameters or confer any authority to instantiate a market.
+const proof=require('./shipping/candidate-identity.cjs').inspect(E,alt,fs.readFileSync(path.join(dir,'foundry.txt'),'utf8'))
+write('signed-rehearsal.json',proof)
+write('InstallRehearsal.t.sol',fs.readFileSync('test/InstallRehearsal.t.sol','utf8'))
+write('candidate-identity.cjs',fs.readFileSync('shipping/candidate-identity.cjs','utf8'))
+write('mainnet-rehearsal.cjs',fs.readFileSync('shipping/mainnet-rehearsal.cjs','utf8'))
+console.log('PUBLIC_CONSTRUCTOR_2312A '+JSON.stringify(proof))
 const sealedFiles=inventory().sort()
 for(const name of ['signed-coverage.json','signed-002/signed-coverage.json'])
  if(!sealedFiles.includes(name))throw Error('MISSING_CYCLE')

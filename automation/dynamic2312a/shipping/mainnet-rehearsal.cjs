@@ -13,7 +13,12 @@ function estimate(rows,priceWei){
   const count=gas.slice(from,to).reduce((x,y)=>x+y,0n)
   return {units:String(count),scenarioWei:priceWei===null?null:String(count*priceWei)}
  }
- return {create:section(0,1),seedApprovals:section(1,3),deposit:section(3,4),setup:section(0,4),
+ // Resolve cost ownership instead of combining the creator, liquidity
+ // provider and fee-paying executor in an apparent single balance.
+ const byPayer={creator:section(0,1),providerSetup:section(1,4),providerExits:section(7,9),
+  executorSettled:section(4,6),executorRevert:section(6,7)}
+ a.equal(Object.values(byPayer).reduce((sum,x)=>sum+BigInt(x.units),0n),BigInt(section(0,9).units))
+ return {byPayer,create:section(0,1),seedApprovals:section(1,3),deposit:section(3,4),setup:section(0,4),
   sell:section(4,5),buy:section(5,6),reverted:section(6,7),exits:section(7,9),recorded:section(0,9)}
 }
 function summarize(samples,fees){
@@ -32,6 +37,7 @@ function summarize(samples,fees){
  return {cases,block:priceWei===null?null:fees.block,priceWei:priceWei===null?null:String(priceWei),
   basedOn:'LOCAL_GAS_UNITS_AND_HISTORICAL_MAX_FEE_SAMPLE',
   excluded:['two extra trader approvals','fees outside this chain','operating costs'],
+  unmeasured:{guardianPause:null,guardianResume:null,customerApprovals:null,externalFees:null},
   actualCost:false,liveGasEstimate:false,deploymentAllowed:false}
 }
 module.exports={summarize}
