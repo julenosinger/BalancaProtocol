@@ -2,7 +2,7 @@
 const E=require('../../vault/node_modules/ethers')
 const {deliver,identity}=require('./client.cjs')
 const w=n=>E.formatUnits(n,18),u=n=>E.formatUnits(n,6)
-function adapter({config,client,info,plan,estimate,authorize,session,store,exclusive,history,label,clock=Date.now}){
+function adapter({config,client,info,plan,estimate,reviewed,authorize,session,store,exclusive,history,label,clock=Date.now}){
  const key=identity(config)
  if(config.mode==='SIGNED')label+=' · Independent signed observations'
  if(key!==client.key)throw Error('Different deployment')
@@ -57,7 +57,7 @@ function adapter({config,client,info,plan,estimate,authorize,session,store,exclu
     const [spender,n]=new E.Interface(['function approve(address,uint256)']).decodeFunctionData('approve',permission.data)
     approval=' · First approve '+(permission.to===t.s.base?w(n)+' WHYPE':u(n)+' USDC')+' for '+spender+'. New review required.'
    }
-   return {id,until,action,summary:values+' · Gas '+gas+' · Expires '+new Date(until).toISOString().slice(11,19)+' UTC'+approval}
+   return {id,until,action,...(reviewed?{scope:reviewed(t)}:{}),summary:values+' · Gas '+gas+' · Expires '+new Date(until).toISOString().slice(11,19)+' UTC'+approval}
   },
   async confirm(id,live){
    const record=pending

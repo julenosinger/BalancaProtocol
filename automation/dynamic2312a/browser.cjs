@@ -96,8 +96,13 @@ async function check(){
        await page.exposeFunction('lpState',()=>service.state())
        await page.exposeFunction('lpActivity',block=>service.activity(block))
        await page.exposeFunction('lpReview',(d,x,y)=>service.review(d,x,y))
-       await page.evaluate(label=>{window.detach=DynamicPanel.mountAudited({chain:99901,label,readOnly:true,
-        submissionEnabled:false,state:lpState,activity:lpActivity,review:lpReview})},service.label)
+       await page.evaluate(([label,binding,expected])=>{
+        const api={binding,chain:99901,label,readOnly:true,submissionEnabled:false,state:lpState,activity:lpActivity,review:lpReview}
+        let refused=false
+        try{DynamicPanel.attachLiquidity(api,{...expected,pool:expected.owner})}catch{refused=true}
+        if(!refused)throw Error('Unbound market')
+        window.detach=DynamicPanel.attachLiquidity(api,expected)
+       },[service.label,service.binding,{chain:99901,pool:config.pool,owner:config.owner,codeHash:config.codeHash,market:config.market}])
        await page.waitForFunction(()=>document.querySelector('#dynamic2312a [data-position]')?.textContent.includes('Redeemable'))
        await panel.locator('[data-statement]').click()
        await page.waitForFunction(()=>document.querySelector('#dynamic2312a [data-history]')?.textContent.includes('no separate claim'))
@@ -110,6 +115,8 @@ async function check(){
        a.deepEqual(errors,[])
        await panel.screenshot({path:path.join(dir,'pmx-lp-99901-'+width+'.png'),animations:'disabled'})
        console.log('PMX_LP_BROWSER_LOCAL',chain,width,'POSITION HISTORY EXIT READ_ONLY')
+       await page.evaluate(()=>window.dispatchEvent(new Event('balanca-wallet-change')))
+       a.equal(await panel.count(),0)
        await page.evaluate(()=>window.detach())
       }finally{peer.destroy()}
      }

@@ -18,7 +18,7 @@ function mount(adapter){
  '<button data-kind="join">Add Liquidity</button><button data-kind="exit">Remove Liquidity</button></div>'+
  '<div data-form hidden><label><span data-unit></span> <input data-amount inputmode="decimal" style="max-width:100%"></label>'+
  '<label data-usd hidden> USDC <input data-cash inputmode="decimal" style="max-width:100%"></label>'+
- '<button data-full hidden>Max LP</button> <button data-review>Review</button></div>'+
+ '<button type="button" data-max hidden>MAX</button> <button data-full hidden>Max LP</button> <button data-review>Review</button></div>'+
  '<div aria-live="polite" style="min-height:7rem"><p data-state></p><p data-terms></p></div>'+
  '<button class="primary" data-accept disabled>Confirm</button> <button data-cancel>Cancel</button><p data-history></p>'
  const el=k=>status.querySelector('[data-'+k+']')
@@ -88,7 +88,7 @@ function mount(adapter){
   clear()
   message(el('terms').textContent?'Reference only. Review the new amount.':'')
  }
- async function review(auto=false){
+ async function review(auto=false,maximum=false){
   if(!current()||!kind||busy||checking===generation)return
   if(Date.now()<notBefore){
    message('Reference only. Please wait for the provider retry interval.')
@@ -107,12 +107,13 @@ function mount(adapter){
   const amount=el('amount').value,cash=el('cash').value
   let timeout
   try{
-   const next=await Promise.race([adapter.review(kind,amount,cash),new Promise((_,reject)=>{
+   const next=await Promise.race([maximum?adapter.maximum(kind,amount):adapter.review(kind,amount,cash),new Promise((_,reject)=>{
     timeout=setTimeout(()=>reject(Error('QUOTE_TIMEOUT')),10000)
    })])
    if(!current()||generation!==id)return
    if(Date.now()-started>=210000){clear();message('Reference only. Review timed out. No order was sent.');return}
    if(next.until<=Date.now()+500)throw Error('Expired')
+   if(maximum)el('amount').value=next.amount
    el('terms').textContent=next.summary;offer=next;attempt=0
    message(past&&past!==next.summary?'Terms changed. Review again before confirming.':'Review current terms.')
    el('accept').textContent=next.action
@@ -122,6 +123,10 @@ function mount(adapter){
    if(id!==generation||!current())return
    const e=failure(error)
    notBefore=Math.max(notBefore,Date.now()+e.retryAfterMs)
+   if(maximum){
+    message('Maximum unverified. Amount unchanged. Review the original amount again.')
+    return
+   }
    if(e.transient&&++attempt<=3&&Date.now()-started<210000){
     const delay=Math.max(Number(e.retryAfterMs||0),500*2**attempt+Math.floor(Math.random()*300))
     if(Number.isFinite(delay)&&Date.now()+delay<started+210000){
@@ -162,12 +167,16 @@ function mount(adapter){
  }
  el('cancel').onclick=reset
  el('review').onclick=()=>review()
+ el('max').onclick=()=>{
+  if(adapter.readOnly&&adapter.maximum&&['buy','sell'].includes(kind))void review(false,true)
+ }
  el('amount').oninput=el('cash').oninput=change
  buttons.forEach(b=>b.onclick=()=>{
   if(busy||!current())return
   reset();kind=b.dataset.kind
   el('amount').value='';el('cash').value=''
   el('unit').textContent=kind==='exit'?'PMX-LP':'WHYPE'
+  el('max').hidden=!(adapter.readOnly&&adapter.maximum&&['buy','sell'].includes(kind))
   el('usd').hidden=kind!=='join';el('full').hidden=kind!=='exit'
   el('form').hidden=false
  })

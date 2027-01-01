@@ -30,6 +30,17 @@ async function assemble(root){
  const stages=source()
  a(stages.exercise.includes('const reviewedPin=null')&&stages.exercise.includes('const referencePin=null'))
  fs.mkdirSync(p.join(root,'offline'))
+ // Only export the bound read-only entry, never the generic fixture mount.
+ const bundle=require('../../../vault/node_modules/esbuild').buildSync({
+  stdin:{contents:"import {attachLiquidity} from './economy-panel.cjs';export {attachLiquidity}",resolveDir:__dirname},
+  format:'esm',platform:'browser',target:'es2022',bundle:true,write:false,minify:true,metafile:true})
+ const panel=bundle.outputFiles[0].text
+ a.deepEqual(Object.values(bundle.metafile.outputs)[0].exports,['attachLiquidity'])
+ a.ok(!/eth_sendTransaction|eth_sign|personal_sign|fetch\s*\(|\/intent\/fees/.test(panel))
+ write('mainnet/pmx-ui.mjs',panel)
+ for(const file of ['stage-preview11.cjs','mainnet-session.md','liquidity-mainnet.md'])
+  write('offline/'+file,git('show',actual+':automation/dynamic2312a/shipping/'+file)+'\n')
+ console.log('PMX_UI_2312A MAINNET=99901 HANDOFF=0 SHA256='+hash(panel))
  for(const [name,data] of Object.entries(stages)){
   a(name==='audit.test'||/^[a-zA-Z0-9_-]+$/.test(name))
   write('offline/'+name+'.cjs',data)
@@ -83,6 +94,7 @@ async function assemble(root){
    'infrastructure/history-archive.mjs':{ARCHIVE_UPSTREAM:'closed',ARCHIVE_TRUST:null},
    [scope.name]:{COMMON:'infrastructure/capacity.mjs'},...profiles,
    'infrastructure/risk.mjs':{entrypoint:'Risk2312A',summaryEntrypoint:'RiskSummary2312A',cron:'* * * * *',RISK_WINDOWS:'RiskWindows',READER_SET:'readers/router.mjs#ReaderSet2312A',network:'testnet',utcSeconds:[50,2]}},
+  liquidity:{module:'mainnet/pmx-ui.mjs',sha256:hash(panel),service:'private/economy.cjs',route:null,enabled:false},
   mainnetGraph:{file:'mainnet/graph.json',sha256:mainnetGraph,operational:false},
   archive02:readers.archive,publicRoutesAddedToFinancialServices:0,signedOrCertified:0,
   privateInputsIncluded:false,operationalApproval:false,automaticDeployment:false})

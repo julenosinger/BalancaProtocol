@@ -57,7 +57,7 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
   ok(displayed&&displayed.block===block,'LP_ANCHOR')
   return displayed
  }
- const tickets=new WeakMap(),details=new WeakMap()
+ const tickets=new WeakMap(),details=new WeakMap(),scopes=new WeakMap()
  let feeFlight
  const fees=()=>feeFlight??=observeFees(routes,clock).finally(()=>{feeFlight=null})
  const client={key,snapshot:account,async review(p){
@@ -104,6 +104,12 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
   const state=structuredClone(ledger),now=clock()
   const r=reconcile(cfg,review,p.f,state,rows,start,now)
   const fee=p.kind==='swap'?checkFee(cfg,state,t,p,header,now):null
+  const until=Math.min(Number(p.f.validUntil)*1000,Number(t.deadline)*1000,
+   Number(s.now)*1000+15000,fee?Math.min(header.at,state.at)+15000:Infinity)
+  ok(Number.isSafeInteger(until)&&until>clock()+500,'Expired evidence')
+  const bound=fee&&cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'?
+   require('./signed-maximum.cjs').ceiling(t,p.f,fee):null
+  scopes.set(t,{until,bound})
   const sensitivity=fee?' · Conditional replacement cushion ex LP fee '+
    E.formatUnits(economics.hedgedCushionExFeeUSDC,6)+' USDC · External limit headroom '+
    E.formatUnits(economics.bookHeadroomUSDC,6)+' USDC · Unhedged band delta '+
@@ -124,8 +130,24 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
  }
  const ui=adapter({config:cfg,client,plan:getPlan,session,store,clock,
   label:'Read only · PMX-LP',info:info|| (async()=>null),history:history|| (async()=>''),
-  estimate:async ticket=>{const text=details.get(ticket);ok(text,'UNVERIFIED');return text}})
- return Object.freeze({chain:cfg.chain,label:ui.label,readOnly:true,submissionEnabled:false,
+  reviewed:t=>scopes.get(t),estimate:async ticket=>{const text=details.get(ticket);ok(text,'UNVERIFIED');return text}})
+ const hints=new Map()
+ async function reviewed(direction,amount,cash='',maxOnly=false){
+  ok(['buy','sell','join','exit'].includes(direction)&&typeof amount==='string'&&
+   typeof cash==='string'&&amount.length<=80&&cash.length<=80,'REQUEST')
+  hints.clear()
+  const v=await ui.review(direction,amount,cash)
+  await checkSession()
+  const until=Math.min(v.until,v.scope?.until??v.until)
+  ok(Number.isSafeInteger(until)&&until>clock()+500,'Expired review')
+  const bound=v.scope?.bound
+  if(maxOnly)ok(bound?.attained,'MAX_UNPROVEN')
+  if(bound)hints.set(direction,{amount,until,candidate:E.formatUnits(bound.candidate,18)})
+  const summary=v.summary+(bound?.attained?' · Maximum verified for this snapshot only':'')
+  return Object.freeze({until,summary,action:'Read only',readOnly:true,submissionEnabled:false})
+ }
+ const binding=Object.freeze({chain:cfg.chain,pool:cfg.pool,market:cfg.market,codeHash:cfg.codeHash,owner:cfg.owner})
+ return Object.freeze({chain:cfg.chain,binding,label:ui.label,readOnly:true,submissionEnabled:false,
   // Opt-in historical path. Never delay a quote, balance or redemption.
   async lpStatement(expectedBlock){
    await checkSession()
@@ -158,24 +180,34 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
    const v=await info(s)
    await checkSession()
    const now=clock()
-   ok(visibleState(block)===s&&BigInt(now)-s.now*1000n<15000n&&v?.chain===99901&&v.market===cfg.market&&v.anchor===s.block&&v.revision===s.rev&&
+   ok(visibleState(block)===s&&BigInt(now)>=s.now*1000n&&BigInt(now)-s.now*1000n<15000n&&v?.chain===99901&&v.market===cfg.market&&v.anchor===s.block&&v.revision===s.rev&&
     v.mandate===cfg.mandate&&v.hedgeAccount===cfg.hedge&&v.reconciled===true&&v.pending===false&&
     Number.isSafeInteger(v.observed)&&v.observed<=now&&Number.isSafeInteger(v.until)&&
     v.until>now&&v.until-v.observed<=cfg.maxAge*1000&&typeof v.position==='bigint'&&
     typeof v.margin==='bigint'&&v.margin>=0n&&typeof v.required==='bigint'&&v.required>0n,'HEDGE_UNVERIFIED')
    const net=s.x+v.position
-   return {block,until:v.until,text:'Observed net exposure '+E.formatUnits(net,18)+' WHYPE · Segregated margin '+
+   return {block,until:Math.min(v.until,Number(s.now)*1000+15000),text:'Observed net exposure '+E.formatUnits(net,18)+' WHYPE · Segregated margin '+
     E.formatUnits(v.margin,6)+' USDC / required '+E.formatUnits(v.required,6)+' USDC'+
     (v.margin<v.required?' · Shortfall':'')+' · Observation only'}
   },
-  async review(direction,amount,cash=''){
-   ok(['buy','sell','join','exit'].includes(direction)&&typeof amount==='string'&&
-    typeof cash==='string'&&amount.length<=80&&cash.length<=80,'REQUEST')
-   const {until,summary}=await ui.review(direction,amount,cash)
+  review:(direction,amount,cash)=>reviewed(direction,amount,cash),
+  ...(cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'?{async maximum(direction,amount){
+   ok(['buy','sell'].includes(direction)&&typeof amount==='string'&&amount.length<=80,'REQUEST')
    await checkSession()
-   ok(Number.isSafeInteger(until)&&until>clock(),'Expired review')
-   return Object.freeze({until,summary,action:'Read only',readOnly:true,submissionEnabled:false})
-  }})
+   const fresh=()=>hints.get(direction)?.amount===amount&&hints.get(direction).until>clock()+500
+   if(amount===''&&typeof plan?.initialSize==='function'){
+    // A market-derived starting size is a hint only, never an order.
+    const seed=await plan.initialSize(direction)
+    ok(typeof seed==='bigint'&&seed>0n&&seed<(1n<<128n),'MAX_UNPROVEN')
+    amount=E.formatUnits(seed,18)
+   }
+   if(!fresh())await reviewed(direction,amount)
+   ok(fresh(),'MAX_UNPROVEN')
+   const size=hints.get(direction).candidate
+   // No old proof, mandate, balance or price is reused for the new amount.
+   const next=await reviewed(direction,size,'',true)
+   return Object.freeze({...next,amount:size})
+  }}:{})})
 }
 // Reconcile a completed, isolated transition without touching the receipt
 // journal. Both pinned providers must observe the original finalized record
