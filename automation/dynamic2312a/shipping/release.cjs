@@ -12,7 +12,7 @@ const actual=git('rev-parse','HEAD')
 const base='8d62e1d9fe7e919c473017aeaa96c58c17205630'
 const branch='feature/prommx-2.3.12a-shared-infrastructure-reliability'
 const preview='https://prommx-2312a-preview.julenosinger.workers.dev'
-function assemble(root){
+async function assemble(root){
  a(p.isAbsolute(root))
  if(process.env.GITHUB_SHA)a.equal(actual,process.env.GITHUB_SHA)
  if(process.env.GITHUB_REF_NAME)a.equal(branch,process.env.GITHUB_REF_NAME)
@@ -26,6 +26,7 @@ function assemble(root){
  a.equal(readers.publicRoutes.length,0)
  a.equal(readers.deploymentAllowed,false)
  for(const [name,value] of Object.entries(readers.sha256))a.equal(hash(read('readers/'+name)),value)
+ const mainnetGraph=await require('./mainnet-bundle.cjs').stage(root,readers)
  const stages=source()
  a(stages.exercise.includes('const reviewedPin=null')&&stages.exercise.includes('const referencePin=null'))
  fs.mkdirSync(p.join(root,'offline'))
@@ -82,6 +83,7 @@ function assemble(root){
    'infrastructure/history-archive.mjs':{ARCHIVE_UPSTREAM:'closed',ARCHIVE_TRUST:null},
    [scope.name]:{COMMON:'infrastructure/capacity.mjs'},...profiles,
    'infrastructure/risk.mjs':{entrypoint:'Risk2312A',summaryEntrypoint:'RiskSummary2312A',cron:'* * * * *',RISK_WINDOWS:'RiskWindows',READER_SET:'readers/router.mjs#ReaderSet2312A',network:'testnet',utcSeconds:[50,2]}},
+  mainnetGraph:{file:'mainnet/graph.json',sha256:mainnetGraph,operational:false},
   archive02:readers.archive,publicRoutesAddedToFinancialServices:0,signedOrCertified:0,
   privateInputsIncluded:false,operationalApproval:false,automaticDeployment:false})
  const names=fs.readdirSync(root,{recursive:true}).sort().filter(k=>{
@@ -90,7 +92,7 @@ function assemble(root){
   a(item.isFile()||item.isDirectory())
   return item.isFile()
  })
- for(const item of ['private/history-link.cjs','infrastructure/history-link.mjs','site/index.mjs','site/candidate.mjs','infrastructure/risk.mjs','infrastructure/history-reader.mjs',
+ for(const item of ['mainnet/graph.json','mainnet/common.mjs','mainnet/profiles.mjs','mainnet/readset.mjs','private/history-link.cjs','infrastructure/history-link.mjs','site/index.mjs','site/candidate.mjs','infrastructure/risk.mjs','infrastructure/history-reader.mjs',
  'infrastructure/capacity.mjs','infrastructure/history-archive.mjs','infrastructure/archive-capacity.mjs',
  'readers/router.mjs','readers/02.mjs','private/economy.cjs','private/history-provider.mjs'])a(names.includes(item),item)
  write('SHA256SUMS',names.map(k=>hash(read(k))+'  '+k+'\n').join(''))

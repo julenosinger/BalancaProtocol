@@ -185,7 +185,11 @@ test('reader 02 serializes across sessions, rejects expired completion and honou
  await Promise.resolve()
  const first=await coordinatedCost(connect(),()=>a.fail())
  a.equal(first.error,'BUSY')
- now=12001
+ for(now of [12001,13500,19999]){
+  const stillBusy=await coordinatedCost(connect(),()=>a.fail())
+  a.equal(stillBusy.error,'BUSY')
+ }
+ now=20001
  const refusal=await coordinatedCost(connect(),async()=>{reads++;return {error:'RPC_THROTTLED',retryMs:23000}})
  a.equal(refusal.retryMs,23000)
  finish({value:true})

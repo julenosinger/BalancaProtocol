@@ -90,7 +90,9 @@ function feeWindow(previous,request,now){
  if(request.op==='take'){
   if(state.stop>now)return {reply:deny(state.stop-now,state.reason)}
   if(state.until>now)return {reply:deny(Math.min(500,state.until-now))}
-  const until=now+12000
+  // bind02 owns a 13.5 s abort plus pending lease drains. A coordination
+  // lease cannot change quote validity, block age or the binder's deadline.
+  const until=now+20000
   return {state:{...state,checked:now,id:request.id,until},reply:{ok:true,id:request.id}}
  }
  if(request.op!=='finish'||request.id!==state.id||!state.id||state.until<=now)return {reply:deny(1000)}
@@ -243,13 +245,16 @@ function attach(items,bindings,limit=local){
 // read-only compiler supplies code and identities. No user-supplied modules,
 // network endpoints, alternate quota definitions or service credentials.
 async function sandbox(dir){
- const {layout,build,scan}=require('./readers.cjs')
+ return graph(dir,await require('./readers.cjs').build(dir))
+}
+async function graph(dir,manifest){
+ const {layout,scan}=require('./readers.cjs')
  const {build:bundle}=require('../../../vault/node_modules/esbuild')
  const {read,sha}=require('../audit/seal.cjs')
  const {controllers,shared}=require('./capacity-build.cjs')
  const scope=require('./isolated-scope.cjs')
  const rows=matrix(),items=layout().map(p=>ids.includes(p.id)?p:{id:0,chain:0})
- const manifest=await build(dir)
+ check(manifest.format==='PROMMX_2312A_READ_SERVICES_V1'&&manifest.publicRoutes?.length===0&&manifest.readers?.length===14)
  check(!manifest.deploymentAllowed&&manifest.certified===0&&manifest.privateModules===0&&manifest.writes===0)
  const source=[
   "import {WorkerEntrypoint} from 'cloudflare:workers'",
@@ -303,4 +308,4 @@ async function sandbox(dir){
  worker('readset',app,{serviceBindings:{...routes,ROOM_01:{name:'common',entrypoint:'Window01'},WINDOW_02:{name:'common',entrypoint:'Window02'}}})
  return {workers,router:sha(app),certified:0,deploymentAllowed:false}
 }
-module.exports={matrix,session,permit,attach,recovery,sandbox,infoRoom,checkedMarket,feeWindow,coordinatedCost}
+module.exports={matrix,session,permit,attach,recovery,sandbox,graph,infoRoom,checkedMarket,feeWindow,coordinatedCost}

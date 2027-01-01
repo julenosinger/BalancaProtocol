@@ -12,7 +12,7 @@ const {continuation}=require('../../lab/continuity02.cjs')
 const {providers}=require('../audit/meter.cjs')
 const {bounded}=require('../../lab/r0-public.cjs')
 const {compile02,normalize}=require('./readers-price.cjs')
-const {configure}=require('./readers-runtime.cjs')
+const {priceRuntime}=require('./mainnet-bundle.cjs')
 const {layout,router,build}=require('./readers.cjs')
 const {sha}=require('../audit/seal.cjs')
 const sources=['PUBLICNODE','DRPC']
@@ -119,6 +119,9 @@ async function refresh(lab,out,pairedOutput,series){
   const history=sent
   stage='BUILD'
   const code=await compile02(rows),items=layout(),app=await router(items)
+  const result=await build(out,rows)
+  a.equal(result.sha256['02.mjs'],sha(code))
+  a.equal(result.sha256['router.mjs'],sha(app))
   await sleep(1100)
   critical=true;stage='WORKER'
   const binding=async(p,r)=>{
@@ -131,7 +134,7 @@ async function refresh(lab,out,pairedOutput,series){
    return new sdk.Response(await res.arrayBuffer(),{status:res.status,headers:{'content-type':'application/json',
     ...(res.headers.has('retry-after')?{'retry-after':res.headers.get('retry-after')}:{})}})
   }
-  mf=configure(sdk,[items[1]],()=>code,binding,outbound,app)
+  mf=await priceRuntime(sdk,out,result,{codeHash:sha(code),binding,outbound,state:path.join(root,'public-window-02')})
   // Keep the archive, public meter, runtime and absolute deadline alive.
   // Never reuse a fee or a market frame. The original 380-unit ceiling
   // applies to the whole session, including all three sets of 54 reads.
@@ -189,7 +192,6 @@ async function refresh(lab,out,pairedOutput,series){
    }
   }
   stage='PACKAGE'
-  const result=await build(out,rows)
   a.equal(result.sha256['02.mjs'],sha(code))
   a.equal(result.sha256['router.mjs'],sha(app))
   console.log('READERS_2312A MATCH SOURCES=2 RECEIPTS='+rows.length+' HISTORY='+history+' R0='+(logical-history)+
