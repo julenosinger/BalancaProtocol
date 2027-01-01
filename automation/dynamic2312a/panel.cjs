@@ -11,6 +11,8 @@ function mount(adapter){
  status.style.cssText='display:block;max-width:100%;min-width:0;overflow-wrap:anywhere;padding:16px'
  status.innerHTML='<div class="lp-head"><strong>WHYPE / USDC · PMX-LP</strong></div>'+
  '<small data-meta></small><p data-position></p><p data-hedge></p>'+
+ '<button type="button" data-refresh hidden>Refresh position</button> '+
+ '<button type="button" data-statement hidden>Fee history</button>'+
  '<div data-actions class="lp-buttons" style="flex-wrap:wrap">'+
  '<button data-kind="buy">Buy WHYPE</button><button data-kind="sell">Sell WHYPE</button>'+
  '<button data-kind="join">Add Liquidity</button><button data-kind="exit">Remove Liquidity</button></div>'+
@@ -20,6 +22,7 @@ function mount(adapter){
  '<div aria-live="polite" style="min-height:7rem"><p data-state></p><p data-terms></p></div>'+
  '<button class="primary" data-accept disabled>Confirm</button> <button data-cancel>Cancel</button><p data-history></p>'
  const el=k=>status.querySelector('[data-'+k+']')
+ let view=0,riskTimer,checking
  let notBefore=0,started=0,generation=0,timer,kind,offer,busy=false,attempt=0,closed=false
  const buttons=[...status.querySelectorAll('[data-kind]')]
  el('meta').textContent=adapter.label
@@ -32,31 +35,61 @@ function mount(adapter){
  function reset(){
   clear();kind='';el('form').hidden=true;el('terms').textContent='';message('')
  }
- const current=()=>!closed&&$('#netSelect').value===network
+ const current=()=>!closed&&$('#netSelect')?.value===network
  function refresh(){
-  const id=generation
+  const id=++view
+  clearTimeout(riskTimer)
+  const live=()=>id===view&&current()&&status.isConnected
+  el('refresh').disabled=true
+  el('statement').hidden=true
+  el('statement').onclick=null
   return adapter.state().then(v=>{
-   if(id!==generation||!current())return
+   if(!live())return
    el('position').textContent=v.balances
    el('hedge').textContent=v.hedge
    el('history').textContent=v.activity
-   el('full').onclick=()=>{el('amount').value=v.shares;change()}
+   el('full').onclick=()=>{if(live()&&!busy&&kind==='exit'){el('amount').value=v.shares;change()}}
+   const lp=$('#readTab')?.getAttribute('aria-pressed')==='true'
+   if(lp&&v.block&&adapter.risk){
+    void adapter.risk(v.block).then(r=>{
+     if(!live()||r.until<=Date.now())return
+     el('hedge').textContent=r.text
+     riskTimer=setTimeout(()=>{if(live())el('hedge').textContent='Coverage observation expired'},r.until-Date.now())
+    }).catch(()=>{if(live())el('hedge').textContent='Coverage and net exposure unverified'})
+   }
+   if(lp&&v.block&&adapter.activity){
+    const button=el('statement')
+    button.hidden=false;button.disabled=false
+    button.onclick=async()=>{
+     if(!live()||button.disabled)return
+     button.disabled=true
+     el('history').textContent='Checking holder history…'
+     try{
+      const report=await adapter.activity(v.block)
+      if(live())el('history').textContent=report
+     }catch{
+      if(live())el('history').textContent='Fee attribution unavailable. Reserves are shown separately.'
+     }finally{if(live())button.disabled=false}
+    }
+   }
   }).catch(()=>{
-   if(id!==generation||!current())return
+   if(!live())return
    for(const k of ['position','hedge']){
     const v=el(k)
     if(v.textContent&&!v.textContent.startsWith('Reference only. '))v.textContent='Reference only. '+v.textContent
     if(!v.textContent)v.textContent='No verified update for this account.'
    }
    el('full').onclick=null
-  })
+   el('history').textContent=''
+  }).finally(()=>{if(live())el('refresh').disabled=false})
  }
+ el('refresh').onclick=()=>{if(!busy&&current())void refresh()}
  function change(){
   clear()
   message(el('terms').textContent?'Reference only. Review the new amount.':'')
  }
  async function review(auto=false){
-  if(!current()||!kind||busy)return
+  if(!current()||!kind||busy||checking===generation)return
   if(Date.now()<notBefore){
    message('Reference only. Please wait for the provider retry interval.')
    return
@@ -70,7 +103,7 @@ function mount(adapter){
   const id=++generation
   const past=el('terms').textContent
   message(past?'Reference only. Checking fresh terms…':'Checking current terms…')
-  el('review').disabled=true
+  checking=id
   const amount=el('amount').value,cash=el('cash').value
   let timeout
   try{
@@ -101,7 +134,7 @@ function mount(adapter){
      (e.retryAfterMs>=30000?' Provider retry interval applies.':'')+
      (error?.code==='CAPACITY'&&error?.available?' Current maximum '+error.available+' WHYPE.':''))
    clearTimeout(timer)
-  }finally{clearTimeout(timeout);if(id===generation)el('review').disabled=false}
+  }finally{clearTimeout(timeout);if(checking===id)checking=undefined}
  }
  el('accept').onclick=async()=>{
   if(!offer||busy||!current())return
@@ -139,7 +172,7 @@ function mount(adapter){
   el('form').hidden=false
  })
  function attach(){
-  reset();status.remove()
+  ++view;clearTimeout(riskTimer);reset();status.remove()
   for(const item of ['position','hedge','history','amount','cash']){const node=el(item);if(node.tagName==='INPUT')node.value='';else node.textContent=''}
   el('full').onclick=null
   if(!current())return
@@ -147,6 +180,7 @@ function mount(adapter){
   const anchor={readTab:'#liquidityManager',homeTab:'#deskSwapPreview',tradeTab:'#swapPreview',eventsTab:'#manualHistory'}[tab]
   if(!anchor||!$(anchor))return
   $(anchor).before(status)
+  el('refresh').hidden=tab!=='readTab'
   buttons.forEach(b=>b.hidden=tab==='eventsTab'||(tab==='readTab')!==['join','exit'].includes(b.dataset.kind))
   el('accept').hidden=el('cancel').hidden=tab==='eventsTab'
   refresh()
@@ -154,6 +188,6 @@ function mount(adapter){
  const events=['balanca-tab','balanca-network','balanca-wallet-change','balanca-wallet-session']
  events.forEach(ev=>window.addEventListener(ev,attach))
  attach()
- return ()=>{closed=true;reset();status.remove();events.forEach(ev=>window.removeEventListener(ev,attach))}
+ return ()=>{closed=true;++view;clearTimeout(riskTimer);reset();status.remove();events.forEach(ev=>window.removeEventListener(ev,attach))}
 }
 module.exports={mount}

@@ -78,6 +78,41 @@ async function check(){
       console.log(signed?'LOCAL_BROWSER_SIGNED':native?'LOCAL_BROWSER_FIXTURE':'LOCAL_BROWSER',chain,width,op,activity.length)
      }
      await page.evaluate(()=>window.detach())
+     if(signed){
+      const E=require('../../vault/node_modules/ethers')
+      const p=m.runner.provider,url=p._getConnection().url
+      a.equal(new URL(url).origin,'http://127.0.0.1:18546')
+      const peer=new E.JsonRpcProvider(url,99901,{staticNetwork:true,cacheTimeout:-1})
+      try{
+       const sources=[{origin:'localA',rpc:p},{origin:'localB',rpc:peer}]
+       const lpArchives=sources.map(({origin,rpc})=>({origin,async read({pool,height,block}){
+        const logs=await rpc.getLogs({address:pool,fromBlock:0,toBlock:height})
+        a.equal((await rpc.getBlock(height)).hash,block)
+        return logs.map(l=>({...l.toJSON(),removed:l.removed,index:l.index}))
+       }}))
+       const stamp=Number((await client.snapshot()).now)*1000
+       const service=require('./shipping/economy.cjs').economy({config,sources,lpArchives,abi:m.interface.fragments,
+        store,session:async()=>client.key,clock:()=>stamp})
+       await page.exposeFunction('lpState',()=>service.state())
+       await page.exposeFunction('lpActivity',block=>service.activity(block))
+       await page.exposeFunction('lpReview',(d,x,y)=>service.review(d,x,y))
+       await page.evaluate(label=>{window.detach=DynamicPanel.mountAudited({chain:99901,label,readOnly:true,
+        submissionEnabled:false,state:lpState,activity:lpActivity,review:lpReview})},service.label)
+       await page.waitForFunction(()=>document.querySelector('#dynamic2312a [data-position]')?.textContent.includes('Redeemable'))
+       await panel.locator('[data-statement]').click()
+       await page.waitForFunction(()=>document.querySelector('#dynamic2312a [data-history]')?.textContent.includes('no separate claim'))
+       await panel.locator('[data-kind="exit"]').click()
+       await panel.locator('[data-full]').click()
+       await panel.locator('[data-review]').click()
+       await page.waitForFunction(()=>document.querySelector('#dynamic2312a [data-terms]')?.textContent.includes('Proportional redemption checked'))
+       a.ok(await panel.locator('[data-accept]').isDisabled())
+       a.ok(await panel.locator('[data-review]').isEnabled())
+       a.deepEqual(errors,[])
+       await panel.screenshot({path:path.join(dir,'pmx-lp-99901-'+width+'.png'),animations:'disabled'})
+       console.log('PMX_LP_BROWSER_LOCAL',chain,width,'POSITION HISTORY EXIT READ_ONLY')
+       await page.evaluate(()=>window.detach())
+      }finally{peer.destroy()}
+     }
      await page.close()
     }
    },native,signed)

@@ -26,15 +26,21 @@ function route(config,provider,abi) {
   if(!flight)flight=readAccount().finally(()=>{flight=null})
   return flight
  }
- async function readAccount(){
-  const [network,block]=await Promise.all([provider.send('eth_chainId',[]),provider.getBlock('latest')])
+ async function snapshotAt(height){
+  assert(Number.isSafeInteger(height)&&height>0,'Invalid height')
+  return readAccount(height)
+ }
+ async function readAccount(height){
+  const [network,block]=await Promise.all([provider.send('eth_chainId',[]),provider.getBlock(height??'latest')])
   assert(BigInt(network)===BigInt(chain)&&block?.hash,'Wrong network')
+  if(height!==undefined)assert(block.number===height,'Snapshot changed')
   const at={blockTag:block.number}
   const [state,code]=await Promise.all([m.accountState(owner,at),provider.getCode(pool,block.number)])
   const [id,base,usd,x,y,supply,shares,fee,rev,capital,nonce,paused,a,b,aa,ab]=state
   assert(id===market&&E.keccak256(code)===cfg.codeHash&&same(base,cfg.base)&&same(usd,cfg.usd),'Market identity changed')
   const confirm=await provider.send('eth_getBlockByNumber',[E.toQuantity(block.number),false])
-  assert(confirm?.hash===block.hash,'Snapshot changed')
+  assert(confirm?.hash===block.hash&&(height===undefined||BigInt(confirm.number)===BigInt(height)&&
+    BigInt(confirm.timestamp)===BigInt(block.timestamp)),'Snapshot changed')
   return {key,at,block:block.hash,now:BigInt(block.timestamp),base,usd,x,y,supply,shares,fee,rev,capital,nonce,paused,a,b,aa,ab}
  }
  const request=(to,data)=>({from:owner,to,data,value:0n})
@@ -43,8 +49,8 @@ function route(config,provider,abi) {
   return [[s.base,s.aa,a],[s.usd,s.ab,b]].filter(([,allowed,need])=>allowed<need)
    .map(([t,,need])=>request(t,token(t).interface.encodeFunctionData('approve',[pool,need])))
  }
- async function review(plan){
-  const s=await snapshot()
+ async function review(plan,height){
+  const s=height===undefined?await snapshot():await snapshotAt(height)
   const {kind,f,sig}=plan
   const call=(method,args)=>request(pool,m.interface.encodeFunctionData(method,args))
   if(kind==='exit'){
@@ -204,7 +210,7 @@ function route(config,provider,abi) {
   else assert(t.shares===ticket.n&&t.amountBase===ticket.a&&t.amountUSD===ticket.b,'Liquidity mismatch')
   return {source,kind:ticket.kind,digest:ticket.digest||E.keccak256(ticket.tx.data),hash:r.hash,block:r.blockHash,gas:r.gasUsed,cost:r.fee,revision:t.revision}
  }
- return {snapshot,review,recheck,receipt,bind,inspect,reverted,key}
+ return {snapshot,snapshotAt,review,recheck,receipt,bind,inspect,reverted,key}
 }
 // Acquire an exclusive browser lock before entering. Never persist signed packets.
 async function deliver({store,key,digest,send,kind,nonce,result,rev}) {

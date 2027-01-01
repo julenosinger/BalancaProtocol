@@ -9,6 +9,7 @@ const {mainnet}=require('../mainnet.cjs')
 const {snapshot,reconcile}=require('../segregation.cjs')
 const {propose,observeFees,standardRate}=require('../startup.cjs')
 const {adapter}=require('../adapter.cjs')
+const poolState=require('./pool-state.cjs')
 const {conservation}=require('./economy-ledger.cjs')
 const {assess,burden}=require('./economy-margin.cjs')
 const {matched,conversion:converted,evidence,journal}=require('./economy-settlement.cjs')
@@ -42,7 +43,7 @@ function scope(config,sources){
   sources[0].rpc!==sources[1].rpc&&sources[0].origin.toLowerCase()!==sources[1].origin.toLowerCase(),'ECONOMIC_SCOPE')
  return identity(config)
 }
-function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info,history,lpArchives,openingArchives,clock=Date.now}){
+function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,store,info,history,lpArchives,openingArchives,clock=Date.now}){
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  const key=scope(cfg,routes)
  const deskOpening=structuredClone(openingArchives)
@@ -50,23 +51,30 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
  const checkSession=async()=>{
   ok(await session()===key,'Session changed')
  }
- const account=()=>pair(clients,c=>c.snapshot())
- const details=new WeakMap()
+ const account=poolState.holder(routes,clients,cfg,abi,clock)
+ let displayed
+ const visibleState=block=>{
+  ok(displayed&&displayed.block===block,'LP_ANCHOR')
+  return displayed
+ }
+ const tickets=new WeakMap(),details=new WeakMap()
+ let feeFlight
+ const fees=()=>feeFlight??=observeFees(routes,clock).finally(()=>{feeFlight=null})
  const client={key,snapshot:account,async review(p){
-  const start=clock()
   if(p.kind==='exit'){
    // No fee service, hedge, executor, book, oracle, candle or pause gate.
    // The original route verifies balances, code and a simulation of exit.
-   const t=await pair(clients,c=>c.review(p))
+   const pin=await poolState.height(routes,clock)
+   const t=await pair(clients,c=>c.review(p,pin.height))
+   ok(t.s.block===pin.hash,'FORK')
    assess(t,p)
    details.set(t,'wallet gas not charged here · Proportional redemption checked')
    return t
   }
-  const service=mainnet(cfg,abi,routes)
-  const [review,header]=await Promise.all([
-   service.signedAdmission(p,p.action,inputs,clock),
-   p.kind==='swap'?observeFees(routes,clock):null
-  ])
+  const admission=tickets.get(p)
+  ok(admission,'UNVERIFIED')
+  tickets.delete(p)
+  const {review,header,start}=await admission.consume()
   const t=review.ticket,s=t.s
   const economics=assess(t,p)
   // Signed DynamicMarket only. Never substitute this path for an existing
@@ -108,30 +116,57 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
  const getPlan=async(kind,buy,size,cash)=>{
   // Redeem without consulting the trading planner, including during pauses.
   if(kind==='exit')return {kind,shares:size,deadline:BigInt(Math.floor(clock()/1000))+90n}
-  const p=structuredClone(await plan(kind,buy,size,cash))
-  ok(p?.action&&p.f&&p.sig&&p.kind===kind,'UNVERIFIED')
-  return p
+  const draft=await plan(kind,buy,size,cash)
+  const admission=await require('./prepared-review.cjs').prepare({
+   service:mainnet(cfg,abi,routes),inputs,clock,draft,proofs,checkSession,kind,buy,size,cash,fees})
+  tickets.set(admission.plan,admission)
+  return admission.plan
  }
  const ui=adapter({config:cfg,client,plan:getPlan,session,store,clock,
   label:'Read only · PMX-LP',info:info|| (async()=>null),history:history|| (async()=>''),
   estimate:async ticket=>{const text=details.get(ticket);ok(text,'UNVERIFIED');return text}})
  return Object.freeze({chain:cfg.chain,label:ui.label,readOnly:true,submissionEnabled:false,
   // Opt-in historical path. Never delay a quote, balance or redemption.
-  async lpStatement(){
+  async lpStatement(expectedBlock){
    await checkSession()
    ok(Array.isArray(lpArchives)&&lpArchives.length===2&&lpArchives[0].read!==lpArchives[1].read&&
     lpArchives.every((x,i)=>x.origin===routes[i].origin),'LP_HISTORY')
-   const s=await account()
+   const s=expectedBlock===undefined?await account():visibleState(expectedBlock)
    const logs=await pair(lpArchives,async x=>x.read({chain:99901,pool:cfg.pool,block:s.block,height:s.at.blockTag}))
    const v=require('./lp-ledger.cjs').ledger(cfg,abi,s,logs)
+   ok(v.tradingEnabled===s.trading,'LP_TRADING')
    await checkSession()
    return Object.freeze(v)
   },
   async state(){
    await checkSession()
-   const v=await ui.state()
+   const state=await account()
+   const v=poolState.position(state)
    await checkSession()
+   if(!displayed||displayed.at.blockTag<=state.at.blockTag)displayed=state
+   ok(displayed.block===state.block,'LP_ANCHOR')
    return v
+  },
+  async activity(block){
+   ok(E.isHexString(block,32),'LP_ANCHOR')
+   return poolState.statement(await this.lpStatement(block))
+  },
+  async risk(block){
+   await checkSession()
+   const s=visibleState(block)
+   ok(typeof info==='function','HEDGE_UNVERIFIED')
+   const v=await info(s)
+   await checkSession()
+   const now=clock()
+   ok(visibleState(block)===s&&BigInt(now)-s.now*1000n<15000n&&v?.chain===99901&&v.market===cfg.market&&v.anchor===s.block&&v.revision===s.rev&&
+    v.mandate===cfg.mandate&&v.hedgeAccount===cfg.hedge&&v.reconciled===true&&v.pending===false&&
+    Number.isSafeInteger(v.observed)&&v.observed<=now&&Number.isSafeInteger(v.until)&&
+    v.until>now&&v.until-v.observed<=cfg.maxAge*1000&&typeof v.position==='bigint'&&
+    typeof v.margin==='bigint'&&v.margin>=0n&&typeof v.required==='bigint'&&v.required>0n,'HEDGE_UNVERIFIED')
+   const net=s.x+v.position
+   return {block,until:v.until,text:'Observed net exposure '+E.formatUnits(net,18)+' WHYPE · Segregated margin '+
+    E.formatUnits(v.margin,6)+' USDC / required '+E.formatUnits(v.required,6)+' USDC'+
+    (v.margin<v.required?' · Shortfall':'')+' · Observation only'}
   },
   async review(direction,amount,cash=''){
    ok(['buy','sell','join','exit'].includes(direction)&&typeof amount==='string'&&

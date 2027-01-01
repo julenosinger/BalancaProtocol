@@ -58,17 +58,21 @@ async function l1(policy,source,header){
   check(E.isHexString(encoded)&&encoded!=='0x','Missing L1Read')
   const decoded=coder.decode(types,encoded)
   check(coder.encode(types,decoded)===encoded,'L1Read ABI')
-  calls.push([target,input,encoded])
-  return decoded
+  return {decoded,wire:[target,input,encoded]}
  }
  const asset=coder.encode(['uint32'],[159])
- const [meta]=await data(0x80a,asset,['tuple(string,uint32,uint8,uint8,bool)'])
+ const record=reply=>{calls.push(reply.wire);return reply.decoded}
+ const [meta]=record(await data(0x80a,asset,['tuple(string,uint32,uint8,uint8,bool)']))
  check(meta[0]==='HYPE'&&meta[2]<=6n&&meta[3]*BigInt(policy.minimumMarginBps)>=10000n,'Asset identity or leverage')
  const factor=10n**meta[2]
- const [price]=await data(0x807,asset,['uint64'])
- const [bid,ask]=await data(0x80e,asset,['uint64','uint64'])
- const [lots]=await data(0x813,coder.encode(['address','uint32'],[policy.hedge,159]),['int64','uint64','int64','uint32','bool'])
- const [free]=await data(0x803,coder.encode(['address'],[policy.hedge]),['uint64'])
+ // The metered transport owns admission. Pair independent calls at the
+ // same finalized tag and commit in canonical order, not completion order.
+ const [priceRow,bookRow]=await Promise.all([
+  data(0x807,asset,['uint64']),data(0x80e,asset,['uint64','uint64'])])
+ const [positionRow,cashRow]=await Promise.all([
+  data(0x813,coder.encode(['address','uint32'],[policy.hedge,159]),['int64','uint64','int64','uint32','bool']),
+  data(0x803,coder.encode(['address'],[policy.hedge]),['uint64'])])
+ const [[price],[bid,ask],[lots],[free]]=[priceRow,bookRow,positionRow,cashRow].map(record)
  check(free>0n&&price>0n&&bid>0n&&ask>=bid,'Unavailable price or collateral')
  check((await rpc.send('eth_getBlockByNumber',[tag,false]))?.hash===header.hash,'Header changed')
  return {oracle:price*factor,bid:bid*factor,ask:ask*factor,position:lots*(10n**18n/factor),free,

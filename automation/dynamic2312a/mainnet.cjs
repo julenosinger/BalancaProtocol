@@ -160,14 +160,14 @@ function mainnet(config,abi,sources){
  async function checkSigned(plan,packet,now=Date.now(),verifyLegacy=false){
   const started=performance.now()
   requireThat(signed&&['join','swap'].includes(plan.kind),'Signed route only')
-  await identity(verifyLegacy)
+  const height=await identity(verifyLegacy)
   const S=require('./signed-source.cjs')
   const f=S.frame(config,packet,now),tuple=iface.getFunction('firm').inputs[1]
   const expected=S.verify(config,abi,f,plan.sig)
   requireThat(E.keccak256(E.AbiCoder.defaultAbiCoder().encode([tuple],[plan.f]))===expected,'Evidence changed')
   if(plan.kind==='swap')requireThat(plan.order.buy===packet.buy&&BigInt(plan.order.size)===packet.size,'Wrong side or size')
-  const [a,b]=await Promise.all(clients.map(c=>c.review(plan)))
-  const fingerprint=t=>JSON.stringify([t.s.key,t.s.rev,t.s.capital,t.s.nonce,t.s.x,t.s.y,t.s.supply,
+  const [a,b]=await Promise.all(clients.map(c=>c.review(plan,height)))
+  const fingerprint=t=>JSON.stringify([t.s.key,t.s.block,t.s.now,t.s.at.blockTag,t.s.rev,t.s.capital,t.s.nonce,t.s.x,t.s.y,t.s.supply,
    t.s.shares,t.s.aa,t.s.ab,t.s.a,t.s.b,t.approvals,t.digest,t.tx,t.n,t.a,t.b,t.q,t.total,t.deadline],
    (_,v)=>typeof v==='bigint'?v.toString():v)
   requireThat(fingerprint(a)===fingerprint(b),'Divergent review')

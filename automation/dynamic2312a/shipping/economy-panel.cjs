@@ -10,10 +10,21 @@ function audited(service){
  const state=service.state.bind(service),review=service.review.bind(service)
  return Object.freeze({chain:service.chain,label:service.label,readOnly:true,
   async state(){
-   const {shares,balances,hedge,activity}=await state()
+   const {shares,balances,hedge,activity,block}=await state()
    ok([shares,balances,hedge,activity].every(t=>typeof t==='string'))
-   return {shares,balances,hedge,activity}
+   if(block!==undefined)ok(/^0x[0-9a-f]{64}$/i.test(block))
+   return {shares,balances,hedge,activity,block}
   },
+  ...(typeof service.activity==='function'?{async activity(block){
+   const text=await service.activity(block)
+   ok(typeof text==='string')
+   return text
+  }}:{}),
+  ...(typeof service.risk==='function'?{async risk(block){
+   const v=await service.risk(block)
+   ok(v?.block===block&&typeof v.text==='string'&&Number.isSafeInteger(v.until)&&v.until>Date.now())
+   return {text:v.text,until:v.until}
+  }}:{}),
   async review(direction,amount,cash){
    const v=await review(direction,amount,cash)
    ok(v.readOnly===true&&v.submissionEnabled===false&&Number.isSafeInteger(v.until)&&
@@ -24,6 +35,7 @@ function audited(service){
  })
 }
 function mountAudited(service){
+ ok(!document.getElementById('dynamic2312a'))
  const unmount=mount(audited(service))
  // The original panel may be reattached after a network or tab change.
  // This also covers builds where the old renderer has no readOnly flag.
