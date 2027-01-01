@@ -1,0 +1,97 @@
+'use strict'
+// Offline orchestration in a separately reviewed, read-only checkout.
+// No source patch, approval setter, network route or private payload output.
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os')
+const {createHash}=require('node:crypto')
+const {isDeepStrictEqual:same}=require('node:util')
+const {spawnSync}=require('node:child_process')
+const ids=[1,2,3,5,7,9,11,13]
+const roles=['reader','executor','automation','oracle','reporter','witness','reconciler','verifier']
+const sha=b=>createHash('sha256').update(b).digest('hex')
+const pin=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)&&!/^0+$/.test(x)
+const check=(x,c)=>{if(!x)throw Error(c)}
+function bound(req,graph){
+ check(pin(req.reviewedSpecSha256)&&pin(req.independentlyReviewedReferenceSha256)&&
+  req.reviewedSpecSha256!==req.independentlyReviewedReferenceSha256,'REVIEW_REQUIRED')
+ check(graph.chain===99901&&graph.deploymentAllowed===false&&graph.maySign===false&&
+  graph.writes===0&&graph.certified===0&&graph.executable===false&&graph.privateInputs===0&&
+  graph.entry==='ReaderSet2312A.reviewCost'&&graph.owner==='Window02'&&same(graph.selected,ids)&&
+  graph.target==='prommx-239-executor-mainnet'&&graph.activeBindingChanged===false&&
+  graph.policy==='b1fdd01e2042b9a649cf82e27d2315054c33a9c8fbac868ed3d4a54dfe76ad03','GRAPH')
+ check(req.cases.length===14&&same(req.cases.filter(x=>x.chain===99901).map(x=>x.id),ids)&&
+  req.cases.reduce((n,x)=>n+x.fields.length,0)===122,'COMPATIBILITY')
+ const total=ids.reduce((n,id,i)=>{
+  const x=req.cases[id-1]
+  check(x.id===id&&x.role===roles[i]&&x.fields.length===[7,5,5,5,11,11,11,11][i],'IDENTITY')
+  return n+x.fields.length
+ },0)
+ check(total===66&&graph.topology.length===11,'SCOPE')
+}
+function summarize(req,g,out,pinSums,commit){
+ bound(req,g)
+ check(out.code==='PRIVATE_LOCAL_VECTOR_MATCH'&&out.matched===14&&out.profiles.length===14&&
+  out.commit===commit&&out.releaseSumsSha256===pinSums&&out.specSha256===req.reviewedSpecSha256&&
+  out.referenceSha256===req.independentlyReviewedReferenceSha256&&out.expectedModulesSha256===req.expectedModulesSha256&&
+  out.topologySha256===req.topologySha256&&out.writes===0&&out.certified===0&&out.deploymentAllowed===false&&
+  out.maySign===false&&out.executable===false&&out.liveProviderVerification===false,'CLOSURE')
+ const node=name=>g.topology.find(x=>x.name===name)
+ check(same(node('common').durableObjects,{READ_BUDGET:{className:'ReadBudget',useSQLite:true}})&&
+  same(node('profiles').serviceBindings,{COMMON:'common'}),'METER')
+ const routes=node('readset').serviceBindings
+ check(same(routes.WINDOW_02,{name:'common',entrypoint:'Window02'})&&
+  same(routes.ROOM_01,{name:'common',entrypoint:'Window01'})&&Object.keys(routes).length===10,'WINDOW')
+ const results=ids.map((id,i)=>{
+  const x=out.profiles[id-1],n=String(id).padStart(2,'0'),name='reader'+n
+  const y=node(name)
+  check(x.id===id&&x.role===roles[i]&&x.chain===99901&&x.binding==='READER_'+n&&
+   x.meter==='shipping/reader-scope.mjs#Meter'+n&&pin(x.readerSha256)&&y.sha256===x.readerSha256&&
+   y.file==='readers/'+n+'.mjs'&&same(y.serviceBindings,{RPC_CAPACITY:{name:'profiles',entrypoint:'Meter'+n}})&&
+   same(routes[x.binding],{name,entrypoint:id<7?'Review2312A':'Observation2312A'})&&
+   [x.elapsedMs,x.closed,x.denied].every(v=>Number.isSafeInteger(v)&&v>=0)&&x.closed>0,'PROFILE')
+  return {id,closed:x.closed,denied:x.denied,elapsedMs:x.elapsedMs}
+ })
+ return {code:'MAINNET_OFFLINE_MATCH_ONLY',commit,releaseSumsSha256:pinSums,results,
+  fields:66,r0:4,legacyCertified:0,certified:0,live:false,deploymentAllowed:false}
+}
+function main(){
+ const [root,pinSums,commit]=process.argv.slice(2)
+ check(process.argv.length===5&&pin(pinSums)&&/^[0-9a-f]{40}$/.test(commit)&&
+  process.versions.node.startsWith('24.')&&!process.execArgv.length&&!process.env.NODE_PATH&&
+  !process.env.NODE_OPTIONS&&process.env.PROMMX_COMPAT_LAB==='december'&&
+  !Object.values(os.networkInterfaces()).flat().some(n=>n&&!n.internal),'ISOLATION')
+ check(path.isAbsolute(root)&&fs.realpathSync.native(root)===root,'LAYOUT')
+ const sums=fs.readFileSync(path.join(root,'SHA256SUMS'))
+ check(sha(sums)===pinSums,'SUMS')
+ const read=k=>{
+  const p=path.join(root,k),s=fs.lstatSync(p)
+  check(fs.realpathSync.native(p)===p&&s.isFile()&&s.nlink===1&&s.size<33554432,'FILE')
+  const b=fs.readFileSync(p)
+  check(sums.toString().split('\n').filter(x=>x.endsWith('  '+k)).join('')===sha(b)+'  '+k,'HASH')
+  return b
+ }
+ const req=JSON.parse(read('offline/requirements.json'))
+ const graph=JSON.parse(read('mainnet/graph.json'))
+ const rel=JSON.parse(read('release.json'))
+ bound(req,graph)
+ check(rel.commit===commit&&rel.mainnetGraph.sha256===sha(read('mainnet/graph.json')),'RELEASE')
+ read('offline/private-handoff.cjs')
+ const verify=require('./private-handoff.cjs').inspect(root,pinSums)
+ check(verify.reviewedInputsBound===true&&verify.commit===commit,'BUILD')
+ const v=require('./readers-vector.cjs').preflight(process.cwd(),path.join(root,'readers'),
+  req.reviewedSpecSha256,req.independentlyReviewedReferenceSha256)
+ check(v.cases===14&&v.fields===122&&v.privateHandlersExecuted===0&&v.approved===false,'PROJECTION')
+ const result=spawnSync(process.execPath,[path.join(root,'offline/private-handoff.cjs'),pinSums],
+  {stdio:['ignore','pipe','pipe'],timeout:690000,maxBuffer:32768,windowsHide:true})
+ check(!result.error&&result.status===0&&result.stderr.length===0,'REPLAY')
+ return summarize(req,graph,JSON.parse(result.stdout),pinSums,commit)
+}
+module.exports={bound,summarize}
+if(require.main===module){
+ process.umask(0o077)
+ try{console.log(JSON.stringify(main()))}
+ catch(e){
+  const code=['ISOLATION','SUMS','REVIEW_REQUIRED','BUILD','PROJECTION','REPLAY','CLOSURE','PROFILE','WINDOW'].includes(e?.message)?e.message:'STOP'
+  console.log(JSON.stringify({code,certified:0,deploymentAllowed:false}))
+  process.exitCode=1
+ }
+}

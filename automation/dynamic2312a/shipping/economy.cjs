@@ -159,7 +159,8 @@ async function finalized({config,abi,sources,ticket,plan,record,hash}){
 // Private read-only historical interface. The host supplies the reviewed
 // pins separately from the two archive payloads. All mutable inputs must
 // be snapshotted before the first asynchronous provider call.
-async function reconcileCycle({config,abi,sources,orders,archives}){
+async function reconcileCycle({config,abi,sources,orders,archives,coverageArchives}){
+ const settlement=coverageArchives===undefined?null:structuredClone(coverageArchives)
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  scope(cfg,routes)
  dedicated(cfg)
@@ -186,8 +187,12 @@ async function reconcileCycle({config,abi,sources,orders,archives}){
  const trades=verified.map((v,i)=>({...v,at:times[i].at}))
  const inventory=matched(trades,statement.fills)
  const executor=converted(rows,trades,inventory.legs,cfg.openingNative,cfg.firstNonce)
- return Object.freeze({scope:'HISTORICAL_MATCHED_CYCLES',inventory,executor,
-  cycleCostsCovered:inventory.covered&&executor.covered,anchor:statement.closingAnchor,
+ const close=require('./coverage-close.cjs')
+ const capital=close.resources(rows,trades,statement.fills)
+ const compensation=settlement===null?null:await close.audit(cfg,routes,rows,statement,inventory,executor,settlement,capital)
+ return Object.freeze({scope:'HISTORICAL_MATCHED_CYCLES',inventory,executor,capital,compensation,
+  inventoryAndGasCovered:inventory.covered&&executor.covered,
+  cycleCostsCovered:inventory.covered&&executor.covered&&compensation!==null,anchor:statement.closingAnchor,
   submissionEnabled:false,certified:false,executable:false,offers:0,liveCredit:0})
 }
 module.exports={economy,finalized,reconcileCycle}
