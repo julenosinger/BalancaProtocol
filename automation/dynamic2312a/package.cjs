@@ -47,6 +47,12 @@ manifest.native={name:'MainnetPropAMM',requires:['EL1Read LIVE','EL1Write and he
 manifest.release={chain:99901,selected:null,approved:false,deployer:null,nonce:null,predictedAddress:null,
  settlementExecutor:null,roleAddresses:null,hedgeAccount:null,policy:null,constructorArguments:null,initcode:null,runtimeHash:null,
  gasEstimate:null,maxCost:null,receipt:null,sharedChanges:[],financialWrites:[],
+ approvals:[
+  {scope:'executor',target:'prommx-239-executor-mainnet',enabled:false},
+  {scope:'creation',target:'SignedMainnetPropAMM',startsPaused:true,enabled:false},
+  {scope:'liquidity',target:'PMX-LP',sameContract:true,tradingEnabled:false,enabled:false},
+  {scope:'hedge',requiresIndependentCapital:true,enabled:false},
+  {scope:'bilateral',requiresCurrentRevision:true,enabled:false}],
  gates:['Independent security and economic reviews','Verified sources, candles and live hedge segregation',
  'Full private capacity rehearsal and authorization','Pin roles, deployer, nonce, initcode and both RPC budgets',
  'Owner authorization before installation','No source change during review, settlement or recovery'],
@@ -85,6 +91,8 @@ write('InstallRehearsal.t.sol',fs.readFileSync('test/InstallRehearsal.t.sol','ut
 write('candidate-identity.cjs',fs.readFileSync('shipping/candidate-identity.cjs','utf8'))
 write('mainnet-rehearsal.cjs',fs.readFileSync('shipping/mainnet-rehearsal.cjs','utf8'))
 console.log('PUBLIC_CONSTRUCTOR_2312A '+JSON.stringify(proof))
+for(const name of ['launch-check.cjs','liquidity-mainnet.md','lp-ledger.cjs'])
+ write(name,fs.readFileSync('shipping/'+name,'utf8'))
 const sealedFiles=inventory().sort()
 for(const name of ['signed-coverage.json','signed-002/signed-coverage.json'])
  if(!sealedFiles.includes(name))throw Error('MISSING_CYCLE')

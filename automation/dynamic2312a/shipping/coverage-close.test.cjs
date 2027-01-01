@@ -115,3 +115,25 @@ test('carry-only compensation preserves paid operating costs, full principal and
  executor.sides[0].netWei=1n;a.throws(run,/CARRY_LEG/);executor.sides[0].netWei=2n
  inventory.legs[1].fundingUSDC=5n;a.throws(run,/CARRY_DEFICIT/)
 })
+
+test('a pretrade coverage review binds the acquired lot to independent archives and the guaranteed interval',()=>{
+ const {reviewedBridge}=require('./inventory-cycle.cjs')
+ const W=10n**18n
+ const c={market:word(10),mandate:word(11),hedge:'isolated',protectionCommitment:word(12),
+  hedgeStepWHYPE:String(W/100n),hedgeMinimumUSDC:'10000000',buyBufferWHYPE:String(W/100n)}
+ const f={observed:600n,validUntil:610n,bid:67000000n,ask:67000000n,oracle:67000000n,openOrders:0n,
+  marginBps:2000n,costBps:1n,volatilityBps:2n,infoPosition:-W,readPosition:-W,
+  hedgeDepth:2n*W,bidDepth:2n*W,askDepth:2n*W,freeInfo:100000000n,freeRead:100000000n}
+ const statement={chain:99901,hedgeChain:999,asset:159,mandate:c.mandate,market:c.market,hedge:c.hedge,
+  finalized:true,fillId:word(4),anchor:word(5),protection:c.protectionCommitment,at:590000,until:610000,
+  priceUSDC:'67000000',baseWHYPE:String(W),openFeeUSDC:'3',closeReserveUSDC:'3',carryAndSlippageUSDC:'1',
+  separateOperationsUSDC:'7'}
+ const run=()=>{
+  const raw=['one','two'].map((origin,i)=>JSON.stringify({origin,sourceRoot:word(i+1),statement}))
+  c.openingPins=raw.map(s=>require('node:crypto').createHash('sha256').update(s).digest('hex'))
+  return reviewedBridge(c,f,W+W/100n,W+W/200n,raw)
+ }
+ a.equal(run().spotToReplenishWHYPE,W/200n)
+ statement.until--;a.throws(run,/OPENING_BINDING/);statement.until++
+ statement.separateOperationsUSDC='6';a.throws(run,/OPENING_COST/)
+})

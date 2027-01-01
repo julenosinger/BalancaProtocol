@@ -1,0 +1,58 @@
+# PROMMX 2.3.12A · liquidez independente em Elysium 99901
+
+Estado de entrega restrito ao ensaio. Nenhuma das cinco etapas abaixo está autorizada. O kit guarda o resultado da simulação, incluindo a reprovação original por tamanho de código no [job 164356078905](https://github.com/julenosinger/BalancaProtocol/actions/runs/53076410570/job/164356078905). A V5, Price2312A, o Preview 11 e os serviços em operação permanecem fora da instalação.
+
+## Cinco decisões que precisam permanecer separadas
+
+| Etapa | Responsável e condição antes de autorizar | Despesa e contenção |
+| --- | --- | --- |
+| 1. Executor | Mantenedor do prommx-239-executor-mainnet e revisor de capacidade. Concluir mainnet-session.md, certificar o executável privado, comparar tarifas e estados, revalidar SQLite, limites, concessões, filas, nonces e recibos. Ensaiar primeiro em cópia isolada. Inventariar bindings e versões anteriores. | Sem gas de rede na troca de software. Medir requisições e armazenamento incrementais no plano da conta. Não há preço fechado. Conter o novo tráfego, conciliar pendências e restaurar versão e bindings anteriores sem zerar concessões, filas ou nonces. |
+| 2. Mercado | Responsável pela criação e auditor independente. Conferir dois forks canônicos e o mesmo initcode de SignedMainnetPropAMM. O construtor inicia pausado, sem ativos, sem oferta e sem PMX-LP emitido. | Criador paga a criação. Contrato imutável, sem exclusão. Se houver divergência, manter pausado, não cadastrar rota nem conceder allowance. |
+| 3. Capital | Guardião e LPs que aderirem. Aprovação individual de abertura para depósitos, ativos, quantidades máximas, mínimo de cotas e prazo. Somente abrir após validar a proteção de entrada e a identidade do novo contrato. halt(false) não libera swaps. | Guardião paga a abertura. LP arca com suas aprovações e depósito proporcional dos dois ativos. Suspender novas entradas com halt(true), manter resgate pelo titular, rever aprovações remanescentes. Não prometer preço de entrada no resgate. |
+| 4. Cobertura | Responsável pela cobertura e dois revisores independentes. Comprometer mandato, conta dedicada, proteção exigível em favor da pool, capital, exposição e prova externa de posição e custos. O primeiro depósito requer posição zero. Confirmar o hedge separado antes de liberar ofertas. | Mesa mantém margem, caixa residual, fundos de reposição, saída, conversão e operação. Não há débito da pool para a mesa. Se houver divergência, conter admissões e reconciliar posição e passivos. Redução ou encerramento de hedge exigem decisão própria. |
+| 5. Swap | Guardião e responsáveis por risco, executor e aplicativo. Exigir provas, compensação comprovada, inventário, revisão bilateral, termos de consentimento, limites, testes de recuperação e autorização explícita da revisão corrente para enableTrading. Autorizar separadamente qualquer alteração de tráfego. | Guardião paga ativação. Executor cobre liquidações e falhas. Usuário assume apenas termos revisados, aprovações e gas aplicável. Pausar imediatamente na divergência, preservar saídas e reconciliar transações existentes antes de reabrir. Não há retransmissão automática. |
+
+A ativação eleva revision. Pausar, reabrir ou queimar a última cota exige nova autorização para negociar. Um depósito posterior não a restaura. O contrato exige quatro atestações para admissões. A existência física de garantia exigível e a qualidade econômica das atestações precisam de verificação externa. O contrato não indeniza automaticamente variações de preço nem executa ordens externas.
+
+## Identidade e orçamento
+
+Usar o checkout correspondente ao SHA registrado e os módulos da pasta shipping. Verificar SHA256SUMS e os hashes externos antes de carregar código. As cópias de fontes no pacote servem para auditoria. Os módulos usam dependências travadas do checkout. O endereço do mercado é também o endereço do ERC-20 PMX-LP, do custodiante e do único spender deste mercado. Não há token LP separado nem migração.
+
+O comparador offline launch-check.cjs exporta compare(E,legacy,build,creation,p,observations,now). E representa ethers da versão fixada, legacy a configuração pública live239/release.json, build o campo signedAlternative do manifesto e creation a criação compilada e conferida. O exemplo executável launch-check.test.cjs usa somente identidades fictícias. O comparador não abre conexão, não gera ordem e não retorna transação.
+
+O responsável pela cerimônia fornece chain, deployer, nonce, executor dedicado, coverageBeneficiary, operationsAccount, roles, excluded, mandate, minimumMarginBps, minimumCostBps, maxAge em segundos, gasLimit e maxFeeWei. Endereços com checksum. Ordem de roles obrigatória.
+
+1. WHYPE 0xbA876237B0F021A6c6D852d6c26E107997cC5E81, 18 casas.
+2. USDC 0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65, 6 casas.
+3. Guardião.
+4. Conta de cobertura.
+5. Witness.
+6. Reconciler.
+7. Reporter.
+8. Verifier.
+
+A primeira exclusão é a conta do mandato histórico lida na V5 0xC80648b76312C2F0D8867811e0a4488F6CA001F6. Incluir demais contas reservadas e históricas. Dois responsáveis por forks independentes devem verificar fora do comparador as origens, o bloco, o código das dependências, o estado vazio previsto, os nonces latest e pending, os parâmetros e o resultado integral da execução isolada. Conservar os relatórios brutos e seus hashes. O comparador confronta os campos normalizados result, os identificadores origin e as raízes provenance. now e observedAt usam milissegundos. As duas fontes devem estar sincronizadas. Rejeitar qualquer mudança antes da decisão. O teto é gasLimit × maxFeeWei por etapa, somado apenas dentro da mesma unidade. Endereço previsto e orçamento não constituem autorização.
+
+local-gas.json mede criação, abertura, duas aprovações do LP, depósito, ativação, duas aprovações do usuário, venda, compra, reversão, dois resgates, pausa e recuperação. São unidades locais e projeção a preço histórico. Reestimar cada ação e verificar encargos adicionais efetivos antes de qualquer pedido. A taxa externa, o gas da mesa e o consumo de infraestrutura não são inferidos do gas de Elysium.
+
+## Capital e proteção
+
+Usar inventoryPlan em coverage-close.cjs com inteiros BigInt. WHYPE em 18 casas, valores e preços em micro-USDC e preços por WHYPE. Fonte pública para lote e precisão em [Hyperliquid](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/tick-and-lot-size). A mesa deve confirmar a [tarifa aplicável](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees) e o [funding efetivo](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/funding). Não usar parâmetros dos testes na constituição real.
+
+- O responsável por risco define inventoryWHYPE como exposição alvo do hedge, buyRunWHYPE e sellRunWHYPE como cenários unilaterais e volatilityBps, marginBps, costBps. Não são limites de ordem do cliente.
+- A mesa documenta stepWHYPE, minNotionalUSDC, bidUSDC, askUSDC, oracleUSDC, depthWHYPE válida para os dois sentidos, takerPpm, fundingPpm adverso para o período inteiro, slippagePpm, conversionUSDC, operationsUSDC incluindo despesas de reposição e gas externo convertido, e returnUSDC exigido. LP declara seedCashUSDC disponível. Se faltar qualquer custo, não preencher com zero fictício.
+- A resposta discrimina lpBaseWHYPE, lpCashUSDC, seedShortfallUSDC, lote, margem, caixa residual, despesas, capital da mesa, retorno requerido e profundidade. Descartar cenários sem profundidade, precisão ou capital. A quantidade inicial só oferece uma referência. Preço, arredondamento, impacto e cobertura continuam sujeitos à verificação a cada operação.
+- O piso aritmético do executor é 0,00161994 HYPE, soma das reservas máximas de liquidação, reciclagem e unwrap. Acrescentar pico de déficit anterior às conversões em resources, capital de partida da política aplicável, contingências e exigências do mandato. Não contar USDC e WHYPE por converter como receita em HYPE.
+- O serviço de revisão usa PREFUNDED_CLOSED_INVENTORY apenas com openingPins externos, openingArchives independentes, buyBufferWHYPE e protectionCommitment. Cada abertura comprova chain, hedgeChain, asset, mandate, market, hedge, finalized, fillId, anchor, protection, at, until, priceUSDC, baseWHYPE, openFeeUSDC, closeReserveUSDC, carryAndSlippageUSDC e separateOperationsUSDC. Os tempos da abertura usam milissegundos. A proteção já deve existir e abranger o prazo inteiro. A confirmação da ordem de hedge e o compromisso de indenização são obrigações distintas.
+- A revisão exige inventário suficiente antes e depois da operação, caixa integral para o excedente ao pior preço e margem para saída dos LPs. Calcula o estoque a recompor ou o excesso elegível para avaliar hedge em lote. Nenhuma ordem nasce dessa indicação. Antes de contar reposição, exigir negócios confirmados e um novo estado conciliado. Se uma retirada consumir o estoque necessário, interromper oferta, nunca o resgate.
+
+## Demonstrativos e remuneração
+
+lpStatement() na instância de economy lê, sob demanda, dois índices históricos previamente provisionados em lpArchives, com origens vinculadas às fontes. O método read recebe chain, pool, block e height. Retornar logs canônicos completos ordenados, desde a criação até o bloco inclusive, com index e removed. Validar a completude no indexador. O demonstrativo reconcilia revisões, reservas e cotas contra accountState. A atribuição usa a fração detida em cada evento de liquidação e arredonda cada parcela para baixo. fractionalEvents informa quantas parcelas tiveram fração inferior a um micro-USDC. A taxa permanece nas reservas. Não somar novamente ao valor resgatável nem confundir receita bruta com lucro. A falta do índice não impede um resgate.
+
+Para reconcileCycle usar os arquivos e a segregação descritos em mainnet-session.md. O parâmetro retainedWei protege o retorno mínimo por liquidação de cada lado. returnUSDC protege o retorno mínimo do prestador por sentido e por período. Os termos precisam ser aprovados de antemão. A política coverageSource define previamente uma única origem da remuneração.
+
+- CONVERTED_EXECUTOR_SURPLUS exige o excedente convertido e pago no encerramento, com a conta adicional operationsAccount. O registro inclui desk com account, openingUSDC, spentUSDC, closingUSDC, orders e receipts. Cada grupo vincula orderId, hash e fills, na ordem original. Os dois recibos externos trazem buy, beneficiary, conversionId, paidWei, grossUSDC, conversionUSDC, beforeUSDC, afterUSDC, anchor, at e finalized. Conciliar os dois créditos e as despesas segregadas. A titularidade e a veracidade das fontes continuam sob responsabilidade dos atestadores.
+- REALIZED_FUNDING_ONLY exige direito contratual prévio do prestador ao funding do hedge segregado, identificado em carryEntitlement. Só pode analisar um período de inventário já fechado com funding efetivamente recebido nos dois sentidos. O registro inclui chain, market, mandate, closingAnchor, beneficiary, entitlement, paidAt, beforeUSDC, afterUSDC, openingDeskUSDC, closingDeskUSDC e transfers. Cada pagamento traz buy, id, finalized, amountUSDC, feeUSDC e externalUSDC. O saldo da cobertura deve preservar o principal e a margem. Não contar funding futuro como receita ou garantia. Não combinar com a primeira alternativa para apagar um déficit.
+
+Usar os exemplos de estrutura em coverage-close.test.cjs sem transportar os valores. Nenhuma análise de período autoriza a próxima operação. Sem margem líquida comprovada e proteção contratual, manter o mercado bloqueado. A certificação exige ainda os resultados negativos das janelas públicas, as metas de 99% e de latência, liquidação bilateral consentida, recuperação e regressões.

@@ -42,9 +42,10 @@ function scope(config,sources){
   sources[0].rpc!==sources[1].rpc&&sources[0].origin.toLowerCase()!==sources[1].origin.toLowerCase(),'ECONOMIC_SCOPE')
  return identity(config)
 }
-function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info,history,lpArchives,clock=Date.now}){
+function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info,history,lpArchives,openingArchives,clock=Date.now}){
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  const key=scope(cfg,routes)
+ const deskOpening=structuredClone(openingArchives)
  const clients=routes.map(({rpc})=>route(cfg,rpc,abi))
  const checkSession=async()=>{
   ok(await session()===key,'Session changed')
@@ -75,7 +76,9 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
   let buffer=''
   if(p.kind==='swap'){
    if(cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'){
-    const x=require('./inventory-cycle.cjs').bridge(cfg,p.f,s.x,s.x+(t.message.buy?-p.f.pricedSize:p.f.pricedSize))
+    dedicated(cfg)
+    const x=require('./inventory-cycle.cjs').reviewedBridge(cfg,p.f,s.x,
+     s.x+(t.message.buy?-p.f.pricedSize:p.f.pricedSize),deskOpening)
     buffer=' · Additional spot needed to restore buffer '+E.formatUnits(x.spotToReplenishWHYPE,18)+
      ' WHYPE · Excess for separate hedge review '+E.formatUnits(x.additionalShortForReviewWHYPE,18)+' WHYPE'
    }else{

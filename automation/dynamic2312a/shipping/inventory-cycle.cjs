@@ -41,6 +41,25 @@ function bridge(c,f,before,after){
   hedgeMarginUSDC:margin,residualCashUSDC:residual,requiredUSDC:need,
   orderCreated:false,creditedHedgeWHYPE:0n}
 }
+// The existence of the short is not enough. The pre-trade opening
+// record is pinned independently of the later closing-period statement.
+function reviewedBridge(c,f,before,after,archives){
+ const {evidence}=require('./economy-settlement.cjs')
+ const pins=c.openingPins
+ check(Array.isArray(pins)&&pins.every(x=>![...(c.inventoryPins||[]),...(c.cyclePins||[]),
+  ...(c.coveragePins||[])].includes(x)),'OPENING_PINS')
+ const o=evidence(pins,archives)
+ const size=amount(o.baseWHYPE),px=amount(o.priceUSDC)
+ check(o.chain===99901&&o.hedgeChain===999&&o.asset===159&&o.mandate===c.mandate&&
+  o.market===c.market&&o.hedge===c.hedge&&o.finalized===true&&word(o.fillId)&&word(o.anchor)&&
+  o.anchor!==o.fillId&&word(c.protectionCommitment)&&o.protection===c.protectionCommitment&&
+  Number.isSafeInteger(o.at)&&o.at>0&&BigInt(o.at)<BigInt(f.observed)*1000n&&
+  Number.isSafeInteger(o.until)&&BigInt(o.until)>=BigInt(f.validUntil)*1000n&&
+  size===-f.infoPosition&&px>0n&&size*px>=amount(c.hedgeMinimumUSDC)*W,'OPENING_BINDING')
+ const costs=amount(o.openFeeUSDC)+amount(o.closeReserveUSDC)+amount(o.carryAndSlippageUSDC)
+ check(amount(o.openFeeUSDC)>0n&&amount(o.closeReserveUSDC)>0n&&amount(o.separateOperationsUSDC)>=costs,'OPENING_COST')
+ return bridge(c,f,before,after)
+}
 function closedInventory(trades,observations,opening,c){
  check(trades.length>=2&&trades.length===observations.length,'EMPTY')
  const first=trades[0].ticket.s
@@ -99,4 +118,4 @@ function closedInventory(trades,observations,opening,c){
   poolChangeUSDC:cash,lpFeesUSDC:retained,conservativeNetUSDC:net,covered:net>0n,
   hedgeCashChangeUSDC:funding,realizedHedgeUSDC:0n,liveCredit:0,executable:false}
 }
-module.exports={closedInventory,bridge}
+module.exports={closedInventory,bridge,reviewedBridge}
