@@ -206,6 +206,7 @@ async function main(){
   if(result.fork)break
  }
  result.fees=await feeWindow(agreed)
+ if(process.env.GITHUB_ACTIONS==='true')result.preview=await require('./shipping/preview-read.cjs').preview()
  console.log('SOURCES_FEES',JSON.stringify(result.fees))
  result.alternative=await externalReads()
  console.log('SOURCES_HYPEREVM',JSON.stringify(result.alternative))

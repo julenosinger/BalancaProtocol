@@ -59,7 +59,7 @@ async function suite(){
   await a.rejects(request(backup,q(6,1)),/THROTTLED/)
  }finally{global.fetch=before}
  for(const [status,error,count] of [[409,'STATE_CHANGED',2],[503,'RPC_UNAVAILABLE',2],[409,'NO_LIQUIDITY',1],
-  [429,'RPC_THROTTLED',1],[409,'PRICE_DIVERGENCE',1],[409,'GAS_REVIEW',1],[503,'BUSY',1]]){
+  [429,'RPC_THROTTLED',1],[409,'PRICE_DIVERGENCE',1],[409,'GAS_REVIEW',1],[409,'ECONOMIC_AUTHORIZATION_REQUIRED',1],[409,'REDUCTION_ONLY',1],[409,'V5_BOOK_LIMIT',1],[503,'BUSY',1]]){
   const worker=await load(error)
   let n=0
   const env={PRICE_2312A:{fetch:async(u,o)=>{
@@ -69,10 +69,38 @@ async function suite(){
   }}}
   const r=await query(worker,env)
   a.equal(r.status,status)
+  if(['REDUCTION_ONLY','V5_BOOK_LIMIT'].includes(error))a.equal(r.headers.get('X-Quote-Class'),'risk')
+  if(['GAS_REVIEW','ECONOMIC_AUTHORIZATION_REQUIRED'].includes(error))a.equal(r.headers.get('X-Quote-Class'),'coverage')
   if(error==='NO_LIQUIDITY')a.equal(r.headers.get('X-Quote-Class'),'liquidity')
   if(status===429)a(+r.headers.get('Retry-After')>=8)
   a(!(await query(worker,env)).ok)
   a.equal(n,count,error)
+ }
+ // A provider Retry-After on an overloaded read applies across isolates.
+ const cacheDescriptor=Object.getOwnPropertyDescriptor(globalThis,'caches')
+ try{
+  let slot,n=0
+  const tasks=[]
+  Object.defineProperty(globalThis,'caches',{configurable:true,value:{default:{
+   async match(){return slot?.clone()},async put(k,v){slot=v}
+  }}})
+  const env={PRICE_2312A:{async fetch(){
+   n++
+   return Response.json({error:'RPC_UNAVAILABLE'},{status:503,headers:{'Retry-After':'8'}})
+  }}}
+  const r=await (await load('first-pause')).fetch(new Request(url+'/intent/fees'),env,{waitUntil:p=>tasks.push(p)})
+  await Promise.all(tasks)
+  a.equal(r.status,503)
+  const other=await query(await load('another-isolate'),env)
+  a.equal(other.status,503)
+  a.equal(other.headers.get('X-Quote-Source'),'edge-backoff')
+  a.equal(other.headers.get('X-Quote-Attempts'),'0')
+  a.equal(other.headers.get('X-Quote-Class'),'source')
+  a(+other.headers.get('Retry-After')>=7)
+  a.equal(n,1)
+ }finally{
+  if(cacheDescriptor)Object.defineProperty(globalThis,'caches',cacheDescriptor)
+  else delete globalThis.caches
  }
  // Browser cadence observes the exact network's monotonic blackout. A
  // stale preload's negative signal wins even after its data cache expired.

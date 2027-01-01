@@ -42,19 +42,37 @@ function journal(s,c){
    amount(s.firstNonce)===c.firstNonce&&amount(s.openingNative)===c.openingNative&&word(s.closingAnchor),'BINDING')
  ok(Array.isArray(s.receipts)&&s.receipts.length>=2&&s.receipts.length<=256&&
   Array.isArray(s.fills)&&s.fills.length>=2&&s.fills.length<=128&&s.fills.length%2===0,'PERIOD')
+ // The original journal is single-owner. A multi-owner period must pin
+ // the account and contract nonce on *every* settlement in both archives.
+ const scoped=s.receipts.some(r=>Object.hasOwn(r,'owner')||Object.hasOwn(r,'nonce'))
  const ids=new Set()
  for(const r of s.receipts){
-  fields(r,'kind hash')
+  fields(r,scoped&&r.kind==='settle'?'kind hash owner nonce':'kind hash')
+  if(scoped&&r.kind==='settle')ok(typeof r.owner==='string'&&/^0x[0-9a-fA-F]{40}$/.test(r.owner)&&
+   typeof r.nonce==='string'&&/^(0|[1-9][0-9]{0,77})$/.test(r.nonce)&&uint(BigInt(r.nonce)),'ACCOUNT')
   ok(word(r.hash)&&!ids.has(r.hash)&&['settle','approve','batch','unwrap','reverted'].includes(r.kind),'RECEIPT')
   ids.add(r.hash)
  }
  ok(s.fills.length===s.receipts.filter(r=>r.kind==='settle').length,'FILL_COUNT')
+}
+// Market and executor revisions remain global. DynamicMarket.nonces is
+// indexed by owner. A return to an earlier account must resume its sequence.
+function accountNonces(orders){
+ const expected=new Map()
+ for(const {ticket:t} of orders){
+  const owner=t.message.owner,n=t.s.nonce
+  ok(typeof owner==='string'&&/^0x[0-9a-fA-F]{40}$/.test(owner)&&BigInt(owner)!==0n,'ACCOUNT')
+  const id=owner.toLowerCase()
+  ok(uint(n)&&BigInt(t.message.nonce)===n&&(!expected.has(id)||expected.get(id)===n),'NONCE_GAP')
+  expected.set(id,n+1n)
+ }
 }
 // Positive funding and favorable movement of a pre-existing hedge are
 // excluded from distributable profit. No fee, withdrawal or margin transfer
 // may top up the hedge. The account is dedicated to this pool and epoch.
 function matched(orders,fills){
  ok(orders.length>=2&&orders.length===fills.length&&orders.length%2===0,'UNMATCHED')
+ accountNonces(orders)
  const ids=new Set(),legs=[]
  let previous,opening,pnl=0n,funding=0n,cost=0n,retained=0n
  for(const [i,item] of orders.entries()){
@@ -71,7 +89,7 @@ function matched(orders,fills){
   if(previous){
    ok(t.s.x===previous.after.x&&t.s.y===previous.after.y&&t.s.supply===previous.after.supply&&
     t.s.fee===previous.after.fee&&t.s.rev===previous.after.rev&&t.s.capital===previous.after.capital&&
-    t.s.nonce===previous.after.nonce&&at>previous.at&&amount(j.beforeUSDC)===previous.cash,'GAP')
+    at>previous.at&&amount(j.beforeUSDC)===previous.cash,'GAP')
   }else opening=amount(j.beforeUSDC)
   ok(Array.isArray(j.fills)&&j.fills.length>=1&&j.fills.length<=64,'FILL_COUNT')
   let gross=0n,units=0n,fees=0n,last=at
@@ -176,4 +194,4 @@ function conversion(rows,orders,legs,opening,nonce){
  return {sides,netWei:total,remainingUSDC:usdc,remainingWHYPE:whype,
     covered:sides.every(x=>x.netWei>=0n)&&native>=cap+recycle+unwrap&&total>0n}
 }
-module.exports={matched,conversion,evidence,journal}
+module.exports={matched,conversion,evidence,journal,accountNonces}

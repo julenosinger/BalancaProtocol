@@ -107,6 +107,7 @@ function sameOpening(c,archives,closing){
 }
 function closedInventory(trades,observations,opening,c){
  check(trades.length>=2&&trades.length===observations.length,'EMPTY')
+ require('./economy-settlement.cjs').accountNonces(trades)
  const first=trades[0].ticket.s
  const size=amount(opening.baseWHYPE),px=amount(opening.priceUSDC)
  const step=amount(c.hedgeStepWHYPE),minimum=amount(c.hedgeMinimumUSDC)
@@ -135,7 +136,7 @@ function closedInventory(trades,observations,opening,c){
   check(before+carry===after&&f.infoPosition===-size&&f.readPosition===-size&&
    amount(j.positionInfo,true)===-size&&amount(j.positionL1,true)===-size,'POSITION')
   if(last){
-   check(at>last.at&&before===last.cash&&['x','y','fee','rev','capital','supply','nonce'].every(k=>t.s[k]===last.s[k]),'GAP')
+   check(at>last.at&&before===last.cash&&['x','y','fee','rev','capital','supply'].every(k=>t.s[k]===last.s[k]),'GAP')
   }
   const m=project(t,p),e=assess(t,p),r=requirement(f,t)
   const high=max(t.s.x,m.after.x)

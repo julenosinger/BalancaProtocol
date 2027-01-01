@@ -15,9 +15,37 @@ function dedicated(c){
  ok(all.length===12&&new Set(all).size===all.length&&!all.some(x=>denied.includes(x))&&
    E.isHexString(c.conversionCodeHash,32)&&c.conversionCodeHash!==E.ZeroHash,'SEGREGATION')
 }
+// Bind the in-memory review, private delivery record and both pinned
+// accounting statements before the first historical RPC. A browser-provided
+// list of addresses cannot add participants to a closed accounting period.
+function bindOwners(c,s,orders){
+ const {identity}=require('../client.cjs')
+ const {journal,accountNonces}=require('./economy-settlement.cjs')
+ journal(s,c)
+ const settlements=s.receipts.filter(r=>r.kind==='settle')
+ ok(orders.length===settlements.length&&orders.length===s.fills.length,'CYCLE_SIZE')
+ const owners=orders.map(({ticket:t,plan:p,record,hash},i)=>{
+  const r=settlements[i],fill=s.fills[i],scoped=Object.hasOwn(r,'owner')
+  const owner=scoped?r.owner:c.owner
+  if(scoped)ok(E.getAddress(owner)===owner&&String(t.s.nonce)===r.nonce,'ACCOUNT')
+  const account={...c,owner}
+  dedicated(account)
+  for(const other of [c.operationsAccount,c.coverageBeneficiary])if(other!=null)ok(!eq(other,owner),'SEGREGATION')
+  ok(t.kind==='swap'&&p.kind==='swap'&&record.kind==='swap'&&
+   t.message.owner===owner&&p.order.owner===owner&&t.s.key===identity(account)&&
+   t.message.executor===c.executor&&p.order.executor===c.executor&&BigInt(p.order.nonce)===t.s.nonce&&
+   hash===r.hash&&hash===fill.hash&&record.hash===hash&&t.digest===record.digest&&
+   t.digest===fill.digest&&E.isHexString(t.digest,32)&&t.digest!==E.ZeroHash,'ORDER_SCOPE')
+  return owner
+ })
+ ok(owners.includes(c.owner),'ACCOUNT_SCOPE')
+ accountNonces(orders)
+ return owners
+}
 // Only the two preconfigured archive RPCs are read. No receipt submitted by
 // the browser, hypothetical gas conversion or cached quote can close a cycle.
 async function history(rpc,c,abi,s,orders){
+ const owners=bindOwners(c,s,orders)
  const pool=new E.Interface(abi)
  const final=await rpc.getBlock('finalized')
  const book=async height=>{
@@ -59,8 +87,13 @@ async function history(rpc,c,abi,s,orders){
     const o=orders[index++]
     const tuple=pool.getFunction('firm').inputs[1]
     const frame=E.keccak256(E.AbiCoder.defaultAbiCoder().encode([tuple],[args[1]]))
+    const orderType=pool.getFunction('settle').inputs[0]
+    const encode=order=>E.AbiCoder.defaultAbiCoder().encode([orderType],[order])
+    const canonical=encode(args[0])
     ok(o.hash===hash&&o.block===next.block&&o.ticket.message.frame===frame&&
-     row.buy===o.ticket.message.buy&&eq(args[0].owner,c.owner)&&
+     row.buy===o.ticket.message.buy&&eq(args[0].owner,owners[index-1])&&
+     canonical===encode(o.plan.order)&&canonical===encode(o.ticket.message)&&
+     args[0].nonce===o.ticket.s.nonce&&E.keccak256(canonical)===args[1].action&&
      BigInt(args[0].size)===o.plan.f.pricedSize&&
      verify(c,abi,o.plan.f,o.plan.sig)===frame,'SIGNED_FRAME')
    }
@@ -75,4 +108,4 @@ async function history(rpc,c,abi,s,orders){
  ok(last.block===s.closingAnchor&&last.nonces.every(n=>n===last.nonces[0])&&index===orders.length,'CUTOFF')
  return rows
 }
-module.exports={history,dedicated}
+module.exports={history,dedicated,bindOwners}

@@ -7,7 +7,7 @@ const reads=new Set(['/api/v5/live','/api/v5/pool','/api/v5/history','/api/v5/re
 const headers={'Cache-Control':'no-store','Content-Type':'application/json','X-Content-Type-Options':'nosniff'}
 // A refusal is not a receipt. Never reflect provider messages, signatures,
 // private journal details, account values or timing information.
-const refusalCodes=new Set('SHORT_WINDOW OUTSIDE_LIMITS GAS_PRICE GAS_CAP SIMULATION STATE_CHANGED RPC_THROTTLED RPC_UNAVAILABLE RPC_TIMEOUT NETWORK_ERROR TIMEOUT SERVER_ERROR SOURCE_UNAVAILABLE STALE_BLOCK STALE_READING BUSY UNORDERED CANDLE_ROLLOVER STALE_CANDLES CANDLES_UNAVAILABLE CONTEXT_UNAVAILABLE HYPER_RPC_UNAVAILABLE PROOF_REFUSED EXPIRED_PROOF EVIDENCE SIGNER_UNAVAILABLE SOURCE_IDENTITY CALL_EXCEPTION GAS_ACCOUNT_PENDING INSUFFICIENT_FUNDS UNFUNDED UNDERFUNDED_FEE GAS_RESERVED SIGNATURE_RESERVED NONCE NONCE_CHANGED MARKET_NONCE BALANCE ALLOWANCE MARKET_CHANGED PREPARATION REORG WRONG_CHAIN BLOCK_MISMATCH FEES GAS_LIMIT GAS_UNITS PRICE_CHANGED FEE_EXPIRED SLIPPAGE EXPIRED AMM_PAUSED VALIDATION PAUSED SIGNATURE INVALID_SIGNATURE SIGNER STALE_PRICE INVALID_FEED'.split(' '))
+const refusalCodes=new Set('GAS_REVIEW ECONOMIC_AUTHORIZATION_REQUIRED V5_BOOK_LIMIT REDUCTION_ONLY SHORT_WINDOW OUTSIDE_LIMITS GAS_PRICE GAS_CAP SIMULATION STATE_CHANGED RPC_THROTTLED RPC_UNAVAILABLE RPC_TIMEOUT NETWORK_ERROR TIMEOUT SERVER_ERROR SOURCE_UNAVAILABLE STALE_BLOCK STALE_READING BUSY UNORDERED CANDLE_ROLLOVER STALE_CANDLES CANDLES_UNAVAILABLE CONTEXT_UNAVAILABLE HYPER_RPC_UNAVAILABLE PROOF_REFUSED EXPIRED_PROOF EVIDENCE SIGNER_UNAVAILABLE SOURCE_IDENTITY CALL_EXCEPTION GAS_ACCOUNT_PENDING INSUFFICIENT_FUNDS UNFUNDED UNDERFUNDED_FEE GAS_RESERVED SIGNATURE_RESERVED NONCE NONCE_CHANGED MARKET_NONCE BALANCE ALLOWANCE MARKET_CHANGED PREPARATION REORG WRONG_CHAIN BLOCK_MISMATCH FEES GAS_LIMIT GAS_UNITS PRICE_CHANGED FEE_EXPIRED SLIPPAGE EXPIRED AMM_PAUSED VALIDATION PAUSED SIGNATURE INVALID_SIGNATURE SIGNER STALE_PRICE INVALID_FEED'.split(' '))
 function sanitize(value){
     const {chain,router,at,until,executorFees,frame}=value
     if(!frame||!frame.state||!frame.feed)throw Error('NO_MARKET')
@@ -61,7 +61,7 @@ function faultKind(reason){
  if(/^(NO_LIQUIDITY|INCOMPLETE_BOOK|EMPTY_ASK|EMPTY_BID)$/.test(reason))return 'liquidity'
  if(reason==='NO_MARKET')return 'market'
  if(/^(SOURCE_IDENTITY|WRONG_CHAIN|REORG|BYTECODE_MISMATCH)$/.test(reason))return 'integrity'
- if(/^(GAS_REVIEW|NO_NATIVE_COVERAGE|GAS_RESERVED)$/.test(reason))return 'coverage'
+ if(/^(ECONOMIC_AUTHORIZATION_REQUIRED|GAS_REVIEW|NO_NATIVE_COVERAGE|GAS_RESERVED)$/.test(reason))return 'coverage'
  if(/^(BAD_CANDLES|CONFLICTING_CANDLES|SOURCE_IDENTITY_MISMATCH)$/.test(reason))return 'integrity'
  if(/^(MARKET_NOT_FOUND|UNKNOWN_MARKET)$/.test(reason))return 'market-absent'
  if(/^(MARKET_PAUSED|AMM_PAUSED)$/.test(reason))return 'paused'
@@ -141,16 +141,18 @@ async function pauseUntil(){
   const r=await globalThis.caches?.default?.match(key)
   if(!r||r.headers.get('X-Fee-Scope')!=='2312A')return 0
   const stop=Number(r.headers.get('X-Fee-Retry'))
-  return Number.isSafeInteger(stop)&&stop>now()&&stop<=now()+86400000?stop:0
+  return Number.isSafeInteger(stop)&&stop>now()&&stop<=now()+86400000?{stop,service:r.headers.get('X-Fee-Reason')==='service'}:null
  }catch{return 0}
 }
-async function publishPause(stop){
+async function publishPause(stop,kind){
  try{
+  const prior=await pauseUntil()
+  if(prior?.stop>=stop)return
   const end=stop
   const ttl=Math.min(86400,Math.ceil((end-now())/1000))
   if(ttl<=0)return
   await globalThis.caches?.default?.put(key,new Response('rate',{headers:{
-   'Cache-Control':'public, max-age='+ttl,'X-Fee-Scope':'2312A','X-Fee-Retry':String(end)}}))
+   'Cache-Control':'public, max-age='+ttl,'X-Fee-Scope':'2312A','X-Fee-Retry':String(end),'X-Fee-Reason':kind}}))
  }catch{} // An optional cache failure cannot clear the local cooldown.
 }
 async function quote(env,ctx,track){
@@ -175,12 +177,13 @@ async function quote(env,ctx,track){
  pendingUntil=deadline+100
  let attempts=0,prior=slots[+!!env.PRICE_2312A]
  try{
-  const stop=await pauseUntil()
+  const pause=await pauseUntil()
   if(id!==lease)return lost()
-  if(stop>now()){
-   cooled={until:stop,error:'THROTTLED'}
+  if(pause?.stop>now()){
+   const {stop,service}=pause
+   cooled={until:stop,error:service?'UNAVAILABLE':'THROTTLED',status:service?503:429,category:service?'source':'rate'}
    slots.fill(null)
-   return denied('THROTTLED',429,stop,'edge-backoff',0)
+   return denied(cooled.error,cooled.status,stop,'edge-backoff',0,cooled.category)
   }
   for(;;){
    if(id!==lease)return lost()
@@ -204,7 +207,7 @@ async function quote(env,ctx,track){
     const kind=['REDUCTION_ONLY','V5_BOOK_LIMIT','MARKET_LIMIT','NO_MARKET','UNVERIFIED_ACCOUNT',
      'RPC_THROTTLED','STATE_CHANGED','BUSY','QUOTE_BUSY','STALE_CANDLES','INCOMPLETE_CANDLES',
      'CANDLES_UNAVAILABLE','CANDLE_ROLLOVER','SOURCE_UNAVAILABLE','STALE_BLOCK','RPC_UNAVAILABLE',
-     'PRICE_DIVERGENCE','CONFLICTING_CANDLES','GAS_REVIEW','NO_NATIVE_COVERAGE'].includes(reason)?reason:'OTHER'
+     'PRICE_DIVERGENCE','CONFLICTING_CANDLES','ECONOMIC_AUTHORIZATION_REQUIRED','GAS_REVIEW','NO_NATIVE_COVERAGE'].includes(reason)?reason:'OTHER'
     track.track('upstream',{status:r.status,attempt:attempts,wait:hint,kind})
     // Retry a single anonymous GET only on explicit, recoverable causes.
     // No automatic retry of a rate limit, uncertain fault or economic veto.
@@ -219,8 +222,9 @@ async function quote(env,ctx,track){
     const error=publicError(r.status,reason)
     const reply=rejectQuote([409,429,503].includes(r.status)?r.status:503,error,hint,attempts,faultKind(reason))
     reply.headers.set('X-Quote-Class',faultKind(reason))
-    if(error==='THROTTLED'){
-     ctx?.waitUntil?.(publishPause(cooled.until))
+    if(error==='THROTTLED'||(hint>0&&(r.status===429||r.status===503||r.status===409)&&
+      !['coverage','risk','integrity','liquidity','paused','divergence'].includes(faultKind(reason)))){
+     ctx?.waitUntil?.(publishPause(cooled.until,error==='THROTTLED'?'rate':'service'))
     }
     return reply
    }
@@ -462,7 +466,7 @@ export default {
    {
     const f=await preferred(env,ctx)
     const ready=f.ok&&eligible(await f.json().catch(()=>null),Date.now())
-    return Response.json({phase:'2.3.12A',chains:[99901],execution:ready,approval:ready,relayer:ready,deployments:['0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633']},{headers})
+    return Response.json({phase:'2.3.12A',chains:[99901],tariffAvailable:ready,scope:'TARIFF_ONLY',executionVerified:false,execution:ready,approval:ready,relayer:ready,deployments:['0x66dEef80Fd98f52A44B3c25e4360ca31a3EC6633']},{headers})
    }
   if(u.pathname.startsWith('/api/')){
    if(!reads.has(u.pathname)||u.search.length>768)return new Response(null,{status:404})

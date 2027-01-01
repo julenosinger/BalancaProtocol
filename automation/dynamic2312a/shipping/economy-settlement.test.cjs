@@ -18,7 +18,7 @@ function fixture(){
    bid:P,ask:P,bestBid:P,bestAsk:P,oracle:P,infoPosition:-s.x,readPosition:-s.x,openOrders:0n,
    hedgeDepth:W,bidDepth:W,askDepth:W,volatilityBps:2n,costBps:1,marginBps:2000,
    pricedSize:S,observed:BigInt(at/1000),validUntil:BigInt(at/1000)+15n}
-  const order={buy,size:S,executorFee:2n,maxIn:buy?67110n:S+2n,minOut:buy?S:66892n,maxPoolFee:67n,nonce:s.nonce}
+  const order={owner:'0x'+'11'.repeat(20),buy,size:S,executorFee:2n,maxIn:buy?67110n:S+2n,minOut:buy?S:66892n,maxPoolFee:67n,nonce:s.nonce}
   const q={input:buy?67108n:S,output:order.minOut,capacity:s.x*36n/100n,impactBps:3n,
    riskBps:3n,skewBps:0n,poolFee:67n,bookBound:buy?67335n:66665n}
   const ticket={kind:'swap',s,q,message:order,total:order.maxIn,deadline:f.validUntil,digest:word(10+i)}
@@ -157,5 +157,98 @@ test('historical closure refuses an unpinned ledger and never contacts an RPC be
  await a.rejects(reconcileCycle({config,sources,archives:[],inventoryArchives:[]}),/INVENTORY_MODE/)
  config.conversionTarget=L.amm
  await a.rejects(reconcileCycle({config,sources,archives:[]}),/SEGREGATION/)
+ a.equal(calls,0)
+})
+
+test('two owner streams may start at the same nonce without breaking pool or hedge continuity',()=>{
+ const {closedInventory}=require('./inventory-cycle.cjs')
+ const {orders,fills}=fixture()
+ const accounts=['0x'+'11'.repeat(20),'0x'+'22'.repeat(20)]
+ for(const [i,v] of orders.entries()){
+  v.ticket.s.nonce=v.ticket.message.nonce=v.plan.order.nonce=7n
+  v.ticket.message.owner=v.plan.order.owner=accounts[i]
+ }
+ a.equal(matched(orders,fills).covered,true)
+ const bad=structuredClone(orders)
+ bad[1].ticket.s.rev++
+ a.throws(()=>matched(bad,fills),/GAP/)
+ const c={market:word(111),hedge:'test',mandate:word(120),hedgeStepWHYPE:String(10n*S),hedgeMinimumUSDC:'10000000'}
+ const open={market:c.market,hedge:c.hedge,mandate:c.mandate,at:500000,fillId:word(988),anchor:word(989),
+  baseWHYPE:String(40n*S),priceUSDC:'260000000',openFeeUSDC:'1',closeReserveUSDC:'1',carryAndSlippageUSDC:'0'}
+ for(const [i,j] of fills.entries()){
+  const f=orders[i].plan.f
+  f.infoPosition=f.readPosition=-40n*S
+  j.positionInfo=j.positionL1=String(-40n*S)
+  j.fills=[]
+  j.beforeUSDC=String(200000000-i);j.afterUSDC=String(199999999-i)
+ }
+ const run=()=>closedInventory(orders,fills,open,c)
+ a.equal(run().covered,true)
+ orders[1].ticket.s.capital++
+ a.throws(run,/GAP/)
+ orders[1].ticket.s.capital--
+ orders[1].ticket.message.owner=accounts[0]
+ a.throws(run,/NONCE_GAP/)
+})
+test('cycle account binding requires the pinned identity, original session, digest and per-owner ordering',async()=>{
+ const E=require('../../../vault/node_modules/ethers')
+ const {identity}=require('../client.cjs')
+ const {bindOwners}=require('./economy-receipts.cjs')
+ const {journal}=require('./economy-settlement.cjs')
+ const {reconcileCycle}=require('./economy.cjs')
+ const L=require('../../live239/release.json')
+ const addr=n=>E.getAddress(E.zeroPadValue(E.toBeHex(n),20))
+ const A=addr(120),B=addr(121)
+ const c={chain:99901,mode:'SIGNED',pool:addr(100),owner:A,executor:addr(102),hedge:addr(103),
+  market:word(200),base:L.tokens[0],usd:L.tokens[1],observers:[104,105,106,107].map(addr),
+  guardian:addr(108),excluded:[addr(109)],conversionTarget:addr(110),conversionCodeHash:word(111),
+  operationsAccount:addr(112),coverageBeneficiary:addr(113),mandate:word(90),firstNonce:0n,openingNative:1n}
+ function cycle(owners=[A,B,A,B],nonces=[5n,0n,6n,1n]){
+  const s={chain:99901,pool:c.pool,executor:c.executor,market:c.market,mandate:c.mandate,hedge:c.hedge,
+   hedgeChain:999,asset:159,policy:require('../mainnet.cjs').policyHash,firstNonce:'0',openingNative:'1',
+   closingAnchor:word(12),receipts:[],fills:[]}
+  const orders=owners.map((owner,i)=>{
+   const nonce=nonces[i],hash=word(i+1),digest=word(i+50),kind='swap'
+   const order={owner,nonce,executor:c.executor}
+   s.receipts.push({kind:'settle',hash,owner,nonce:String(nonce)})
+   s.fills.push({hash,digest})
+   return {hash,record:{kind,hash,digest},ticket:{kind,digest,message:{...order},
+    s:{nonce,key:identity({...c,owner})}},plan:{kind,order,f:{},sig:[]}}
+  })
+  return {s,orders}
+ }
+ const bind=({s,orders})=>{journal(s,c);return bindOwners(c,s,orders)}
+ const raw=(s,i)=>JSON.stringify({origin:'source-'+i,sourceRoot:word(201+i),statement:s})
+ const pin=x=>createHash('sha256').update(x).digest('hex')
+ const {s,orders}=cycle()
+ const archives=[raw(s,0),raw(s,1)]
+ a.deepEqual(bind({s:evidence(archives.map(pin),archives),orders}),[A,B,A,B])
+ for(const n of [5n,7n])a.throws(()=>bind(cycle([A,B,A,B],[5n,0n,n,1n])),/NONCE_GAP/)
+ a.throws(()=>bind(cycle([B,B,B,B],[0n,1n,2n,3n])),/ACCOUNT_SCOPE/)
+ for(const x of [c.executor,c.hedge,c.guardian,c.operationsAccount,c.coverageBeneficiary,c.conversionTarget,
+  c.observers[0],c.excluded[0],L.executor,E.ZeroAddress])a.throws(()=>bind(cycle([A,x,A,x])),/SEGREGATION/)
+ for(const change of [
+  v=>delete v.s.receipts[1].nonce,v=>v.s.receipts[1].nonce='00',v=>v.s.receipts[1].nonce='1',
+  v=>v.s.receipts[1].owner=A,v=>v.orders[1].ticket.s.key=v.orders[0].ticket.s.key,
+  v=>v.orders[1].plan.order.owner=A,v=>v.orders[1].record.digest=word(88),v=>v.orders[1].ticket.message.owner=A,
+  v=>v.orders[1].ticket.message.nonce=9n,v=>v.orders[1].plan.order.nonce=3n,
+  v=>v.orders[1].plan.order.executor=c.guardian,v=>v.s.fills[1].digest=word(17),
+  v=>v.s.receipts.reverse(),v=>v.s.receipts[1].hash=word(49)]){
+  const v=cycle()
+  change(v)
+  a.throws(()=>bind(v))
+ }
+ const old=cycle([A,A,A,A],[0n,1n,2n,3n])
+ const compact=v=>{v.s.receipts=v.s.receipts.map(({kind,hash})=>({kind,hash}))}
+ compact(old)
+ a.deepEqual(bind(old),[A,A,A,A])
+ const mixed=cycle()
+ compact(mixed)
+ a.throws(()=>bind(mixed),/ORDER_SCOPE/)
+ let calls=0
+ const sources=['origin-a','origin-b'].map(origin=>({origin,rpc:{send(){calls++;throw Error('offline')}}}))
+ const config={...c,cyclePins:archives.map(pin)}
+ orders[1].ticket.s.key=orders[0].ticket.s.key
+ await a.rejects(reconcileCycle({config,orders,archives,sources}),/ORDER_SCOPE/)
  a.equal(calls,0)
 })

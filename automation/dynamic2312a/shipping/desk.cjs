@@ -24,7 +24,10 @@ function mount({$,state,display,price}){
  const visible=()=>!document.hidden&&$('homeTab').getAttribute('aria-pressed')==='true'
  const same=()=>[state().buy,input()].join('/')
  function mark(name,detail=''){
+  // Updating an anonymous fee slot is not a veto on an otherwise
+  // valid review. A rejected response always invalidates the old slot.
   status.dataset.quote=name
+  if(name!=='Ready')delete status.dataset.renewing
   status.dataset.phase=phase||name
   button.dataset.quoteGuard=name!=='Ready'||!!phase?'1':'0'
   button.disabled=button.dataset.quoteGuard==='1'||button.dataset.walletBusy==='1'
@@ -103,7 +106,9 @@ function mount({$,state,display,price}){
   if(wait>0)return plan(wait+20)
   const id=seq
   pending=true
-  if(retained&&Date.now()<deadline)mark('Updating',say('Last estimate only','Última estimativa'))
+  // Only render() can mark this amount eligible. Do not replace a
+  // book, margin or wallet refusal just because pricing starts.
+  if(status.dataset.quote==='Ready'&&deadline>Date.now())status.dataset.renewing='1'
   route.pricing(config,true).then(v=>{
    if(id!==seq||key!==same())return
    pending=false
@@ -167,6 +172,13 @@ function mount({$,state,display,price}){
    return true
   }
   const prices=route.schedule(config)
+  if(refusal&&prices){
+   // A failed background GET may have left an older offer in the
+   // transport. Rechecking the book cannot restore that offer.
+   mark(retained&&now>=deadline?'Stale':'Unavailable',refusal)
+   refresh()
+   return true
+  }
   if(!prices){
    const wait=Math.max(retry-now,route.nextRead())
    const cause=!pending&&wait>0&&refusal
@@ -192,7 +204,9 @@ function mount({$,state,display,price}){
     const m=x.market,before=m.base.reserves+(x.position??0n),after=before+(buy?-net.size:net.size)
     const abs=n=>n<0n?-n:n
     const low=x.matched&&x.free!=null&&x.free<m.minimum&&(before*after<0n||abs(after)>=abs(before))
-    if(low||net.size>m.cap||m.paused)throw Error('LIMIT')
+    if(m.paused)throw Error('PAUSED')
+   if(low)throw Error('REDUCTION_ONLY')
+   if(net.size>m.cap)throw Error('LIMIT')
     eligible=true
    }else if(!retained&&!buy){
     const provisional=net?.estimate||require('./sale2311.cjs').indicative(raw,prices,now)
@@ -201,7 +215,7 @@ function mount({$,state,display,price}){
   }catch(e){reason=e.message}
   const near=prices.until-now<1500
   if(!eligible){
-   let veto=''
+   let veto=reason==='REDUCTION_ONLY'?say('Only exposure reduction allowed','Somente redução de exposição'):''
    if(reason==='V5_BOOK_LIMIT'&&!buy&&net?.pool&&net.book){
     const {bounds,gap}=require('./book-bound.cjs')
     const diff=gap(net.pool,bounds(net.book,net.size,false))
@@ -210,14 +224,16 @@ function mount({$,state,display,price}){
    }
    const why=net?.overBudget||veto||(['LIMIT','V5_BOOK_LIMIT','BUDGET'].includes(reason)||x?.market?.paused?
     say('Review market limits','Confira os limites do mercado'):say('Checking depth and risk','Conferindo livro e risco'))
-   mark(retained&&now>=deadline?'Stale':net?.overBudget||x?.market?.paused||reason==='V5_BOOK_LIMIT'?'Unavailable':'Updating',why)
+   mark(retained&&now>=deadline?'Stale':net?.overBudget||x?.market?.paused||reason==='V5_BOOK_LIMIT'||reason==='REDUCTION_ONLY'?'Unavailable':'Updating',why)
    put($('deskRiskText'),why)
   }else{
    require('./draft2312.cjs').attach({$,state,config,say,route,estimate,canReview})
    put($('deskRiskText'),say('Combine drafts','Unir rascunhos'))
    const warning=net.costs.high?say('High fee','Taxa alta')+' '+net.costs.percentage:''
    status.title=net.costs.warning
-   mark(pending||near?'Updating':'Ready',warning||'V5 · WHYPE/USDC')
+   mark('Ready',warning||'V5 · WHYPE/USDC')
+   if(pending||near)status.dataset.renewing='1'
+   else delete status.dataset.renewing
   }
   if(near)refresh()
   else plan(prices.until-now-1499)

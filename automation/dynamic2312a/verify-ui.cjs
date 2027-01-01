@@ -7,6 +7,11 @@ const dir=path.dirname(require.resolve('../live2311/renewal2311b.browser.cjs'))
 const source=fs.readFileSync(path.join(dir,'renewal2311b.browser.cjs'),'utf8')
 const extra=edits(source,[
  ['prommx-2311b-preview','prommx-2312a-preview'],
+ ["state:$('liveQuoteStatus').dataset.quote,message:", "state:$('liveQuoteStatus').dataset.quote,renewing:$('liveQuoteStatus').dataset.renewing==='1',message:"],
+ ["a(count>=3);a(traces.some(x=>x.state==='Updating'))",`a(count>=3)
+  a(traces.some(x=>x.renewing),'a real renewal was observed')
+  a(traces.every(x=>x.state==='Ready'&&!x.disabled),'no review flicker during successful renewals')
+  console.log('REVIEW_RENEWAL_STABLE',width,count)`],
  ['  const first=await snapshot()',`  const hasDepth=async()=>/VWAP 70\\.18 USD/.test((await page.getAttribute('#deskReceive','title'))||'')
   // A late terminal event is possible when history navigation changes
   // the selection before an open review finishes. Keep walletBusy distinct.

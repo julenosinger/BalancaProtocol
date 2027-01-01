@@ -44,6 +44,45 @@ test('paired gas preserves startup cost and refuses stale or inconsistent anchor
  await a.rejects(pairedGas(rows,clock),/reorg/)
 })
 
+test('startup and metered headers combine maxima across heads like the exact gas quote',async()=>{
+ const {pairedGas}=require('./paired-gas.cjs')
+ const {observeFees}=require('../startup.cjs')
+ const Gas=require('../../../vault/gas2311.cjs')
+ const at=1700000000000,clock=()=>at
+ const lo=gasFixture(at),hi=gasFixture(at,'0x'+'3'.repeat(64))
+ lo.eth_getBlockByNumber.baseFeePerGas='0x64'
+ Object.assign(hi.eth_getBlockByNumber,{number:'0x65',baseFeePerGas:'0x5a',parentHash:lo.eth_getBlockByNumber.hash})
+ lo.eth_gasPrice='0x65'
+ hi.eth_gasPrice='0x6e'
+ lo.eth_feeHistory={oldestBlock:'0x60',baseFeePerGas:[...Array(5).fill('0x64'),'0x5a'],
+  reward:['0x1','0x1','0x1','0x14','0x14'].map(x=>[x])}
+ hi.eth_feeHistory={oldestBlock:'0x61',baseFeePerGas:[...Array(4).fill('0x64'),'0x5a','0x50'],
+  reward:['0x1','0x1','0x14','0x14','0x14'].map(x=>[x])}
+ let anchor=lo.eth_getBlockByNumber
+ const rows=[lo,hi].map((v,i)=>({origin:['PUBLICNODE','DRPC'][i],rpc:{async send(method,[tag]){
+  if(method==='eth_getBlockByNumber'&&tag==='0x64')return anchor
+  if(method==='eth_estimateGas')return '0x493e0'
+  if(method==='eth_maxPriorityFeePerGas')return '0xff'
+  return v[method]
+ }}}))
+ for(const pair of [rows,[...rows].reverse()]){
+  const h=await pairedGas(pair,clock)
+  a.deepEqual(h,await observeFees(pair,clock))
+  a.equal(h.block,100n)
+  a.equal(h.maxFee,120n)
+  const exact=await Gas.quote({chain:99901,rpc:pair.map(r=>r.rpc.send),previous:h,
+   tx:{from:'0x'+'a'.repeat(40),to:'0x'+'b'.repeat(40),data:'0x'}})
+  a.equal(h.maxFee,BigInt(exact.maxFee))
+ }
+ hi.eth_gasPrice='0x90'
+ for(const read of [pairedGas,observeFees])a.equal((await read(rows,clock)).maxFee,144n)
+ anchor={...lo.eth_getBlockByNumber,baseFeePerGas:'0x65'}
+ for(const read of [pairedGas,observeFees])await a.rejects(read(rows,clock),/reorg/)
+ anchor=lo.eth_getBlockByNumber
+ hi.eth_getBlockByNumber.parentHash='0x'+'4'.repeat(64)
+ for(const read of [pairedGas,observeFees])await a.rejects(read(rows,clock),/reorg/)
+})
+
 if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('gas preparation crosses Window02, Meter02 and the SQLite authority with no network',{timeout:100000},async()=>{
  const fs=require('node:fs'),path=require('node:path')
  const lab=process.env.LAB,tmp=fs.mkdtempSync(path.join(lab,'gas-mainnet-'))

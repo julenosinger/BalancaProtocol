@@ -13,7 +13,7 @@ const poolState=require('./pool-state.cjs')
 const {conservation}=require('./economy-ledger.cjs')
 const {assess,burden}=require('./economy-margin.cjs')
 const {matched,conversion:converted,evidence,journal}=require('./economy-settlement.cjs')
-const {history:receipts,dedicated}=require('./economy-receipts.cjs')
+const {history:receipts,dedicated,bindOwners}=require('./economy-receipts.cjs')
 const {tokensHash}=require('../../live239/release.json')
 const ok=(v,k)=>{if(!v)throw Error(k)}
 const pair=async(sources,fn)=>{
@@ -284,22 +284,21 @@ async function reconcileCycle({config,abi,sources,orders,archives,coverageArchiv
     opening.hedgeChain===999&&opening.asset===159,'INVENTORY_SCOPE')
  }
  ok(Array.isArray(orders)&&orders.length===statement.fills.length,'CYCLE_SIZE')
- const items=orders.map(({ticket,plan,record,hash},i)=>{
-  ok(ticket?.kind==='swap'&&ticket.message.executor===cfg.executor&&ticket.message.owner===cfg.owner&&
-    hash===statement.fills[i].hash&&record.hash===hash,'ORDER_SCOPE')
+ const items=orders.map(({ticket,plan,record,hash})=>{
   // ethers.Result is a Proxy. Retain all named fields prior to cloning.
   const plain=x=>x?.toObject?x.toObject():x
   return structuredClone({hash,record,ticket:{...ticket,q:plain(ticket.q)},
    plan:{kind:plan.kind,f:plain(plan.f),order:plain(plan.order),sig:Array.from(plan.sig)}})
  })
+ const owners=bindOwners(cfg,statement,items)
  if(prefunded)for(const {plan:{f},ticket:t} of items){
   require('./inventory-cycle.cjs').validateBridge(cfg,f,t.s.x,t.s.x+(t.message.buy?-f.pricedSize:f.pricedSize),prior,protectionArchives)
  }
  const api=new E.Interface(abi).fragments
  await mainnet(cfg,api,routes).identity(true)
  const verified=[]
- for(const item of items){
-  const proof=await finalized({config:cfg,abi:api,sources:routes,...item})
+ for(const [i,item] of items.entries()){
+  const proof=await finalized({config:{...cfg,owner:owners[i]},abi:api,sources:routes,...item})
   verified.push({...item,...proof})
  }
  const rows=await pair(routes,({rpc})=>receipts(rpc,cfg,api,statement,verified))

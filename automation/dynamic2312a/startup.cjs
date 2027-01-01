@@ -5,6 +5,7 @@ const E=require('../../vault/node_modules/ethers')
 const {cap,settleCaps,unwrap,recycle,batch,net,check,auxCaps,floor}=require('../live2311/cost-policy.cjs')
 const {executorFeeCaps}=require('../live239/release.json')
 const Gas=require('../../vault/gas2311.cjs')
+const {pairedMaxFee}=require('./shipping/paired-gas.cjs')
 const {policyHash,compatibleFee}=require('./mainnet.cjs')
 const ceil=(a,b)=>(a+b-1n)/b
 const same=(a,b)=>E.getAddress(a)===E.getAddress(b)
@@ -122,21 +123,21 @@ async function observeFees(providers,clock=Date.now){
   check(h.reward.length===5&&h.baseFeePerGas.length===6,'Gas history length')
   check(end===block,'Gas history height')
   check(BigInt(h.baseFeePerGas[4])===BigInt(head.baseFeePerGas),'Gas history base')
-  const max=(a,b)=>a>b?a:b
-  // Same five-block median as Gas.quote. A suggested tip is not an
-  // additional charge on top of the live total price. Require actual rewards.
+  // Require a five-block reward median from each source.
   const rewards=h.reward.map(x=>BigInt(x[0]))
   check(rewards.every(n=>n>=0n),'Gas reward')
   const priority=rewards.sort((a,b)=>a<b?-1:a>b?1:0)[2]
-  return {block,hash:head.hash,maxFee:max(BigInt(gas),priority+max(BigInt(head.baseFeePerGas),BigInt(h.baseFeePerGas[5])))}
+  return {block,hash:head.hash,base:head.baseFeePerGas,parent:head.parentHash,
+   gas:BigInt(gas),priority,forecast:BigInt(h.baseFeePerGas[5])}
  }))
  rows.sort((a,b)=>a.block<b.block?-1:1)
  const [lo,hi]=rows
  check(hi.block-lo.block<=8n,'Gas head')
  const anchors=await Promise.all(providers.map(({rpc})=>rpc.send('eth_getBlockByNumber',[E.toQuantity(lo.block),false])))
- check(anchors.every(h=>h.hash===lo.hash&&BigInt(h.number)===lo.block)&&
-  (hi.block!==lo.block||hi.hash===lo.hash),'Gas reorg')
- return {chain:99901,sources:providers.map(x=>x.origin),at,block:lo.block,hash:lo.hash,maxFee:hi.maxFee>lo.maxFee?hi.maxFee:lo.maxFee}
+ const same=h=>h.hash===lo.hash&&h.base===lo.base&&h.parent===lo.parent
+ check(anchors.every(h=>BigInt(h.number)===lo.block&&same({hash:h.hash,base:h.baseFeePerGas,parent:h.parentHash}))&&
+  (hi.block!==lo.block||same(hi))&&(hi.block!==lo.block+1n||hi.parent===lo.hash),'Gas reorg')
+ return {chain:99901,sources:providers.map(x=>x.origin),at,block:lo.block,hash:lo.hash,maxFee:pairedMaxFee(lo,hi)}
 }
 
 // Post-consent dry run only. Neither this function nor a success return
