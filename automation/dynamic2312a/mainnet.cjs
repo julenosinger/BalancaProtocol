@@ -104,10 +104,10 @@ function mainnet(config,abi,sources){
     same(hedge,config.hedge)&&same(guardian,config.guardian)&&same(base,config.base)&&same(usd,config.usd)&&
     roles.every((role,i)=>same(role,config.observers[i])),'Deployment identity')
    if(signed){
-    const [mode,mandate,margin,cost,age]=await Promise.all([m.MODE(at),m.mandate(at),m.minimumMarginBps(at),
-     m.minimumCostBps(at),m.maxAge(at)])
+    const [mode,mandate,margin,cost,age,executor]=await Promise.all([m.MODE(at),m.mandate(at),m.minimumMarginBps(at),
+     m.minimumCostBps(at),m.maxAge(at),m.settlementExecutor(at)])
     requireThat(mode===E.id('PROMMX_2312A_INDEPENDENT_OBSERVATIONS')&&mandate===config.mandate&&
-     margin===BigInt(config.minimumMarginBps)&&cost===BigInt(config.minimumCostBps)&&age===BigInt(config.maxAge),'Signed mandate')
+     same(executor,config.executor)&&margin===BigInt(config.minimumMarginBps)&&cost===BigInt(config.minimumCostBps)&&age===BigInt(config.maxAge),'Signed mandate')
     return block.hash
    }
    const gate=await m.gate(at)

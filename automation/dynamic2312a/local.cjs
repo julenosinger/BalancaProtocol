@@ -53,7 +53,7 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
    for(const site of [0x813,0x80a,0x807,0x80e])await fixture('NativeFixture',[],E.dataSlice(word(site),12),'Mainnet.t')
   }
   const roles=[base,usd,deployer.address,native?E.dataSlice(word(88),12):second.address,...proofKeys.map(w=>w.address)]
-  const m=await create(deployable,[roles,[E.dataSlice(word(80),12)],...(signed?[word(123),2000,1,15]:native?[7,2000]:[])])
+  const m=await create(deployable,[roles,[E.dataSlice(word(80),12)],...(signed?[word(123),2000,1,15,exec.address]:native?[7,2000]:[])])
   const pool=m.target
   const config={chain,base,usd,pool,market:await m.market(),owner:user.address,executor:exec.address,codeHash:E.keccak256(await p.getCode(pool))}
   if(signed){
@@ -86,7 +86,7 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
    return r
   }
   await record('local creation',m.deploymentTransaction())
-  const guardian=[]
+  const guardian=[],traderApprovals=[]
   async function toggle(kind,paused){
    const rev=await m.revision(),capital=await m.capitalRevision()
    a.equal(await m.paused(),!paused)
@@ -94,6 +94,7 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
    a.equal(receipt.status,1)
    a.equal(receipt.from,roles[2])
    a.equal(await m.paused(),paused)
+   a.equal(await m.tradingEnabled(),false)
    a.equal(await m.revision(),rev+1n)
    a.equal(await m.capitalRevision(),capital)
    guardian.push({kind,gas:String(receipt.gasUsed),block:receipt.blockNumber})
@@ -275,7 +276,22 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
    confirmedCalls.push({ticket,binding,hash:r.hash})
   }
   await execute(start,await client.review(start))
-  for(const asset of [x,y])await (await asset.connect(user).approve(pool,10n**19n)).wait()
+  if(signed){
+   a.equal(await m.tradingEnabled(),false)
+   a.equal(await m.settlementExecutor(),exec.address)
+   const rev=await m.revision(),capital=await m.capitalRevision()
+   const receipt=await (await m.enableTrading(rev)).wait()
+   a.equal(receipt.status,1)
+   a.equal(await m.tradingEnabled(),true)
+   a.equal(await m.revision(),rev+1n)
+   a.equal(await m.capitalRevision(),capital)
+   guardian.push({kind:'activate',gas:String(receipt.gasUsed),block:receipt.blockNumber})
+  }
+  for(const asset of [x,y]){
+   const receipt=await (await asset.connect(user).approve(pool,10n**19n)).wait()
+   a.equal(receipt.status,1)
+   traderApprovals.push({kind:'traderApproval',gas:String(receipt.gasUsed),block:receipt.blockNumber})
+  }
   for(const buy of [false,true]){
    const swap=await plan('swap',buy,sizeWHYPE)
    const ticket=await client.review(swap)
@@ -338,7 +354,7 @@ async function run(chain,dir,exercise,native=false,signed=false,sizeWHYPE=10n**1
   await a.rejects(client.inspect(firstCall.ticket,firstCall.binding,other.hash,'local'))
   if(startup)await require('./shipping/anvil-audit.cjs').verify(p,config,segregated,dir)
   console.log('LOCAL_FINALIZED',chain,confirmedCalls.length)
-  fs.writeFileSync(dir+'/local-'+(signed?'signed-':native?'fixture-':'')+chain+(exercise?'-browser':'')+'.json',JSON.stringify({localOnly:true,chain,rows,guardian},null,2))
+  fs.writeFileSync(dir+'/local-'+(signed?'signed-':native?'fixture-':'')+chain+(exercise?'-browser':'')+'.json',JSON.stringify({localOnly:true,chain,rows,guardian,traderApprovals},null,2))
   console.log(signed?'LOCAL_SIGNED':native?'LOCAL_MOCK_NATIVE':'LOCAL_ONLY',chain,rows.map(r=>r.kind+'='+r.gas).join(' '))
  }finally{p.destroy();proc.kill()}
 }

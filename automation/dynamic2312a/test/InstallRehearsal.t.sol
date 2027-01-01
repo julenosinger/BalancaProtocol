@@ -35,15 +35,15 @@ contract InstallRehearsalTest {
         address[] memory excluded=new address[](1);
         excluded[0]=address(80);
         bytes32 policy=keccak256("PUBLIC FIXTURE ONLY");
-        bytes memory args=abi.encode(r,excluded,policy,uint16(2000),uint16(1),uint16(15));
+        bytes memory args=abi.encode(r,excluded,policy,uint16(2000),uint16(1),uint16(15),address(2001));
         bytes memory creation=type(SignedMainnetPropAMM).creationCode;
         bytes memory init=bytes.concat(creation,args);
-        require(args.length==480&&init.length<=49152,"initcode");
+        require(args.length==512&&init.length<=49152,"initcode");
         uint64 nonce=vm.getNonce(address(this));
         require(nonce>0&&nonce<128,"test nonce");
         address predicted=address(uint160(uint256(keccak256(abi.encodePacked(hex"d694",address(this),uint8(nonce))))));
         require(predicted.code.length==0,"occupied");
-        SignedMainnetPropAMM m=new SignedMainnetPropAMM(r,excluded,policy,2000,1,15);
+        SignedMainnetPropAMM m=new SignedMainnetPropAMM(r,excluded,policy,2000,1,15,address(2001));
         require(address(m)==predicted&&address(m).code.length>0&&address(m).code.length<=24576,"creation");
         require(vm.getNonce(address(this))==nonce+1,"nonce");
         require(m.market()==keccak256(abi.encode(uint256(99901),predicted,r,excluded)),"identity");
@@ -57,6 +57,7 @@ contract InstallRehearsalTest {
         m.halt(false);
         vm.prank(r[2]);
         m.halt(false);
+        require(!m.tradingEnabled()&&m.settlementExecutor()==address(2001),"only liquidity");
         require(!m.paused()&&m.revision()==1&&m.capitalRevision()==0,"release");
         vm.prank(r[2]);
         m.halt(true);

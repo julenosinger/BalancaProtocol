@@ -6,6 +6,7 @@ import {SignedMainnetPropAMM} from "../src/SignedMainnetPropAMM.sol";
 import {Inventory} from "../src/Inventory.sol";
 
 contract SignedTest is Fixture {
+    address constant KEEPER=address(0xc0de);
     bytes32 constant POLICY=keccak256("local test policy");
     function setUp() public override {
         super.setUp();
@@ -16,7 +17,7 @@ contract SignedTest is Fixture {
         vm.etch(address(a),address(new LocalAsset(18)).code);
         vm.etch(address(b),address(new LocalAsset(6)).code);
         vm.etch(0xC80648b76312C2F0D8867811e0a4488F6CA001F6,address(new Reference()).code);
-        m=new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15);
+        m=new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15,KEEPER);
         require(m.paused()&&m.revision()==0);
         m.halt(false);
         fund(trader);fund(address(this));fund(lp);
@@ -29,20 +30,55 @@ contract SignedTest is Fixture {
         Inventory.Frame memory f=observation(m.JOIN());
         bytes[4] memory sig=attest(f);
         m.join(x,uint128(uint256(x)*67e6/1e18),x,DEAD,f,sig);
+        SignedMainnetPropAMM s=SignedMainnetPropAMM(address(m));
+        if(!s.tradingEnabled())s.enableTrading(m.revision());
     }
     function swap(bool buy,uint128 size) internal {
-        (DynamicMarket.Order memory o,)=order(buy,size);
+        (DynamicMarket.Order memory o,)=order(buy,size);o.executor=KEEPER;
         Inventory.Frame memory f=observation(m.action(o));f.pricedSize=size;
         bytes[4] memory sig=attest(f);
         (Inventory.Quote memory q,bytes32 d)=m.firm(o,f,sig);
         uint256 w=a.balanceOf(trader);uint256 u=b.balanceOf(trader);
         bytes memory consent=sign(5,d);
-        m.settle(o,f,sig,consent);
+        vm.prank(KEEPER);m.settle(o,f,sig,consent);
         require(buy? a.balanceOf(trader)-w==q.output && u-b.balanceOf(trader)==q.input+o.executorFee :
             b.balanceOf(trader)-u==q.output && w-a.balanceOf(trader)==q.input+o.executorFee);
         require(buy?q.input<=q.bookBound:q.output>=q.bookBound);
         require(m.x()==a.balanceOf(address(m))&&m.y()==b.balanceOf(address(m)));
-        vm.expectRevert("order");m.settle(o,f,sig,consent);
+        vm.expectRevert("order");vm.prank(KEEPER);m.settle(o,f,sig,consent);
+    }
+    function testSeparateReleasePublicJoinAndLastBurn() public {
+        SignedMainnetPropAMM s=SignedMainnetPropAMM(address(m));
+        vm.expectRevert();s.enableTrading(1);
+        Inventory.Frame memory f=observation(m.JOIN());
+        bytes[4] memory sig=attest(f);
+        vm.prank(lp);m.join(4e16,2680000,4e16,DEAD,f,sig);
+        uint256 rev=m.revision();
+        require(!s.tradingEnabled()&&m.balanceOf(lp)==4e16);
+        vm.expectRevert();vm.prank(lp);s.enableTrading(rev);
+        vm.expectRevert();s.enableTrading(rev-1);
+        (DynamicMarket.Order memory o,)=order(true,1e15);o.executor=KEEPER;
+        f=observation(m.action(o));f.pricedSize=o.size;sig=attest(f);
+        vm.expectRevert();m.firm(o,f,sig);
+        s.enableTrading(rev);
+        vm.expectRevert("changed");m.firm(o,f,sig);
+        o.executor=address(2001);
+        f=observation(m.action(o));f.pricedSize=o.size;sig=attest(f);
+        vm.expectRevert();m.firm(o,f,sig);
+        vm.expectRevert();vm.prank(lp);m.transfer(KEEPER,1);
+        vm.expectRevert();vm.prank(lp);m.transfer(roles[3],1);
+        capital(4e16);
+        require(m.totalSupply()==8e16&&m.balanceOf(lp)==m.balanceOf(address(this)));
+        swap(false,1e15);swap(true,1e15);
+        require(m.y()>5360000&&m.lifetimeFees()>0);
+        m.halt(true);m.halt(false);require(!s.tradingEnabled());
+        s.enableTrading(m.revision());
+        uint256 half=m.y()/2;
+        rev=m.capitalRevision();
+        vm.prank(lp);m.exit(4e16,4e16,half,rev,DEAD);
+        require(s.tradingEnabled()&&m.y()>=half);
+        m.exit(4e16,4e16,half,rev+1,DEAD);
+        require(!s.tradingEnabled()&&m.totalSupply()==0&&!m.paused());
     }
     function testSignedBothDirectionsAtEveryScale() public {
         uint128[4] memory factors=[uint128(2),10,100,1000];
@@ -62,17 +98,17 @@ contract SignedTest is Fixture {
         require(m.nonces(trader)==8);
     }
     function testSignedMandateAndNetwork() public {
-        vm.expectRevert("mandate");new SignedMainnetPropAMM(roles,excluded,0,2000,1,15);
-        vm.expectRevert("mandate");new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,16);
+        vm.expectRevert("mandate");new SignedMainnetPropAMM(roles,excluded,0,2000,1,15,KEEPER);
+        vm.expectRevert("mandate");new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,16,KEEPER);
         vm.chainId(99801);
         roles[0]=0xCD57F65c2B0e5881CFC2E609F7CD53b746E1F234;
         roles[1]=0x7D29d8047B905000459c0E80c34a26CeedcB47b2;
-        vm.expectRevert("Mainnet only");new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15);
+        vm.expectRevert("Mainnet only");new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15,KEEPER);
     }
     function testSignedNoSubstitution() public {
         Inventory.Frame memory f=observation(m.JOIN());
         bytes[4] memory sig=attest(f);
-        DynamicMarket other=new SignedMainnetPropAMM(roles,excluded,keccak256("another"),2000,1,15);
+        DynamicMarket other=new SignedMainnetPropAMM(roles,excluded,keccak256("another"),2000,1,15,KEEPER);
         require(other.paused()&&other.revision()==0);
         other.halt(false);
         vm.expectRevert("proof");other.firmJoin(4e16,2680000,f,sig);
@@ -83,11 +119,11 @@ contract SignedTest is Fixture {
         require(m.totalSupply()==0);
     }
     function testClosedBootAndRecovery() public {
-        m=new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15);
+        m=new SignedMainnetPropAMM(roles,excluded,POLICY,2000,1,15,KEEPER);
         Inventory.Frame memory f=observation(m.JOIN());
         bytes[4] memory sig=attest(f);
         vm.expectRevert("changed");m.join(4e16,2680000,1,DEAD,f,sig);
-        (DynamicMarket.Order memory o,)=order(false,1e15);
+        (DynamicMarket.Order memory o,)=order(false,1e15);o.executor=KEEPER;
         Inventory.Frame memory g=observation(m.action(o));g.pricedSize=o.size;
         bytes[4] memory proof=attest(g);
         vm.expectRevert("changed");m.firm(o,g,proof);
@@ -115,7 +151,7 @@ contract SignedTest is Fixture {
     }
     function testSignedOldObservationAndDelayedConsent() public {
         capital(4e16);
-        (DynamicMarket.Order memory o,)=order(false,1e15);
+        (DynamicMarket.Order memory o,)=order(false,1e15);o.executor=KEEPER;
         Inventory.Frame memory f=observation(m.action(o));f.pricedSize=o.size;f.first=m.lastSource();
         bytes[4] memory sig=attest(f);
         vm.expectRevert("evidence");m.firm(o,f,sig);
@@ -123,7 +159,7 @@ contract SignedTest is Fixture {
         (,bytes32 d)=m.firm(o,f,sig);
         bytes memory consent=sign(5,d);
         vm.warp(DEAD+1);
-        vm.expectRevert("order");m.settle(o,f,sig,consent);
+        vm.expectRevert("order");vm.prank(KEEPER);m.settle(o,f,sig,consent);
         require(m.nonces(trader)==0&&!m.consumed(f.book));
     }
 
@@ -134,7 +170,7 @@ contract SignedTest is Fixture {
         bytes[4] memory sig=attest(f);
         vm.expectRevert("exit coverage");m.firmJoin(1e15,67000,f,sig);
         for(uint256 i=0;i<2;i++){
-            (DynamicMarket.Order memory o,)=order(i==1,1e15);
+            (DynamicMarket.Order memory o,)=order(i==1,1e15);o.executor=KEEPER;
             f.action=m.action(o);f.pricedSize=o.size;
             sig=attest(f);
             vm.expectRevert("exit coverage");m.firm(o,f,sig);

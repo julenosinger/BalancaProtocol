@@ -26,7 +26,7 @@ contract SegregatedTest is Fixture {
         roles=[address(a),address(b),address(this),address(89),vm.addr(1),vm.addr(2),vm.addr(3),vm.addr(4)];
         trader=vm.addr(5);
         excluded.push(address(80));
-        sibling=new SignedMainnetPropAMM(roles,excluded,policy,2000,1,15);
+        sibling=new SignedMainnetPropAMM(roles,excluded,policy,2000,1,15,keeper);
         m=sibling;
         require(m.paused());
         m.halt(false);
@@ -34,7 +34,7 @@ contract SegregatedTest is Fixture {
         seed(4e16);
         excluded.push(roles[3]);
         roles[3]=address(88);
-        m=new SignedMainnetPropAMM(roles,excluded,policy,2000,1,15);
+        m=new SignedMainnetPropAMM(roles,excluded,policy,2000,1,15,keeper);
         require(m.paused());
         m.halt(false);
         fund(address(this));
@@ -57,6 +57,7 @@ contract SegregatedTest is Fixture {
     function seed(uint128 size) internal {
         Inventory.Frame memory f=sample(m.JOIN());
         m.join(size,uint128(uint256(size)*67e6/1e18),size,DEAD,f,attest(f));
+        SignedMainnetPropAMM(address(m)).enableTrading(m.revision());
     }
 
     function magnitude(int256 n) internal pure returns(uint256) {
@@ -158,7 +159,7 @@ contract SegregatedTest is Fixture {
         for(uint256 i;i<excluded.length;i++){
             roles[3]=excluded[i];
             vm.expectRevert("hedge reuse");
-            new SignedMainnetPropAMM(roles,excluded,policy,2000,1,15);
+            new SignedMainnetPropAMM(roles,excluded,policy,2000,1,15,keeper);
         }
         conservation();
     }

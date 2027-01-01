@@ -42,7 +42,7 @@ abstract contract Evidence is EIP712 {
         market=keccak256(abi.encode(block.chainid,address(this),roles,excluded));
     }
 
-    function halt(bool value) external {
+    function halt(bool value) public virtual {
         require(msg.sender==guardian&&paused!=value,"guardian");
         paused=value;
         emit Halt(value,++revision);

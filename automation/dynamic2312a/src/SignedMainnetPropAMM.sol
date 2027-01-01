@@ -16,10 +16,20 @@ contract SignedMainnetPropAMM is DynamicMarket {
     uint16 public immutable minimumCostBps;
     uint16 public immutable maxAge;
 
+    address public immutable settlementExecutor;
+    bool public tradingEnabled;
+    error Closed();
+    error Segregation();
+    event TradingEnabled(uint256 revision);
+
     constructor(address[8] memory roles,address[] memory excluded,bytes32 policy,
-        uint16 marginBps,uint16 costBps,uint16 lifetime) DynamicMarket(roles,excluded) {
+        uint16 marginBps,uint16 costBps,uint16 lifetime,address executor_) DynamicMarket(roles,excluded) {
         require(block.chainid==99901,"Mainnet only");
         require(policy!=0&&marginBps>0&&marginBps<=10000&&costBps<40&&lifetime>0&&lifetime<=15,"mandate");
+        if(executor_==address(0)||executor_==address(this)) revert Segregation();
+        for(uint256 i;i<roles.length;i++) if(roles[i]==executor_) revert Segregation();
+        for(uint256 i;i<excluded.length;i++) if(excluded[i]==executor_) revert Segregation();
+        settlementExecutor=executor_;
         mandate=policy;
         minimumMarginBps=marginBps;
         minimumCostBps=costBps;
@@ -28,6 +38,30 @@ contract SignedMainnetPropAMM is DynamicMarket {
         // halt(false) advances revision, invalidating all pre-release frames.
         paused=true;
         emit Halt(true,revision);
+    }
+
+    // Release of LP admission does not release trading. Every halt and
+    // every final burn retires the previous authorization, even after reseeding.
+    function halt(bool value) public override {
+        super.halt(value);
+        tradingEnabled=false;
+    }
+
+    function enableTrading(uint256 expectedRevision) external {
+        if(msg.sender!=guardian||paused||tradingEnabled||revision!=expectedRevision||totalSupply()==0) revert Closed();
+        tradingEnabled=true;
+        emit TradingEnabled(++revision);
+    }
+
+    function _admit(Order calldata o) internal view override {
+        if(!tradingEnabled) revert Closed();
+        if(o.executor!=settlementExecutor||o.owner==hedge||o.owner==settlementExecutor) revert Segregation();
+    }
+
+    function _update(address from,address to,uint256 amount) internal override {
+        if(to==hedge||to==settlementExecutor) revert Segregation();
+        super._update(from,to,amount);
+        if(to==address(0)&&totalSupply()==0) tradingEnabled=false;
     }
 
     function digest(uint8 role,bytes32 frame,bytes32 previous) public view override returns(bytes32) {

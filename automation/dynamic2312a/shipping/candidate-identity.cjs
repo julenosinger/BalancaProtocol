@@ -32,13 +32,13 @@ function inspect(E,artifact,logs){
  const at=E.getCreateAddress({from,nonce})
  a.equal(at,E.getAddress(sample('RESULT')))
  const types=artifact.abi.find(x=>x.type==='constructor').inputs.map(x=>x.type)
- a.deepEqual(types,['address[8]','address[]','bytes32','uint16','uint16','uint16'])
+ a.deepEqual(types,['address[8]','address[]','bytes32','uint16','uint16','uint16','address'])
  const abi=E.AbiCoder.defaultAbiCoder()
  const market=E.keccak256(abi.encode(['uint256','address','address[8]','address[]'],[99901,at,roles,excluded]))
  a.equal(market,'0x'+hash('MARKET'))
- const args=abi.encode(types,[roles,excluded,E.id('PUBLIC FIXTURE ONLY'),2000,1,15])
+ const args=abi.encode(types,[roles,excluded,E.id('PUBLIC FIXTURE ONLY'),2000,1,15,stub(2001)])
  const creation=artifact.bytecode.object,raw=E.concat([creation,args])
- a.equal(E.dataLength(args),480)
+ a.equal(E.dataLength(args),512)
  a.equal(sha(creation),hash('BUILD'))
  a.equal(sha(raw),hash('INIT'))
  a.ok(E.dataLength(raw)<=49152)
@@ -60,7 +60,7 @@ function inspect(E,artifact,logs){
  return {scope:'FOUNDRY_FIXTURE_ONLY',chain:99901,creationSha256:sha(creation),argsBytes:E.dataLength(args),
   initBytes:E.dataLength(raw),initSha256:sha(raw),runtimeBytes:code.length,runtimeTemplateSha256:hex(code),
   immutableRanges:refs.length,observedLocalRuntimeSha256:observed,marketMatches:true,
-  creationStartsPaused:true,guardianContainmentChecked:true,inventoryMoved:false,
+  creationStartsPaused:true,separateTradingRelease:true,guardianContainmentChecked:true,inventoryMoved:false,
   realConstructorBound:false,liveRuntimeVerified:false,deploymentAllowed:false}
 }
 module.exports={inspect}

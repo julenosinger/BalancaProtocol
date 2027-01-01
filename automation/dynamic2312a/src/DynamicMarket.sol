@@ -82,6 +82,8 @@ contract DynamicMarket is ShareVault {
         return Inventory.quote(x,y,f,buy,size);
     }
 
+    function _admit(Order calldata) internal view virtual {}
+
     function firm(Order calldata o,Inventory.Frame calldata f,bytes[4] calldata signatures)
         public view returns(Inventory.Quote memory q,bytes32 intent)
     {
@@ -89,6 +91,7 @@ contract DynamicMarket is ShareVault {
             &&(o.owner!=o.executor||o.executorFee==0),"parties");
         require(o.nonce==nonces[o.owner]&&o.deadline>=block.timestamp&&o.deadline<=f.validUntil,"order");
         bytes32 frame=_verify(f,signatures,action(o));
+        _admit(o);
         require(o.size!=0&&f.pricedSize==o.size,"size basis");
         require(!consumed[f.book],"book spent");
         _backed();

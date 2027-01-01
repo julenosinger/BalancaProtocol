@@ -35,7 +35,7 @@ abstract contract ShareVault is ERC20,ReentrancyGuard,Evidence {
         usd=IERC20(b);
     }
 
-    function _update(address from,address to,uint256 amount) internal override {
+    function _update(address from,address to,uint256 amount) internal virtual override {
         require(to!=address(this),"locked shares");
         super._update(from,to,amount);
     }
