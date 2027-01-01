@@ -102,4 +102,68 @@ function attach(items,bindings,limit=local){
  const Main=readerSet(class {constructor(){this.env=Object.freeze(env)}},indexed)
  return session(new Main(),limit)
 }
-module.exports={matrix,session,permit,attach,recovery}
+// Wire the same policies into a closed workerd graph. Only the existing
+// read-only compiler supplies code and identities. No user-supplied modules,
+// network endpoints, alternate quota definitions or service credentials.
+async function sandbox(dir){
+ const {layout,build,scan}=require('./readers.cjs')
+ const {build:bundle}=require('../../../vault/node_modules/esbuild')
+ const {read,sha}=require('../audit/seal.cjs')
+ const {controllers,shared}=require('./capacity-build.cjs')
+ const scope=require('./isolated-scope.cjs')
+ const rows=matrix(),items=layout().map(p=>ids.includes(p.id)?p:{id:0,chain:0})
+ const manifest=await build(dir)
+ check(!manifest.deploymentAllowed&&manifest.certified===0&&manifest.privateModules===0&&manifest.writes===0)
+ const source=[
+  "import {WorkerEntrypoint} from 'cloudflare:workers'",
+  "import {readerSet} from './readers-route.cjs'",
+  'const ids=Object.freeze('+JSON.stringify(ids)+'),check='+check.toString(),
+  recovery.toString(),session.toString(),
+  'const gate=recovery(),SetClass=readerSet(class{constructor(env){this.env=env}},'+JSON.stringify(items)+')',
+  'const api=env=>session(new SetClass(env),gate)',
+  'const only=(k,extra)=>check(k==="mainnet"&&!extra.length)',
+  'export class ReaderSet2312A extends WorkerEntrypoint{',
+  ' fetch(){return new Response(null,{status:404})}',
+  ' read(i,...extra){check(!extra.length);return api(this.env).read(i)}',
+  ' reviewCost(...extra){check(!extra.length);return api(this.env).reviewCost()}',
+  ' market(k,...extra){only(k,extra);return api(this.env).market()}',
+  ' state(k,...extra){only(k,extra);return api(this.env).state()}',
+  ' cohort(k,...extra){only(k,extra);return api(this.env).cohort()}',
+  '}',
+  'export default {fetch(){return new Response(null,{status:404})}}'
+ ].join('\n')
+ const compiled=await bundle({stdin:{contents:source,resolveDir:__dirname},platform:'browser',format:'esm',
+  external:['cloudflare:workers'],target:'es2022',bundle:true,minify:true,write:false})
+ const app=compiled.outputFiles[0].text
+ scan(app,'ReaderSet2312A')
+ const active=new Set(ids.map(scope.entrypoint))
+ const profiles=scope.source().split('\n').filter(line=>{
+  const match=/^export class (Meter\d+) /.exec(line)
+  return !match||active.has(match[1])
+ }).join('\n')
+ check((profiles.match(/^export class Meter/gm)||[]).length===8&&!profiles.includes('_TEST'))
+ const routes={},workers=[]
+ function worker(name,contents,config={}){
+  workers.push({name,compatibilityDate:manifest.compatibility_date,compatibilityFlags:manifest.compatibility_flags,
+   modules:[{type:'ESModule',path:name+'.mjs',contents}],...config,
+   outboundService:()=>new (require('miniflare').Response)(null,{status:403})})
+ }
+ worker('closed','export default {fetch(){return new Response(null,{status:403})}}')
+ // Preserve every shared ceiling. Only scoped profiles can reach the meter.
+ worker('common',controllers()['capacity.mjs'],{bindings:{READ_LIMITS:shared},
+  durableObjects:{READ_BUDGET:{className:'ReadBudget',useSQLite:true}}})
+ worker('profiles',profiles,{serviceBindings:{COMMON:'common'}})
+ for(const {id,binding,role,chain,proof} of rows){
+  const item=items[id-1],name='reader'+binding.slice(-2)
+  const entrypoint=proof?'Observation2312A':'Review2312A'
+  check(item.binding===binding&&item.network==='mainnet'&&item.chain===chain&&item.role===role&&
+   item.entrypoint===entrypoint&&item.file===binding.slice(-2)+'.mjs')
+  const code=read(dir,item.file,manifest.sha256[item.file]).toString('utf8')
+  scan(code,entrypoint)
+  worker(name,code,{serviceBindings:{RPC_CAPACITY:{name:'profiles',entrypoint:scope.entrypoint(id)}}})
+  routes[binding]={name,entrypoint}
+ }
+ worker('readset',app,{serviceBindings:routes})
+ return {workers,router:sha(app),certified:0,deploymentAllowed:false}
+}
+module.exports={matrix,session,permit,attach,recovery,sandbox}

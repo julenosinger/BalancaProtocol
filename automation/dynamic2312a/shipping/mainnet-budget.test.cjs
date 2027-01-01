@@ -74,3 +74,40 @@ test('late responses cannot release a newer wait and recovered reads do not repl
  a.deepEqual(fresh,[{value:2},{value:3}])
  await a.rejects(limit(7,()=>a.fail()),/MAINNET_SCOPE/)
 })
+
+if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('eight sealed Mainnet workers behind the real SQLite ReadBudget without network egress',{timeout:100000},async()=>{
+ const fs=require('node:fs'),path=require('node:path')
+ const lab=process.env.LAB,tmp=fs.mkdtempSync(path.join(lab,'scope-mainnet-'))
+ require('../audit/compat.cjs').configure(lab,tmp,true)
+ const sdk=require('miniflare')
+ const {workers,router}=await require('./mainnet-budget.cjs').sandbox(path.join(tmp,'readers'))
+ const ids=matrix().map(r=>r.id)
+ const bound=workers.find(w=>w.name==='readset').serviceBindings
+ a.deepEqual(Object.keys(bound),matrix().map(r=>r.binding))
+ for(const v of matrix()){
+  const w=workers.find(w=>w.name===bound[v.binding].name)
+  a.deepEqual(w.serviceBindings,{RPC_CAPACITY:{name:'profiles',entrypoint:'Meter'+v.binding.slice(-2)}})
+ }
+ // Private test driver. Its response only exposes denial flags. No raw
+ // packets, data, account identifiers or remote delegates enter this test.
+ const probe=`export default {async fetch(req,env){
+  const id=Number(new URL(req.url).pathname.slice(1))
+  const r=await (id===2?env.SET.reviewCost():env.SET.read(id))
+  return Response.json({closed:!!r.error&&r.writes===0&&!r.maySign&&!r.executable&&r.certified===0})
+ }}`
+ workers.push({name:'check',compatibilityDate:'2026-12-26',modules:[{type:'ESModule',path:'check.mjs',contents:probe}],
+  serviceBindings:{SET:{name:'readset',entrypoint:'ReaderSet2312A'}},outboundService:()=>new sdk.Response(null,{status:403})})
+ const mf=new sdk.Miniflare({workers,host:'127.0.0.1',port:0,logRequests:false,unsafeLocalExplorer:false,
+  log:new sdk.Log(sdk.LogLevel.NONE),durableObjectsPersist:path.join(tmp,'db')})
+ try{
+  a.equal((await mf.dispatchFetch('https://local.invalid/')).status,403)
+  const client=await mf.getWorker('check'),app=await mf.getWorker('readset')
+  a.equal((await app.fetch('https://local.invalid/')).status,404)
+  for(const id of ids){
+   const r=await client.fetch('https://local.invalid/'+id)
+   a.equal(r.status,200,'binding '+id)
+   a.deepEqual(await r.json(),{closed:true})
+  }
+  console.log('MAINNET_WORKERD bound=8 authenticated=0 public=0 external=0 approved=0 router_sha256='+router)
+ }finally{await mf.dispose()}
+})
