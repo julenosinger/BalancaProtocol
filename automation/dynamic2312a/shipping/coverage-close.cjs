@@ -119,11 +119,14 @@ function inventoryPlan(input){
   [volatilityBps,costBps,takerPpm,fundingPpm,slippagePpm,conversionUSDC,operationsUSDC,inventoryWHYPE,seedCashUSDC]
    .every(v=>typeof v==='bigint'&&v>=0n)&&W%stepWHYPE===0n&&bidUSDC<=askUSDC&&
    marginBps<=10000n&&costBps>0n&&costBps+volatilityBps<39n&&takerPpm<1000000n,'PARAMETERS')
- const lot=up(minNotionalUSDC*W,bidUSDC*stepWHYPE)*stepWHYPE
  const {oracleUSDC,buyRunWHYPE,sellRunWHYPE}=input
  ok([oracleUSDC,buyRunWHYPE,sellRunWHYPE].every(v=>typeof v==='bigint'&&v>0n)&&
   bidUSDC*10000n>=oracleUSDC*9950n&&askUSDC*10000n<=oracleUSDC*10050n&&
   /^10*$/.test(stepWHYPE.toString()),'ENVELOPE')
+ // Size at the lowest whole micro-USDC price in the approved band.
+ // A lot barely valid at the current bid can fail before placement.
+ const lotPrice=up(oracleUSDC*9950n,10000n)
+ const lot=up(minNotionalUSDC*W,lotPrice*stepWHYPE)*stepWHYPE
  // Plan against a full unilateral run, in either direction. The operator
  // hedges a whole lot. Only liquid spot above that lot supports buys.
  const units=max(lot,up(inventoryWHYPE,stepWHYPE)*stepWHYPE)
@@ -164,7 +167,7 @@ function inventoryPlan(input){
  const entry=entryMargin+entryBacking,live=margin+residual
  // Seed rounding, realized costs and side-specific book/impact still
  // require an actual signed review. This is a capital envelope only.
- return {minimumHedgeWHYPE:lot,coveredLotWHYPE:units,extraInventoryWHYPE:base-inventoryWHYPE,
+ return {hedgeLotPriceUSDC:lotPrice,minimumHedgeWHYPE:lot,coveredLotWHYPE:units,extraInventoryWHYPE:base-inventoryWHYPE,
   lpBaseWHYPE:base,lpCashUSDC:cash,seedShortfallUSDC:max(0n,cash-seedCashUSDC),
   buyRunWHYPE,sellRunWHYPE,peakSpotWHYPE:peak,residualBackingUSDC:residual,
   hedgeMarginUSDC:margin,openingAndClosingFeesUSDC:fees,adverseFundingUSDC:funding,
