@@ -151,6 +151,10 @@ test('historical closure refuses an unpinned ledger and never contacts an RPC be
  let calls=0
  const sources=['a','b'].map(origin=>({origin,rpc:{send(){calls++;throw Error('offline')}}}))
  await a.rejects(reconcileCycle({config,sources,archives:[]}),/PINS/)
+ for(const mode of ['PREFUNDED_CLOSED_INVENTORY','invalid']){
+  await a.rejects(reconcileCycle({config:{...config,inventoryMode:mode},sources,archives:[]}),/INVENTORY_MODE/)
+ }
+ await a.rejects(reconcileCycle({config,sources,archives:[],inventoryArchives:[]}),/INVENTORY_MODE/)
  config.conversionTarget=L.amm
  await a.rejects(reconcileCycle({config,sources,archives:[]}),/SEGREGATION/)
  a.equal(calls,0)

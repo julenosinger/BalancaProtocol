@@ -159,13 +159,14 @@ async function finalized({config,abi,sources,ticket,plan,record,hash}){
 // Private read-only historical interface. The host supplies the reviewed
 // pins separately from the two archive payloads. All mutable inputs must
 // be snapshotted before the first asynchronous provider call.
-async function reconcileCycle(input){return period(input,false)}
-async function reconcileInventoryCycle(input){return period(input,true)}
-async function period({config,abi,sources,orders,archives,coverageArchives,inventoryArchives},prefunded){
+async function reconcileCycle({config,abi,sources,orders,archives,coverageArchives,inventoryArchives}){
  const settlement=coverageArchives===undefined?null:structuredClone(coverageArchives)
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  scope(cfg,routes)
  dedicated(cfg)
+ const prefunded=cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'
+ ok((cfg.inventoryMode===undefined||prefunded)&&prefunded===(inventoryArchives!==undefined)&&
+  prefunded===(cfg.inventoryPins!==undefined),'INVENTORY_MODE')
  const statement=evidence(cfg.cyclePins,archives)
  journal(statement,cfg)
  let opening
@@ -212,4 +213,4 @@ async function period({config,abi,sources,orders,archives,coverageArchives,inven
   cycleCostsCovered:inventory.covered&&executor.covered&&compensation!==null,anchor:statement.closingAnchor,
   submissionEnabled:false,certified:false,executable:false,offers:0,liveCredit:0})
 }
-module.exports={economy,finalized,reconcileCycle,reconcileInventoryCycle}
+module.exports={economy,finalized,reconcileCycle}
