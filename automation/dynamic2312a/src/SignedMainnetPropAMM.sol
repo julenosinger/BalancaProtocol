@@ -18,6 +18,10 @@ contract SignedMainnetPropAMM is DynamicMarket {
 
     address public immutable settlementExecutor;
     bool public tradingEnabled;
+    error PolicyAge();
+    error SourceCollision();
+    error UnverifiedDepth();
+    error PolicyBounds();
     error Closed();
     error Segregation();
     event TradingEnabled(uint256 revision);
@@ -71,13 +75,13 @@ contract SignedMainnetPropAMM is DynamicMarket {
     // The hook runs only after verification of all four ordered attestations,
     // the action, revision, observation times and canonical ArbSys anchor.
     function _native(Inventory.Frame calldata f) internal view override {
-        require(f.sourceChain==999&&f.asset==159&&f.observed>0&&f.validUntil<=f.observed+maxAge,"policy age");
-        require(f.marginBps>=minimumMarginBps&&f.costBps>=minimumCostBps,"policy bounds");
-        require(f.freeInfo!=0&&f.freeRead!=0&&f.hedgeDepth!=0&&f.bidDepth!=0&&f.askDepth!=0,"unverified depth");
+        require(f.sourceChain==999&&f.asset==159&&f.observed>0&&f.validUntil<=f.observed+maxAge,PolicyAge());
+        require(f.marginBps>=minimumMarginBps&&f.costBps>=minimumCostBps,PolicyBounds());
+        require(f.freeInfo!=0&&f.freeRead!=0&&f.hedgeDepth!=0&&f.bidDepth!=0&&f.askDepth!=0,UnverifiedDepth());
         // LPs may redeem the full spot reserve at any time. Check the
         // zero-spot endpoint too, independent of the current offset.
         int256 position=int256(f.infoPosition);
         require(uint256(position<0?-position:position)<=Inventory.coverage(f),"exit coverage");
-        require(f.infoBlock!=f.anchor&&f.readBlock!=f.anchor,"separate source");
+        require(f.infoBlock!=f.anchor&&f.readBlock!=f.anchor,SourceCollision());
     }
 }

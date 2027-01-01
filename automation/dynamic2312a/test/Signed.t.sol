@@ -137,11 +137,11 @@ contract SignedTest is Fixture {
     function testSignedRiskFailures() public {
         Inventory.Frame memory f=observation(m.JOIN());f.marginBps=1999;
         bytes[4] memory sig=attest(f);
-        vm.expectRevert("policy bounds");m.firmJoin(4e16,2680000,f,sig);
+        vm.expectRevert(abi.encodeWithSelector(SignedMainnetPropAMM.PolicyBounds.selector));m.firmJoin(4e16,2680000,f,sig);
         f.marginBps=2000;f.costBps=0;sig=attest(f);
-        vm.expectRevert("policy bounds");m.firmJoin(4e16,2680000,f,sig);
+        vm.expectRevert(abi.encodeWithSelector(SignedMainnetPropAMM.PolicyBounds.selector));m.firmJoin(4e16,2680000,f,sig);
         f.costBps=1;f.freeRead=0;sig=attest(f);
-        vm.expectRevert("unverified depth");m.firmJoin(4e16,2680000,f,sig);
+        vm.expectRevert(abi.encodeWithSelector(SignedMainnetPropAMM.UnverifiedDepth.selector));m.firmJoin(4e16,2680000,f,sig);
         f.freeRead=1;sig=attest(f);
         vm.expectRevert("coverage");m.firmJoin(4e16,2680000,f,sig);
         f.openOrders=1;sig=attest(f);
