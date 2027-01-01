@@ -3,11 +3,12 @@
 // Load actual read-only UI resources. No wallet. Only GET and restricted public chain reads.
 const a=require('node:assert/strict'),test=require('node:test'),{createHash}=require('node:crypto')
 const {mainnetBuild,allowPublic,publicEntry}=require('./mainnet-preview.cjs')
-const {build,feeDelay,publicPause}=require('./mainnet-review.cjs')
+const {build}=require('./mainnet-start.cjs')
+const {feeDelay,publicPause}=require('./mainnet-review.cjs')
 const root='https://prommx-2312a-preview.julenosinger.workers.dev'
 const digest=x=>createHash('sha256').update(x).digest('hex')
 const files=["index.html","vault/quote-start2311.js","balances/common.js","monitor.js","vault/forge-reader.js","about","unified-balance.js","multi/registry.js","networks.js","mainnet/setup","market/sources.js","market/analysis.js","multi/reads.js"]
-const after=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","860fde5fccfb669dde8e664b578398eebd9e1f2774d99b2a7b94da69a44fbb13","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","5fab921891afd13df6fd6b3d67f8b2871208216dfed4a4fa03a71b4f86243a40","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"],before=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","2ddafebd83018e86565d5e87c4758507e65f4a33d95099edcc184f289a7bdbc5","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","425512636806f3f9cc7b0e9b6cb21b56f0823d96417248973ef35c8fdea635cd","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"]
+const after=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","860fde5fccfb669dde8e664b578398eebd9e1f2774d99b2a7b94da69a44fbb13","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","8193cdb9c8764856a79bc64112e1118aa24f4642789e3fa91d316a5e56500c8a","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"],before=["87e81a5b1b0b8e8c77e6733c44662215bce58c131e9cda6d72822c83ab8ca955","860fde5fccfb669dde8e664b578398eebd9e1f2774d99b2a7b94da69a44fbb13","13bb2cfd466a2e7bc47411f1962c281db854e5b8f0756a12edab48e274868fb5","ac432ee3d99f9222b25bf4599163682479a6526b81ee66f033975561037ed965","5fab921891afd13df6fd6b3d67f8b2871208216dfed4a4fa03a71b4f86243a40","b1b6e5245b68edbf851b406127b2007d0c47fca1e6f36b5007490c8ea1201f46","ff2311b9e9ae698a44cc19a01f8f7971142a19044388278ad2df67f5085178f1","75c602cdeb21dd83863303aa9b3ac578c1846f03b676e150e1690a72a45873b5","dad6fd74bca94778d9aeaa112993ea53dee904ae6bb4ae4cfb7ac335de1b20f7","13ad3289ed03dce822fbf8357e869faa4a82499303d9eaba235700f934f651fa","328bc0233d3e97036c3bbaf44e0c00e3bafa7b5a28b3a12399e4df7e4cdbb90e","5ff26e128620d351e7eac4781e2c6f9eca8c2f11df6593290900aa3446cbdd23","c69919264b9a1998d61939ac45ccd1aa5327696daad0b30981f83b09a7a5ea84"]
 const online=process.env.GITHUB_ACTIONS==='true'&&process.env.LAB&&
  require('node:child_process').execFileSync('git',['log','-1','--format=%B'],{encoding:'utf8'}).includes('[display-2312a]')
 test('mainnet routing and immutable network guard',()=>{
@@ -64,7 +65,7 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
   a.equal(r.status,200,name)
   const body=await r.text(),id=digest(body),mode=id===after[i]?'live':'staged'
   console.log('DISPLAY_INPUT',name,id,mode)
-  if(i===1)state=mode
+  if(i===4)state=mode
   if(before[i]!==after[i])a.equal(mode,state,name)
   a.equal(id,mode==='live'?after[i]:before[i],name)
   const out=mode==='live'?body:build(name,body)
@@ -150,7 +151,7 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
     })
     await page.fill('#deskAmount','0')
     a.ok(await page.isDisabled('#deskReview'))
-    await page.fill('#deskAmount','0.002')
+    await page.fill('#deskAmount',width===390?'0.001':'0.002')
     await review(true)
     await page.waitForTimeout(8300)
     const inspect=()=>page.evaluate(()=>{
@@ -215,7 +216,7 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
     const repaint=await page.evaluate(async()=>{
      const el=id=>document.getElementById(id),input=el('deskAmount')
      const t=performance.now()
-     input.value='0.15'
+     input.value=window.innerWidth<500?'0.10':'0.15'
      input.dispatchEvent(new Event('input',{bubbles:true}))
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
      return {paint:Math.ceil(performance.now()-t),visible:/\d/.test(el('deskReceive').textContent)}
@@ -248,6 +249,25 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
     }
     await closeReview()
     console.log('MAINNET_VISIBLE_MS',width,JSON.stringify(await page.evaluate(()=>paintSamples)))
+    if(width===1440){
+     // Reuse the current projection. No wallet, signing or requests for proofs.
+     for(const [side,inputs] of [['buy',['0.02','0.15','0.35','0.6']],['sell',['0.0001','0.001','0.005','0.0051','0.006']]]){
+      if(side==='sell')await page.click('#deskDownArrow',{timeout:3000})
+      for(const amount of inputs){
+       const sample=await page.evaluate(async n=>{
+        const el=id=>document.getElementById(id),field=el('deskAmount'),out=el('deskReceive'),s=el('liveQuoteStatus')
+        field.value=n
+        const t=performance.now()
+        field.dispatchEvent(new Event('input',{bubbles:true}))
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+        return {ms:Math.ceil(performance.now()-t),state:s.dataset.quote,reason:s.dataset.constraint||'',
+         value:out.textContent.slice(0,34),estimateOnly:out.dataset.frameOnly==='true',disabled:el('deskReview').disabled}
+       },amount)
+       console.log('MAINNET_GRID',side,amount,JSON.stringify(sample))
+       a.equal(sample.disabled,false)
+      }
+     }
+    }
     if(width===390){
      await page.evaluate(()=>{
       const methods=[]
@@ -304,6 +324,9 @@ if(online)test('Mainnet desktop and mobile, canonical migration, wrong-chain ref
    })
    await fault.goto(root+'/#mainnet/overview',{waitUntil:'domcontentloaded',timeout:22000})
    await fault.waitForSelector('#deskAmount:visible',{timeout:8500})
+   for(let i=0;i<36&&starts.length<2;i++)await fault.waitForTimeout(100)
+   console.log('INITIAL_RECOVERY',starts.length)
+   a.ok(starts.length>=2,'first fee denial should recover before typing')
    await fault.fill('#deskAmount','0.002')
    const start=await fault.evaluate(()=>{
     const btn=document.getElementById('deskReview')
