@@ -18,6 +18,8 @@ async function read(key,report){
    const v=response.headers.get(field)
    if(v&&/^[a-z-]{2,24}$|^\d{1,6}$/.test(v))r[field]=v
   }
+  const reason=response.headers.get('X-Quote-Reason')
+  if(/^(CANDLES_THROTTLED|CANDLES_UNAVAILABLE|CANDLES_TIMEOUT|INCOMPLETE_CANDLES|CANDLE_ROLLOVER|STALE_CANDLES|V5_BOOK_LIMIT|REDUCTION_ONLY|GAS_REVIEW|ECONOMIC_AUTHORIZATION_REQUIRED)$/.test(reason))r.reason=reason
   if(!response.ok||response.headers.has('Retry-After')){await response.body?.cancel();return}
   check(response.headers.get('Content-Type')?.includes('application/json'),'FORMAT')
   const data=await response.json()
