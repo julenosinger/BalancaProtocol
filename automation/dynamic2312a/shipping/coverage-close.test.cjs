@@ -132,6 +132,8 @@ test('pre-existing short with fully collateralized sub-lot residual and explicit
  a.equal(b.spotToReplenishWHYPE,little)
  a.equal(b.additionalShortForReviewWHYPE,0n)
  a.equal(bridge(c,f,before,before+little).additionalShortForReviewWHYPE,0n)
+ a.equal(bridge(c,f,before,before+15n*W/100n).additionalShortForReviewWHYPE,0n)
+ a.equal(bridge(c,f,before,before+16n*W/100n).additionalShortForReviewWHYPE,16n*W/100n)
  a.equal(bridge(c,f,before,before+W/5n+little).additionalShortForReviewWHYPE,W/5n)
  a.throws(()=>bridge(c,f,before,W-1n),/REPLENISH_FIRST/)
  a.throws(()=>bridge(c,{...f,freeInfo:b.requiredUSDC-1n},before,before-little),/SEPARATE_BACKING/)
@@ -211,20 +213,28 @@ test('a pretrade coverage review binds the acquired lot to independent archives 
  const f={observed:600n,validUntil:610n,bid:67000000n,ask:67000000n,oracle:67000000n,openOrders:0n,
   marginBps:2000n,costBps:1n,volatilityBps:2n,infoPosition:-W,readPosition:-W,
   hedgeDepth:2n*W,bidDepth:2n*W,askDepth:2n*W,freeInfo:100000000n,freeRead:100000000n}
+ c.pool='new'
+ const cover={chain:99901,pool:c.pool,market:c.market,mandate:c.mandate,hedge:c.hedge,
+  protection:c.protectionCommitment,at:590000,until:610000,committedUSDC:'673350',finalized:true}
  const statement={chain:99901,hedgeChain:999,asset:159,mandate:c.mandate,market:c.market,hedge:c.hedge,
   finalized:true,fillId:word(4),anchor:word(5),protection:c.protectionCommitment,at:590000,until:610000,
   priceUSDC:'67000000',baseWHYPE:String(W),openFeeUSDC:'3',closeReserveUSDC:'3',carryAndSlippageUSDC:'1',
   separateOperationsUSDC:'7'}
- const run=()=>{
+ const run=(after=W+W/200n)=>{
   const raw=['one','two'].map((origin,i)=>JSON.stringify({origin,sourceRoot:word(i+1),statement}))
   c.openingPins=raw.map(s=>require('node:crypto').createHash('sha256').update(s).digest('hex'))
   const {sameOpening}=require('./inventory-cycle.cjs')
   const closed={...statement,closingAnchor:word(30)}
   a.deepEqual(sameOpening(c,raw,closed),statement)
   a.throws(()=>sameOpening(c,raw,{...closed,openFeeUSDC:'99'}),/OPENING_CHANGED/)
-  return reviewedBridge(c,f,W+W/100n,W+W/200n,raw)
+  const p=['left','right'].map((origin,i)=>JSON.stringify({origin,sourceRoot:word(55+i),statement:cover}))
+  c.protectionPins=p.map(x=>require('node:crypto').createHash('sha256').update(x).digest('hex'))
+  return reviewedBridge(c,f,W+W/100n,after,raw,p)
  }
  a.equal(run().spotToReplenishWHYPE,W/200n)
+ a.throws(()=>run(W+W/100n+1n),/RESIDUAL_INDEMNITY/)
+ cover.committedUSDC='673349';a.throws(run,/RESIDUAL_INDEMNITY/);cover.committedUSDC='673350'
+ cover.until--;a.throws(run,/PROTECTION_SCOPE/);cover.until++
  statement.until--;a.throws(run,/OPENING_BINDING/);statement.until++
  statement.separateOperationsUSDC='6';a.throws(run,/OPENING_COST/)
 })

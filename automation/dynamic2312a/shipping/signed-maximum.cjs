@@ -6,12 +6,12 @@
 const {requirement}=require('../segregation.cjs')
 const min=(...a)=>a.reduce((x,y)=>x<y?x:y)
 const W=10n**18n,D=10000n,limit=(1n<<128n)-1n,up=(n,d)=>(n+d-1n)/d
-function ceiling(t,f,fee){
+function ceiling(t,f,fee,indemnity){
  const r=requirement(f,t),{x,y,a,b}=t.s,{buy}=t.message,n=f.pricedSize
  const risk=t.q.riskBps,res=x+f.infoPosition
  const low=up(f.oracle*9950n,D),high=up(f.oracle*10050n,D)
  const rate=BigInt(f.marginBps)+BigInt(f.costBps)+BigInt(f.volatilityBps)
- if(res<0n||f.infoPosition>=0n||risk>=39n||low<=0n||f.bestAsk<=0n)throw Error('MAX_STATE')
+ if(typeof indemnity!=='bigint'||indemnity<=0n||up(res*high,W)>indemnity||res<0n||f.infoPosition>=0n||risk>=39n||low<=0n||f.bestAsk<=0n)throw Error('MAX_STATE')
  // A larger sale can have a lower average bid. The current sell capacity
  // alone is therefore not an upper bound. Use the protected price floor.
  const scale=buy?min(f.askDepth,x):min(f.bidDepth,y*W/low)
@@ -22,7 +22,7 @@ function ceiling(t,f,fee){
  // the charge for a different order. Reprice the actual candidate separately.
  const charge=fee.mode==='STARTUP_MAXIMUM'?BigInt(t.message.executorFee):1n
  function within(z){
-  if(!buy)return z+charge<=a&&
+  if(!buy)return z+charge<=a&&up((res+z)*high,W)<=indemnity&&
    up((x+z)*high*rate,W*D)+up((res+z)*high,W)<=r.margin
   const basis=up(z*f.bestAsk,W)
   const cash=basis+up(basis,1000n)+up(basis*(risk+up(z*100n,scale)),D)

@@ -29,7 +29,8 @@ function bridge(c,f,before,after){
  const need=margin+residual
  check([f.hedgeDepth,f.bidDepth,f.askDepth].every(x=>x>=high)&&
    [f.freeInfo,f.freeRead].every(x=>x>=need),'SEPARATE_BACKING')
- const lot=up(minimum*W,f.bid*step)*step
+ const floor=up(f.oracle*9950n,10000n)
+ const lot=up(minimum*W,floor*step)*step
  const buffer=amount(c.buyBufferWHYPE)
  check(buffer>0n,'BUFFER')
  // Excess above the protected buy inventory can be netted by the
@@ -44,23 +45,30 @@ function bridge(c,f,before,after){
 // No pre-existing short is possible for the first deposit. The operator
 // provides a reviewed indemnity and live free cash, in addition to margin.
 // Subsequent deposits also protect the increase. Exits never enter here.
-function protectedJoin(c,f,t,archives){
+function commitment(c,f,archives){
  const {evidence}=require('./economy-settlement.cjs')
  const pins=c.protectionPins
- check(t.kind==='join'&&Array.isArray(pins)&&pins.every(x=>![...(c.inventoryPins||[]),
+ check(Array.isArray(pins)&&pins.every(x=>![...(c.inventoryPins||[]),
   ...(c.openingPins||[]),...(c.cyclePins||[]),...(c.coveragePins||[])].includes(x)),'PROTECTION_PINS')
- const v=evidence(pins,archives),r=requirement(f,t)
+ const v=evidence(pins,archives)
  check(same(Object.keys(v).sort(),('chain market pool mandate hedge protection at until committedUSDC finalized').split(' ').sort())&&
   v.chain===99901&&v.pool===c.pool&&v.market===c.market&&v.mandate===c.mandate&&v.hedge===c.hedge&&
   word(c.protectionCommitment)&&v.protection===c.protectionCommitment&&v.finalized===true&&
   Number.isSafeInteger(v.at)&&v.at>0&&BigInt(v.at)<=BigInt(f.observed)*1000n&&
   Number.isSafeInteger(v.until)&&BigInt(v.until)>=BigInt(f.validUntil)*1000n,'PROTECTION_SCOPE')
+ const limit=amount(v.committedUSDC)
+ check(limit>0n,'PROTECTION_SCOPE')
+ return limit
+}
+function protectedJoin(c,f,t,archives){
+ check(t.kind==='join','JOIN')
+ const limit=commitment(c,f,archives),r=requirement(f,t)
  const after=t.s.x+t.a,short=-f.infoPosition
  check(short>=0n&&short<=t.s.x&&r.depth>=after,'JOIN_INVENTORY')
  const high=up(f.oracle*10050n,10000n)
  const margin=up(after*high*(BigInt(f.marginBps)+BigInt(f.volatilityBps)+BigInt(f.costBps)),W*10000n)
  const backing=up((after-short)*high,W),needed=margin+backing
- check(r.margin>=needed&&amount(v.committedUSDC)>=backing,'ENTRY_BACKING')
+ check(r.margin>=needed&&limit>=backing,'ENTRY_BACKING')
  return {needed,backing,margin,remaining:r.margin-needed}
 }
 // The existence of the short is not enough. The pre-trade opening
@@ -72,7 +80,7 @@ function acquired(c,archives){
   ...(c.coveragePins||[])].includes(x)),'OPENING_PINS')
  return evidence(pins,archives)
 }
-function validateBridge(c,f,before,after,o){
+function validateBridge(c,f,before,after,o,protection){
  const size=amount(o.baseWHYPE),px=amount(o.priceUSDC)
  check(o.chain===99901&&o.hedgeChain===999&&o.asset===159&&o.mandate===c.mandate&&
   o.market===c.market&&o.hedge===c.hedge&&o.finalized===true&&word(o.fillId)&&word(o.anchor)&&
@@ -82,10 +90,14 @@ function validateBridge(c,f,before,after,o){
   size===-f.infoPosition&&px>0n&&size*px>=amount(c.hedgeMinimumUSDC)*W,'OPENING_BINDING')
  const costs=amount(o.openFeeUSDC)+amount(o.closeReserveUSDC)+amount(o.carryAndSlippageUSDC)
  check(amount(o.openFeeUSDC)>0n&&amount(o.closeReserveUSDC)>0n&&amount(o.separateOperationsUSDC)>=costs,'OPENING_COST')
- return bridge(c,f,before,after)
+ // The cash held at the venue is not the indemnity owed to LPs.
+ // Check both ends, including the pre-trade balance on a risk-reducing buy.
+ const b=bridge(c,f,before,after),limit=commitment(c,f,protection)
+ check(limit>=b.residualCashUSDC,'RESIDUAL_INDEMNITY')
+ return {...b,limit}
 }
-function reviewedBridge(c,f,before,after,archives){
- return validateBridge(c,f,before,after,acquired(c,archives))
+function reviewedBridge(c,f,before,after,archives,protection){
+ return validateBridge(c,f,before,after,acquired(c,archives),protection)
 }
 function sameOpening(c,archives,closing){
  const o=acquired(c,archives)

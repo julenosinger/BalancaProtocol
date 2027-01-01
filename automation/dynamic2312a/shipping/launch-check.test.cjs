@@ -12,7 +12,7 @@ test('offline fork comparison pins launch identity and rejects a moving nonce or
  const immutableReferences={'11':[{start:1,length:32},{start:34,length:32}]}
  const build={name:'SignedMainnetPropAMM',chain:99901,creationSHA256:sha(creation),templateSHA256:sha(template),
   creationBytes:2,templateBytes:E.dataLength(template),immutableReferences,activation:{startsPaused:true,requiresSeparateTradingRelease:true,immutableExecutor:true}}
- const p={chain:99901,nonce:3,deployer:addr(30),executor:addr(31),coverageBeneficiary:addr(32),operationsAccount:addr(33),
+ const p={chain:99901,nonce:3,protectionCommitment:word(61),deployer:addr(30),executor:addr(31),coverageBeneficiary:addr(32),operationsAccount:addr(33),
   roles:['0xbA876237B0F021A6c6D852d6c26E107997cC5E81','0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65',...[11,12,13,14,15,16].map(addr)],
   excluded:[addr(40)],minimumMarginBps:2000,minimumCostBps:1,maxAge:15,mandate:word(1),gasLimit:'90',maxFeeWei:'2'}
  const predicted=E.getCreateAddress({from:p.deployer,nonce:3}),abi=E.AbiCoder.defaultAbiCoder()
@@ -23,6 +23,7 @@ test('offline fork comparison pins launch identity and rejects a moving nonce or
   from:p.deployer,latestNonce:3,pendingNonce:3,predicted,market:E.keccak256(abi.encode(
    ['uint256','address','address[8]','address[]'],[99901,predicted,p.roles,p.excluded])),
   initSha256:sha(E.concat([creation,encoded])),vacant:true,paused:true,tradingEnabled:false,settlementExecutor:p.executor,
+  operator:{coverageBeneficiary:p.coverageBeneficiary,operationsAccount:p.operationsAccount,protectionCommitment:p.protectionCommitment},
   policy:{roles:p.roles,mandate:p.mandate,minimumMarginBps:2000,minimumCostBps:1,maxAge:15},
   runtime,runtimeBytes:E.dataLength(runtime),runtimeSha256:sha(runtime),supply:'0',reserveWHYPE:'0',reserveUSDC:'0',valueWei:'0',
   gasUsed:'80',balanceWei:'180',requiredFeeWei:'2'}
@@ -30,6 +31,24 @@ test('offline fork comparison pins launch identity and rejects a moving nonce or
  const run=()=>compare(E,legacy,build,creation,p,observations,20100,template)
  a.equal(run().pool,predicted);a.equal(run().deploymentAllowed,false)
  a.equal(run().codeHash,E.keccak256(runtime))
+ const funding={chain:99901,anchor:result.anchor,market:result.market,pool:predicted,mandate:p.mandate,executor:p.executor,
+  hedge:p.roles[3],protection:p.protectionCommitment,operationsAccount:p.operationsAccount,shortWHYPE:'0',pendingOrders:0,
+  lp:addr(78),at:19999,guaranteedUntil:35000,lpWHYPE:'0',lpUSDC:'0',executorWei:'0',freeInfoUSDC:'100000000',
+  freeReadUSDC:'0',deskUSDC:'0',committedUSDC:'0',peakDebitWei:'100',replenishmentReserveUSDC:'150000',contingencyUSDC:'7',
+  assumptions:{stepWHYPE:'10000000000000000',minNotionalUSDC:'10000000',bidUSDC:'67000000',askUSDC:'67000000',
+   inventoryWHYPE:'0',depthWHYPE:'1000000000000000000',volatilityBps:'2',costBps:'1',marginBps:'2000',
+   takerPpm:'450',fundingPpm:'10',slippagePpm:'20',conversionUSDC:'1',operationsUSDC:'2',returnUSDC:'1',
+   oracleUSDC:'67000000',buyRunWHYPE:'1000000000000000',sellRunWHYPE:'1000000000000000'}}
+ const prepare=(patch={},override={})=>require('./launch-check.cjs').prepare(E,legacy,build,creation,{...p,...override},
+  observations.map(o=>({...o,result:{...o.result,funding:{...funding,...patch}}})),20100,template)
+ const z=prepare()
+ a.deepEqual(z.shortfalls,['lpWHYPE','lpUSDC','hedgeReadUSDC','indemnityUSDC','deskUSDC','executorWei'])
+ const complete=prepare({lpWHYPE:z.plan.lpBaseWHYPE,lpUSDC:z.plan.lpCashUSDC,freeReadUSDC:z.required.hedgeFreeUSDC,
+  deskUSDC:z.required.deskUSDC,committedUSDC:z.required.guaranteeUSDC,executorWei:z.required.executorWei})
+ a.deepEqual(complete.shortfalls,[]);a.equal(complete.deploymentAllowed,false);a.equal(complete.realizedCompensation,false)
+ for(const patch of [{lp:p.executor},{shortWHYPE:'1'},{anchor:word(89)},{at:5100},{contingencyUSDC:undefined},
+  {assumptions:{...funding.assumptions,returnUSDC:'0'}}])a.throws(()=>prepare(patch))
+ a.throws(()=>prepare({},{operationsAccount:addr(91)}))
  const check=(b,rows,bytes)=>compare(E,legacy,b,creation,p,rows,20100,bytes)
  a.throws(()=>check(build,observations,undefined))
  a.throws(()=>check(build,observations,image(1)))

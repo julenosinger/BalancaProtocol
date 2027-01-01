@@ -84,6 +84,11 @@ function compare(E,legacy,build,creation,p,observations,now,template){
  a.equal(r.vacant,true);a.equal(r.paused,true);a.equal(r.tradingEnabled,false)
  a.deepEqual(r.policy,{roles:p.roles,mandate:p.mandate,minimumMarginBps:p.minimumMarginBps,
   minimumCostBps:p.minimumCostBps,maxAge:p.maxAge})
+ // These off-chain commitments are reviewed alongside both simulations,
+ // never supplied as additional arguments to the immutable constructor.
+ const operator={coverageBeneficiary:p.coverageBeneficiary,operationsAccount:p.operationsAccount,
+  protectionCommitment:hash(p.protectionCommitment)}
+ a.deepEqual(r.operator,operator)
  a.equal(r.settlementExecutor,p.executor);a.equal(r.runtimeBytes,build.templateBytes)
  const codeHash=verifyRuntime(E,build,template,r)
  a.deepEqual([r.supply,r.reserveWHYPE,r.reserveUSDC,r.valueWei],['0','0','0','0'])
@@ -91,10 +96,54 @@ function compare(E,legacy,build,creation,p,observations,now,template){
  const maxCostWei=BigInt(p.gasLimit)*BigInt(p.maxFeeWei)
  a.ok(BigInt(r.requiredFeeWei)<=BigInt(p.maxFeeWei))
  a.ok(BigInt(r.gasUsed)<=BigInt(p.gasLimit)&&maxCostWei<=BigInt(r.balanceWei))
- return {scope:'FORK_COMPARISON_ONLY',chain:99901,anchor:r.anchor,market,pool,lpToken:pool,
+ return {scope:'FORK_COMPARISON_ONLY',chain:99901,anchor:r.anchor,market,pool,lpToken:pool,operator,
   initSha256,initBytes:length,codeHash,runtimeSha256:r.runtimeSha256,maxCostWei:String(maxCostWei),
   height:r.height,observedAt:times,expiresAt:Math.min(...times)+p.maxAge*1000,
   simulationGas:r.gasUsed,requiredFeeWei:r.requiredFeeWei,gasLimit:p.gasLimit,maxFeeWei:p.maxFeeWei,
   independentReviewRequired:true,approved:false,deploymentAllowed:false,transactions:[]}
 }
-module.exports={compare}
+// Bind a costed inventory plan to the same immutable constructor, block
+// and identities. The sources attest capital separately from the dry run.
+// Do not turn a simulation, fee ceiling or forecast into a realized profit.
+function prepare(E,legacy,build,creation,p,observations,now,template){
+ const launch=compare(E,legacy,build,creation,p,observations,now,template)
+ const f=observations[0].result.funding
+ a.ok(f&&f.chain===99901&&f.anchor===launch.anchor&&f.pool===launch.pool&&f.market===launch.market&&
+  f.mandate===p.mandate&&f.executor===p.executor&&f.hedge===p.roles[3]&&f.protection===p.protectionCommitment&&
+  f.operationsAccount===p.operationsAccount&&f.shortWHYPE==='0'&&f.pendingOrders===0)
+ a.equal(E.getAddress(f.lp),f.lp)
+ a.ok(![...p.roles,p.deployer,p.executor,p.operationsAccount,p.coverageBeneficiary,launch.pool,
+  ...p.excluded,legacy.amm,legacy.executor,legacy.router,legacy.implementation,legacy.proofs,legacy.mandate,
+  E.ZeroAddress].map(E.getAddress).includes(f.lp))
+ a.ok(Number.isSafeInteger(f.at)&&f.at>0&&f.at<=Math.min(...launch.observedAt)&&now-f.at<p.maxAge*1000)
+ a.ok(Number.isSafeInteger(f.guaranteedUntil)&&f.guaranteedUntil>=launch.expiresAt)
+ const integer=s=>{a.ok(typeof s==='string'&&/^(0|[1-9][0-9]{0,76})$/.test(s));return BigInt(s)}
+ const names=('stepWHYPE minNotionalUSDC bidUSDC askUSDC inventoryWHYPE depthWHYPE volatilityBps costBps '+
+  'marginBps takerPpm fundingPpm slippagePpm conversionUSDC operationsUSDC returnUSDC oracleUSDC buyRunWHYPE sellRunWHYPE').split(' ')
+ a.deepEqual(Object.keys(f.assumptions).sort(),[...names].sort())
+ const inputs=Object.fromEntries(names.map(k=>[k,integer(f.assumptions[k])]))
+ a.ok(inputs.costBps>=BigInt(p.minimumCostBps)&&inputs.marginBps>=BigInt(p.minimumMarginBps))
+ const {inventoryPlan}=require('./coverage-close.cjs')
+ const plan=inventoryPlan({...inputs,seedCashUSDC:integer(f.lpUSDC)})
+ a.ok(plan.depthSufficient&&plan.seedRepresentable&&plan.roundedBandFits,'BILATERAL_SCALE')
+ const max=(x,y)=>x>y?x:y
+ const protectedCash=max(plan.entryProtectedUSDC,plan.runningProtectedUSDC)
+ const indemnity=max(plan.entryBackingUSDC,plan.residualBackingUSDC)
+ const desk=plan.operatingBudgetUSDC+integer(f.replenishmentReserveUSDC)+integer(f.contingencyUSDC)
+ const exec=plan.executorContinuityWei+integer(f.peakDebitWei)
+ a.ok(integer(f.peakDebitWei)>0n&&integer(f.contingencyUSDC)>0n&&integer(f.replenishmentReserveUSDC)>0n)
+ const shortage=(target,value)=>String(max(0n,target-integer(value)))
+ const gaps={lpWHYPE:shortage(plan.lpBaseWHYPE,f.lpWHYPE),lpUSDC:String(plan.seedShortfallUSDC),
+  hedgeInfoUSDC:shortage(protectedCash,f.freeInfoUSDC),hedgeReadUSDC:shortage(protectedCash,f.freeReadUSDC),
+  indemnityUSDC:shortage(indemnity,f.committedUSDC),deskUSDC:shortage(desk,f.deskUSDC),
+  executorWei:shortage(exec,f.executorWei)}
+ // The two available-margin readings cannot be added. The indemnity
+ // is an obligation against the dedicated capital, not a second asset.
+ return {...launch,scope:'FORK_AND_FUNDING_ONLY',expiresAt:Math.min(launch.expiresAt,f.at+p.maxAge*1000),
+  plan:JSON.parse(JSON.stringify(plan,(_,v)=>typeof v==='bigint'?String(v):v)),
+  required:{lp:f.lp,hedgeFreeUSDC:String(protectedCash),guaranteeUSDC:String(indemnity),
+   deskUSDC:String(desk),executorWei:String(exec)},gaps,
+  shortfalls:Object.keys(gaps).filter(k=>gaps[k]!=='0'),
+  fundingSha256:sha(JSON.stringify(f)),realizedCompensation:false,capitalTransferred:false,executable:false}
+}
+module.exports={compare,prepare}

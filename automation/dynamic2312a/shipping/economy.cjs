@@ -81,12 +81,13 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
   // V5 intent or adjust the reviewed executor fee to clear a book veto.
   if(p.kind==='swap')ok(economics.bookSurplusBps>=0n&&economics.hedgedCushionExFeeUSDC>=0n,
     'DYNAMIC_REPLACEMENT_SHORTFALL')
-  let buffer=''
+  let buffer='',indemnity
   if(p.kind==='swap'){
    if(cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'){
     dedicated(cfg)
     const x=require('./inventory-cycle.cjs').reviewedBridge(cfg,p.f,s.x,
-     s.x+(t.message.buy?-p.f.pricedSize:p.f.pricedSize),deskOpening)
+     s.x+(t.message.buy?-p.f.pricedSize:p.f.pricedSize),deskOpening,protection)
+    indemnity=x.limit
     buffer=' · Additional spot needed to restore buffer '+E.formatUnits(x.spotToReplenishWHYPE,18)+
      ' WHYPE · Excess for separate hedge review '+E.formatUnits(x.additionalShortForReviewWHYPE,18)+' WHYPE'
    }else{
@@ -112,7 +113,7 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
    Number(s.now)*1000+15000,fee?Math.min(header.at,state.at)+15000:Infinity)
   ok(Number.isSafeInteger(until)&&until>clock()+500,'Expired evidence')
   const bound=fee&&cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'?
-   require('./signed-maximum.cjs').ceiling(t,p.f,fee):null
+   require('./signed-maximum.cjs').ceiling(t,p.f,fee,indemnity):null
   scopes.set(t,{until,bound})
   const sensitivity=fee?' · Conditional replacement cushion ex LP fee '+
    E.formatUnits(economics.hedgedCushionExFeeUSDC,6)+' USDC · External limit headroom '+
@@ -259,7 +260,7 @@ async function finalized({config,abi,sources,ticket,plan,record,hash}){
 // Private read-only historical interface. The host supplies the reviewed
 // pins separately from the two archive payloads. All mutable inputs must
 // be snapshotted before the first asynchronous provider call.
-async function reconcileCycle({config,abi,sources,orders,archives,coverageArchives,inventoryArchives,openingArchives}){
+async function reconcileCycle({config,abi,sources,orders,archives,coverageArchives,inventoryArchives,openingArchives,protectionArchives}){
  const settlement=coverageArchives===undefined?null:structuredClone(coverageArchives)
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  scope(cfg,routes)
@@ -267,7 +268,7 @@ async function reconcileCycle({config,abi,sources,orders,archives,coverageArchiv
  const prefunded=cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'
  ok((cfg.inventoryMode===undefined||prefunded)&&prefunded===(inventoryArchives!==undefined)&&
   prefunded===(openingArchives!==undefined)&&prefunded===(cfg.openingPins!==undefined)&&
-  prefunded===(cfg.inventoryPins!==undefined),'INVENTORY_MODE')
+  prefunded===(cfg.inventoryPins!==undefined)&&(!prefunded||protectionArchives!==undefined),'INVENTORY_MODE')
  const statement=evidence(cfg.cyclePins,archives)
  journal(statement,cfg)
  let opening,prior
@@ -289,7 +290,7 @@ async function reconcileCycle({config,abi,sources,orders,archives,coverageArchiv
    plan:{kind:plan.kind,f:plain(plan.f),order:plain(plan.order),sig:Array.from(plan.sig)}})
  })
  if(prefunded)for(const {plan:{f},ticket:t} of items){
-  require('./inventory-cycle.cjs').validateBridge(cfg,f,t.s.x,t.s.x+(t.message.buy?-f.pricedSize:f.pricedSize),prior)
+  require('./inventory-cycle.cjs').validateBridge(cfg,f,t.s.x,t.s.x+(t.message.buy?-f.pricedSize:f.pricedSize),prior,protectionArchives)
  }
  const api=new E.Interface(abi).fragments
  await mainnet(cfg,api,routes).identity(true)
