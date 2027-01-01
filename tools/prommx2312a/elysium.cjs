@@ -9,7 +9,7 @@ const {records} = require('../../reports/prommx-2312/FINALIZED-SAMPLE.json')
 const at = '0x20a14ec'
 const anchor = '0x3483701688f6f7bd3a2514fdf426e04c7f5166d0f8912478f443233008cd489a'
 const origins = ['https://elysium-rpc.publicnode.com','https://rpc.elysium.kinetiq.xyz','https://elysium.drpc.org']
-const methods = new Set(['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call','eth_getTransactionReceipt'])
+const methods = new Set(['eth_chainId','eth_getBlockByNumber','eth_getCode','eth_call','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getTransactionCount'])
 const fail = code => {throw Error(code)}
 function pause(header, now) {
   if (header === null) return 1500
@@ -122,4 +122,5 @@ async function main(){
     scope:'RPC_SHAPE_AND_12_HISTORICAL_RECEIPTS_ONLY',marketVerified:false,activationAllowed:false}))
   if(!pair)process.exitCode=1
 }
+module.exports={client,reason,origins}
 if(require.main===module)main().catch(e=>{console.log(reason(e));process.exitCode=1})

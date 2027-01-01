@@ -20,6 +20,8 @@ jobs:
       - name: Check Mainnet Preview without issuing an offer
         run: node -e 'require("./automation/dynamic2312a/shipping/preview-read.cjs").preview()'
       - run: node tools/prommx2312a/elysium.cjs
+      - name: Audit the entire approved public continuation by transaction, event, block and nonce
+        run: node tools/prommx2312a/archive.cjs
   independent-compile:
     runs-on: ubuntu-latest
     timeout-minutes: 8
