@@ -180,7 +180,26 @@ function mount(adapter){
   el('usd').hidden=kind!=='join';el('full').hidden=kind!=='exit'
   el('form').hidden=false
  })
+ // Preload only a paired, metered gas header on visible Mainnet swap tabs.
+ // A tab transition cannot deliver an old timer to a new wallet or view.
+ let preflight,cycle=0
+ function schedule(){
+  clearTimeout(preflight)
+  const id=++cycle
+  const active=()=>id===cycle&&current()&&!document.hidden&&status.isConnected&&
+   ['homeTab','tradeTab'].includes($('#deskNav button[aria-pressed="true"]')?.id)
+  async function warm(){
+   if(!active())return
+   try{
+    const delay=await adapter.prepareFees()
+    if(active()&&Number.isSafeInteger(delay)&&delay>0&&delay<=2147483647)
+     preflight=setTimeout(warm,Math.max(500,delay))
+   }catch{} // The foreground review still requires a fresh successful read.
+  }
+  if(adapter.chain===99901&&adapter.readOnly&&adapter.prepareFees)void warm()
+ }
  function attach(){
+  clearTimeout(preflight);++cycle
   ++view;clearTimeout(riskTimer);reset();status.remove()
   for(const item of ['position','hedge','history','amount','cash']){const node=el(item);if(node.tagName==='INPUT')node.value='';else node.textContent=''}
   el('full').onclick=null
@@ -192,11 +211,13 @@ function mount(adapter){
   el('refresh').hidden=tab!=='readTab'
   buttons.forEach(b=>b.hidden=tab==='eventsTab'||(tab==='readTab')!==['join','exit'].includes(b.dataset.kind))
   el('accept').hidden=el('cancel').hidden=tab==='eventsTab'
+  schedule()
   refresh()
  }
+ document.addEventListener('visibilitychange',schedule)
  const events=['balanca-tab','balanca-network','balanca-wallet-change','balanca-wallet-session']
  events.forEach(ev=>window.addEventListener(ev,attach))
  attach()
- return ()=>{closed=true;++view;clearTimeout(riskTimer);reset();status.remove();events.forEach(ev=>window.removeEventListener(ev,attach))}
+ return ()=>{closed=true;++cycle;clearTimeout(preflight);document.removeEventListener('visibilitychange',schedule);++view;clearTimeout(riskTimer);reset();status.remove();events.forEach(ev=>window.removeEventListener(ev,attach))}
 }
 module.exports={mount}

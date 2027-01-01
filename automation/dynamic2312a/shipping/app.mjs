@@ -188,11 +188,15 @@ async function quote(env,ctx,track){
    if(remaining<250)return rejectQuote(503,'TIMEOUT',0,attempts)
    attempts++
    const trace=track.span+'.'+attempts
+   // One absolute budget, including response decoding. A slow first
+   // attempt cannot reset the deadline or create a parallel replacement.
+   const signal=AbortSignal.timeout(remaining)
    const r=await lane(env).fetch('https://private.invalid/intent/fees',{
     headers:{}, // No change to the private service contract.
-    method:'GET',redirect:'error',signal:AbortSignal.timeout(Math.min(4200,remaining))})
+    method:'GET',redirect:'error',signal})
    const body=await r.json().catch(()=>null)
    if(id!==lease)return lost()
+   if(signal.aborted&&r.ok)return rejectQuote(503,'TIMEOUT',0,attempts,'transport')
    if(r.ok&&r.headers.has('Retry-After'))
     return rejectQuote(503,'UNAVAILABLE',retryHint(r),attempts,'transport')
    if(!r.ok){

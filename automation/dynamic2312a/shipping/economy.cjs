@@ -7,7 +7,7 @@ const {isDeepStrictEqual:same}=require('node:util')
 const {identity,route}=require('../client.cjs')
 const {mainnet}=require('../mainnet.cjs')
 const {snapshot,reconcile}=require('../segregation.cjs')
-const {propose,observeFees,standardRate}=require('../startup.cjs')
+const {propose,standardRate}=require('../startup.cjs')
 const {adapter}=require('../adapter.cjs')
 const poolState=require('./pool-state.cjs')
 const {conservation}=require('./economy-ledger.cjs')
@@ -43,7 +43,7 @@ function scope(config,sources){
   sources[0].rpc!==sources[1].rpc&&sources[0].origin.toLowerCase()!==sources[1].origin.toLowerCase(),'ECONOMIC_SCOPE')
  return identity(config)
 }
-function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,store,info,history,lpArchives,openingArchives,protectionArchives,clock=Date.now}){
+function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,store,info,history,readSet,lpArchives,openingArchives,protectionArchives,clock=Date.now}){
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  const key=scope(cfg,routes)
  const deskOpening=structuredClone(openingArchives),protection=structuredClone(protectionArchives)
@@ -58,8 +58,10 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
   return displayed
  }
  const tickets=new WeakMap(),details=new WeakMap(),scopes=new WeakMap()
- let feeFlight
- const fees=()=>feeFlight??=observeFees(routes,clock).finally(()=>{feeFlight=null})
+ // Bound ReaderSet2312A only. No direct RPC fallback on refusal or outage.
+ const headers=require('./fee-buffer.cjs').buffer(readSet,checkSession,clock,
+  require('../../live2311/cost-policy.cjs').settleCaps.capPrice)
+ const fees=headers.read
  const client={key,snapshot:account,async review(p){
   if(p.kind==='exit'){
    // No fee service, hedge, executor, book, oracle, candle or pause gate.
@@ -154,6 +156,7 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
  }
  const binding=Object.freeze({chain:cfg.chain,pool:cfg.pool,market:cfg.market,codeHash:cfg.codeHash,owner:cfg.owner})
  return Object.freeze({chain:cfg.chain,binding,label:ui.label,readOnly:true,submissionEnabled:false,
+  ...(readSet?{prepareFees:headers.prepare}:{}),
   // Opt-in historical path. Never delay a quote, balance or redemption.
   async lpStatement(expectedBlock){
    await checkSession()

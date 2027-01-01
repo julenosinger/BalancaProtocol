@@ -14,6 +14,11 @@ function audited(service){
   return {until:v.until,summary:v.summary,action:'Read only'}
  }
  return Object.freeze({chain:service.chain,label:service.label,readOnly:true,
+  ...(typeof service.prepareFees==='function'?{async prepareFees(){
+   const delay=await service.prepareFees()
+   ok(Number.isSafeInteger(delay)&&delay>=0)
+   return delay
+  }}:{}),
   async state(){
    const {shares,balances,hedge,activity,block}=await state()
    ok([shares,balances,hedge,activity].every(t=>typeof t==='string'))

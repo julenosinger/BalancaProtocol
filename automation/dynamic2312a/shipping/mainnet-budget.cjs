@@ -268,6 +268,7 @@ async function graph(dir,manifest){
   ' fetch(){return new Response(null,{status:404})}',
   ' read(i,...extra){check(!extra.length);return api(this.env).read(i)}',
   ' reviewCost(...extra){check(!extra.length);return api(this.env).reviewCost()}',
+  ' gasHeader(...extra){check(!extra.length);return coordinatedCost(this.env.WINDOW_02,()=>this.env.READER_02.gasHeader())}',
   ' market(k,...extra){only(k,extra);return api(this.env).market()}',
   ' state(k,...extra){only(k,extra);return api(this.env).state()}',
   ' cohort(k,...extra){only(k,extra);return api(this.env).cohort()}',
