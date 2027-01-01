@@ -100,20 +100,25 @@ test('converted surplus requires separate cash account and exact finalized recei
 test('carry-only compensation preserves paid operating costs, full principal and executor floors',()=>{
  const {earnedCarry}=require('./coverage-close.cjs')
  const sides=[false,true]
- const c={market:'m',mandate:'p',coverageBeneficiary:'b',carryEntitlement:word(55),coverageOperationsUSDC:'9',
+ const c={market:'m',mandate:'p',hedge:'h',operationsAccount:'o',coverageBeneficiary:'b',carryEntitlement:word(55),coverageOperationsUSDC:'9',
   coverageTerms:sides.map(buy=>({buy,retainedWei:'2',returnUSDC:'1'}))}
- const statement={closingAnchor:word(6),fills:[{beforeUSDC:'100',afterUSDC:'114',at:6}]}
+ const statement={closingAnchor:word(6),receipts:[{hash:word(60)}],fills:[{hash:word(40),fundingUSDC:'7',beforeUSDC:'100',afterUSDC:'107',at:4},
+  {hash:word(41),fundingUSDC:'7',beforeUSDC:'107',afterUSDC:'114',at:6}]}
  const inventory={covered:true,method:'PREFUNDED_CLOSED_INVENTORY',hedgeCashChangeUSDC:14n,deskCostPerSideUSDC:1n,
   legs:sides.map(buy=>({buy,fundingUSDC:7n,actualExternalFills:0,realizedUSDC:0n,operatingUSDC:2n}))}
  const executor={covered:true,sides:sides.map(buy=>({buy,settlements:1,netWei:2n}))}
  const record={chain:99901,market:'m',mandate:'p',beneficiary:'b',closingAnchor:word(6),entitlement:word(55),paidAt:8,
-  beforeUSDC:'114',afterUSDC:'102',openingDeskUSDC:'9',closingDeskUSDC:'11',
-  transfers:sides.map((buy,i)=>({buy,id:word(2+i),amountUSDC:'5',externalUSDC:'2',feeUSDC:'1',finalized:true}))}
+  beforeUSDC:'114',afterUSDC:'102',operationsAccount:'o',openingDeskUSDC:'9',closingDeskUSDC:'9',
+  openingBeneficiaryUSDC:'0',closingBeneficiaryUSDC:'2',
+  funding:sides.map((_,i)=>({id:word(50+i),hedge:'h',swap:word(40+i),at:4+i*2,amountUSDC:'7',finalized:true})),
+  transfers:sides.map((buy,i)=>({buy,id:word(2+i),payer:'h',payee:'b',amountUSDC:'1',costAccount:'o',costId:word(70+i),reimbursedUSDC:'4',externalUSDC:'2',feeUSDC:'1',finalized:true}))}
  const run=()=>earnedCarry(c,statement,inventory,executor,record,{stressedHedgeCashUSDC:99n})
  a.equal(run().sides[1].deskNetUSDC,1n)
  record.afterUSDC='99';a.throws(run,/PROTECTED_CASH/);record.afterUSDC='102'
  executor.sides[0].netWei=1n;a.throws(run,/CARRY_LEG/);executor.sides[0].netWei=2n
- inventory.legs[1].fundingUSDC=5n;a.throws(run,/CARRY_DEFICIT/)
+ record.funding[1].id=word(60);a.throws(run,/FUNDING_RECEIPT/);record.funding[1].id=word(51)
+ record.transfers[0].payee='other';a.throws(run,/CARRY_ACCOUNTS/);record.transfers[0].payee='b'
+ record.transfers[1].feeUSDC='3';a.throws(run,/CARRY_DEFICIT/)
 })
 
 test('a pretrade coverage review binds the acquired lot to independent archives and the guaranteed interval',()=>{
@@ -131,6 +136,10 @@ test('a pretrade coverage review binds the acquired lot to independent archives 
  const run=()=>{
   const raw=['one','two'].map((origin,i)=>JSON.stringify({origin,sourceRoot:word(i+1),statement}))
   c.openingPins=raw.map(s=>require('node:crypto').createHash('sha256').update(s).digest('hex'))
+  const {sameOpening}=require('./inventory-cycle.cjs')
+  const closed={...statement,closingAnchor:word(30)}
+  a.deepEqual(sameOpening(c,raw,closed),statement)
+  a.throws(()=>sameOpening(c,raw,{...closed,openFeeUSDC:'99'}),/OPENING_CHANGED/)
   return reviewedBridge(c,f,W+W/100n,W+W/200n,raw)
  }
  a.equal(run().spotToReplenishWHYPE,W/200n)

@@ -180,9 +180,10 @@ function cashEvidence(c,statement,record,paidAt){
 // Alternative, separately contracted source. No credit for forecast
 // funding, LP returns, unrealized gains or a later customer order.
 function earnedCarry(c,statement,inventory,executor,record,capital){
- exact(record,'chain market mandate closingAnchor beneficiary entitlement paidAt beforeUSDC afterUSDC openingDeskUSDC closingDeskUSDC transfers')
+ exact(record,'chain market mandate closingAnchor beneficiary entitlement paidAt beforeUSDC afterUSDC operationsAccount openingDeskUSDC closingDeskUSDC openingBeneficiaryUSDC closingBeneficiaryUSDC funding transfers')
  ok(record.chain===99901&&record.market===c.market&&record.mandate===c.mandate&&
   record.closingAnchor===statement.closingAnchor&&record.beneficiary===c.coverageBeneficiary&&
+  record.operationsAccount===c.operationsAccount&&record.operationsAccount!==record.beneficiary&&
   word(c.carryEntitlement)&&record.entitlement===c.carryEntitlement&&
   inventory.method==='PREFUNDED_CLOSED_INVENTORY'&&inventory.covered&&executor.covered&&
   inventory.legs.every(l=>l.actualExternalFills===0&&l.realizedUSDC===0n)&&
@@ -192,9 +193,20 @@ function earnedCarry(c,statement,inventory,executor,record,capital){
  ok(Number.isSafeInteger(record.paidAt)&&record.paidAt>last.at&&before===integer(last.afterUSDC)&&
   before===start+inventory.hedgeCashChangeUSDC&&after>=max(start,capital.stressedHedgeCashUSDC),'PROTECTED_CASH')
  let total=0n,desk=0n,spent=0n
- const ids=new Set([record.entitlement,statement.closingAnchor,...statement.fills.flatMap(x=>[x.anchor,x.hash,x.digest])])
+ const ids=new Set([record.entitlement,statement.closingAnchor,...statement.fills.flatMap(x=>[x.anchor,x.hash,x.digest]),
+  ...statement.receipts.map(x=>x.hash)])
+ ok(record.funding.length===inventory.legs.length&&inventory.legs.length===statement.fills.length,'CARRY_ROWS')
+ for(const [i,r] of record.funding.entries()){
+  const row=statement.fills[i],value=inventory.legs[i].fundingUSDC
+  if(value===0n){ok(r===null,'ZERO_FUNDING');continue}
+  exact(r,'id hedge swap at amountUSDC finalized')
+  ok(word(r.id)&&!ids.has(r.id)&&r.hedge===c.hedge&&r.swap===row.hash&&r.finalized===true&&
+   Number.isSafeInteger(r.at)&&r.at>0&&r.at<=row.at&&(!i||r.at>statement.fills[i-1].at)&&
+   r.amountUSDC===String(value)&&BigInt(row.fundingUSDC)===value,'FUNDING_RECEIPT')
+  ids.add(r.id)
+ }
  const sides=record.transfers.map((t,i)=>{
-  exact(t,'buy id finalized amountUSDC feeUSDC externalUSDC')
+  exact(t,'buy id payer payee finalized amountUSDC feeUSDC externalUSDC costAccount costId reimbursedUSDC')
   const e=executor.sides[i],term=c.coverageTerms[i]
   exact(term,'buy retainedWei returnUSDC')
   const legs=inventory.legs.filter(x=>x.buy===!!i)
@@ -202,16 +214,20 @@ function earnedCarry(c,statement,inventory,executor,record,capital){
   ok(t.buy===!!i&&e.buy===t.buy&&term.buy===t.buy&&keep>0n&&reward>0n&&e.netWei>=keep&&
    legs.length>0&&legs.length===e.settlements&&word(t.id)&&!ids.has(t.id)&&t.finalized===true,'CARRY_LEG')
   ids.add(t.id)
+  ok(word(t.costId)&&!ids.has(t.costId)&&t.payer===c.hedge&&t.payee===record.beneficiary&&
+   t.costAccount===c.operationsAccount,'CARRY_ACCOUNTS')
+  ids.add(t.costId)
   const earned=legs.reduce((n,x)=>n+x.fundingUSDC,0n)
   const costs=legs.reduce((n,x)=>n+x.operatingUSDC,integer(t.externalUSDC))
   const paid=integer(t.amountUSDC),fee=integer(t.feeUSDC)
-  ok(integer(t.externalUSDC)>=inventory.deskCostPerSideUSDC&&earned>=paid+fee&&
-    paid>=costs+reward,'CARRY_DEFICIT')
-  total+=paid+fee;desk+=paid;spent+=costs
-  return {buy:t.buy,retainedWei:e.netWei,netFundingUSDC:earned,paidUSDC:paid,deskNetUSDC:paid-costs}
+  ok(integer(t.externalUSDC)>=inventory.deskCostPerSideUSDC&&earned>=paid+fee+costs&&
+    integer(t.reimbursedUSDC)===costs&&paid>=reward,'CARRY_DEFICIT')
+  total+=paid+fee+costs;desk+=paid;spent+=costs
+  return {buy:t.buy,retainedWei:e.netWei,netFundingUSDC:earned,paidUSDC:paid,deskNetUSDC:paid,reimbursedUSDC:costs}
  })
  ok(before-after===total&&integer(record.openingDeskUSDC)===integer(c.coverageOperationsUSDC)&&
-  integer(record.openingDeskUSDC)>=spent&&integer(record.closingDeskUSDC)===integer(record.openingDeskUSDC)+desk-spent,'CARRY_PAYMENT')
+  integer(record.openingDeskUSDC)>=spent&&integer(record.closingDeskUSDC)===integer(record.openingDeskUSDC)&&
+  integer(record.closingBeneficiaryUSDC)===integer(record.openingBeneficiaryUSDC)+desk,'CARRY_PAYMENT')
  return {scope:'REALIZED_FUNDING_ONLY',sides,externallyAttested:true,authorization:false}
 }
 async function audit(c,routes,rows,statement,inventory,executor,raw,capital){
@@ -227,15 +243,17 @@ async function audit(c,routes,rows,statement,inventory,executor,raw,capital){
  ok(last.block===record.closingAnchor&&routes.length===2&&
   c.openingNative>=capital.executorWithBufferWei&&
   integer(statement.fills[0].beforeUSDC)>=capital.stressedHedgeCashUSDC,'CAPITAL')
- if(c.coverageSource==='REALIZED_FUNDING_ONLY'){
-  ok(record.paidAt>last.at,'CARRY_TIMING')
-  return earnedCarry(c,statement,inventory,executor,record,capital)
- }
- ok(c.coverageSource==='CONVERTED_EXECUTOR_SURPLUS','COVERAGE_SOURCE')
  const account=E.getAddress(c.operationsAccount)
  ok(account===c.operationsAccount&&![who,E.ZeroAddress,c.executor,c.pool,c.owner,c.hedge,c.guardian,
   c.base,c.usd,c.conversionTarget,...c.observers,...c.excluded,legacy.executor,legacy.amm,
   legacy.router,legacy.proofs,legacy.implementation,legacy.mandate].map(E.getAddress).includes(account),'OPERATIONS')
+ if(c.coverageSource==='REALIZED_FUNDING_ONLY'){
+  const settlements=rows.filter(x=>x.kind==='settle')
+  ok(record.paidAt>last.at&&record.funding.length===settlements.length&&
+   record.funding.every((r,i)=>r===null||r.at>=settlements[i].at),'CARRY_TIMING')
+  return earnedCarry(c,statement,inventory,executor,record,capital)
+ }
+ ok(c.coverageSource==='CONVERTED_EXECUTOR_SURPLUS','COVERAGE_SOURCE')
  exact(record,'chain market mandate closingAnchor beneficiary hash block allocations desk')
  ok(record.chain===99901&&record.market===c.market&&record.mandate===c.mandate&&
   record.closingAnchor===statement.closingAnchor&&record.beneficiary===who&&

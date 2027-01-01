@@ -187,21 +187,23 @@ async function finalized({config,abi,sources,ticket,plan,record,hash}){
 // Private read-only historical interface. The host supplies the reviewed
 // pins separately from the two archive payloads. All mutable inputs must
 // be snapshotted before the first asynchronous provider call.
-async function reconcileCycle({config,abi,sources,orders,archives,coverageArchives,inventoryArchives}){
+async function reconcileCycle({config,abi,sources,orders,archives,coverageArchives,inventoryArchives,openingArchives}){
  const settlement=coverageArchives===undefined?null:structuredClone(coverageArchives)
  const cfg=structuredClone(config),routes=sources.map(({rpc,origin})=>({rpc,origin}))
  scope(cfg,routes)
  dedicated(cfg)
  const prefunded=cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'
  ok((cfg.inventoryMode===undefined||prefunded)&&prefunded===(inventoryArchives!==undefined)&&
+  prefunded===(openingArchives!==undefined)&&prefunded===(cfg.openingPins!==undefined)&&
   prefunded===(cfg.inventoryPins!==undefined),'INVENTORY_MODE')
  const statement=evidence(cfg.cyclePins,archives)
  journal(statement,cfg)
- let opening
+ let opening,prior
  if(prefunded){
   ok(Array.isArray(cfg.inventoryPins)&&cfg.inventoryPins.every(x=>!cfg.cyclePins.includes(x)&&
     !cfg.coveragePins?.includes(x)),'INVENTORY_PINS')
   opening=evidence(cfg.inventoryPins,inventoryArchives)
+  prior=require('./inventory-cycle.cjs').sameOpening(cfg,openingArchives,opening)
   ok(opening.chain===99901&&opening.closingAnchor===statement.closingAnchor&&
     opening.hedgeChain===999&&opening.asset===159,'INVENTORY_SCOPE')
  }
@@ -214,6 +216,9 @@ async function reconcileCycle({config,abi,sources,orders,archives,coverageArchiv
   return structuredClone({hash,record,ticket:{...ticket,q:plain(ticket.q)},
    plan:{kind:plan.kind,f:plain(plan.f),order:plain(plan.order),sig:Array.from(plan.sig)}})
  })
+ if(prefunded)for(const {plan:{f},ticket:t} of items){
+  require('./inventory-cycle.cjs').validateBridge(cfg,f,t.s.x,t.s.x+(t.message.buy?-f.pricedSize:f.pricedSize),prior)
+ }
  const api=new E.Interface(abi).fragments
  await mainnet(cfg,api,routes).identity(true)
  const verified=[]

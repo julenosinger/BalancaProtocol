@@ -21,6 +21,8 @@ test('fee attribution follows ownership through entry, secondary transfer and pa
  emit(8,'Settled',word(41),carol,1,true,100,10,5,2,6)
  emit(9,'Halt',true,7)
  emit(10,'Transfer',alice,zero,150);emit(10,'Exited',alice,150,157,1440,8)
+ emit(10,'Transfer',cfg.executor,alice,0)
+ emit(10,'Transfer',cfg.hedge,bob,0)
  const s={rev:8n,capital:5n,paused:true,at:{blockTag:10},block:word(10),shares:0n,x:53n,y:480n,supply:50n,fee:9n}
  const run=()=>ledger(cfg,abi,s,logs)
  const x=run()

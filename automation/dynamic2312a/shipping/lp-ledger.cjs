@@ -39,7 +39,10 @@ function ledger(cfg,abi,s,logs){
     const mint=from===zero
     pending={event:mint?'Joined':'Exited',hash:l.transactionHash,block:anchor,account:mint?to:from,amount:n}
    }else{
-    transfer(from,-n);transfer(to,n)
+    // A zero ERC-20 transfer can originate from a non-holder. Still
+    // validate its recipient exactly as the signed vault does.
+    if(n)transfer(from,-n)
+    transfer(to,n)
     if(from!==to&&from===holder)totals.outgoingShares+=n
     if(from!==to&&to===holder)totals.incomingShares+=n
    }

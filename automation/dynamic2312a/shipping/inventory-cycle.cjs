@@ -43,12 +43,14 @@ function bridge(c,f,before,after){
 }
 // The existence of the short is not enough. The pre-trade opening
 // record is pinned independently of the later closing-period statement.
-function reviewedBridge(c,f,before,after,archives){
+function acquired(c,archives){
  const {evidence}=require('./economy-settlement.cjs')
  const pins=c.openingPins
  check(Array.isArray(pins)&&pins.every(x=>![...(c.inventoryPins||[]),...(c.cyclePins||[]),
   ...(c.coveragePins||[])].includes(x)),'OPENING_PINS')
- const o=evidence(pins,archives)
+ return evidence(pins,archives)
+}
+function validateBridge(c,f,before,after,o){
  const size=amount(o.baseWHYPE),px=amount(o.priceUSDC)
  check(o.chain===99901&&o.hedgeChain===999&&o.asset===159&&o.mandate===c.mandate&&
   o.market===c.market&&o.hedge===c.hedge&&o.finalized===true&&word(o.fillId)&&word(o.anchor)&&
@@ -59,6 +61,15 @@ function reviewedBridge(c,f,before,after,archives){
  const costs=amount(o.openFeeUSDC)+amount(o.closeReserveUSDC)+amount(o.carryAndSlippageUSDC)
  check(amount(o.openFeeUSDC)>0n&&amount(o.closeReserveUSDC)>0n&&amount(o.separateOperationsUSDC)>=costs,'OPENING_COST')
  return bridge(c,f,before,after)
+}
+function reviewedBridge(c,f,before,after,archives){
+ return validateBridge(c,f,before,after,acquired(c,archives))
+}
+function sameOpening(c,archives,closing){
+ const o=acquired(c,archives)
+ check(word(closing.closingAnchor)&&!Object.hasOwn(o,'closingAnchor')&&
+  same({...o,closingAnchor:closing.closingAnchor},closing),'OPENING_CHANGED')
+ return o
 }
 function closedInventory(trades,observations,opening,c){
  check(trades.length>=2&&trades.length===observations.length,'EMPTY')
@@ -118,4 +129,4 @@ function closedInventory(trades,observations,opening,c){
   poolChangeUSDC:cash,lpFeesUSDC:retained,conservativeNetUSDC:net,covered:net>0n,
   hedgeCashChangeUSDC:funding,realizedHedgeUSDC:0n,liveCredit:0,executable:false}
 }
-module.exports={closedInventory,bridge,reviewedBridge}
+module.exports={closedInventory,bridge,reviewedBridge,sameOpening,validateBridge}
