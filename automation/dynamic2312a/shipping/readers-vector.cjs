@@ -136,7 +136,7 @@ function hyper(rows,account,index,now){
  const calls=rows.filter(r=>r.method==='eth_call')
  const aggregate=calls.filter(r=>r.params[0].to.toLowerCase()===multi)
  let replies,header
- const sealed=tag=>single(headers.filter(x=>x.params[0]===tag).map(({result:r})=>({number:r.number,hash:r.hash,timestamp:r.timestamp,parentHash:r.parentHash})))
+ const sealed=tag=>single(headers.filter(x=>x.params[0]===tag).map(({result:r})=>({number:r.number,hash:r.hash,timestamp:r.timestamp,parentHash:r.parentHash,baseFeePerGas:r.baseFeePerGas})))
  if(aggregate.length){
   const x=single(aggregate),request=x.params[0].data
   check(x.params[1]==='latest'&&request.slice(0,10)===id('aggregate((address,bytes)[])').slice(0,10),'MULTI')
@@ -157,6 +157,11 @@ function hyper(rows,account,index,now){
   check(same(header,sealed(header.number)),'HYPER_FORK')
   replies=calls.filter(x=>x.params[1]===header.number).map(x=>({...x.params[0],result:x.result}))
  }
+ const quantity=s=>typeof s==='string'&&/^0x(?:0|[1-9a-f][0-9a-f]*)$/.test(s)
+ const validHash=s=>typeof s==='string'&&/^0x[0-9a-f]{64}$/i.test(s)&&BigInt(s)>0n
+ check(quantity(header.number)&&header.number!=='0x0'&&quantity(header.timestamp)&&
+  validHash(header.parentHash)&&validHash(header.hash)&&
+  (header.baseFeePerGas===undefined||quantity(header.baseFeePerGas)),'HYPER_HEADER')
  const stamp=Number(BigInt(header.timestamp))*1000
  check(Number.isSafeInteger(stamp)&&stamp<=now&&now-stamp<15000&&
   BigInt(single(rows.filter(x=>x.method==='eth_chainId').map(x=>x.result)))===chain,'HYPER_TIME')

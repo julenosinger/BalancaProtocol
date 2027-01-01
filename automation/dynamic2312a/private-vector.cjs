@@ -78,8 +78,30 @@ function match(cases,review,manifest){
   function anchor(source,chain,tag,hash,minimum=1){
    const rows=wire.get(source)??[],chainRows=rows.filter(x=>x.method==='eth_chainId')
    check(chainRows.length>0&&chainRows.every(x=>Number(BigInt(x.result))===chain),'CHAIN')
-   const blocks=rows.filter(x=>x.method==='eth_getBlockByNumber'&&x.params[1]===false&&
-     (tag?x.params[0]===tag:x.result.hash===hash))
+   const headers=rows.filter(x=>x.method==='eth_getBlockByNumber'&&x.params[1]===false)
+   let blocks
+   if(tag)blocks=headers.filter(x=>x.params[0]===tag)
+   else{
+    // Never count the symbolic head as a numbered confirmation. The separate
+    // ABI projection verifies the previous-block proof in the aggregate path.
+    const aggregate=rows.some(x=>x.method==='eth_call'&&x.params[1]==='latest'&&
+     x.params[0]?.to?.toLowerCase()==='0xca11bde05977b3631167028862be2a173976ca11'&&
+     x.params[0].data?.startsWith('0x252dba42'))
+    const anchored=headers.find(x=>x.result.hash===hash&&x.params[0]===x.result.number)
+    check(anchored,'ANCHOR')
+    const h=anchored.result
+    const quantity=s=>typeof s==='string'&&/^0x(?:0|[1-9a-f][0-9a-f]*)$/.test(s)
+    check(quantity(h.number)&&h.number!=='0x0'&&quantity(h.timestamp)&&bytes32(h.parentHash)&&
+      (h.baseFeePerGas===undefined||quantity(h.baseFeePerGas)),'BLOCK')
+    const heads=headers.filter(x=>x.params[0]==='latest')
+    blocks=headers.filter(x=>x.params[0]===h.number)
+    const related=headers.filter(x=>x.result.hash===hash||x.result.number===h.number||
+      x.params[0]===h.number||(!aggregate&&x.params[0]==='latest'))
+    check((aggregate||heads.length>0)&&related.every(x=>x.params.length===2&&
+     (x.params[0]===h.number||(!aggregate&&x.params[0]==='latest'))&&x.result.hash===hash&&
+     x.result.number===h.number&&x.result.timestamp===h.timestamp&&x.result.parentHash===h.parentHash&&
+     x.result.baseFeePerGas===h.baseFeePerGas),'HYPER_FORK')
+   }
    check(blocks.length>=minimum,'ANCHOR')
    const h=blocks[0].result,ts=Number(BigInt(h.timestamp))*1000
    check(integer(ts)&&ref.completed>=ts&&ref.completed-ts<15000&&bytes32(h.hash)&&

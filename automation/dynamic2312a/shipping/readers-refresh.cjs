@@ -152,7 +152,7 @@ async function refresh(lab,out,pairedOutput,series){
    const run=await mf.getWorker('invoke'),started=Date.now(),r=await run.fetch('https://checks.invalid/2')
    a.equal(r.status,200)
    const value=await r.json()
-   if(why==='CHECK'&&/^(STATE_CHANGED|RELEASE|BUSY|UNVERIFIED|RPC_THROTTLED|STALE_BLOCK|FEE_CAP|UNRECONCILED)$/.test(value.error))why=value.error
+   if(why==='CHECK'&&/^(STATE_CHANGED|RELEASE|BUSY|UNVERIFIED|RPC_THROTTLED|RPC_UNAVAILABLE|TIMEOUT|STALE_BLOCK|FEE_CAP|UNRECONCILED)$/.test(value.error))why=value.error
    a.ok(value.id===2&&!value.executable&&!value.maySign&&!value.writes&&value.certified===0)
    stage='COMPARE'
    a.ok(!stopped&&!open.size&&sent===ack&&ack===seen.size&&sent>history)

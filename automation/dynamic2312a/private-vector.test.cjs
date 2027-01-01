@@ -32,7 +32,11 @@ function example(){
     if(fee){calls.push(['eth_blockNumber',[]]);results.push(tag)}
     for(let j=0;j<(fee?3:1);j++){
      calls.push(['eth_getBlockByNumber',[tag,false]])
-     results.push({number:tag,hash:block,timestamp:'0x3e8',baseFeePerGas:'0x30'})
+     results.push({number:tag,hash:block,timestamp:'0x3e8',baseFeePerGas:'0x30',parentHash:'0x'+sha('parent-'+i)})
+    }
+    if(source.startsWith('HYPER_EVM')){
+     calls.push(['eth_getBlockByNumber',['latest',false]])
+     results.push({...results[1]})
     }
     add(source,calls,results.map((result,id)=>({jsonrpc:'2.0',result,id})))
    }
@@ -108,5 +112,23 @@ test('a fresh digest alone cannot replace a lost ask, RPC anchor, chain id, head
   edit(tape,r)
   for(const [j,q] of tape.entries())r[j].digest=digest(q)
   a.throws(()=>match(cases,review,PIN),code)
+ }
+})
+
+test('an observed head must agree with an independent numbered HyperEVM read',()=>{
+ for(const [change,why] of [
+  [(r,b)=>r[1][1][0]='latest',/ANCHOR/],
+  [(r,b)=>r[2][1][0]='0x1234',/HYPER_FORK/],
+  [(r,b)=>b[2].result.parentHash='0x'+sha('bad'),/HYPER_FORK/],
+  [(r,b)=>b[2].result.baseFeePerGas='0x31',/HYPER_FORK/],
+  [(r,b)=>b[2].result.number='0x1235',/HYPER_FORK/],
+  [(r,b)=>b[2].result.hash='0x'+sha('bad'),/HYPER_FORK/],
+  [(r,b)=>b[2].result.timestamp='0x3e7',/HYPER_FORK/],
+  [(r,b)=>b[2].result.parentHash=b[1].result.parentHash=null,/BLOCK/]
+ ]){
+  const {cases,review}=example(),row=cases[0].tape[1],ref=review.cases[0].responses[1]
+  change(ref.requests,row.body)
+  row.requestHash=digest([row.source,ref.requests]);ref.digest=digest(row)
+  a.throws(()=>match(cases,review,PIN),why)
  }
 })

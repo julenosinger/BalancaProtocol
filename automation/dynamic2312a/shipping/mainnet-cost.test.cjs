@@ -42,7 +42,7 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('offline mainnet gr
   a.ok(x.error&&!x.value&&x.writes===0&&x.maySign===false&&x.executable===false&&x.certified===0)
   return x
  }
- for(const status of [429,409]){
+ for(const status of [429,409,503]){
   sends=0
   const mf=boot(status)
   let count
@@ -53,6 +53,7 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('offline mainnet gr
    console.log('MAINNET_HTTP_02 status='+status+' refusal='+first.error+' wait='+first.retryMs+' attempts='+count)
    a.ok(count>0&&first.retryMs>0)
    if(status===429)a.ok(first.retryMs>25000)
+   if(status===503)a.equal(first.error,'RPC_UNAVAILABLE')
    const next=await Promise.all(Array.from({length:8},()=>call(client)))
    a.ok(next.every(r=>r.retryMs>0))
    a.equal(sends,count)

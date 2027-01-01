@@ -35,7 +35,7 @@ function recovery(clock=Date.now){
   if(lane)lane.probing=true
   try{
    const result=await send()
-   const base=result?.error==='RPC_THROTTLED'?1600:result?.error==='TIMEOUT'?1000:0
+   const base=result?.error==='RPC_THROTTLED'?1600:['TIMEOUT','RPC_UNAVAILABLE'].includes(result?.error)?1000:0
    const hint=Number.isSafeInteger(result?.retryMs)&&result.retryMs>0?result.retryMs:0
    if(result?.error&&(hint||base)){
     const current=lanes.get(id),at=clock()
@@ -98,9 +98,9 @@ function feeWindow(previous,request,now){
  if(request.op!=='finish'||request.id!==state.id||!state.id||state.until<=now)return {reply:deny(1000)}
  const hint=request.wait
  if(!Number.isSafeInteger(hint)||hint<0)return {reply:deny(1000)}
- const transient=['RPC_THROTTLED','TIMEOUT','STATE_CHANGED','STALE_BLOCK','BUSY'].includes(request.reason)
+ const transient=['RPC_THROTTLED','TIMEOUT','STATE_CHANGED','STALE_BLOCK','RPC_UNAVAILABLE','BUSY'].includes(request.reason)
  const count=transient?Math.min(state.count+1,4):0
- const base=request.reason==='RPC_THROTTLED'?1600:request.reason==='TIMEOUT'?1000:request.reason==='BUSY'?250:650
+ const base=request.reason==='RPC_THROTTLED'?1600:['TIMEOUT','RPC_UNAVAILABLE'].includes(request.reason)?1000:request.reason==='BUSY'?250:650
  const wait=Math.max(hint,transient?Math.min(12000,base*2**(count-1)):0)
  const stop=Math.min(Number.MAX_SAFE_INTEGER,now+wait)
  const reason=transient?request.reason:'BUSY'
@@ -115,7 +115,7 @@ async function coordinatedCost(control,read){
   let result
   try{result=await read()}catch{result=closed('TIMEOUT')}
   const hint=Number.isSafeInteger(result?.retryMs)&&result.retryMs>0?result.retryMs:0
-  const reason=['RPC_THROTTLED','TIMEOUT','STATE_CHANGED','STALE_BLOCK','BUSY'].includes(result?.error)?result.error:'OTHER'
+  const reason=['RPC_THROTTLED','TIMEOUT','STATE_CHANGED','STALE_BLOCK','RPC_UNAVAILABLE','BUSY'].includes(result?.error)?result.error:'OTHER'
   const done=await control.finish(lease.id,reason,hint)
   if(!done.ok)return closed()
   return result?.error?{...result,retryMs:Math.max(done.retryMs,hint)}:result
@@ -149,7 +149,7 @@ function scopedMeter(source){
   return costControl(this.env,{op:'take',id:crypto.randomUUID()})
  }
  async finish(id,reason,wait,...args){
-  if(args.length||!uuid(id)||!['RPC_THROTTLED','TIMEOUT','STATE_CHANGED','STALE_BLOCK','BUSY','OTHER'].includes(reason)||
+  if(args.length||!uuid(id)||!['RPC_THROTTLED','TIMEOUT','STATE_CHANGED','STALE_BLOCK','RPC_UNAVAILABLE','BUSY','OTHER'].includes(reason)||
     !Number.isSafeInteger(wait)||wait<0)throw Error('SCOPE')
   return costControl(this.env,{op:'finish',id,reason,wait})
  }

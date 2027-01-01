@@ -32,7 +32,7 @@ test('independent projection checks historical finalized balances, fees, costs a
 test('direct HyperEVM decoding binds arguments, canonical ABI and header without a projection',()=>{
  const abi=AbiCoder.defaultAbiCoder()
  const who='0x'+'a'.repeat(40),hash='0x'+'1'.repeat(64)
- const block={number:'0x20',hash,timestamp:'0x64'}
+ const block={number:'0x20',hash,timestamp:'0x64',parentHash:'0x'+'3'.repeat(64),baseFeePerGas:'0x30'}
  const read=(address,types,args,outputs,values)=>({method:'eth_call',params:[{
   to:'0x'+address.padStart(40,'0'),data:abi.encode(types,args)},block.number],result:abi.encode(outputs,values)})
  const inputs=[{method:'eth_chainId',params:[],result:'0x3e6'},
@@ -48,6 +48,15 @@ test('direct HyperEVM decoding binds arguments, canonical ABI and header without
  const bad=structuredClone(inputs)
  bad.at(-1).result+='00'
  a.throws(()=>hyper(bad,who,135,100000),/ABI/)
+ for(const key of ['baseFeePerGas','parentHash','number','timestamp']){
+  const fork=structuredClone(inputs)
+  delete fork[2].result[key]
+  a.throws(()=>hyper(fork,who,135,100000),/HYPER_FORK/)
+ }
+ const missing=structuredClone(inputs)
+ for(const k of [1,2])delete missing[k].result.parentHash
+ a.throws(()=>hyper(missing,who,135,100000),/HYPER_HEADER/)
+ a.throws(()=>hyper(inputs.filter((_,i)=>i!==2),who,135,100000),/CONFLICT/)
  inputs[2].result.hash='0x'+'2'.repeat(64)
  a.throws(()=>hyper(inputs,who,135,100000),/HYPER_FORK/)
 })

@@ -6,11 +6,18 @@ export class Review2312A extends WorkerEntrypoint {
  fetch(){return reject()}
  async inspect(...args){
   if(args.length||!this.env.RPC_CAPACITY||Object.keys(this.env).length!==1)throw Error('SCOPE')
-  let id=0,reason='UNVERIFIED',until=0
+  let id=0,reason='UNVERIFIED',until=0,transport
   const lanes=new Map()
   const pipe=pipeline({network:'mainnet',role:'executor',capacity:this.env.RPC_CAPACITY,
    send:(url,opt)=>globalThis.fetch(url,opt),
-   emit:e=>{if(e.event==='read'&&Number.isSafeInteger(e.wait)&&e.wait>0)until=Math.max(until,Date.now()+e.wait)}})
+   emit:e=>{
+    if(e.event!=='read')return
+    if(Number.isSafeInteger(e.wait)&&e.wait>0)until=Math.max(until,Date.now()+e.wait)
+    // Keep the original refusal across concurrent lanes and their cancellation.
+    if(e.http===429||e.reason==='LIMIT'&&e.http===200)transport='RPC_THROTTLED'
+    else if(e.http===503||e.reason==='TRANSPORT')transport??='RPC_UNAVAILABLE'
+    else if(e.reason==='TIMEOUT')transport??='TIMEOUT'
+   }})
   const lane=origin=>feeQueue(async(body,signal)=>{
    if(until>Date.now())throw Error('RPC_THROTTLED')
    const response=await pipe.read(origins[origin],{method:'POST',body:JSON.stringify(body),signal,
@@ -38,6 +45,7 @@ export class Review2312A extends WorkerEntrypoint {
   const r=await entry(new Request('https://private.invalid/intent/fees',{credentials:'omit'}))
   await Promise.allSettled([...pending])
   const value=await r.json()
+  if(!r.ok&&transport&&['UNVERIFIED','STATE_CHANGED','BUSY'].includes(reason))reason=transport
   pipe.finish(r.status,r.ok?'OK':reason)
   if(!r.ok)return {error:reason,retryMs:Math.max(0,until-Date.now())}
   if(value.scope!=='READ_ONLY_02'||value.maySign!==false||value.executable!==false||value.chain!==99901||
