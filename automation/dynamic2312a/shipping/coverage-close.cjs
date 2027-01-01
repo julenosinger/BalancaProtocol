@@ -52,7 +52,7 @@ function allocation(inventory,executor,terms,actual,payment){
   exact(t,'buy retainedWei returnUSDC')
   exact(a,'buy paidWei gasWei soldWei grossUSDC conversionUSDC externalUSDC conversionId')
   ok(a.buy===!!i&&s.buy===a.buy&&t.buy===a.buy&&word(a.conversionId),'SIDE')
-  const keep=integer(t.retainedWei),reward=integer(t.returnUSDC)
+  const keep=integer(t.retainedWei)*BigInt(s.settlements),reward=integer(t.returnUSDC)
   const paid=integer(a.paidWei),fee=integer(a.gasWei)
   ok(keep>0n&&reward>0n&&fee>0n&&paid>0n&&s.netWei>=keep+paid+fee,'EXECUTOR_FLOOR')
   ok(integer(a.soldWei)===paid,'UNCONVERTED')
@@ -90,7 +90,8 @@ async function finalizedPayment(rpc,c,last,proof){
  ok(payer[0]===last.native&&payer[0]-payer[1]===tx.value+r.fee&&payee[1]-payee[0]===tx.value&&
   payer[1]>=max(c.openingNative,reserve)&&await rpc.getCode(tx.to,h-1)==='0x'&&await rpc.getCode(tx.to,h)==='0x'&&
   (await rpc.getBlock(h)).hash===block.hash&&(await rpc.getBlock(last.height)).hash===last.block,'PAYMENT_BALANCE')
- return {amount:tx.value,gas:r.fee,hash:tx.hash,block:r.blockHash}
+ ok(Number.isSafeInteger(block.timestamp)&&block.timestamp>0&&block.timestamp*1000>=last.at,'PAYMENT_TIME')
+ return {amount:tx.value,gas:r.fee,hash:tx.hash,block:r.blockHash,at:block.timestamp*1000}
 }
 // Fit the hedge order, never the customer's amount, to the venue lot.
 // The residual stays on the operator's separately collateralized book.
@@ -106,19 +107,112 @@ function inventoryPlan(input){
    .every(v=>typeof v==='bigint'&&v>=0n)&&W%stepWHYPE===0n&&bidUSDC<=askUSDC&&
    marginBps<=10000n&&costBps+volatilityBps<39n&&takerPpm<1000000n,'PARAMETERS')
  const lot=up(minNotionalUSDC*W,bidUSDC*stepWHYPE)*stepWHYPE
+ const {oracleUSDC,buyRunWHYPE,sellRunWHYPE}=input
+ ok([oracleUSDC,buyRunWHYPE,sellRunWHYPE].every(v=>typeof v==='bigint'&&v>0n)&&
+  bidUSDC*10000n>=oracleUSDC*9950n&&askUSDC*10000n<=oracleUSDC*10050n&&
+  /^10*$/.test(stepWHYPE.toString()),'ENVELOPE')
+ // Plan against a full unilateral run, in either direction. The operator
+ // hedges a whole lot. Only liquid spot above that lot supports buys.
  const units=max(lot,up(inventoryWHYPE,stepWHYPE)*stepWHYPE)
- const price=up(askUSDC*10050n,10000n)
+ const scale=39n-costBps-volatilityBps
+ const minBase=max(units+buyRunWHYPE,up(100n*buyRunWHYPE,scale))
+ const minCash=max(up(up(100n*sellRunWHYPE,scale)*bidUSDC,W),up(sellRunWHYPE*bidUSDC,W)+1n)
+ const base=max(minBase,up(minCash*W,oracleUSDC))
+ const cash=up(base*oracleUSDC,W)
+ const peak=base+sellRunWHYPE
+ const price=up(oracleUSDC*10050n,10000n)
  const principal=up(price*units,W)
- const margin=up(principal*(marginBps+costBps+volatilityBps),10000n)
+ const residual=up((peak-units)*price,W)
+ const margin=up(peak*price*(marginBps+costBps+volatilityBps),W*10000n)
  const fees=2n*up(principal*takerPpm,1000000n)
  const funding=up(principal*fundingPpm,1000000n)
  const execution=2n*up(principal*slippagePpm,1000000n)+up((askUSDC-bidUSDC)*units,W)
  const expenses=fees+funding+execution+conversionUSDC+operationsUSDC
- return {minimumHedgeWHYPE:lot,coveredLotWHYPE:units,extraInventoryWHYPE:units-inventoryWHYPE,
-  lpBaseWHYPE:inventoryWHYPE,lpCashUSDC:seedCashUSDC,
+ // Seed rounding, realized costs and side-specific book/impact still
+ // require an actual signed review. This is a capital envelope only.
+ return {minimumHedgeWHYPE:lot,coveredLotWHYPE:units,extraInventoryWHYPE:base-inventoryWHYPE,
+  lpBaseWHYPE:base,lpCashUSDC:cash,seedShortfallUSDC:max(0n,cash-seedCashUSDC),
+  buyRunWHYPE,sellRunWHYPE,peakSpotWHYPE:peak,residualBackingUSDC:residual,
   hedgeMarginUSDC:margin,openingAndClosingFeesUSDC:fees,adverseFundingUSDC:funding,
-  executionStressUSDC:execution,operatorCashUSDC:margin+expenses,breakEvenWithReturnUSDC:expenses+returnUSDC,
-  depthSufficient:units<=depthWHYPE,executable:false,previouslyCovered:false}
+  executionStressUSDC:execution,operatorCashUSDC:margin+residual+expenses,breakEvenWithReturnUSDC:expenses+returnUSDC,
+  depthSufficient:max(peak,up(100n*max(buyRunWHYPE,sellRunWHYPE),scale))<=depthWHYPE,
+  seedRepresentable:cash*W*10000n<=base*oracleUSDC*10050n&&peak<2n**128n&&cash<2n**128n,
+  executorContinuityWei:reserve,executable:false,previouslyCovered:false}
+}
+// Both independent accounting journals must include matching final cash
+// movements. A native transfer is not proof of its subsequent conversion.
+function cashEvidence(c,statement,record,paidAt){
+ const proof=record.desk
+ exact(proof,'account openingUSDC spentUSDC closingUSDC orders receipts')
+ ok(proof.account===c.operationsAccount&&integer(proof.openingUSDC)===integer(c.coverageOperationsUSDC)&&
+  integer(proof.openingUSDC)===integer(proof.closingUSDC)+integer(proof.spentUSDC),'DESK')
+ const seen=new Set([statement.closingAnchor,record.hash,...statement.receipts.map(x=>x.hash)])
+ for(const j of statement.fills){
+  seen.add(j.anchor);seen.add(j.digest);seen.add(j.hash)
+  for(const f of j.fills)seen.add(f.id)
+ }
+ function once(id){ok(word(id)&&!seen.has(id),'DUPLICATE');seen.add(id)}
+ const groups=statement.fills.filter(j=>j.fills.length)
+ ok(proof.orders.length===groups.length&&proof.receipts.length===2&&record.allocations.length===2,'RECORDS')
+ for(const [i,j] of groups.entries()){
+  const row=proof.orders[i]
+  exact(row,'orderId hash fills')
+  once(row.orderId)
+  ok(row.hash===j.hash&&same(row.fills,j.fills.map(x=>x.id)),'ORDER_LINK')
+ }
+ let spent=statement.fills.reduce((n,j)=>n+integer(j.operatingUSDC),0n)
+ for(const [i,p] of proof.receipts.entries()){
+  exact(p,'buy beneficiary conversionId paidWei grossUSDC conversionUSDC beforeUSDC afterUSDC anchor at finalized')
+  const x=record.allocations[i]
+  once(p.anchor);once(p.conversionId)
+  ok(Number.isSafeInteger(p.at)&&p.at>=paidAt&&p.finalized===true&&p.buy===!!i&&
+   p.beneficiary===record.beneficiary&&p.buy===x.buy&&p.conversionId===x.conversionId&&p.paidWei===x.paidWei&&
+   p.grossUSDC===x.grossUSDC&&p.conversionUSDC===x.conversionUSDC&&
+   integer(p.afterUSDC)>integer(p.beforeUSDC)&&
+   integer(p.afterUSDC)-integer(p.beforeUSDC)===integer(p.grossUSDC)-integer(p.conversionUSDC),'RECEIVED')
+  if(i)ok(p.at>proof.receipts[0].at&&p.beforeUSDC===proof.receipts[0].afterUSDC,'CASH_GAP')
+  spent+=integer(x.externalUSDC)
+ }
+ ok(spent===integer(proof.spentUSDC),'OPERATING_COSTS')
+ return {spentUSDC:spent,remainingUSDC:integer(proof.closingUSDC),
+  proceedsUSDC:integer(proof.receipts[1].afterUSDC)-integer(proof.receipts[0].beforeUSDC)}
+}
+// Alternative, separately contracted source. No credit for forecast
+// funding, LP returns, unrealized gains or a later customer order.
+function earnedCarry(c,statement,inventory,executor,record,capital){
+ exact(record,'chain market mandate closingAnchor beneficiary entitlement paidAt beforeUSDC afterUSDC openingDeskUSDC closingDeskUSDC transfers')
+ ok(record.chain===99901&&record.market===c.market&&record.mandate===c.mandate&&
+  record.closingAnchor===statement.closingAnchor&&record.beneficiary===c.coverageBeneficiary&&
+  word(c.carryEntitlement)&&record.entitlement===c.carryEntitlement&&
+  inventory.method==='PREFUNDED_CLOSED_INVENTORY'&&inventory.covered&&executor.covered&&
+  inventory.legs.every(l=>l.actualExternalFills===0&&l.realizedUSDC===0n)&&
+  executor.sides.length===2&&record.transfers.length===2&&c.coverageTerms.length===2,'CARRY_SCOPE')
+ const last=statement.fills.at(-1),before=integer(record.beforeUSDC),after=integer(record.afterUSDC)
+ const start=integer(statement.fills[0].beforeUSDC)
+ ok(Number.isSafeInteger(record.paidAt)&&record.paidAt>last.at&&before===integer(last.afterUSDC)&&
+  before===start+inventory.hedgeCashChangeUSDC&&after>=max(start,capital.stressedHedgeCashUSDC),'PROTECTED_CASH')
+ let total=0n,desk=0n,spent=0n
+ const ids=new Set([record.entitlement,statement.closingAnchor,...statement.fills.flatMap(x=>[x.anchor,x.hash,x.digest])])
+ const sides=record.transfers.map((t,i)=>{
+  exact(t,'buy id finalized amountUSDC feeUSDC externalUSDC')
+  const e=executor.sides[i],term=c.coverageTerms[i]
+  exact(term,'buy retainedWei returnUSDC')
+  const legs=inventory.legs.filter(x=>x.buy===!!i)
+  const keep=integer(term.retainedWei)*BigInt(e.settlements),reward=integer(term.returnUSDC)
+  ok(t.buy===!!i&&e.buy===t.buy&&term.buy===t.buy&&keep>0n&&reward>0n&&e.netWei>=keep&&
+   legs.length>0&&legs.length===e.settlements&&word(t.id)&&!ids.has(t.id)&&t.finalized===true,'CARRY_LEG')
+  ids.add(t.id)
+  const earned=legs.reduce((n,x)=>n+x.fundingUSDC,0n)
+  const costs=legs.reduce((n,x)=>n+x.operatingUSDC,integer(t.externalUSDC))
+  const paid=integer(t.amountUSDC),fee=integer(t.feeUSDC)
+  ok(integer(t.externalUSDC)>=inventory.deskCostPerSideUSDC&&earned>=paid+fee&&
+    paid>=costs+reward,'CARRY_DEFICIT')
+  total+=paid+fee;desk+=paid;spent+=costs
+  return {buy:t.buy,retainedWei:e.netWei,netFundingUSDC:earned,paidUSDC:paid,deskNetUSDC:paid-costs}
+ })
+ ok(before-after===total&&integer(record.openingDeskUSDC)===integer(c.coverageOperationsUSDC)&&
+  integer(record.openingDeskUSDC)>=spent&&integer(record.closingDeskUSDC)===integer(record.openingDeskUSDC)+desk-spent,'CARRY_PAYMENT')
+ return {scope:'REALIZED_FUNDING_ONLY',sides,externallyAttested:true,authorization:false}
 }
 async function audit(c,routes,rows,statement,inventory,executor,raw,capital){
  const E=require('../../../vault/node_modules/ethers')
@@ -129,14 +223,23 @@ async function audit(c,routes,rows,statement,inventory,executor,raw,capital){
   legacy.router,legacy.proofs,legacy.implementation,legacy.mandate].map(E.getAddress).includes(who),'BENEFICIARY')
  ok(Array.isArray(c.coveragePins)&&c.coveragePins.every(x=>!c.cyclePins.includes(x)),'SOURCE_REUSE')
  const record=evidence(c.coveragePins,raw)
- exact(record,'chain market mandate closingAnchor beneficiary hash block allocations')
- ok(record.chain===99901&&record.market===c.market&&record.mandate===c.mandate&&
-  record.closingAnchor===statement.closingAnchor&&record.beneficiary===who&&
-  word(record.hash)&&word(record.block)&&!rows.some(x=>x.hash===record.hash),'PAYMENT_SCOPE')
  const last=rows.at(-1)
  ok(last.block===record.closingAnchor&&routes.length===2&&
   c.openingNative>=capital.executorWithBufferWei&&
   integer(statement.fills[0].beforeUSDC)>=capital.stressedHedgeCashUSDC,'CAPITAL')
+ if(c.coverageSource==='REALIZED_FUNDING_ONLY'){
+  ok(record.paidAt>last.at,'CARRY_TIMING')
+  return earnedCarry(c,statement,inventory,executor,record,capital)
+ }
+ ok(c.coverageSource==='CONVERTED_EXECUTOR_SURPLUS','COVERAGE_SOURCE')
+ const account=E.getAddress(c.operationsAccount)
+ ok(account===c.operationsAccount&&![who,E.ZeroAddress,c.executor,c.pool,c.owner,c.hedge,c.guardian,
+  c.base,c.usd,c.conversionTarget,...c.observers,...c.excluded,legacy.executor,legacy.amm,
+  legacy.router,legacy.proofs,legacy.implementation,legacy.mandate].map(E.getAddress).includes(account),'OPERATIONS')
+ exact(record,'chain market mandate closingAnchor beneficiary hash block allocations desk')
+ ok(record.chain===99901&&record.market===c.market&&record.mandate===c.mandate&&
+  record.closingAnchor===statement.closingAnchor&&record.beneficiary===who&&
+  word(record.hash)&&word(record.block)&&!rows.some(x=>x.hash===record.hash),'PAYMENT_SCOPE')
  // A partial fill is not a separate order. Establish the venue lot
  // against each independently reconciled order, never the customer input.
  const step=integer(c.hedgeStepWHYPE),minimum=integer(c.hedgeMinimumUSDC)
@@ -157,8 +260,9 @@ async function audit(c,routes,rows,statement,inventory,executor,raw,capital){
  ok(integer(c.coverageOperationsUSDC)>=capital.externalOperationsUSDC+totalCosts,'OPERATING_CAPITAL')
  const [a,b]=await Promise.all(routes.map(({rpc})=>finalizedPayment(rpc,c,last,record)))
  ok(same(a,b),'PAYMENT_CONFLICT')
- return {scope:'TERMINAL_EPOCH_ONLY',payment:a,
+ const cash=cashEvidence(c,statement,record,a.at)
+ return {scope:'TERMINAL_EPOCH_ONLY',payment:a,cash,
   sides:allocation(inventory,executor,c.coverageTerms,record.allocations,a),
   externallyAttestedConversion:true,independentlyPriced:false,authorization:false}
 }
-module.exports={inventoryPlan,resources,allocation,finalizedPayment,audit}
+module.exports={cashEvidence,earnedCarry,inventoryPlan,resources,allocation,finalizedPayment,audit}

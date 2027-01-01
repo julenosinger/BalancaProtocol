@@ -23,12 +23,12 @@ test('only converted excess pays the coverage desk after cost and separate posit
 })
 test('terminal compensation must be finalized from executor excess with exact beneficiary deltas',async()=>{
  const c={executor:'payer',coverageBeneficiary:'desk',openingNative:reserve}
- const last={height:4,block:word(4),native:reserve+14n,nonce:7n}
+ const last={at:4000,height:4,block:word(4),native:reserve+14n,nonce:7n}
  const proof={hash:word(60),block:word(6)}
  const tx={hash:proof.hash,blockHash:proof.block,blockNumber:6,chainId:99901n,nonce:8,
   data:'0x',value:11n,from:c.executor,to:c.coverageBeneficiary}
  const rpc={getTransaction:async()=>tx,getTransactionReceipt:async()=>({...tx,status:1,fee:2n,logs:[]}),
-  getBlock:async n=>({number:n==='finalized'?7:n,hash:word(n)}),getCode:async()=>'0x',
+  getBlock:async n=>({timestamp:6,number:n==='finalized'?7:n,hash:word(n)}),getCode:async()=>'0x',
   getBalance:async(addr,n)=>addr==='payer'?last.native-(n===6?13n:0n):n===6?11n:0n}
  const run=()=>finalizedPayment(rpc,c,last,proof)
  a.equal((await run()).amount,11n)
@@ -52,13 +52,66 @@ test('hedge lot rounding does not change user size, assume liquidity or credit n
  const args={stepWHYPE:10n**16n,minNotionalUSDC:10000000n,bidUSDC:67000000n,askUSDC:67000000n,
   inventoryWHYPE:10n**15n,depthWHYPE:10n**17n,marginBps:2000n,volatilityBps:2n,costBps:1n,
   takerPpm:450n,fundingPpm:10n,slippagePpm:20n,conversionUSDC:1n,operationsUSDC:2n,returnUSDC:1n,
-  seedCashUSDC:67000n}
+  oracleUSDC:67000000n,buyRunWHYPE:10n**15n,sellRunWHYPE:10n**15n,seedCashUSDC:67000n}
  const x=inventoryPlan(args)
  a.equal(x.coveredLotWHYPE,15n*10n**16n)
- a.equal(x.extraInventoryWHYPE+x.lpBaseWHYPE,x.coveredLotWHYPE)
+ a.equal(x.extraInventoryWHYPE+args.inventoryWHYPE,x.lpBaseWHYPE)
+ a.equal(x.lpBaseWHYPE-x.buyRunWHYPE,x.coveredLotWHYPE)
+ a.equal(x.lpCashUSDC,10117000n)
+ a.equal(x.seedShortfallUSDC,10050000n)
+ a.equal(x.residualBackingUSDC,134670n)
  a.equal(x.depthSufficient,false)
  a.equal(x.executable,false)
- a.equal(x.operatorCashUSDC,x.hedgeMarginUSDC+x.breakEvenWithReturnUSDC-1n)
+ a.equal(x.operatorCashUSDC,x.hedgeMarginUSDC+x.residualBackingUSDC+x.breakEvenWithReturnUSDC-1n)
  a.throws(()=>inventoryPlan({...args,takerPpm:undefined}),/PARAMETERS/)
  a.equal(inventoryPlan({...args,inventoryWHYPE:10n**18n+1n}).coveredLotWHYPE,101n*10n**16n)
+})
+
+test('pre-existing short with fully collateralized sub-lot residual and explicit replenishment',()=>{
+ const {bridge}=require('./inventory-cycle.cjs')
+ const W=10n**18n
+ const c={hedgeStepWHYPE:String(W/100n),hedgeMinimumUSDC:'10000000',buyBufferWHYPE:String(W/100n)}
+ const f={bid:67000000n,ask:67000000n,oracle:67000000n,openOrders:0n,marginBps:2000n,costBps:1n,volatilityBps:2n,
+  infoPosition:-W,readPosition:-W,hedgeDepth:2n*W,bidDepth:2n*W,askDepth:2n*W,freeInfo:100000000n,freeRead:100000000n}
+ const before=W+W/100n,little=W/1000n
+ const b=bridge(c,f,before,before-little)
+ a.equal(b.spotToReplenishWHYPE,little)
+ a.equal(b.additionalShortForReviewWHYPE,0n)
+ a.equal(bridge(c,f,before,before+little).additionalShortForReviewWHYPE,0n)
+ a.equal(bridge(c,f,before,before+W/5n+little).additionalShortForReviewWHYPE,W/5n)
+ a.throws(()=>bridge(c,f,before,W-1n),/REPLENISH_FIRST/)
+ a.throws(()=>bridge(c,{...f,freeInfo:b.requiredUSDC-1n},before,before-little),/SEPARATE_BACKING/)
+})
+test('converted surplus requires separate cash account and exact finalized receipts for both directions',()=>{
+ const {cashEvidence}=require('./coverage-close.cjs')
+ const c={operationsAccount:'separate',coverageOperationsUSDC:'8'}
+ const statement={closingAnchor:word(9),receipts:[],fills:[{fills:[{id:word(30)}],hash:word(11),operatingUSDC:'2'}]}
+ const allocations=[false,true].map((buy,i)=>({buy,conversionId:word(2+i),paidWei:'12',grossUSDC:'10',conversionUSDC:'1',externalUSDC:'2'}))
+ const receipts=allocations.map(({externalUSDC,...v},i)=>({...v,beforeUSDC:String(i*9),afterUSDC:String((i+1)*9),
+  beneficiary:'desk',anchor:word(5+i),at:11+i,finalized:true}))
+ const desk={account:'separate',openingUSDC:'8',spentUSDC:'6',closingUSDC:'2',
+  orders:[{orderId:word(29),hash:word(11),fills:[word(30)]}],receipts}
+ const run=()=>cashEvidence(c,statement,{desk,allocations,beneficiary:'desk',hash:word(10)},10)
+ a.equal(run().proceedsUSDC,18n)
+ receipts[0].afterUSDC='10';a.throws(run,/RECEIVED/);receipts[0].afterUSDC='9'
+ desk.orders[0].fills=[];a.throws(run,/ORDER_LINK/);desk.orders[0].fills=[word(30)]
+ desk.openingUSDC='9';a.throws(run,/DESK/)
+})
+test('carry-only compensation preserves paid operating costs, full principal and executor floors',()=>{
+ const {earnedCarry}=require('./coverage-close.cjs')
+ const sides=[false,true]
+ const c={market:'m',mandate:'p',coverageBeneficiary:'b',carryEntitlement:word(55),coverageOperationsUSDC:'9',
+  coverageTerms:sides.map(buy=>({buy,retainedWei:'2',returnUSDC:'1'}))}
+ const statement={closingAnchor:word(6),fills:[{beforeUSDC:'100',afterUSDC:'114',at:6}]}
+ const inventory={covered:true,method:'PREFUNDED_CLOSED_INVENTORY',hedgeCashChangeUSDC:14n,deskCostPerSideUSDC:1n,
+  legs:sides.map(buy=>({buy,fundingUSDC:7n,actualExternalFills:0,realizedUSDC:0n,operatingUSDC:2n}))}
+ const executor={covered:true,sides:sides.map(buy=>({buy,settlements:1,netWei:2n}))}
+ const record={chain:99901,market:'m',mandate:'p',beneficiary:'b',closingAnchor:word(6),entitlement:word(55),paidAt:8,
+  beforeUSDC:'114',afterUSDC:'102',openingDeskUSDC:'9',closingDeskUSDC:'11',
+  transfers:sides.map((buy,i)=>({buy,id:word(2+i),amountUSDC:'5',externalUSDC:'2',feeUSDC:'1',finalized:true}))}
+ const run=()=>earnedCarry(c,statement,inventory,executor,record,{stressedHedgeCashUSDC:99n})
+ a.equal(run().sides[1].deskNetUSDC,1n)
+ record.afterUSDC='99';a.throws(run,/PROTECTED_CASH/);record.afterUSDC='102'
+ executor.sides[0].netWei=1n;a.throws(run,/CARRY_LEG/);executor.sides[0].netWei=2n
+ inventory.legs[1].fundingUSDC=5n;a.throws(run,/CARRY_DEFICIT/)
 })

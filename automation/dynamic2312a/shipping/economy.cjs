@@ -72,6 +72,20 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
   // V5 intent or adjust the reviewed executor fee to clear a book veto.
   if(p.kind==='swap')ok(economics.bookSurplusBps>=0n&&economics.hedgedCushionExFeeUSDC>=0n,
     'DYNAMIC_REPLACEMENT_SHORTFALL')
+  let buffer=''
+  if(p.kind==='swap'){
+   if(cfg.inventoryMode==='PREFUNDED_CLOSED_INVENTORY'){
+    const x=require('./inventory-cycle.cjs').bridge(cfg,p.f,s.x,s.x+(t.message.buy?-p.f.pricedSize:p.f.pricedSize))
+    buffer=' · Additional spot needed to restore buffer '+E.formatUnits(x.spotToReplenishWHYPE,18)+
+     ' WHYPE · Excess for separate hedge review '+E.formatUnits(x.additionalShortForReviewWHYPE,18)+' WHYPE'
+   }else{
+    // Without an explicitly pre-funded desk, do not project a sub-lot fill.
+    const step=BigInt(cfg.hedgeStepWHYPE),minimum=BigInt(cfg.hedgeMinimumUSDC)
+    ok(cfg.inventoryMode===undefined&&step>0n&&step<=10n**18n&&/^10*$/.test(String(step))&&
+     minimum>0n&&p.f.pricedSize%step===0n&&p.f.pricedSize*p.f.bid>=minimum*10n**18n&&
+     p.f.infoPosition===-s.x,'PREFUNDED_INVENTORY_REQUIRED')
+   }
+  }
   const [ledger,rows]=await Promise.all([
    readExecutor({market:cfg.market,account:cfg.executor,height:s.at.blockTag,anchor:s.block}),
    Promise.all(routes.map(x=>snapshot(x.rpc,cfg,s)))
@@ -85,7 +99,7 @@ function economy({config,abi,sources,inputs,plan,readExecutor,session,store,info
    E.formatUnits(economics.unhedgedBandDeltaUSDC,6)+' USDC · No confirmed hedge':' · Both reserve ratios protected'
   const desc=fee?'ceiling '+E.formatUnits(fee.ceiling,18)+' HYPE · '+fee.mode:'wallet estimate required'
   details.set(t,desc+' · Segregated margin '+E.formatUnits(r.margin,6)+' USDC · Required '+
-   E.formatUnits(r.needed,6)+' USDC · Peak exposure '+E.formatUnits(r.peak,18)+' WHYPE'+sensitivity)
+   E.formatUnits(r.needed,6)+' USDC · Peak exposure '+E.formatUnits(r.peak,18)+' WHYPE'+sensitivity+buffer)
   return t
  }}
  const getPlan=async(kind,buy,size,cash)=>{

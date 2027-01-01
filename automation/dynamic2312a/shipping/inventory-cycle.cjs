@@ -14,6 +14,33 @@ const amount=(s,signed=false)=>{
 }
 const max=(a,b)=>a>b?a:b
 const up=(n,d)=>(n+d-1n)/d,W=10n**18n
+// Review the pre-existing short before treating a sub-lot swap as
+// bridgeable. No favorable later flow, hedge fill or external credit assumed.
+function bridge(c,f,before,after){
+ const step=amount(c.hedgeStepWHYPE),minimum=amount(c.hedgeMinimumUSDC)
+ const short=-f.infoPosition,high=max(before,after)
+ check(step>0n&&step<=W&&/^10*$/.test(String(step))&&minimum>0n&&
+  f.oracle>0n&&f.bid>0n&&f.ask>=f.bid&&BigInt(f.openOrders)===0n&&
+  f.readPosition===f.infoPosition&&short>0n&&short%step===0n,'PREHEDGE')
+ check(before>=short&&after>=short,'REPLENISH_FIRST')
+ const adverse=max(f.ask,up(f.oracle*10050n,10000n))
+ const residual=up((high-short)*adverse,W)
+ const margin=up(high*adverse*(BigInt(f.marginBps)+BigInt(f.costBps)+BigInt(f.volatilityBps)),W*10000n)
+ const need=margin+residual
+ check([f.hedgeDepth,f.bidDepth,f.askDepth].every(x=>x>=high)&&
+   [f.freeInfo,f.freeRead].every(x=>x>=need),'SEPARATE_BACKING')
+ const lot=up(minimum*W,f.bid*step)*step
+ const buffer=amount(c.buyBufferWHYPE)
+ check(buffer>0n,'BUFFER')
+ // Excess above the protected buy inventory can be netted by the
+ // external desk. A deficit cannot be restored by enlarging the short.
+ const excess=max(0n,after-short-buffer)
+ const group=excess/step*step
+ return {additionalShortForReviewWHYPE:group>=lot?group:0n,
+  spotToReplenishWHYPE:max(0n,short+buffer-after),remainingBuyInventoryWHYPE:after-short,
+  hedgeMarginUSDC:margin,residualCashUSDC:residual,requiredUSDC:need,
+  orderCreated:false,creditedHedgeWHYPE:0n}
+}
 function closedInventory(trades,observations,opening,c){
  check(trades.length>=2&&trades.length===observations.length,'EMPTY')
  const first=trades[0].ticket.s
@@ -72,4 +99,4 @@ function closedInventory(trades,observations,opening,c){
   poolChangeUSDC:cash,lpFeesUSDC:retained,conservativeNetUSDC:net,covered:net>0n,
   hedgeCashChangeUSDC:funding,realizedHedgeUSDC:0n,liveCredit:0,executable:false}
 }
-module.exports={closedInventory}
+module.exports={closedInventory,bridge}
