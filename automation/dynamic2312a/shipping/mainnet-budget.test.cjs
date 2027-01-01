@@ -201,3 +201,29 @@ test('reader 02 serializes across sessions, rejects expired completion and honou
  a.equal(reads,3)
  a.deepEqual(Object.keys(state).sort(),['checked','count','id','reason','stop','until'])
 })
+
+test('a stale 409 cannot stampede provider 02 and a financial refusal is never a recovery probe',async()=>{
+ const {feeWindow,coordinatedCost}=require('./mainnet-budget.cjs')
+ let state,now=1000,seq=0,calls=0
+ const update=request=>{
+  const out=feeWindow(state,request,now)
+  state=out.state||state
+  return out.reply
+ }
+ const control={take:()=>update({op:'take',id:String(++seq)}),
+  finish:(id,reason,wait)=>update({op:'finish',id,reason,wait})}
+ const read=error=>coordinatedCost(control,async()=>{calls++;return {error}})
+ for(const error of ['STATE_CHANGED','STALE_BLOCK','BUSY']){
+  const first=await read(error)
+  a.ok(first.retryMs>0)
+  const before=calls
+  for(let i=0;i<8;i++)a.equal((await read('TIMEOUT')).error,error)
+  a.equal(calls,before)
+  now+=first.retryMs
+ }
+ const result=await read('FEE_CAP')
+ a.equal(result.error,'FEE_CAP')
+ a.equal(result.retryMs,0)
+ a.equal(calls,4)
+ a.equal(state.count,0)
+})
