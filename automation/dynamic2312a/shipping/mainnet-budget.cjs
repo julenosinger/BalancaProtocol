@@ -80,14 +80,84 @@ function infoRoom(state,now,limits){
  }
  return refuse(60000)
 }
+// Only the isolated Mainnet graph can reach this coordination record.
+// Store a lease and cooldown only. Never persist or share a fee, balance,
+// proof or response. Ordinary capacity admission is still mandatory.
+function feeWindow(previous,request,now){
+ const state=previous||{count:0,stop:0,until:0,id:''}
+ const deny=(wait,error='BUSY')=>({ok:false,error,retryMs:wait})
+ if(!Number.isSafeInteger(now)||now<(state.checked||0))return {reply:deny(1000)}
+ if(request.op==='take'){
+  if(state.stop>now)return {reply:deny(state.stop-now,state.reason)}
+  if(state.until>now)return {reply:deny(Math.min(500,state.until-now))}
+  const until=now+12000
+  return {state:{...state,checked:now,id:request.id,until},reply:{ok:true,id:request.id}}
+ }
+ if(request.op!=='finish'||request.id!==state.id||!state.id||state.until<=now)return {reply:deny(1000)}
+ const hint=request.wait
+ if(!Number.isSafeInteger(hint)||hint<0)return {reply:deny(1000)}
+ const transient=request.reason==='RPC_THROTTLED'||request.reason==='TIMEOUT'
+ const count=transient?Math.min(state.count+1,4):0
+ const base=request.reason==='RPC_THROTTLED'?1600:1000
+ const wait=Math.max(hint,transient?Math.min(12000,base*2**(count-1)):0)
+ const stop=Math.min(Number.MAX_SAFE_INTEGER,now+wait)
+ const reason=transient?request.reason:'BUSY'
+ return {state:{id:'',checked:now,until:0,stop,count,reason},reply:{ok:true,retryMs:stop-now}}
+}
+async function coordinatedCost(control,read){
+ const closed=(error='BUSY',retryMs=1000)=>({scope:'UNSIGNED',writes:0,maySign:false,
+  executable:false,certified:0,deploymentAllowed:false,error,retryMs})
+ try{
+  const lease=await control.take()
+  if(!lease.ok)return closed(lease.error,lease.retryMs)
+  let result
+  try{result=await read()}catch{result=closed('TIMEOUT')}
+  const hint=Number.isSafeInteger(result?.retryMs)&&result.retryMs>0?result.retryMs:0
+  const reason=['RPC_THROTTLED','TIMEOUT'].includes(result?.error)?result.error:'OTHER'
+  const done=await control.finish(lease.id,reason,hint)
+  if(!done.ok)return closed()
+  return result?.error?{...result,retryMs:Math.max(done.retryMs,hint)}:result
+ }catch{return closed()}
+}
 function scopedMeter(source){
+ const metering='  const limits=this.env?.READ_LIMITS?.[x.source]'
+ check(source.split(metering).length===2)
+ source=source.replace(metering,()=>`  if(req.url==='https://budget.invalid/fees02'){
+   const id=this.env.READ_BUDGET.idFromName('ISOLATED_MAINNET_WINDOW_02')
+   if(!this.ctx.id.equals(id)||!uuid(x.id))return new Response(null,{status:403})
+   const reply=await this.ctx.storage.transaction(async tx=>{
+    const step=feeWindow(await tx.get('fee02'),x,Date.now())
+    if(step.state)await tx.put('fee02',step.state)
+    return step.reply
+   })
+   return Response.json(reply)
+  }
+`+metering)
  const anchor='  const end=Date.now()+(limits?.unitsPerMinute?2000:1000)'
  check(source.split(anchor).length===2)
  // The additional entrypoint can read one aggregate yes/no decision. It
  // cannot spend, refund, query another lane or supply its own parameters.
  return [
   "import {WorkerEntrypoint} from 'cloudflare:workers'",
-  infoRoom.toString(),
+  infoRoom.toString(),feeWindow.toString(),
+  `export class Window02 extends WorkerEntrypoint{
+ fetch(){return new Response(null,{status:404})}
+ async take(...args){
+  if(args.length)throw Error('SCOPE')
+  return costControl(this.env,{op:'take',id:crypto.randomUUID()})
+ }
+ async finish(id,reason,wait,...args){
+  if(args.length||!uuid(id)||!['RPC_THROTTLED','TIMEOUT','OTHER'].includes(reason)||
+    !Number.isSafeInteger(wait)||wait<0)throw Error('SCOPE')
+  return costControl(this.env,{op:'finish',id,reason,wait})
+ }
+}
+async function costControl(env,request){
+ const ns=env.READ_BUDGET,obj=ns.get(ns.idFromName('ISOLATED_MAINNET_WINDOW_02'))
+ const response=await obj.fetch('https://budget.invalid/fees02',{method:'POST',body:JSON.stringify(request)})
+ if(!response.ok)throw Error('BUSY')
+ return response.json()
+}`,
   source.replace(anchor,()=>[
    "  if(x.op==='room01'&&x.source==='HYPER_INFO'){",
    "   const s=await this.ctx.storage.get('quota')",
@@ -117,7 +187,7 @@ async function checkedMarket(checkRoom,inspect){
 // One instance per invocation, never shared across Workers requests.
 // The underlying ReaderSet still validates independent witnesses, timestamps,
 // code and roles. No cached result can survive the read that produced it.
-function session(set,limit=recovery(),checkRoom){
+function session(set,limit=recovery(),checkRoom,feeControl){
  const active=new Map()
  function once(key,read){
   if(active.has(key))return active.get(key).then(structuredCloneResult)
@@ -130,6 +200,7 @@ function session(set,limit=recovery(),checkRoom){
   check(ids.includes(i))
   // Proof reads are never shared. Each attestation keeps its own lifecycle.
   if(i>=7)return set.read(i)
+  if(i===2&&feeControl)return once(i,()=>coordinatedCost(feeControl,()=>set.reviewCost()))
   return once(i,()=>limit(i,()=>{
    if(i===1&&checkRoom)return checkedMarket(checkRoom,()=>set.read(i))
    return i===2?set.reviewCost():set.read(i)
@@ -184,9 +255,9 @@ async function sandbox(dir){
   "import {WorkerEntrypoint} from 'cloudflare:workers'",
   "import {readerSet} from './readers-route.cjs'",
   'const ids=Object.freeze('+JSON.stringify(ids)+'),check='+check.toString(),
-  recovery.toString(),checkedMarket.toString(),session.toString(),
+  recovery.toString(),coordinatedCost.toString(),checkedMarket.toString(),session.toString(),
   'const gate=recovery(),SetClass=readerSet(class{constructor(env){this.env=env}},'+JSON.stringify(items)+')',
-  'const api=env=>session(new SetClass(env),gate,()=>env.ROOM_01.current())',
+  'const api=env=>session(new SetClass(env),gate,()=>env.ROOM_01.current(),env.WINDOW_02)',
   'const only=(k,extra)=>check(k==="mainnet"&&!extra.length)',
   'export class ReaderSet2312A extends WorkerEntrypoint{',
   ' fetch(){return new Response(null,{status:404})}',
@@ -229,7 +300,7 @@ async function sandbox(dir){
   worker(name,code,{serviceBindings:{RPC_CAPACITY:{name:'profiles',entrypoint:scope.entrypoint(id)}}})
   routes[binding]={name,entrypoint}
  }
- worker('readset',app,{serviceBindings:{...routes,ROOM_01:{name:'common',entrypoint:'Window01'}}})
+ worker('readset',app,{serviceBindings:{...routes,ROOM_01:{name:'common',entrypoint:'Window01'},WINDOW_02:{name:'common',entrypoint:'Window02'}}})
  return {workers,router:sha(app),certified:0,deploymentAllowed:false}
 }
-module.exports={matrix,session,permit,attach,recovery,sandbox,infoRoom,checkedMarket}
+module.exports={matrix,session,permit,attach,recovery,sandbox,infoRoom,checkedMarket,feeWindow,coordinatedCost}

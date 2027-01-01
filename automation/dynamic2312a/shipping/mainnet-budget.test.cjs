@@ -111,7 +111,8 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('eight sealed Mainn
  const {workers,router}=await require('./mainnet-budget.cjs').sandbox(path.join(tmp,'readers'))
  const ids=matrix().map(r=>r.id)
  const bound=workers.find(w=>w.name==='readset').serviceBindings
- a.deepEqual(Object.keys(bound),[...matrix().map(r=>r.binding),'ROOM_01'])
+ a.deepEqual(Object.keys(bound),[...matrix().map(r=>r.binding),'ROOM_01','WINDOW_02'])
+ a.deepEqual(bound.WINDOW_02,{name:'common',entrypoint:'Window02'})
  a.deepEqual(bound.ROOM_01,{name:'common',entrypoint:'Window01'})
  for(const v of matrix()){
   const w=workers.find(w=>w.name===bound[v.binding].name)
@@ -121,6 +122,16 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('eight sealed Mainn
  // packets, data, account identifiers or remote delegates enter this test.
  const probe=`export default {async fetch(req,env){
   const id=Number(new URL(req.url).pathname.slice(1))
+  if(id===202){
+   const a=await Promise.all(Array.from({length:8},()=>env.PRICE_WINDOW.take()))
+   const leaders=a.filter(x=>x.ok)
+   if(leaders.length!==1)return Response.json({ok:false})
+   const done=await env.PRICE_WINDOW.finish(leaders[0].id,'RPC_THROTTLED',4500)
+   const stale=await env.PRICE_WINDOW.finish(leaders[0].id,'OTHER',0)
+   const cooldown=await env.PRICE_WINDOW.take()
+   return Response.json({ok:done.ok&&!stale.ok&&!cooldown.ok&&cooldown.retryMs>0&&
+    cooldown.error==='RPC_THROTTLED'&&a.filter(x=>x.error==='BUSY').length===7})
+  }
   if(id===0)return Response.json(await env.ROOM.current())
   if(id===120){
    const send=async ticket=>(await env.METER.fetch('https://capacity.invalid/read',{method:'POST',body:JSON.stringify(ticket)})).json()
@@ -133,7 +144,7 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('eight sealed Mainn
   return Response.json({closed:(id!==1||r.error==='BUSY'&&r.retryMs>0)&&!!r.error&&r.writes===0&&!r.maySign&&!r.executable&&r.certified===0})
  }}`
  workers.push({name:'check',compatibilityDate:'2026-12-26',modules:[{type:'ESModule',path:'check.mjs',contents:probe}],
-  serviceBindings:{ROOM:bound.ROOM_01,METER:{name:'profiles',entrypoint:'Meter01'},SET:{name:'readset',entrypoint:'ReaderSet2312A'}},outboundService:()=>new sdk.Response(null,{status:403})})
+  serviceBindings:{ROOM:bound.ROOM_01,PRICE_WINDOW:bound.WINDOW_02,METER:{name:'profiles',entrypoint:'Meter01'},SET:{name:'readset',entrypoint:'ReaderSet2312A'}},outboundService:()=>new sdk.Response(null,{status:403})})
  const mf=new sdk.Miniflare({workers,host:'127.0.0.1',port:0,logRequests:false,unsafeLocalExplorer:false,
   log:new sdk.Log(sdk.LogLevel.NONE),durableObjectsPersist:path.join(tmp,'db')})
  try{
@@ -151,6 +162,38 @@ if(process.env.GITHUB_ACTIONS==='true'&&process.env.LAB)test('eight sealed Mainn
    a.equal(r.status,200,'binding '+id)
    a.deepEqual(await r.json(),{closed:true})
   }
+  a.deepEqual(await load(202),{ok:true})
+  a.ok(!(await load(0)).ready)
+  console.log('MAINNET_WINDOW_02 contenders=8 leaders=1 stale_release=denied cooldown=retained external=0')
   console.log('MAINNET_WORKERD bound=8 authenticated=0 public=0 external=0 approved=0 router_sha256='+router)
  }finally{await mf.dispose()}
+})
+
+test('reader 02 serializes across sessions, rejects expired completion and honours cooldown after restart',async()=>{
+ const {feeWindow,coordinatedCost}=require('./mainnet-budget.cjs')
+ let now=0,state,seq=0,reads=0,finish
+ function apply(request){
+  const step=feeWindow(state,request,now)
+  if(step.state)state=structuredClone(step.state)
+  return step.reply
+ }
+ const connect=()=>({
+  take:()=>apply({op:'take',id:String(++seq)}),
+  finish:(id,reason,wait)=>apply({op:'finish',id,reason,wait})
+ })
+ const stalled=coordinatedCost(connect(),()=>new Promise(done=>{reads++;finish=done}))
+ await Promise.resolve()
+ const first=await coordinatedCost(connect(),()=>a.fail())
+ a.equal(first.error,'BUSY')
+ now=12001
+ const refusal=await coordinatedCost(connect(),async()=>{reads++;return {error:'RPC_THROTTLED',retryMs:23000}})
+ a.equal(refusal.retryMs,23000)
+ finish({value:true})
+ a.equal((await stalled).error,'BUSY')
+ now+=22999
+ a.equal((await coordinatedCost(connect(),()=>a.fail())).retryMs,1)
+ now++
+ a.equal((await coordinatedCost(connect(),async()=>{reads++;return {error:'TIMEOUT'}})).retryMs,2000)
+ a.equal(reads,3)
+ a.deepEqual(Object.keys(state).sort(),['checked','count','id','reason','stop','until'])
 })
