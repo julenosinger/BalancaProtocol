@@ -211,10 +211,11 @@ function mainnet(config,abi,sources){
   return {request,rows,submissionEnabled:false}
  }
  async function resolve(store,ticket,hash){
-  const key=clients[0].key,record=JSON.parse(store.getItem(key)||'null')
+  const key=clients[0].key,original=store.getItem(key),record=JSON.parse(original||'null')
   requireThat(record&&(!record.hash||record.hash===hash),'Original order required')
   await identity()
   const [a,b]=await Promise.all(clients.map((c,i)=>c.inspect(ticket,record,hash,sources[i].origin)))
+  requireThat(store.getItem(key)===original,'Delivery changed')
   reconcile(store,key,a,b)
   return a
  }

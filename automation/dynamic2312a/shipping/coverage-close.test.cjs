@@ -85,14 +85,15 @@ test('pre-existing short with fully collateralized sub-lot residual and explicit
 })
 test('converted surplus requires separate cash account and exact finalized receipts for both directions',()=>{
  const {cashEvidence}=require('./coverage-close.cjs')
- const c={operationsAccount:'separate',coverageOperationsUSDC:'8'}
- const statement={closingAnchor:word(9),receipts:[],fills:[{fills:[{id:word(30)}],hash:word(11),operatingUSDC:'2'}]}
+ const c={operationsAccount:'separate',coverageOperationsUSDC:'8',hedge:'isolated'}
+ const statement={closingAnchor:word(9),receipts:[],fills:[{fills:[{id:word(30)}],hash:word(11),operatingUSDC:'2',beforeUSDC:'100',afterUSDC:'100'}]}
  const allocations=[false,true].map((buy,i)=>({buy,conversionId:word(2+i),paidWei:'12',grossUSDC:'10',conversionUSDC:'1',externalUSDC:'2'}))
  const receipts=allocations.map(({externalUSDC,...v},i)=>({...v,beforeUSDC:String(i*9),afterUSDC:String((i+1)*9),
   beneficiary:'desk',anchor:word(5+i),at:11+i,finalized:true}))
  const desk={account:'separate',openingUSDC:'8',spentUSDC:'6',closingUSDC:'2',
   orders:[{orderId:word(29),hash:word(11),fills:[word(30)]}],receipts}
- const inventory={legs:[{buy:false,operatingUSDC:2n}]}
+ const inventory={hedgeCashChangeUSDC:0n,legs:[{buy:false,operatingUSDC:2n,feesUSDC:0n,fundingUSDC:0n,realizedUSDC:0n}]}
+ desk.hedgeRestorations=[null,null]
  const run=()=>cashEvidence(c,statement,{desk,allocations,beneficiary:'desk',hash:word(10)},10,inventory)
  a.throws(run)
  desk.reimbursements=allocations.map(({buy,conversionId},i)=>({buy,id:word(41+i),conversionId,
@@ -110,6 +111,17 @@ test('converted surplus requires separate cash account and exact finalized recei
   a.throws(run,/REIMBURSEMENT|DUPLICATE/)
   desk.reimbursements[1]=original
  }
+ statement.fills[0].afterUSDC='98'
+ inventory.hedgeCashChangeUSDC=inventory.legs[0].fundingUSDC=-2n
+ a.throws(run,/HEDGE_RESTORATION/)
+ desk.hedgeRestorations[0]={...desk.reimbursements[0],id:word(70),amountUSDC:'2',at:15,payee:'isolated',
+  payerBeforeUSDC:'10',payerAfterUSDC:'7',payeeBeforeUSDC:'98',payeeAfterUSDC:'100'}
+ a.equal(run().restoredHedgeUSDC,100n)
+ a.equal(run().beneficiaryChangeUSDC,7n)
+ a.deepEqual(run().reimbursementFeesUSDC,[2n,1n])
+ desk.hedgeRestorations[0].payee='pool'
+ a.throws(run,/HEDGE_RESTORATION/)
+ desk.hedgeRestorations[0].payee='isolated'
  receipts[0].afterUSDC='10';a.throws(run,/RECEIVED/);receipts[0].afterUSDC='9'
  desk.orders[0].fills=[];a.throws(run,/ORDER_LINK/);desk.orders[0].fills=[word(30)]
  desk.openingUSDC='9';a.throws(run,/DESK/)

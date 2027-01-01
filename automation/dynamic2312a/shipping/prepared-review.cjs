@@ -3,6 +3,18 @@
 // an observation packet, an order to sign, or any of the four proofs.
 const {isDeepStrictEqual:same}=require('node:util')
 const check=(x,k)=>{if(!x)throw Error(k)}
+// Start a single paired gas observation as soon as input and session are
+// accepted. The planner and admission path use the same immutable header.
+async function planWithFees(plan,kind,buy,size,cash,fees){
+ if(kind!=='swap')return {draft:await plan(kind,buy,size,cash)}
+ const flight=fees()
+ const copy=()=>flight.then(v=>structuredClone(v))
+ // Observe rejection immediately if the planner fails or finishes late.
+ // prepare() still awaits the original promise alongside the frame.
+ flight.catch(()=>{})
+ const draft=await plan(kind,buy,size,cash,copy)
+ return {draft,header:flight}
+}
 async function prepare({service,inputs,clock,draft,proofs,checkSession,kind,buy,size,cash,fees}){
  const start=clock()
  const p=structuredClone(draft)
@@ -40,4 +52,4 @@ async function prepare({service,inputs,clock,draft,proofs,checkSession,kind,buy,
   return {review,header,start}
  }}
 }
-module.exports={prepare}
+module.exports={prepare,planWithFees}

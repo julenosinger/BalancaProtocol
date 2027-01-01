@@ -38,7 +38,8 @@ function adapter({config,client,info,plan,estimate,reviewed,authorize,session,st
    if(p.kind!==kind||(kind==='swap'&&(p.order.buy!==(direction==='buy')||BigInt(p.order.size)!==size))||
        (kind==='join'&&(BigInt(p.a)!==size||BigInt(p.b)!==money))||(kind==='exit'&&BigInt(p.shares)!==size))throw Error('Request mismatch')
    const t=await client.review(p)
-   const until=Number(t.deadline)*1000
+   const scope=reviewed?.(t)
+   const until=Math.min(Number(t.deadline)*1000,scope?.until??Infinity)
    const action=t.approvals.length?'Review token approval':kind==='swap'?'Sign swap':'Confirm '+(kind==='join'?'deposit':'withdrawal')
    const gas=await estimate(t,p)
    const fmtIn=n=>p.order.buy?u(n)+' USDC':w(n)+' WHYPE'
@@ -57,7 +58,7 @@ function adapter({config,client,info,plan,estimate,reviewed,authorize,session,st
     const [spender,n]=new E.Interface(['function approve(address,uint256)']).decodeFunctionData('approve',permission.data)
     approval=' · First approve '+(permission.to===t.s.base?w(n)+' WHYPE':u(n)+' USDC')+' for '+spender+'. New review required.'
    }
-   return {id,until,action,...(reviewed?{scope:reviewed(t)}:{}),summary:values+' · Gas '+gas+' · Expires '+new Date(until).toISOString().slice(11,19)+' UTC'+approval}
+   return {id,until,action,...(reviewed?{scope}:{}),summary:values+' · Gas '+gas+' · Expires '+new Date(until).toISOString().slice(11,19)+' UTC'+approval}
   },
   async confirm(id,live){
    const record=pending

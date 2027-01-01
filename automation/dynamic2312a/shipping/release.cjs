@@ -38,7 +38,7 @@ async function assemble(root){
  a.deepEqual(Object.values(bundle.metafile.outputs)[0].exports,['attachLiquidity'])
  a.ok(!/eth_sendTransaction|eth_sign|personal_sign|fetch\s*\(|\/intent\/fees/.test(panel))
  write('mainnet/pmx-ui.mjs',panel)
- for(const file of ['stage-preview11.cjs','mainnet-session.md','liquidity-mainnet.md'])
+ for(const file of ['stage-preview11.cjs','mainnet-session.md','liquidity-mainnet.md','independent-inputs.cjs'])
   write('offline/'+file,git('show',actual+':automation/dynamic2312a/shipping/'+file)+'\n')
  console.log('PMX_UI_2312A MAINNET=99901 HANDOFF=0 SHA256='+hash(panel))
  for(const [name,data] of Object.entries(stages)){
@@ -56,6 +56,9 @@ async function assemble(root){
  a.equal(Object.keys(profiles).length,14)
  write('offline/economy-settlement.md',git('show',actual+':automation/dynamic2312a/shipping/economy-settlement.md')+'\n')
  const ref=[
+ 'automation/dynamic2312a/shipping/mainnet-session.cjs','automation/dynamic2312a/shipping/independent-inputs.cjs',
+ 'automation/dynamic2312a/shipping/coverage-close.cjs','automation/dynamic2312a/shipping/inventory-cycle.cjs',
+ 'automation/dynamic2312a/shipping/signed-maximum.cjs','automation/dynamic2312a/shipping/launch-check.cjs',
  'automation/dynamic2312a/shipping/economy-receipts.cjs',
  'automation/dynamic2312a/shipping/economy-settlement.cjs',
  'automation/dynamic2312a/shipping/economy-settlement.md',
@@ -87,6 +90,17 @@ async function assemble(root){
   reviewedSpecSha256:null,independentlyReviewedReferenceSha256:null,
   requiredMode:'independent-read-only',cases:readers.readers.map((v,i)=>({id:v.id,chain:v.chain,role:v.role,fields:fields(i)})),
   physicalMeterRequired:true,publicExamplesAccepted:false,ready:false})
+ const shape=require('./independent-inputs.cjs').bind(read('offline/requirements.json'),read('mainnet/graph.json'))
+ a.equal(shape.graphSha256,mainnetGraph)
+ a.equal(shape.selectedFields,66);a.equal(shape.selected,8)
+ const selected=JSON.parse(read('offline/requirements.json')).cases.filter(x=>x.chain===99901)
+ a.deepEqual(selected.map(x=>x.id),[1,2,3,5,7,9,11,13])
+ a.deepEqual(selected.map(x=>x.fields.length),[7,5,5,5,11,11,11,11])
+ a.deepEqual(selected.map(x=>x.role),['reader','executor','automation','oracle','reporter','witness','reconciler','verifier'])
+ write('offline/mainnet-inputs.json',{...shape,selected,commit:actual,
+   stageSha256:hash(read('offline/independent-inputs.cjs')),sessionSha256:pins['automation/dynamic2312a/shipping/mainnet-session.cjs']})
+ console.log('MAINNET_INPUTS_2312A REQUIREMENTS='+shape.requirementsSha256+' SHAPE='+shape.selectedShapeSha256+
+  ' GRAPH='+shape.graphSha256+' INPUTS='+hash(read('offline/mainnet-inputs.json'))+' CERTIFIED=0')
  write('release.json',{phase:'2.3.12A',commit:actual,branch,base,preview,pins,toolchain:{node:process.versions.node,
   esbuild:require('../../../vault/node_modules/esbuild').version},
   bindings:{'site/index.mjs':{PUBLIC_READ:'infrastructure/history-reader.mjs',PRICE_2312A:'unchanged:Price2312A',EXECUTOR:'unchanged'},

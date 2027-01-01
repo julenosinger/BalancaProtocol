@@ -34,6 +34,16 @@ test('journal failure prevents delivery',async()=>{
  a.equal(sent,false)
 })
 
+test('A silent storage refusal prevents handoff and late transport cannot replace another journal',async()=>{
+ const journal=new Map(),check={getItem:k=>journal.get(k),setItem:(k,v)=>journal.set(k,v)}
+ let sent=0
+ await a.rejects(deliver({key,digest,store:{...check,setItem(){}},send:async()=>{sent++;return hash}}),/Journal failure/)
+ a.equal(sent,0)
+ await a.rejects(deliver({key,digest,store:check,send:async()=>{sent++;journal.set(key,'newer');return hash}}),/DELIVERY_UNCERTAIN/)
+ a.equal(sent,1);a.equal(journal.get(key),'newer')
+ await a.rejects(deliver({key,digest,store:check,send:async()=>{sent++;return hash}}),/Reconcile/)
+ a.equal(sent,1)
+})
 const {observe}=require('./observation.cjs')
 const end=600000
 const rows=Array.from({length:6},(_,i)=>({s:'HYPE',i:'1m',c:'67',t:end-360000+i*60000,T:end-300001+i*60000}))

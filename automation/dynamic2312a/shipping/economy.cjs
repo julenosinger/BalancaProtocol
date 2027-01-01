@@ -122,9 +122,10 @@ function economy({config,abi,sources,inputs,plan,proofs,readExecutor,session,sto
  const getPlan=async(kind,buy,size,cash)=>{
   // Redeem without consulting the trading planner, including during pauses.
   if(kind==='exit')return {kind,shares:size,deadline:BigInt(Math.floor(clock()/1000))+90n}
-  const draft=await plan(kind,buy,size,cash)
-  const admission=await require('./prepared-review.cjs').prepare({
-   service:mainnet(cfg,abi,routes),inputs,clock,draft,proofs,checkSession,kind,buy,size,cash,fees})
+  const {prepare,planWithFees}=require('./prepared-review.cjs')
+  const {draft,header}=await planWithFees(plan,kind,buy,size,cash,fees)
+  const admission=await prepare({
+   service:mainnet(cfg,abi,routes),inputs,clock,draft,proofs,checkSession,kind,buy,size,cash,fees:()=>header})
   tickets.set(admission.plan,admission)
   return admission.plan
  }

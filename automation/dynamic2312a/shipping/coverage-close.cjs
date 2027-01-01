@@ -144,7 +144,7 @@ function inventoryPlan(input){
 // movements. A native transfer is not proof of its subsequent conversion.
 function cashEvidence(c,statement,record,paidAt,inventory){
  const proof=record.desk
- exact(proof,'account openingUSDC spentUSDC closingUSDC orders receipts reimbursements')
+ exact(proof,'account openingUSDC spentUSDC closingUSDC orders receipts reimbursements hedgeRestorations')
  ok(proof.account===c.operationsAccount&&integer(proof.openingUSDC)===integer(c.coverageOperationsUSDC)&&
   integer(proof.openingUSDC)===integer(proof.closingUSDC)+integer(proof.spentUSDC),'DESK')
  const seen=new Set([statement.closingAnchor,record.hash,...statement.receipts.map(x=>x.hash)])
@@ -204,10 +204,35 @@ function cashEvidence(c,statement,record,paidAt,inventory){
   fees.push(fee);retained.push(gross-debit-fee)
   ok(integer(v.payerAfterUSDC)===receiver&&integer(v.payeeAfterUSDC)===desk,'REIMBURSEMENT_BALANCE')
  }
+ // Restore actual hedge debits in a separate account, without relying on
+ // positive carry or the next customer's flow. Do not debit realized losses
+ // twice: allocation already charges them; only the transfer fee is new.
+ const restore=proof.hedgeRestorations
+ const start=integer(statement.fills[0].beforeUSDC)
+ let hedge=integer(statement.fills.at(-1).afterUSDC)
+ ok(hedge-start===inventory.hedgeCashChangeUSDC&&Array.isArray(restore)&&restore.length===2,'HEDGE_CLOSE')
+ for(const [i,v] of restore.entries()){
+  const debit=legs.filter(l=>l.buy===!!i).reduce((n,l)=>n+l.feesUSDC+
+   max(0n,-l.fundingUSDC)+max(0n,-l.realizedUSDC),0n)
+  if(!debit){ok(v===null,'UNEXPECTED_RESTORATION');continue}
+  ok(v&&typeof v==='object','HEDGE_RESTORATION')
+  exact(v,'buy id conversionId payer payee amountUSDC feeUSDC payerBeforeUSDC payerAfterUSDC payeeBeforeUSDC payeeAfterUSDC at finalized')
+  once(v.id)
+  const fee=integer(v.feeUSDC)
+  ok(v.finalized===true&&Number.isSafeInteger(v.at)&&v.at>at&&v.buy===!!i&&
+   v.conversionId===record.allocations[i].conversionId&&v.payer===record.beneficiary&&
+   v.payee===c.hedge&&v.payer!==v.payee&&v.payee!==proof.account&&integer(v.amountUSDC)===debit&&
+   retained[i]>debit+fee&&integer(v.payerBeforeUSDC)===receiver&&integer(v.payeeBeforeUSDC)===hedge,
+   'HEDGE_RESTORATION')
+  receiver-=debit+fee;hedge+=debit;at=v.at
+  fees[i]+=fee;retained[i]-=debit+fee
+  ok(integer(v.payerAfterUSDC)===receiver&&integer(v.payeeAfterUSDC)===hedge,'HEDGE_RESTORATION_BALANCE')
+ }
+ ok(hedge>=start,'HEDGE_PRINCIPAL')
  ok(desk===integer(proof.openingUSDC)&&receiver-initial===retained[0]+retained[1]&&
   receiver>initial,'OPERATING_CONTINUITY')
  return {spentUSDC:spent,remainingUSDC:desk,proceedsUSDC:received-initial,
-  beneficiaryChangeUSDC:receiver-initial,reimbursementFeesUSDC:fees,retainedAfterReimbursementUSDC:retained}
+  restoredHedgeUSDC:hedge,beneficiaryChangeUSDC:receiver-initial,reimbursementFeesUSDC:fees,retainedAfterReimbursementUSDC:retained}
 }
 // Alternative, separately contracted source. No credit for forecast
 // funding, LP returns, unrealized gains or a later customer order.

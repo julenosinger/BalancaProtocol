@@ -35,3 +35,18 @@ test('Common height tolerates one advancing tip but rejects forks, age and futur
  a.match(v.balances,/Redeemable 0.000000000000000001 WHYPE \+ 0.000002 USDC/)
  a.match(v.balances,/paused/)
 })
+test('Price observation overlaps the draft and frame, shares no mutable values and skips LP',async()=>{
+ const {planWithFees}=require('./prepared-review.cjs')
+ let count=0,done
+ const fees=()=>{count++;return new Promise(resolve=>{done=resolve})}
+ const pending=await planWithFees(async()=>{a.equal(count,1);return 'first'},'swap',true,1n,0n,fees)
+ a.equal(pending.draft,'first')
+ done({block:12n})
+ a.deepEqual(await pending.header,{block:12n})
+ const second=await planWithFees(async(k,b,s,c,copy)=>{
+  const v=await copy();v.block=37n;return 1
+ },'swap',true,1n,0n,()=>pending.header)
+ a.equal((await second.header).block,12n)
+ await planWithFees(async()=>1,'join',false,1n,2n,fees)
+ a.equal(count,1)
+})

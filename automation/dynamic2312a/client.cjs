@@ -215,19 +215,26 @@ function route(config,provider,abi) {
 // Acquire an exclusive browser lock before entering. Never persist signed packets.
 async function deliver({store,key,digest,send,kind,nonce,result,rev}) {
  assert(!store.getItem(key),'Reconcile pending delivery')
- store.setItem(key,JSON.stringify({digest,kind,nonce,result,rev,status:'DELIVERY_UNCERTAIN'}))
+ const original=JSON.stringify({digest,kind,nonce,result,rev,status:'DELIVERY_UNCERTAIN'})
+ store.setItem(key,original)
+ assert(store.getItem(key)===original,'Journal failure')
  const hash=await send()
- assert(E.isHexString(hash,32),'DELIVERY_UNCERTAIN')
- store.setItem(key,JSON.stringify({digest,kind,nonce,result,rev,hash,status:'PENDING'}))
+ assert(E.isHexString(hash,32)&&hash!==E.ZeroHash&&store.getItem(key)===original,'DELIVERY_UNCERTAIN')
+ const pending=JSON.stringify({digest,kind,nonce,result,rev,hash,status:'PENDING'})
+ store.setItem(key,pending)
+ assert(store.getItem(key)===pending,'DELIVERY_UNCERTAIN')
  return hash
 }
 function reconcile(store,key,a,b) {
  assert(!a.outcome&&!b.outcome&&a.source&&b.source&&a.source.trim().toLowerCase()!==b.source.trim().toLowerCase(),'Distinct providers required')
- const previous=JSON.parse(store.getItem(key)||'null')
- assert(previous&&(!previous.kind||previous.kind===a.kind)&&a.hash===b.hash&&E.isHexString(a.hash,32)&&a.block===b.block&&a.block&&a.gas===b.gas&&
+ const encoded=store.getItem(key),previous=JSON.parse(encoded||'null')
+ assert(previous&&(!previous.kind||previous.kind===a.kind)&&a.hash===b.hash&&E.isHexString(a.hash,32)&&a.hash!==E.ZeroHash&&
+  a.block===b.block&&E.isHexString(a.block,32)&&a.block!==E.ZeroHash&&a.gas===b.gas&&
   a.revision===b.revision&&a.cost===b.cost&&a.kind===b.kind&&(!previous.hash||a.hash===previous.hash)&&
   a.digest===previous.digest&&a.digest===b.digest,'Independent confirmation missing')
+ assert(store.getItem(key)===encoded,'Delivery changed')
  store.removeItem(key)
+ assert(store.getItem(key)==null,'Journal failure')
 }
 // A failed transaction and a closed financial intent are different facts.
 // Call under the same exclusive lock used for delivery. Never send anything.
