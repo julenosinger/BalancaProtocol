@@ -1,0 +1,65 @@
+name: PROMMX 2312A read-only Elysium controls
+on:
+  push:
+    branches: [feature/prommx-2.3.12a-shared-infrastructure-reliability]
+    paths: ['tools/prommx2312a/**', '.github/workflows/prommx2312a-mainnet.yml']
+permissions:
+  contents: read
+jobs:
+  public-rpc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - run: node tools/prommx2312a/elysium.cjs
+  public-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 973393323e4a3d0f99bd80a346cc6a8b36e9ccab
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - run: npm ci --prefix vault --ignore-scripts --no-audit --no-fund
+      - name: Compare offline reference builds and export only public input requirements
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = 973393323e4a3d0f99bd80a346cc6a8b36e9ccab
+          S=automation/dynamic2312a/shipping
+          B="$RUNNER_TEMP"
+          node "$S/readers.cjs" "$B/seed"
+          pin=424003e2d08dcb0cacf9458fe7b3075316b50e3a6e61e3f98b92bf74ff2f43c4
+          echo "$pin  $B/seed/archive02.json" | sha256sum -c
+          for dest in frozen second; do
+            bash "$S/release.sh" "$B/$dest" "$B/seed/archive02.json" "$pin"
+          done
+          cmp "$B/frozen.tar.gz" "$B/second.tar.gz"
+          mkdir -m 700 public-inputs
+          cp "$B/frozen/offline/"{requirements,mainnet-inputs}.json public-inputs/
+          cp "$B/frozen/mainnet/graph.json" public-inputs/
+          echo "01ac4aaccc735135c4870a9c457979969082cffa2cf19cf4ff114596a2cd6fdd  $B/frozen.tar.gz" | sha256sum -c
+          echo "3a4d1b86e838a11af334656f50cdd921990e225fe8229781e79f300505cd6f27  $B/frozen/SHA256SUMS" | sha256sum -c
+          cd public-inputs
+          echo "6f2d67b2148b7ab0d81fc9990b41765fb41cdf28c74f7e59f31b0a45cb4047e3  mainnet-inputs.json" | sha256sum -c
+          sha256sum graph.json mainnet-inputs.json requirements.json | tee SHA256SUMS
+          echo 'PUBLIC REFERENCE ONLY / 12 historical receipts / no consumer certification'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PROMMX-2312A-public-inputs-9733933
+          if-no-files-found: error
+          path: |
+            public-inputs/graph.json
+            public-inputs/mainnet-inputs.json
+            public-inputs/requirements.json
+            public-inputs/SHA256SUMS
