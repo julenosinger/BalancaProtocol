@@ -31,7 +31,13 @@ test('offline fork comparison pins launch identity and rejects a moving nonce or
  const run=()=>compare(E,legacy,build,creation,p,observations,20100,template)
  a.equal(run().pool,predicted);a.equal(run().deploymentAllowed,false)
  a.equal(run().codeHash,E.keccak256(runtime))
- const funding={chain:99901,anchor:result.anchor,market:result.market,pool:predicted,mandate:p.mandate,executor:p.executor,
+ const steps='open activate pause resume contain approveWHYPE approveUSDC deposit partial full sell buy revert'.split(' ')
+ p.stepMaxFeeWei={guardian:'2',lp:'2',executor:'2'}
+ p.stepGasLimits=Object.fromEntries(steps.map(k=>[k,'21']))
+ const rehearsal={chain:99901,anchor:result.anchor,pool:predicted,codeHash:E.keccak256(runtime),guardian:p.roles[2],
+  lp:addr(78),executor:p.executor,seedWHYPE:'161000000000000000',seedUSDC:'10787000',
+  sellWHYPE:'1000000000000000',buyWHYPE:'1000000000000000',usedUnits:Object.fromEntries(steps.map(k=>[k,'20']))}
+ const funding={guardianWei:'0',lpWei:'0',rehearsal,chain:99901,anchor:result.anchor,market:result.market,pool:predicted,mandate:p.mandate,executor:p.executor,
   hedge:p.roles[3],protection:p.protectionCommitment,operationsAccount:p.operationsAccount,shortWHYPE:'0',pendingOrders:0,
   lp:addr(78),at:19999,guaranteedUntil:35000,lpWHYPE:'0',lpUSDC:'0',executorWei:'0',freeInfoUSDC:'100000000',
   freeReadUSDC:'0',deskUSDC:'0',committedUSDC:'0',peakDebitWei:'100',replenishmentReserveUSDC:'150000',contingencyUSDC:'7',
@@ -42,11 +48,22 @@ test('offline fork comparison pins launch identity and rejects a moving nonce or
  const prepare=(patch={},override={})=>require('./launch-check.cjs').prepare(E,legacy,build,creation,{...p,...override},
   observations.map(o=>({...o,result:{...o.result,funding:{...funding,...patch}}})),20100,template)
  const z=prepare()
- a.deepEqual(z.shortfalls,['lpWHYPE','lpUSDC','hedgeReadUSDC','indemnityUSDC','deskUSDC','executorWei'])
- const complete=prepare({lpWHYPE:z.plan.lpBaseWHYPE,lpUSDC:z.plan.lpCashUSDC,freeReadUSDC:z.required.hedgeFreeUSDC,
+ a.deepEqual(z.shortfalls,['lpWHYPE','lpUSDC','hedgeReadUSDC','indemnityUSDC','deskUSDC','executorWei','guardianWei','lpWei'])
+ a.equal(z.required.guardianWei,'210');a.equal(z.required.lpWei,'210')
+ a.equal(z.gas.throughActivationWei,'390')
+ a.equal(BigInt(z.required.executorWei)-BigInt(z.plan.executorContinuityWei),126n)
+ const lower=prepare({replenishmentReserveUSDC:'1'})
+ a.equal(lower.required.replenishmentPrincipalUSDC,'67335')
+ a.equal(BigInt(z.required.deskUSDC)-BigInt(lower.required.deskUSDC),82665n)
+ const complete=prepare({guardianWei:z.required.guardianWei,lpWei:z.required.lpWei,lpWHYPE:z.plan.lpBaseWHYPE,lpUSDC:z.plan.lpCashUSDC,freeReadUSDC:z.required.hedgeFreeUSDC,
   deskUSDC:z.required.deskUSDC,committedUSDC:z.required.guaranteeUSDC,executorWei:z.required.executorWei})
  a.deepEqual(complete.shortfalls,[]);a.equal(complete.deploymentAllowed,false);a.equal(complete.realizedCompensation,false)
- for(const patch of [{lp:p.executor},{shortWHYPE:'1'},{anchor:word(89)},{at:5100},{contingencyUSDC:undefined},
+ a.throws(()=>prepare({},{stepMaxFeeWei:{...p.stepMaxFeeWei,lp:'1'}}),/GAS_PRICE/)
+ a.throws(()=>prepare({},{stepMaxFeeWei:{...p.stepMaxFeeWei,executor:'507000001'}}),/GAS_POLICY/)
+ a.throws(()=>prepare({},{stepGasLimits:{...p.stepGasLimits,partial:'19'}}),/GAS_REHEARSAL/)
+ a.throws(()=>prepare({},{stepGasLimits:{...p.stepGasLimits,buy:'1420001'}}),/GAS_POLICY/)
+ for(const patch of [{rehearsal:null},{rehearsal:{...rehearsal,seedUSDC:'1'}},
+  {rehearsal:{...rehearsal,pool:addr(999)}},{rehearsal:{...rehearsal,codeHash:word(3)}},{lp:p.executor},{shortWHYPE:'1'},{anchor:word(89)},{at:5100},{contingencyUSDC:undefined},
   {assumptions:{...funding.assumptions,returnUSDC:'0'}}])a.throws(()=>prepare(patch))
  a.throws(()=>prepare({},{operationsAccount:addr(91)}))
  const check=(b,rows,bytes)=>compare(E,legacy,b,creation,p,rows,20100,bytes)

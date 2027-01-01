@@ -102,6 +102,47 @@ function compare(E,legacy,build,creation,p,observations,now,template){
   simulationGas:r.gasUsed,requiredFeeWei:r.requiredFeeWei,gasLimit:p.gasLimit,maxFeeWei:p.maxFeeWei,
   independentReviewRequired:true,approved:false,deploymentAllowed:false,transactions:[]}
 }
+// Each fork must price the concrete steps for this pool and the same
+// opening balances. Do not let a funded creator mask a shortfall in the
+// guardian, LP or executor. These independent scenario caps are not txs.
+const roles={
+ guardian:['open','activate','pause','resume','contain'],
+ lp:['approveWHYPE','approveUSDC','deposit','partial','full'],
+ executor:['sell','buy','revert']
+}
+function operatingGas(launch,p,f,plan,integer){
+ const frame=f.rehearsal
+ a.ok(frame&&frame.chain===99901&&frame.anchor===launch.anchor&&frame.pool===launch.pool&&
+  frame.codeHash===launch.codeHash&&frame.guardian===p.roles[2]&&frame.lp===f.lp&&frame.executor===p.executor)
+ a.equal(integer(frame.seedWHYPE),plan.lpBaseWHYPE)
+ a.equal(integer(frame.seedUSDC),plan.lpCashUSDC)
+ a.equal(integer(frame.sellWHYPE),plan.sellRunWHYPE)
+ a.equal(integer(frame.buyWHYPE),plan.buyRunWHYPE)
+ const actions=Object.values(roles).flat().sort()
+ for(const map of [frame.usedUnits,p.stepGasLimits])a.deepEqual(Object.keys(map).sort(),actions)
+ a.deepEqual(Object.keys(p.stepMaxFeeWei).sort(),Object.keys(roles).sort())
+ const byRole={},byAction={}
+ const {settleCaps}=require('../../live2311/cost-policy.cjs')
+ for(const [role,steps] of Object.entries(roles)){
+  const price=integer(p.stepMaxFeeWei[role])
+  a.ok(price>=integer(launch.requiredFeeWei),'GAS_PRICE')
+  let cost=0n
+  for(const key of steps){
+   const used=integer(frame.usedUnits[key]),limit=integer(p.stepGasLimits[key])
+   a.ok(used>0n&&used<=limit,'GAS_REHEARSAL')
+   if(role==='executor')a.ok(limit<=settleCaps.capUnits&&price<=settleCaps.capPrice,'GAS_POLICY')
+   const charge=limit*price
+   cost+=charge
+   byAction[key]={used:String(used),limit:String(limit),maxFeeWei:String(price),maxWei:String(charge)}
+  }
+  byRole[role]=String(cost)
+ }
+ const setup=['open','approveWHYPE','approveUSDC','deposit'].reduce((n,k)=>n+BigInt(byAction[k].maxWei),
+  BigInt(launch.maxCostWei))
+ return {scope:'FORK_ACTION_CEILINGS_ONLY',byAction,byRole,creatorWei:launch.maxCostWei,
+  throughDepositWei:String(setup),throughActivationWei:String(setup+BigInt(byAction.activate.maxWei)),
+  excludes:['user approvals','external operations','subsequent conversions'],authorization:false}
+}
 // Bind a costed inventory plan to the same immutable constructor, block
 // and identities. The sources attest capital separately from the dry run.
 // Do not turn a simulation, fee ceiling or forecast into a realized profit.
@@ -129,19 +170,31 @@ function prepare(E,legacy,build,creation,p,observations,now,template){
  const max=(x,y)=>x>y?x:y
  const protectedCash=max(plan.entryProtectedUSDC,plan.runningProtectedUSDC)
  const indemnity=max(plan.entryBackingUSDC,plan.residualBackingUSDC)
- const desk=plan.operatingBudgetUSDC+integer(f.replenishmentReserveUSDC)+integer(f.contingencyUSDC)
- const exec=plan.executorContinuityWei+integer(f.peakDebitWei)
+ const gas=operatingGas(launch,p,f,plan,integer)
+ // Reserve principal separately from execution and operating expenses.
+ // No netting against LP cash or a hoped-for offsetting order. A new fill
+ // and reconciled capital event are still required before crediting spot.
+ const up=(a,b)=>(a+b-1n)/b
+ const stress=up(inputs.oracleUSDC*10050n,10000n)
+ const replacement=up(plan.buyRunWHYPE*stress,10n**18n)
+ const principal=max(replacement,integer(f.replenishmentReserveUSDC))
+ const desk=plan.operatingBudgetUSDC+principal+integer(f.contingencyUSDC)
+ // The replay peak already includes any settlements and reversions
+ // it contains. Reserve the larger requirement, not the sum of both.
+ const exec=plan.executorContinuityWei+max(integer(f.peakDebitWei),BigInt(gas.byRole.executor))
  a.ok(integer(f.peakDebitWei)>0n&&integer(f.contingencyUSDC)>0n&&integer(f.replenishmentReserveUSDC)>0n)
  const shortage=(target,value)=>String(max(0n,target-integer(value)))
  const gaps={lpWHYPE:shortage(plan.lpBaseWHYPE,f.lpWHYPE),lpUSDC:String(plan.seedShortfallUSDC),
   hedgeInfoUSDC:shortage(protectedCash,f.freeInfoUSDC),hedgeReadUSDC:shortage(protectedCash,f.freeReadUSDC),
   indemnityUSDC:shortage(indemnity,f.committedUSDC),deskUSDC:shortage(desk,f.deskUSDC),
-  executorWei:shortage(exec,f.executorWei)}
+  executorWei:shortage(exec,f.executorWei),guardianWei:shortage(BigInt(gas.byRole.guardian),f.guardianWei),
+  lpWei:shortage(BigInt(gas.byRole.lp),f.lpWei)}
  // The two available-margin readings cannot be added. The indemnity
  // is an obligation against the dedicated capital, not a second asset.
  return {...launch,scope:'FORK_AND_FUNDING_ONLY',expiresAt:Math.min(launch.expiresAt,f.at+p.maxAge*1000),
   plan:JSON.parse(JSON.stringify(plan,(_,v)=>typeof v==='bigint'?String(v):v)),
-  required:{lp:f.lp,hedgeFreeUSDC:String(protectedCash),guaranteeUSDC:String(indemnity),
+  gas,required:{lp:f.lp,replacementMarkUSDC:String(replacement),replenishmentPrincipalUSDC:String(principal),
+   guardianWei:gas.byRole.guardian,lpWei:gas.byRole.lp,hedgeFreeUSDC:String(protectedCash),guaranteeUSDC:String(indemnity),
    deskUSDC:String(desk),executorWei:String(exec)},gaps,
   shortfalls:Object.keys(gaps).filter(k=>gaps[k]!=='0'),
   fundingSha256:sha(JSON.stringify(f)),realizedCompensation:false,capitalTransferred:false,executable:false}
