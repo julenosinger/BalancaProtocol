@@ -19,10 +19,42 @@ function matrix(){
  }
  return Object.freeze(rows)
 }
+// One circuit per non-proof reader in the isolated Mainnet graph. No
+// promises, credentials or responses cross an invocation boundary. Only a
+// caller arriving after the upstream wait can make a recovery probe.
+// A successful request started before a refusal must not clear the wait.
+function recovery(clock=Date.now){
+ const lanes=new Map()
+ const deny=(error,retryMs)=>({scope:'UNSIGNED',writes:0,maySign:false,executable:false,
+  certified:0,deploymentAllowed:false,error,retryMs})
+ return async function limited(id,send){
+  check(ids.includes(id)&&id<7)
+  const lane=lanes.get(id),now=clock()
+  if(lane&&lane.until>now)return deny(lane.error,lane.until-now)
+  if(lane?.probing)return deny('BUSY',250)
+  if(lane)lane.probing=true
+  try{
+   const result=await send()
+   const base=result?.error==='RPC_THROTTLED'?1600:result?.error==='TIMEOUT'?1000:0
+   const hint=Number.isSafeInteger(result?.retryMs)&&result.retryMs>0?result.retryMs:0
+   if(result?.error&&(hint||base)){
+    const current=lanes.get(id),at=clock()
+    const count=Math.min(4,(current?.count||0)+1)
+    const delay=Math.max(hint,Math.min(12000,base*2**(count-1)))
+    const until=Math.max(current?.until||0,Math.min(Number.MAX_SAFE_INTEGER,at+delay))
+    lanes.set(id,{until,count,error:result.error,probing:false})
+    return {...result,retryMs:until-at}
+   }
+   if(lane&&lanes.get(id)===lane&&result?.value&&!result.error)lanes.delete(id)
+   return result
+  }finally{if(lane)lane.probing=false}
+ }
+}
+const local=recovery()
 // One instance per invocation, never shared across Workers requests.
 // The underlying ReaderSet still validates independent witnesses, timestamps,
 // code and roles. No cached result can survive the read that produced it.
-function session(set){
+function session(set,limit=recovery()){
  const active=new Map()
  function once(key,read){
   if(active.has(key))return active.get(key).then(structuredCloneResult)
@@ -35,7 +67,7 @@ function session(set){
   check(ids.includes(i))
   // Proof reads are never shared. Each attestation keeps its own lifecycle.
   if(i>=7)return set.read(i)
-  return once(i,()=>i===2?set.reviewCost():set.read(i))
+  return once(i,()=>limit(i,()=>i===2?set.reviewCost():set.read(i)))
  }
  return Object.freeze({read,reviewCost:()=>read(2),market:()=>read(1),state:()=>read(3),
   cohort:()=>set.cohort('mainnet')})
@@ -53,7 +85,7 @@ async function permit(i,request){
 }
 // Construct an isolated adapter from the original ids. No live discovery,
 // no import of accounts into the public application and no service writes.
-function attach(items,bindings){
+function attach(items,bindings,limit=local){
  const selection=matrix()
  check(Array.isArray(items)&&Array.isArray(selection))
  const indexed=Array.from({length:14},()=>Object.freeze({chain:0,id:0}))
@@ -68,6 +100,6 @@ function attach(items,bindings){
  }
  const {readerSet}=require('./readers-route.cjs')
  const Main=readerSet(class {constructor(){this.env=Object.freeze(env)}},indexed)
- return session(new Main())
+ return session(new Main(),limit)
 }
-module.exports={matrix,session,permit,attach}
+module.exports={matrix,session,permit,attach,recovery}
