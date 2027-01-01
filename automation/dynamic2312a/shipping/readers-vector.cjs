@@ -95,6 +95,26 @@ function prices(rows,gasPrice,balance){
  const [[feeSell,gasSell],[feeBuy,gasBuy]]=quotes
  return {feeSell,feeBuy,gasSell,gasBuy}
 }
+// The two origins must each confirm the selected height after the code
+// reads and again after gas. The archived receipt anchor cannot stand in
+// for any of these checks even if its block happens to equal the head.
+function feeAnchors(s,tag){
+ const indices=(method,pred=()=>true)=>s.flatMap(({method:m,params:p},i)=>m===method&&pred(p)?[i]:[])
+ const chain=indices('eth_chainId'),gas=indices('eth_gasPrice'),head=indices('eth_blockNumber')
+ check([chain,gas,head].every(list=>list.length===1&&s[list[0]].params.length===0)&&
+  BigInt(s[chain[0]].result)===99901n,'FEE_CHAIN')
+ const reads=indices('eth_getBlockByNumber',p=>p.length===2&&p[0]===tag&&p[1]===false).filter(i=>i>head[0])
+ const code=indices('eth_getCode'),nonce=indices('eth_getTransactionCount')
+ check(reads.length===3&&chain[0]<code[0]&&reads[0]<code[0]&&code.at(-1)<reads[1]&&
+  reads[1]<nonce[0]&&nonce.at(-1)<gas[0]&&gas[0]<reads[2],'FEE_SEQUENCE')
+ const h=single(reads.map(i=>{
+  const {number,hash,parentHash,timestamp,baseFeePerGas}=s[i].result
+  return {number,hash,parentHash,timestamp,baseFeePerGas}
+ }))
+ check(h.number===tag&&[h.hash,h.parentHash].every(x=>/^0x[0-9a-f]{64}$/i.test(x)&&BigInt(x)>0n)&&
+  h.hash.toLowerCase()!==h.parentHash.toLowerCase(),'FEE_HEAD')
+ return h
+}
 function fees(bySource,rows,now){
  const sources=['PUBLICNODE','DRPC'].map(k=>bySource.get(k))
  const number=Math.min(...sources.map(s=>Number(BigInt(single(s.filter(v=>v.method==='eth_blockNumber').map(v=>v.result))))))
@@ -103,8 +123,10 @@ function fees(bySource,rows,now){
   const one=(m,pred)=>single(s.filter(r=>r.method===m&&pred(r.params)).map(r=>r.result))
   const block=n=>single(s.filter(r=>r.method==='eth_getBlockByNumber'&&r.params[0]===n&&r.params[1]===false)
    .map(({result:r})=>({number:r.number,hash:r.hash,timestamp:r.timestamp,baseFeePerGas:r.baseFeePerGas})))
-  const h=block(tag),final=block('finalized')
-  check(Number(final.number)>=last.block&&number>=last.block&&block(toQuantity(last.block)).hash===last.blockHash&&
+  const h=feeAnchors(s,tag),final=block('finalized')
+  check(Number(final.number)>=last.block&&number>=last.block&&s.slice(0,s.findIndex(r=>r.method==='eth_blockNumber')).some(r=>r.method==='eth_getBlockByNumber'&&
+     r.params[0]===toQuantity(last.block)&&r.params[1]===false&&r.result?.number===toQuantity(last.block))&&
+    block(toQuantity(last.block)).hash===last.blockHash&&
     h.number===tag&&+h.timestamp*1000<=now&&now-+h.timestamp*1000<15000,'FEE_ANCHOR')
   const address=(a,b)=>getAddress(a)===getAddress(b)
   const call=(to,data)=>one('eth_call',([arg,n])=>n===tag&&address(arg.to,to)&&arg.data===data)
@@ -119,7 +141,7 @@ function fees(bySource,rows,now){
   const nonce=single([tag,'pending','latest'].map(k=>BigInt(one('eth_getTransactionCount',([a,t])=>address(a,owner)&&t===k))))
   const native=BigInt(one('eth_getBalance',([a,t])=>address(a,owner)&&t===tag))
   const [whype,usdc]=cfg.tokens.map(a=>decode(['uint256'],call(a,'0x70a08231'+owner.slice(2).toLowerCase().padStart(64,'0')))[0])
-  return {hash:h.hash,time:h.timestamp,base:BigInt(h.baseFeePerGas),balance:{nonce,native,whype,usdc}}
+  return {hash:h.hash,parent:h.parentHash,time:h.timestamp,base:BigInt(h.baseFeePerGas),balance:{nonce,native,whype,usdc}}
  })
  const {base,balance}=single(evidence)
  const rates=sources.map(s=>BigInt(single(s.filter(x=>x.method==='eth_gasPrice').map(x=>x.result))))
@@ -244,7 +266,7 @@ function preflight(root,readers,specPin,refPin){
  }
  return {cases:14,fields:count,approved:false,privateHandlersExecuted:0,certified:0,deploymentAllowed:false}
 }
-module.exports={preflight,prices,archive,fees,hyper,reviewPlan}
+module.exports={preflight,prices,archive,fees,hyper,reviewPlan,feeAnchors}
 if(require.main===module){
  try{
   check(process.argv.length===6,'ARGS')

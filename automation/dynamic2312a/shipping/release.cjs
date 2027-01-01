@@ -56,6 +56,8 @@ async function assemble(root){
  a.equal(Object.keys(profiles).length,14)
  write('offline/economy-settlement.md',git('show',actual+':automation/dynamic2312a/shipping/economy-settlement.md')+'\n')
  const ref=[
+ 'automation/v5/runtime234.cjs','automation/v5/releases234.cjs','automation/controlled/post-config.cjs',
+ 'automation/v5/tokens23.cjs','automation/live239/release.json',
  'automation/dynamic2312a/shipping/mainnet-session.cjs','automation/dynamic2312a/shipping/independent-inputs.cjs',
  'automation/dynamic2312a/shipping/coverage-close.cjs','automation/dynamic2312a/shipping/inventory-cycle.cjs',
  'automation/dynamic2312a/shipping/signed-maximum.cjs','automation/dynamic2312a/shipping/launch-check.cjs',
@@ -112,6 +114,11 @@ async function assemble(root){
   mainnetGraph:{file:'mainnet/graph.json',sha256:mainnetGraph,operational:false},
   archive02:readers.archive,publicRoutesAddedToFinancialServices:0,signedOrCertified:0,
   privateInputsIncluded:false,operationalApproval:false,automaticDeployment:false})
+ const session=require('./mainnet-session.cjs')
+ const graph=JSON.parse(read('mainnet/graph.json')),rel=JSON.parse(read('release.json'))
+ session.verifySources(graph,rel,name=>fs.readFileSync(p.resolve(name)),read)
+ session.verifyReceipt(JSON.parse(read('offline/requirements.json')),graph,rel,read)
+ console.log('MAINNET_SEAL_2312A FIELD_RECEIPT=66 CERTIFIED=0')
  const names=fs.readdirSync(root,{recursive:true}).sort().filter(k=>{
   a(/^[A-Za-z0-9_.\/-]+$/.test(k))
   const item=fs.lstatSync(p.join(root,k))

@@ -56,6 +56,9 @@ function summarize(req,g,out,pinSums,commit){
 // Verify only a fixed local dependency list. The archive cannot supply paths
 // to the filesystem outside the attested kit. No module is loaded here.
 const required=[
+ 'automation/v5/runtime234.cjs','automation/v5/releases234.cjs','automation/controlled/post-config.cjs',
+ 'automation/v5/tokens23.cjs','automation/live239/release.json',
+ 'automation/dynamic2312a/shipping/mainnet-session.cjs','automation/dynamic2312a/shipping/independent-inputs.cjs',
  'automation/dynamic2312a/shipping/private-handoff.cjs',
  'automation/dynamic2312a/shipping/readers-vector.cjs',
  'automation/dynamic2312a/audit/plan.cjs','automation/dynamic2312a/audit/seal.cjs',
@@ -83,6 +86,34 @@ function verifySources(g,rel,local,read){
   files.delete(node.name)
  }
  check(files.size===0,'GRAPH_BYTES')
+}
+// Compare the complete ordered field list, never just the two counts.
+// Do this without importing any subject modules or reading the private lab.
+function verifyReceipt(req,g,rel,read){
+ const selected=req.cases.filter(x=>x.chain===99901)
+ const shape=Buffer.from(JSON.stringify(selected.map(({id,fields})=>[id,fields])))
+ const stageSha256=sha(read('offline/independent-inputs.cjs'))
+ const local=rel.pins['automation/dynamic2312a/shipping/independent-inputs.cjs']
+ const sessionSha256=rel.pins['automation/dynamic2312a/shipping/mainnet-session.cjs']
+ check(pin(sessionSha256)&&stageSha256===local,'CHECKOUT')
+ const graphSha256=sha(read('mainnet/graph.json')),requirementsSha256=sha(read('offline/requirements.json'))
+ const entry=JSON.parse(read('offline/mainnet-inputs.json'))
+ check(same(req,JSON.parse(read('offline/requirements.json')))&&same(g,JSON.parse(read('mainnet/graph.json')))&&
+  same(entry,{requirementsSha256,graphSha256,selectedShapeSha256:sha(shape),total:14,selected,selectedFields:66,
+   independentReviewRequired:true,certified:0,deploymentAllowed:false,commit:rel.commit,
+   stageSha256,sessionSha256}),'FIELD_RECEIPT')
+}
+const stages=['INPUT','DISTRIBUTION','APPROVAL','ISOLATION','SEAL_AND_VECTOR','PREFLIGHT','RESTART_AND_REPLAY','RESEAL']
+const reasons=['INDEPENDENT_REVIEW_REQUIRED','SPEC_PIN','REFERENCE_SPEC','REFERENCE','REVIEW_BINDING',
+ 'ISOLATION','WORKERD','NODE','PREFLIGHT','LAYOUT','SUBJECT','PACKAGE_PIN','PACKAGE_HASH','MODULE',
+ 'PROFILE','FIELDS','RESULT','CLOSURE','REPLACED','HASH','PATH','COMPOSITION','TOPOLOGY','MEMBERS','REJECTED']
+function stopped(result){
+ if(result.status!==1||result.error||result.stderr?.length!==0||!result.stdout)return
+ let v
+ try{v=JSON.parse(result.stdout)}catch{return}
+ if(v?.code==='STOP'&&v.certified===0&&v.writes===0&&v.maySign===false&&v.executable===false&&
+   v.deploymentAllowed===false&&stages.includes(v.stage)&&reasons.includes(v.reason))
+  return {stage:v.stage,reason:v.reason}
 }
 function main(){
  const [root,pinSums,commit]=process.argv.slice(2)
@@ -119,8 +150,11 @@ function main(){
   check(sha(fs.readFileSync(list))===pinSums,'SUMS')
   for(const k of ['offline/requirements.json','release.json','mainnet/graph.json','offline/private-handoff.cjs'])read(k)
   verifySources(graph,rel,local,read)
+  verifyReceipt(req,graph,rel,read)
  }
  verifyInputs()
+ const fields=require('../private-vector.cjs').fields
+ check(req.cases.every((c,i)=>c.id===i+1&&same(c.fields,fields(i))),'FIELD_RECEIPT')
  const verify=require('./private-handoff.cjs').inspect(root,pinSums)
  check(verify.reviewedInputsBound===true&&verify.commit===commit,'BUILD')
  const v=require('./readers-vector.cjs').preflight(process.cwd(),path.join(root,'readers'),
@@ -129,16 +163,22 @@ function main(){
  verifyInputs()
  const result=spawnSync(process.execPath,[path.join(root,'offline/private-handoff.cjs'),pinSums],
   {stdio:['ignore','pipe','pipe'],timeout:690000,maxBuffer:32768,windowsHide:true})
- check(!result.error&&result.status===0&&result.stderr.length===0,'REPLAY')
  verifyInputs()
+ const failure=stopped(result)
+ if(failure)return {code:'STOP',...failure,certified:0,deploymentAllowed:false}
+ check(!result.error&&result.status===0&&result.stderr.length===0,'REPLAY')
  return summarize(req,graph,JSON.parse(result.stdout),pinSums,commit)
 }
-module.exports={bound,summarize,disjoint,verifySources}
+module.exports={bound,summarize,disjoint,verifySources,verifyReceipt,stopped}
 if(require.main===module){
  process.umask(0o077)
- try{console.log(JSON.stringify(main()))}
+ try{
+  const output=main()
+  console.log(JSON.stringify(output))
+  if(output.code==='STOP')process.exitCode=1
+ }
  catch(e){
-  const code=['ISOLATION','LAYOUT','CHECKOUT','GRAPH_BYTES','SUMS','REVIEW_REQUIRED','BUILD','PROJECTION','REPLAY','CLOSURE','PROFILE','WINDOW'].includes(e?.message)?e.message:'STOP'
+  const code=['ISOLATION','LAYOUT','CHECKOUT','GRAPH_BYTES','FIELD_RECEIPT','SUMS','REVIEW_REQUIRED','BUILD','PROJECTION','REPLAY','CLOSURE','PROFILE','WINDOW'].includes(e?.message)?e.message:'STOP'
   console.log(JSON.stringify({code,certified:0,deploymentAllowed:false}))
   process.exitCode=1
  }

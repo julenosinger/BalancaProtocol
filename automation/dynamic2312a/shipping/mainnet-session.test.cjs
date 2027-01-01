@@ -56,3 +56,12 @@ test('session verifies pinned projection bytes and every Mainnet graph node befo
  a.throws(()=>run(undefined,x=>x==='mainnet/common.mjs'?'changed':x),/GRAPH_BYTES/)
  topology.pop();a.throws(()=>run(),/GRAPH_BYTES/)
 })
+
+test('the private runner forwards only enumerated stop causes, never payloads',()=>{
+ const {stopped}=require('./mainnet-session.cjs')
+ const wrap=patch=>stopped({status:1,stderr:Buffer.alloc(0),stdout:Buffer.from(JSON.stringify({
+  code:'STOP',stage:'RESTART_AND_REPLAY',reason:'CLOSURE',writes:0,certified:0,maySign:false,
+  deploymentAllowed:false,executable:false,...patch}))})
+ a.deepEqual(wrap({details:'ignored'}),{stage:'RESTART_AND_REPLAY',reason:'CLOSURE'})
+ for(const p of [{stage:'bad'},{reason:'bad'},{writes:1},{maySign:true}])a.equal(wrap(p),undefined)
+})

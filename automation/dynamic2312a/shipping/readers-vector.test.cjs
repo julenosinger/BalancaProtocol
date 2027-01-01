@@ -60,3 +60,15 @@ test('direct HyperEVM decoding binds arguments, canonical ABI and header without
  inputs[2].result.hash='0x'+'2'.repeat(64)
  a.throws(()=>hyper(inputs,who,135,100000),/HYPER_FORK/)
 })
+test('02 independently binds chain, parent, post-code and post-price anchors',()=>{
+ const {feeAnchors}=require('./readers-vector.cjs')
+ const tag='0x10',word=n=>'0x'+String(n).repeat(64)
+ const row=(m,result,params=[])=>({method:'eth_'+m,result,params})
+ const h=()=>row('getBlockByNumber',{number:tag,hash:word(1),parentHash:word(2),baseFeePerGas:'0x1',timestamp:'0x10'},[tag,false])
+ const s=[h(),row('blockNumber',tag),row('chainId','0x'+(99901).toString(16)),h(),row('getCode','0x01'),
+  h(),row('getTransactionCount','0x2'),row('gasPrice','0x1'),h()]
+ a.equal(feeAnchors(s,tag).hash,word(1))
+ for(const i of [2,3,5,7,8])a.throws(()=>feeAnchors(s.filter((_,j)=>j!==i),tag))
+ s[5].result.parentHash=word(3);a.throws(()=>feeAnchors(s,tag))
+ s[5]=h();s[2].result='0x1';a.throws(()=>feeAnchors(s,tag),/FEE_CHAIN/)
+})
