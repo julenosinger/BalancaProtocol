@@ -134,16 +134,17 @@ function inventoryPlan(input){
   lpBaseWHYPE:base,lpCashUSDC:cash,seedShortfallUSDC:max(0n,cash-seedCashUSDC),
   buyRunWHYPE,sellRunWHYPE,peakSpotWHYPE:peak,residualBackingUSDC:residual,
   hedgeMarginUSDC:margin,openingAndClosingFeesUSDC:fees,adverseFundingUSDC:funding,
-  executionStressUSDC:execution,operatorCashUSDC:margin+residual+expenses,breakEvenWithReturnUSDC:expenses+returnUSDC,
+  executionStressUSDC:execution,operatorCashUSDC:margin+residual+expenses,
+  minimumDeskReturnUSDC:2n*returnUSDC,breakEvenWithReturnUSDC:expenses+2n*returnUSDC,
   depthSufficient:max(peak,up(100n*max(buyRunWHYPE,sellRunWHYPE),scale))<=depthWHYPE,
   seedRepresentable:cash*W*10000n<=base*oracleUSDC*10050n&&peak<2n**128n&&cash<2n**128n,
   executorContinuityWei:reserve,executable:false,previouslyCovered:false}
 }
 // Both independent accounting journals must include matching final cash
 // movements. A native transfer is not proof of its subsequent conversion.
-function cashEvidence(c,statement,record,paidAt){
+function cashEvidence(c,statement,record,paidAt,inventory){
  const proof=record.desk
- exact(proof,'account openingUSDC spentUSDC closingUSDC orders receipts')
+ exact(proof,'account openingUSDC spentUSDC closingUSDC orders receipts reimbursements')
  ok(proof.account===c.operationsAccount&&integer(proof.openingUSDC)===integer(c.coverageOperationsUSDC)&&
   integer(proof.openingUSDC)===integer(proof.closingUSDC)+integer(proof.spentUSDC),'DESK')
  const seen=new Set([statement.closingAnchor,record.hash,...statement.receipts.map(x=>x.hash)])
@@ -174,8 +175,39 @@ function cashEvidence(c,statement,record,paidAt){
   spent+=integer(x.externalUSDC)
  }
  ok(spent===integer(proof.spentUSDC),'OPERATING_COSTS')
- return {spentUSDC:spent,remainingUSDC:integer(proof.closingUSDC),
-  proceedsUSDC:integer(proof.receipts[1].afterUSDC)-integer(proof.receipts[0].beforeUSDC)}
+ // Converting the payout does not replenish an independent operating account.
+ // Prove every debit was repaid before reporting a self-financed cycle.
+ const paid=proof.reimbursements,legs=inventory.legs
+ ok(Array.isArray(paid)&&paid.length===2&&legs.length===statement.fills.length&&
+  legs.every((l,i)=>typeof l.buy==='boolean'&&l.operatingUSDC===integer(statement.fills[i].operatingUSDC)),'REIMBURSEMENTS')
+ const initial=integer(proof.receipts[0].beforeUSDC),received=integer(proof.receipts[1].afterUSDC)
+ let receiver=received,desk=integer(proof.closingUSDC),at=proof.receipts[1].at
+ const fees=[],retained=[]
+ for(const [i,v] of paid.entries()){
+  const x=record.allocations[i]
+  const debit=legs.filter(l=>l.buy===!!i).reduce((n,l)=>n+l.operatingUSDC,integer(x.externalUSDC))
+  const gross=integer(x.grossUSDC)-integer(x.conversionUSDC)
+  if(!debit){
+   ok(v===null,'UNEXPECTED_TRANSFER')
+   fees.push(0n);retained.push(gross)
+   continue
+  }
+  ok(v&&typeof v==='object','REIMBURSEMENT')
+  exact(v,'buy id conversionId payer payee amountUSDC feeUSDC payerBeforeUSDC payerAfterUSDC payeeBeforeUSDC payeeAfterUSDC at finalized')
+  once(v.id)
+  const fee=integer(v.feeUSDC)
+  ok(v.finalized===true&&Number.isSafeInteger(v.at)&&v.at>at&&v.buy===!!i&&
+   v.conversionId===x.conversionId&&v.payer===record.beneficiary&&v.payee===proof.account&&
+   v.payer!==v.payee&&integer(v.amountUSDC)===debit&&gross>debit+fee&&
+   integer(v.payerBeforeUSDC)===receiver&&integer(v.payeeBeforeUSDC)===desk,'REIMBURSEMENT')
+  receiver-=debit+fee;desk+=debit;at=v.at
+  fees.push(fee);retained.push(gross-debit-fee)
+  ok(integer(v.payerAfterUSDC)===receiver&&integer(v.payeeAfterUSDC)===desk,'REIMBURSEMENT_BALANCE')
+ }
+ ok(desk===integer(proof.openingUSDC)&&receiver-initial===retained[0]+retained[1]&&
+  receiver>initial,'OPERATING_CONTINUITY')
+ return {spentUSDC:spent,remainingUSDC:desk,proceedsUSDC:received-initial,
+  beneficiaryChangeUSDC:receiver-initial,reimbursementFeesUSDC:fees,retainedAfterReimbursementUSDC:retained}
 }
 // Alternative, separately contracted source. No credit for forecast
 // funding, LP returns, unrealized gains or a later customer order.
@@ -261,7 +293,7 @@ async function audit(c,routes,rows,statement,inventory,executor,raw,capital){
  // A partial fill is not a separate order. Establish the venue lot
  // against each independently reconciled order, never the customer input.
  const step=integer(c.hedgeStepWHYPE),minimum=integer(c.hedgeMinimumUSDC)
- ok(step>0n&&10n**18n%step===0n&&minimum>0n,'LOT_POLICY')
+ ok(step>0n&&/^10*$/.test(String(step))&&10n**18n%step===0n&&minimum>0n,'LOT_POLICY')
  if(inventory.method==='PREFUNDED_CLOSED_INVENTORY'){
   ok(statement.fills.every(x=>x.fills.length===0)&&record.allocations.every(x=>
     integer(x.externalUSDC)>=inventory.deskCostPerSideUSDC),'INVENTORY_COST')
@@ -278,9 +310,12 @@ async function audit(c,routes,rows,statement,inventory,executor,raw,capital){
  ok(integer(c.coverageOperationsUSDC)>=capital.externalOperationsUSDC+totalCosts,'OPERATING_CAPITAL')
  const [a,b]=await Promise.all(routes.map(({rpc})=>finalizedPayment(rpc,c,last,record)))
  ok(same(a,b),'PAYMENT_CONFLICT')
- const cash=cashEvidence(c,statement,record,a.at)
+ const cash=cashEvidence(c,statement,record,a.at,inventory)
+ // The beneficiary, not the LP or executor reserve, bears the transfer fee.
+ const costs=record.allocations.map((x,i)=>({...x,
+  externalUSDC:String(integer(x.externalUSDC)+cash.reimbursementFeesUSDC[i])}))
  return {scope:'TERMINAL_EPOCH_ONLY',payment:a,cash,
-  sides:allocation(inventory,executor,c.coverageTerms,record.allocations,a),
+  sides:allocation(inventory,executor,c.coverageTerms,costs,a),
   externallyAttestedConversion:true,independentlyPriced:false,authorization:false}
 }
 module.exports={cashEvidence,earnedCarry,inventoryPlan,resources,allocation,finalizedPayment,audit}

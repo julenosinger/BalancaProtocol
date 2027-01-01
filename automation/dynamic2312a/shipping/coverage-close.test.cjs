@@ -62,7 +62,8 @@ test('hedge lot rounding does not change user size, assume liquidity or credit n
  a.equal(x.residualBackingUSDC,134670n)
  a.equal(x.depthSufficient,false)
  a.equal(x.executable,false)
- a.equal(x.operatorCashUSDC,x.hedgeMarginUSDC+x.residualBackingUSDC+x.breakEvenWithReturnUSDC-1n)
+ a.equal(x.operatorCashUSDC,x.hedgeMarginUSDC+x.residualBackingUSDC+x.breakEvenWithReturnUSDC-2n*args.returnUSDC)
+ a.equal(x.minimumDeskReturnUSDC,2n*args.returnUSDC)
  a.throws(()=>inventoryPlan({...args,takerPpm:undefined}),/PARAMETERS/)
  a.equal(inventoryPlan({...args,inventoryWHYPE:10n**18n+1n}).coveredLotWHYPE,101n*10n**16n)
 })
@@ -91,8 +92,24 @@ test('converted surplus requires separate cash account and exact finalized recei
   beneficiary:'desk',anchor:word(5+i),at:11+i,finalized:true}))
  const desk={account:'separate',openingUSDC:'8',spentUSDC:'6',closingUSDC:'2',
   orders:[{orderId:word(29),hash:word(11),fills:[word(30)]}],receipts}
- const run=()=>cashEvidence(c,statement,{desk,allocations,beneficiary:'desk',hash:word(10)},10)
- a.equal(run().proceedsUSDC,18n)
+ const inventory={legs:[{buy:false,operatingUSDC:2n}]}
+ const run=()=>cashEvidence(c,statement,{desk,allocations,beneficiary:'desk',hash:word(10)},10,inventory)
+ a.throws(run)
+ desk.reimbursements=allocations.map(({buy,conversionId},i)=>({buy,id:word(41+i),conversionId,
+  payer:'desk',payee:'separate',amountUSDC:i?'2':'4',feeUSDC:'1',at:13+i,finalized:true,
+  payerBeforeUSDC:i?'13':'18',payerAfterUSDC:i?'10':'13',payeeBeforeUSDC:i?'6':'2',payeeAfterUSDC:i?'8':'6'}))
+ const cash=run()
+ a.equal(cash.proceedsUSDC,18n)
+ a.equal(cash.remainingUSDC,8n)
+ a.equal(cash.beneficiaryChangeUSDC,10n)
+ a.deepEqual(cash.retainedAfterReimbursementUSDC,[4n,6n])
+ for(const patch of [{payeeAfterUSDC:'7'},{feeUSDC:'2'},{finalized:false},{amountUSDC:'1'},
+   {payer:'lp'},{at:13},{conversionId:word(2)},{id:word(41)},{id:word(30)}]){
+  const original=desk.reimbursements[1]
+  desk.reimbursements[1]={...original,...patch}
+  a.throws(run,/REIMBURSEMENT|DUPLICATE/)
+  desk.reimbursements[1]=original
+ }
  receipts[0].afterUSDC='10';a.throws(run,/RECEIVED/);receipts[0].afterUSDC='9'
  desk.orders[0].fills=[];a.throws(run,/ORDER_LINK/);desk.orders[0].fills=[word(30)]
  desk.openingUSDC='9';a.throws(run,/DESK/)
